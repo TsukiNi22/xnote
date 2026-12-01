@@ -30,7 +30,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 | ---- | ------- | -------------- | --------------------- | --------------- |
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `python3` | `>= 3.8` | `python3` | `python3` | `python` |
-| `libutils` | `4.x` (`>= 4.1.0`, `>= 4.2.0` on Arch) | `libutils` | `libutils` | `libutils` |
+| `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | MinGW-w64 (Windows only) | GCC `>= 13` | `mingw64-gcc-c++ mingw64-libutils` | `g++-mingw-w64-x86-64` + libutils built for MinGW | — |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
