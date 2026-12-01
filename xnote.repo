@@ -1,0 +1,6 @@
+[xnote]
+name=xnote repository
+baseurl=https://tsukini22.github.io/xnote/fedora/$releasever/$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://tsukini22.github.io/xnote/RPM-GPG-KEY-tsukini
