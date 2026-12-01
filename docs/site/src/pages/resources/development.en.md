@@ -64,7 +64,7 @@ The pages are written in `docs/` and published on `gh-pages` by `Docs - Pages (C
 
 | Workflow | Does |
 |---|---|
-| `Dispatch (CI/CD)` | on every push of `main` or a tag `v*` (not `*.md` / `*.txt` / `docs/` only): decides what runs |
+| `Dispatch (CI/CD)` | on every push of `main` or a tag `v*` (not `*.md` / `*.txt` / `docs/` only, a `CMakeLists.txt` or `cmake/` change always counts): decides what runs |
 | `Lint (CI)` | `shellcheck`, `actionlint` and `xstyle` on every push of `main` |
 | `Unit Tests (CI)` | Linux Debug then AddressSanitizer, Windows under `wine`: always first |
 | `Build (CI)` | build check (Linux and Windows) when no package is built |
