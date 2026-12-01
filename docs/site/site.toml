@@ -1,0 +1,34 @@
+# xnote documentation site (better-html-doc) - build: python3 ~/.claude/skills/better-html-doc/scripts/build_site.py --site docs/site --out docs
+# The built pages are committed in docs/ (published on gh-pages by docs.yml)
+
+[site]
+name = "xnote"
+langs = ["en", "fr"]
+repo = "https://github.com/TsukiNi22/xnote"
+edit_url = ""
+pages_url = "https://tsukini22.github.io/xnote/docs/"
+storage_key = "xnote-docs"
+logo = "../logo.svg"
+
+[home]
+title = { en = "xnote documentation", fr = "Documentation de xnote" }
+tagline = { en = "C++20 project of TsukiNi22, next to xdesk, xmouse and xstyle: its features are not defined yet, the build, the packages, the CI/CD and this site are ready.", fr = "Projet C++20 de TsukiNi22, à côté de xdesk, xmouse et xstyle : ses fonctions ne sont pas encore définies, le build, les paquets, la CI/CD et ce site sont prêts." }
+changelog = "../../CHANGELOG.md"
+links = [
+    { href = "getting-started.html", text = { en = "Getting started", fr = "Premiers pas" } },
+    { href = "development.html", text = { en = "Development", fr = "Développement" } },
+    { href = "graph.html", text = { en = "Project graph", fr = "Graphe du projet" } },
+    { href = "https://github.com/TsukiNi22/xnote", text = "GitHub" },
+]
+
+[[sections]]
+id = "guide"
+title = { en = "User guide", fr = "Guide utilisateur" }
+desc = { en = "Install xnote and run it.", fr = "Installer xnote et le lancer." }
+icon = '<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>'
+
+[[sections]]
+id = "resources"
+title = { en = "Resources", fr = "Ressources" }
+desc = { en = "Packages, development, workflows and releases.", fr = "Paquets, développement, workflows et versions." }
+icon = '<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h4"/>'
