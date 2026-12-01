@@ -62,7 +62,7 @@ Les pages sont écrites dans `docs/` et publiées sur `gh-pages` par `Docs - Pag
 
 | Workflow | Fait |
 |---|---|
-| `Dispatch (CI/CD)` | à chaque push de `main` ou d'un tag `v*` (pas `*.md` / `*.txt` / `docs/` seuls) : décide ce qui tourne |
+| `Dispatch (CI/CD)` | à chaque push de `main` ou d'un tag `v*` (pas `*.md` / `*.txt` / `docs/` seuls, un changement de `CMakeLists.txt` ou `cmake/` compte toujours) : décide ce qui tourne |
 | `Lint (CI)` | `shellcheck`, `actionlint` et `xstyle` à chaque push de `main` |
 | `Unit Tests (CI)` | Linux Debug puis AddressSanitizer, Windows sous `wine` : toujours en premier |
 | `Build (CI)` | vérification du build (Linux et Windows) quand aucun paquet n'est construit |
