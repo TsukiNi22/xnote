@@ -5,7 +5,7 @@
     window.XN.i18n.register({
         en: {
             "profiler.kind.life": "Life event",
-            "pr.form.save": "Save", "pr.form.required": "Required", "pr.form.author": "Author", "pr.form.author_help": "Kept with the change",
+            "pr.form.save": "Save", "pr.form.required": "Required", "pr.form.author": "Author",
             "pr.pf.tab": "Profile", "pr.pf.display": "Display", "pr.pf.display_title": "Sections of this person", "pr.pf.show": "Show", "pr.pf.up": "Move up", "pr.pf.down": "Move down",
             "pr.pf.density": "Density", "pr.pf.density.comfortable": "Comfortable", "pr.pf.density.compact": "Compact", "pr.pf.hidden_all": "Every section is hidden.",
             "pr.pf.add": "Add", "pr.pf.edit": "Edit", "pr.pf.remove": "Remove", "pr.pf.remove_title": "Remove {name}?", "pr.pf.remove_text": "It leaves the profile of {person}.",
@@ -28,7 +28,7 @@
         },
         fr: {
             "profiler.kind.life": "Vie",
-            "pr.form.save": "Enregistrer", "pr.form.required": "Obligatoire", "pr.form.author": "Auteur", "pr.form.author_help": "Conservé avec la modification",
+            "pr.form.save": "Enregistrer", "pr.form.required": "Obligatoire", "pr.form.author": "Auteur",
             "pr.pf.tab": "Profil", "pr.pf.display": "Affichage", "pr.pf.display_title": "Sections de cette personne", "pr.pf.show": "Afficher", "pr.pf.up": "Monter", "pr.pf.down": "Descendre",
             "pr.pf.density": "Densité", "pr.pf.density.comfortable": "Aérée", "pr.pf.density.compact": "Compacte", "pr.pf.hidden_all": "Toutes les sections sont masquées.",
             "pr.pf.add": "Ajouter", "pr.pf.edit": "Modifier", "pr.pf.remove": "Retirer", "pr.pf.remove_title": "Retirer {name} ?", "pr.pf.remove_text": "L'élément quitte le profil de {person}.",
