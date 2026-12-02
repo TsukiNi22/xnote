@@ -65,6 +65,9 @@
             list.length ? h("p.xs.muted", XN.t("vault.lk.dist_help")) : null,
             list.length && list[0].masked ? h("p.xs.muted", XN.icon("lock"), " ", XN.t("vault.lk.words_masked")) : null);
     }
+    /* the two halves of a result, for a page that puts the score in a side column and the details in the main one */
+    vault.leakSummary = function (r) { return head(r); };
+    vault.leakDetails = function (r, opts) { return h("div.vault-lk-details", breakdown(r), matches(r, opts)); };
     vault.leakResult = function (r, opts) {
         return h("div.stack-l.vault-lk-result", head(r), breakdown(r), matches(r, opts));
     };

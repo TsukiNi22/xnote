@@ -47,6 +47,52 @@
     vault.withBytes = function (bytes, fn) {
         try { return fn(bytes); } finally { vault.zero(bytes); }
     };
+    /* ---------- Notes: plain by default; a "hidden note" is sealed like a secret ---------- */
+    vault.DEFAULT_AUTHOR = "alex";
+    function sealNote(e) {
+        const bytes = L.toBytes(JSON.stringify(e.notes));
+        e.noteSealed = { salt: 1700 + e.id.length * 13 + bytes.length };
+        e.noteSealed.sealed = maskBytes(bytes, e.noteSealed.salt);
+        vault.zero(bytes);
+        e.notes = null;
+    }
+    /* the stored value of the note: a string, or {en, fr} for the demo data; "" without a note */
+    function noteValue(e) {
+        if (!e.noteSealed) { return e.notes || ""; }
+        const bytes = maskBytes(e.noteSealed.sealed, e.noteSealed.salt);
+        const value = JSON.parse(vault.decode(bytes));
+        vault.zero(bytes);
+        return value;
+    }
+    vault.hasNote = function (e) { return !!(e.notes || e.noteSealed); };
+    vault.noteText = function (e) { return String(XN.i18n.pick(noteValue(e)) || ""); };
+    /* edit: {text, hidden, author}; a missing text keeps the note as it is. Returns true when something changed.
+       The password age (audit, rotation) is kept apart from the "last change" of the entry. */
+    vault.saveNote = function (e, edit) {
+        const before = noteValue(e);
+        const hiddenBefore = !!e.noteHidden;
+        const hidden = edit.hidden === undefined ? hiddenBefore : !!edit.hidden;
+        const kept = edit.text === undefined || edit.text.trim() === String(XN.i18n.pick(before) || "").trim();
+        const value = kept ? before : edit.text.trim();
+        if (kept && hidden === hiddenBefore) { return false; }
+        e.noteHidden = hidden;
+        e.notes = value || null;
+        e.noteSealed = null;
+        if (hidden && e.notes) { sealNote(e); }
+        vault.touchEntry(e, kept ? (hidden ? "note_hidden" : "note_shown") : "note", edit.author);
+        return true;
+    };
+    /* one change of an entry: updated date, author, history line */
+    vault.touchEntry = function (e, what, author) {
+        const who = String(author || "").trim() || vault.DEFAULT_AUTHOR;
+        e.secretUpdated = e.secretUpdated || e.updated;
+        e.updated = XN.util.today();
+        e.updatedBy = who;
+        (e.history = e.history || []).push({ date: e.updated, author: who, what: what });
+        XN.search.invalidate("vault");
+        XN.bus.emit("data", { mode: "vault" });
+    };
+
     vault.seal = function (data) {
         data.entries.forEach(function (e, n) {
             e.fields.forEach(function (f, i) {
@@ -63,6 +109,11 @@
                 f.value = null;
                 vault.stats.sealed += 1;
             });
+            if (e.noteHidden && e.notes) { sealNote(e); }
+            if (!e.history) {
+                e.history = [{ date: e.created, author: vault.DEFAULT_AUTHOR, what: "created" }];
+                if (e.updated !== e.created) { e.history.push({ date: e.updated, author: vault.DEFAULT_AUTHOR, what: "changed" }); }
+            }
             if (e.totp && e.totp.secret) {
                 const bytes = L.toBytes(e.totp.secret);
                 e.totp.salt = 900 + n;
@@ -89,7 +140,7 @@
     };
     vault.items = function () {
         return vault.data().entries.map(function (e) {
-            return { id: e.id, type: e.type, title: e.title, updated: e.updated, expires: e.expires, rotateEvery: e.rotateEvery, pw: e._pw || null };
+            return { id: e.id, type: e.type, title: e.title, updated: e.secretUpdated || e.updated, expires: e.expires, rotateEvery: e.rotateEvery, pw: e._pw || null };
         });
     };
     vault.audit = function () { return L.audit(vault.items(), XN.util.today()); };
@@ -181,7 +232,8 @@
     vault.copyText = function (text, label, entryId) { doCopy(String(text), label, entryId); };
 
     /* ---------- Reveal only while held (the row itself is XN.ui.propRow; the vault adds the zeroing and the clipboard rules) ---------- */
-    function hideAll() { XN.ui.hideSecrets(); }
+    vault.hiders = []; // what the vault hides besides the secret rows (hidden notes, generator history)
+    function hideAll() { XN.ui.hideSecrets(); vault.hiders.forEach(function (fn) { fn(); }); }
     vault.hideAll = hideAll;
 
     /* a plain row (not secret): label, value, optional copy button (the vault clipboard: cleared after a delay) */
@@ -343,10 +395,9 @@
     };
     /* simulated key rotation: a new key at the provider, the old one revoked */
     vault.rotateKey = function (entry) {
-        entry.updated = XN.util.today();
+        vault.touchEntry(entry, "rotated");
+        entry.secretUpdated = entry.updated;
         if (entry.expires && L.expiryState(entry.expires, XN.util.today()).state !== "ok") { entry.expires = L.addDays(XN.util.today(), 365); }
-        XN.search.invalidate("vault");
-        XN.bus.emit("data", { mode: "vault" });
         XN.ui.toast(XN.t("vault.rotated", { title: entry.title }));
     };
     /* a Vault page: the title, the ONE primary action top right, the lock button among the secondary ones (never more than 3 visible) */

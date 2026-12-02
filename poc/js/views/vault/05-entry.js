@@ -65,7 +65,7 @@
     const renderers = {
         account: function (e) {
             const pw = vault.field(e, "password");
-            return [siteRow(e), loginRow(e), pw ? vault.secretField(e, pw) : null, strengthBlock(e), fieldRows(e, ["password"])];
+            return [siteRow(e), loginRow(e), pw ? vault.secretField(e, pw) : null, fieldRows(e, ["password"])];
         },
         totp: function (e) {
             return [siteRow(e), loginRow(e), fieldRows(e, [])];
@@ -153,12 +153,10 @@
                 render: function (text, box) { box.appendChild(qrSvg(L.qrLike(text, 25))); },
                 mask: function () { const m = qrSvg(L.qrLike("masked-" + e.id, 25)); m.classList.add("masked"); return m; } });
             return [ssid ? vault.plain({ label: XN.i18n.pick(ssid.label), value: ssid.value, entry: e.id }) : null, sec ? vault.plain({ label: XN.i18n.pick(sec.label), value: sec.value, copy: false }) : null,
-                pw ? vault.secretField(e, pw) : null, strengthBlock(e), qr, h("p.muted.xs", XN.t("vault.wifi.qr_note"))];
+                pw ? vault.secretField(e, pw) : null, qr, h("p.muted.xs", XN.t("vault.wifi.qr_note"))];
         },
         note: function (e) {
-            const body = e.notes ? vault.secret({ label: XN.t("vault.note.body"), entry: e.id, block: true, read: function () { return L.toBytes(XN.i18n.pick(e.notes)); },
-                render: function (text, box) { box.appendChild(h("div.vault-note", text)); }, mask: function () { return h("span.secret-mask", ["••••••••••••••••••••••", h("br"), "•••••••••••••••", h("br"), "••••••••••••••••••"]); } }) : null;
-            return [siteRow(e), fieldRows(e, []), strengthBlock(e), body];
+            return [siteRow(e), fieldRows(e, [])];
         },
     };
 
@@ -183,9 +181,9 @@
         }, XN.t("vault.entry.delete_go"));
     }
 
-    /* The detail of an entry as panels, shared by the split of the list (opts.split) and the entry page:
-       the fields (secrets masked, held to reveal), the facts, the TOTP code, the password audit result, the notes, then the danger zone. */
-    vault.entryPanels = function (e, ctx, opts) {
+    /* The panels of an entry, in two groups: what is read and edited (main: fields, notes, check details, history) and the facts
+       around it (side: security, TOTP, information, attachments, danger zone). The split of the list stacks them (vault.entryPanels). */
+    vault.entryColumns = function (e, ctx, opts) {
         opts = opts || {};
         lastLocal = ctx.local;
         if (ctx.local.openDoc && ctx.local.openDoc !== e.id) { closeDoc(ctx.local); }
@@ -194,6 +192,7 @@
         const flags = vault.flagsOf(e, audit);
         const today = XN.util.today();
         const body = h("dl.props", opts.split && flags.length ? h("div.cluster.vault-flags-row", flags.map(vault.flagBadge)) : null, (renderers[e.type] || renderers.note)(e, ctx));
+        const empty = !body.querySelector(".prop") && !body.childNodes.length;
         const detail = ui.panel({ title: opts.split ? e.title : XN.t("vault.entry.details"), icon: vault.typeIcon(e.type),
             actions: opts.split ? [favoriteButton(e, ctx), { label: XN.t("ui.edit"), icon: "edit", ghost: true, sm: true, href: XN.router.href("vault.form", e.id) },
                 { label: XN.t("vault.entry.open_page"), icon: "external", ghost: true, sm: true, href: vault.href(e.id) }] : [] }, body);
@@ -209,24 +208,34 @@
             { k: XN.t("vault.entry.type"), v: vault.typeLabel(e.type) },
             { k: XN.t("vault.entry.folder"), v: vault.folderName(e.folder) },
             { k: XN.t("vault.entry.created"), v: vault.fmtDate(e.created) },
-            { k: XN.t("vault.entry.updated"), v: vault.fmtDate(e.updated) + " · " + vault.rel(-L.daysBetween(e.updated, today)) },
+            { k: XN.t("vault.entry.updated"), v: (e.updatedBy ? XN.t("vault.entry.by", { date: vault.fmtDate(e.updated), author: e.updatedBy }) : vault.fmtDate(e.updated)) + " · " + vault.rel(-L.daysBetween(e.updated, today)) },
             e.expires && e.type !== "apikey" ? { k: XN.t("vault.entry.expires"), v: h("span.cluster", vault.fmtDate(e.expires), expiryBadge(e)) } : null,
             e.tags.length ? { k: XN.t("vault.entry.tags"), v: h("span.cluster", e.tags.map(function (tg) { return ui.tag("#" + tg); })) } : null,
             { k: XN.t("vault.entry.clip_title"), v: clipSel }]));
 
-        const out = [detail, info];
-        if (e.totp && vault.totpWidget) { out.push(ui.panel({ title: XN.t("vault.totp.title"), icon: "clock" }, vault.totpWidget(e))); }
         const leak = vault.leaks ? vault.leaks.result(e.id) : null;
-        if (leak) {
-            out.push(ui.panel({ title: XN.t("vault.lk.entry.title"), icon: "fingerprint", actions: [{ label: XN.t("vault.lk.entry.recheck"), icon: "refresh", ghost: true, sm: true,
-                onClick: function () { vault.leaks.run("manual"); ctx.refresh(); } }] }, vault.leakResult(leak, { max: 4 })));
-        }
-        if (e.notes && e.type !== "note") { out.push(ui.panel({ title: XN.t("vault.entry.notes"), icon: "text" }, h("p", XN.i18n.pick(e.notes)))); }
-        out.push(ui.panel({ title: XN.t("vault.entry.danger"), icon: "trash", tone: "danger",
+        const notes = vault.notePanel(e, ctx);
+        const strength = strengthBlock(e);
+        const security = strength || leak ? ui.panel({ title: XN.t("vault.entry.security"), icon: "shield",
+            actions: leak ? [{ label: XN.t("vault.lk.entry.recheck"), icon: "refresh", ghost: true, sm: true, onClick: function () { vault.leaks.run("manual"); ctx.refresh(); } }] : [] },
+            h("div.stack-l", strength, leak ? vault.leakSummary(leak) : null)) : null;
+        const checks = leak ? ui.panel({ title: XN.t("vault.lk.entry.title"), icon: "fingerprint" }, vault.leakDetails(leak, { max: 4 })) : null;
+        const totp = e.totp && vault.totpWidget ? ui.panel({ title: XN.t("vault.totp.title"), icon: "clock" }, vault.totpWidget(e)) : null;
+        const danger = ui.panel({ title: XN.t("vault.entry.danger"), icon: "trash", tone: "danger",
             footer: h("div.cluster", ui.action({ label: XN.t("ui.delete"), icon: "trash", danger: true, onClick: function () { askDelete(e, ctx, opts); } })) },
-            h("p.small.muted", XN.t("vault.entry.danger_text"))));
-        return out;
+            h("p.small.muted", XN.t("vault.entry.danger_text")));
+        const history = vault.historyPanel(e);
+        const attachments = vault.attachmentsPanel(e, ctx);
+        /* a secure note: the note is the content, it comes first on its page; the split keeps the panel with the title on top */
+        const first = empty ? [notes] : (e.type === "note" && !vault.field(e, "password") ? [notes, detail] : [detail, notes]);
+        return {
+            main: first.concat([checks, history]).filter(Boolean),
+            side: [security, totp, info, attachments, danger].filter(Boolean),
+            stacked: [detail, security, totp, notes, checks, info, attachments, history, danger].filter(Boolean),
+        };
     };
+    /* the same panels in one column, for the split of the list */
+    vault.entryPanels = function (e, ctx, opts) { return vault.entryColumns(e, ctx, opts).stacked; };
 
     XN.views.register("vault.entry", {
         titleKey: "vault.nav.entry", icon: "key", section: "main", order: 5, nav: false,
@@ -239,10 +248,10 @@
                     action: { label: XN.t("vault.entry.back"), icon: "left", href: XN.router.href("vault.entries") } }));
             }
             const flags = vault.flagsOf(e, vault.audit());
-            const panels = vault.entryPanels(e, ctx, { onDeleted: function () { XN.router.go(XN.router.href("vault.entries")); } });
+            const cols = vault.entryColumns(e, ctx, { onDeleted: function () { XN.router.go(XN.router.href("vault.entries")); } });
             return vault.page({ eyebrow: vault.typeLabel(e.type), title: e.title, lead: flags.length ? h("span.cluster", flags.map(vault.flagBadge)) : null,
                 primary: { label: XN.t("ui.edit"), icon: "edit", href: XN.router.href("vault.form", e.id) }, secondary: [back, Object.assign({}, favoriteButton(e, ctx), { sm: false })] },
-                h("div.vault-entry", h("div.vault-entry-main", panels[0]), h("div.vault-entry-side", panels.slice(1))));
+                h("div.vault-entry", h("div.vault-entry-main", cols.main), h("div.vault-entry-side", cols.side)));
         },
     });
 })();
