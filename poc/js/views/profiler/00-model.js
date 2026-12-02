@@ -1,5 +1,5 @@
 /* xnote POC - Profiler model: the DOM-side helpers shared by the Profiler views (current person, labels, badges, links,
-   page header with the quick person switch, search provider, palette actions). Namespace: XN.profiler (the pure functions
+   page wrapper with the quick person switch, search provider, palette actions). Namespace: XN.profiler (the pure functions
    live in XN.profiler.lib, see 00-lib.js). Edits are kept in memory only: a reload restores the fake data. */
 (function () {
     "use strict";
@@ -80,7 +80,7 @@
         return h("div.callout.warn.pr-sensbanner", XN.icon("fingerprint"), h("span", XN.t("pr.sens.banner")));
     };
 
-    /* ---------- the quick person switch (always in the page header of every Profiler view) ---------- */
+    /* ---------- the quick person switch (in the top bar on every Profiler view) ---------- */
     /* switchTo(id): change the current person and stay on the same view (entity / graph follow in the URL) */
     pr.switchTo = function (id) {
         if (!pr.entity(id)) { return; }
@@ -95,21 +95,15 @@
         const at = people.findIndex(function (p) { return p.id === pr.person().id; });
         pr.switchTo(people[(at + delta + people.length) % people.length].id);
     };
-    pr.personSwitch = function () {
-        const cur = pr.person();
-        const select = h("select.pr-switch-select", { "aria-label": XN.t("pr.switch.label"), onchange: function (ev) { pr.switchTo(ev.target.value); } },
-            pr.people().map(function (p) { return h("option", { value: p.id, selected: p.id === cur.id }, p.name); }));
-        return h("div.pr-switch", { role: "group", "aria-label": XN.t("pr.switch.label"), title: XN.t("pr.switch.hint") },
-            h("span.pr-switch-ico", XN.icon("user")),
-            h("button.icon-btn", { type: "button", "aria-label": XN.t("pr.switch.prev"), onclick: function () { pr.step(-1); } }, XN.icon("left")),
-            select,
-            h("button.icon-btn", { type: "button", "aria-label": XN.t("pr.switch.next"), onclick: function () { pr.step(1); } }, XN.icon("right")));
-    };
-    /* a Profiler screen: XN.ui.page with the eyebrow, the quick person switch before the actions and the sensitive banner first.
+    /* a Profiler screen: XN.ui.page with the eyebrow and the sensitive banner first; the quick person switch
+       (00a-person-switch.js) goes to the top bar slot, or stands in for the eyebrow when the shell has no slot.
        opts = {title, lead, eyebrow, primary, secondary[], tabs, noSwitch, noSensBanner, wide}; the children follow. */
     pr.page = function (opts) {
         const kids = Array.prototype.slice.call(arguments, 1);
-        const spec = Object.assign({}, opts, { eyebrow: opts.eyebrow || XN.t("mode.profiler"), secondary: (opts.noSwitch ? [] : [pr.personSwitch()]).concat(opts.secondary || []) });
+        const spec = Object.assign({}, opts, { eyebrow: opts.eyebrow || XN.t("mode.profiler") });
+        const slot = !!(XN.shell && XN.shell.setTopbarSlot);
+        const who = opts.noSwitch || !pr.personSwitch ? null : pr.personSwitch();
+        if (slot) { XN.shell.setTopbarSlot(who); } else if (who) { spec.eyebrow = who; }
         return XN.ui.page.apply(null, [spec, opts.noSensBanner ? null : pr.sensBanner()].concat(kids));
     };
 
