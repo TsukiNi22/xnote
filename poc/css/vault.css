@@ -120,7 +120,6 @@
 .vault-radio { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .vault-radio > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .vault-radio.on { border-color: var(--accent); background: var(--accent-soft); }
-.vault-radio.off { opacity: .6; cursor: not-allowed; }
 
 /* ---------- Lock overlay: above the sidebar (30) and topbar (20), below the POC bar (40) ---------- */
 .vault-lock { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 16px 16px 76px; background: var(--bg); overflow-y: auto; }
@@ -163,6 +162,10 @@
 .arc-name { overflow-wrap: anywhere; }
 .arc-formats { display: flex; flex-wrap: wrap; gap: 6px; }
 .arc-format { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.arc-kinds { display: flex; flex-direction: column; gap: 6px; }
+.arc-kind { height: auto; min-height: var(--ctl-h); flex-wrap: wrap; padding: 3px 10px; }
+.arc-data > .arc-kind-detail, .arc-data > .arc-kind-warn { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.arc-fallback { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .arc-include { margin: 0; padding: var(--gap-s) 10px 10px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; display: flex; flex-direction: column; gap: var(--gap-s); }
 .arc-include legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .arc-items { margin: 0; padding: 2px; list-style: none; max-height: 280px; overflow-y: auto; }
@@ -183,4 +186,5 @@
 @media (pointer: coarse) {
     .arc-item { min-height: 44px; }
     .arc-format { height: 44px; }
+    .arc-kind { height: auto; min-height: 44px; }
 }
