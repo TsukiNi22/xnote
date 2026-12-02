@@ -67,7 +67,7 @@
 .tbl td .rating, .card-field .rating { display: inline-flex; gap: 1px; }
 .tbl td .cluster { min-width: 200px; }
 .rating .star { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--line); cursor: pointer; }
-.rating .star.on { color: var(--warn); }
+.rating .star.on { color: var(--star); }
 .rating .star svg { width: 15px; height: 15px; }
 .chip.on { background: var(--accent-soft); border-color: var(--accent); }
 .card-field { display: grid; gap: 2px; }

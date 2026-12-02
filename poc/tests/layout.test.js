@@ -44,6 +44,53 @@ const PAIRS = [["text", "bg"], ["text", "surface"], ["text", "sidebar"], ["text"
     });
 });
 
+/* ---------- 1b. focus and selection never change the size of an element, and the ring is never cut ---------- */
+const STATE = /:focus(-visible|-within)?(?![\w-])|\.(on|sel|active|selected|now|is-active|kb-active)(?![\w-])|\[aria-(selected|current|pressed|checked)|\[data-active|:checked/;
+const SIZING = /^(border|border-(top|right|bottom|left)|border(-(top|right|bottom|left))?-width|padding(-[a-z]+)?|margin(-[a-z]+)?|height|min-height|max-height|width|min-width|font|font-weight|font-size|line-height|letter-spacing)$/;
+/* every "selector { declarations }" of a style sheet, the blocks of @media included */
+function rules(text) {
+    const out = [];
+    text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/([^{}]+)\{([^{}]*)\}/g, function (m, sel, body) {
+        out.push({ selectors: sel.trim().split(/\s*,\s*/), decls: body.split(";").map(function (d) { return d.split(":")[0].trim(); }).filter(Boolean), body: body });
+        return m;
+    });
+    return out;
+}
+const SHEETS = fs.readdirSync(path.join(ROOT, "css")).map(function (n) { return "css/" + n; }).concat(["styles/styles.css"]);
+check("no focus or selected rule changes a size (border, padding, margin, height, width, font)", function () {
+    const bad = [];
+    SHEETS.forEach(function (file) {
+        rules(read(file)).forEach(function (r) {
+            const state = r.selectors.filter(function (s) { return STATE.test(s.replace(/:not\([^)]*\)/g, "")); });
+            const sizing = r.decls.filter(function (d) { return SIZING.test(d); });
+            if (state.length && sizing.length) { bad.push(file + ": " + state.join(", ") + " { " + sizing.join(", ") + " }"); }
+        });
+    });
+    assert.deepStrictEqual(bad, [], "\n  " + bad.join("\n  "));
+});
+check("no focus ring drawn outside its element (a scroll container would cut it)", function () {
+    const bad = [];
+    SHEETS.forEach(function (file) {
+        rules(read(file)).forEach(function (r) {
+            if (!r.selectors.some(function (s) { return /:focus/.test(s); })) { return; }
+            const offset = /outline-offset\s*:\s*([\d.]+)px/.exec(r.body);
+            const shadow = /box-shadow\s*:\s*([^;]+)/.exec(r.body);
+            const checkable = r.selectors.every(function (s) { return /\[type=("?)(checkbox|radio|range)\1\]|^a:not\(\[class\]\)/.test(s); });
+            if (offset && Number(offset[1]) > (checkable ? 1 : 0)) { bad.push(file + ": " + r.selectors.join(", ") + " has an outer outline-offset"); }
+            if (shadow && !/^\s*(inset|none|var\(--focus\))/.test(shadow[1])) { bad.push(file + ": " + r.selectors.join(", ") + " has an outer box-shadow"); }
+        });
+    });
+    assert.deepStrictEqual(bad, [], "\n  " + bad.join("\n  "));
+    assert.ok(/--focus:\s*inset /.test(read("css/tokens.css")), "--focus is an inset shadow");
+    assert.ok(/:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/.test(read("css/base.css")), "the global ring is inside the element");
+});
+check("every selector list of a style sheet is well formed (no rule swallowed by the next one)", function () {
+    SHEETS.forEach(function (file) {
+        const src = read(file).replace(/\/\*[\s\S]*?\*\//g, "\u0001");
+        assert.ok(!/,\s*\u0001/.test(src.replace(/\([^)]*\)/g, "()").replace(/\{[^{}]*\}/g, "{}")), file + ": a selector list ends with a comma before a comment");
+    });
+});
+
 /* ---------- 2. one style ---------- */
 check("Graphite only: no data-style, no style switch, no style-*.css", function () {
     const files = [];
@@ -185,6 +232,31 @@ check("XN.ui second batch: table hooks and groups, toolbar handle, panel, split,
     const stp = ui.stepper(["One", "Two", { label: "Three", onClick: function () {} }], 1);
     assert.ok(stp.tagName === "OL" && stp.querySelectorAll("li").length === 3 && cls(stp.querySelectorAll("li")[0], "done") && cls(stp.querySelectorAll("li")[1], "now") && has(stp, "button"), "stepper states");
     assert.ok(cls(ui.stepper(["A", "B"], 0, { vertical: true }), "vertical"));
+});
+
+check("popovers stay inside the window, and a star icon is marked so that it can be filled", function () {
+    const env = boot({ lang: "en" });
+    const ui = env.XN.ui;
+    env.window.innerWidth = 1000;
+    env.window.innerHeight = 600;
+    const rect = function (left, top, width, height) { return function () { return { left: left, top: top, right: left + width, bottom: top + height, width: width, height: height }; }; };
+    const place = function (anchorRect, menuRect) {
+        const menu = env.XN.h("div.menu");
+        const anchor = env.XN.h("button");
+        menu.getBoundingClientRect = menuRect;
+        anchor.getBoundingClientRect = anchorRect;
+        ui.placeMenu(menu, anchor);
+        return { top: parseFloat(menu.style.top), left: parseFloat(menu.style.left), max: parseFloat(menu.style.maxHeight) };
+    };
+    const under = place(rect(100, 100, 40, 32), rect(0, 0, 200, 120));
+    assert.deepStrictEqual([under.top, under.left], [136, 100], "under the anchor");
+    const over = place(rect(950, 540, 40, 32), rect(0, 0, 200, 120));
+    assert.ok(over.top === 416 && over.left === 792, "over the anchor and inside the right edge: " + JSON.stringify(over));
+    const tall = place(rect(10, 300, 40, 32), rect(0, 0, 200, 900));
+    assert.ok(tall.top === 8 && tall.max <= 584, "a tall menu scrolls inside the window: " + JSON.stringify(tall));
+    const menu = ui.menu(env.XN.h("button"), [{ label: "One", icon: "star", onClick: function () {} }]);
+    assert.ok(menu.parentNode === env.document.body, "a menu is a child of body (top layer)");
+    assert.ok(/setAttribute\("data-icon"/.test(read("js/core/05-icons.js")) && /svg\[data-icon="star"\]/.test(read("css/layout.css")), "the star hook");
 });
 
 check("shell: breadcrumb, collapsible sections, icon rail, status bar, in both themes", function () {

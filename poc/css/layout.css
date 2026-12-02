@@ -180,31 +180,34 @@ a.kpi:hover, button.kpi:hover { border-color: var(--accent); background: var(--r
 .field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--danger); }
 .field .req { color: var(--danger); font-style: normal; }
 
-/* ---------- stepper (ui.stepper): numbered circles on one line (or a column), the current one filled ---------- */
-.stepper { list-style: none; margin: 0 0 var(--gap); padding: 0; display: flex; gap: 0; }
-.stepper li { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
-.stepper li + li::before { content: ""; flex: 1 1 12px; min-width: 12px; height: 2px; margin: 0 8px; background: var(--border); }
-.stepper li.done + li::before, .stepper li.now::before { background: var(--accent); }
-.stepper li:first-child::before { content: none; }
-.stepper button, .stepper .step { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-s); }
-.stepper button { cursor: pointer; }
+/* ---------- stepper (ui.stepper): numbered dots with their label under them, joined by a line that touches both dots ----------
+   Every step takes the same width; the line goes from the edge of the previous dot to the edge of this one (1 px under each, no gap).
+   A column when vertical (dot, label; the line fills the space between two dots). */
+.stepper { --dot: 24px; list-style: none; margin: 0 0 var(--gap); padding: 0; display: flex; }
+.stepper li { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+.stepper li + li::before { content: ""; position: absolute; top: calc(var(--dot) / 2 - 1px); left: calc(-50% + var(--dot) / 2 - 1px); width: calc(100% - var(--dot) + 2px); height: 2px; background: var(--border); }
+.stepper li.done + li::before, .stepper li + li.now::before { background: var(--accent); }
+.stepper button, .stepper .step { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-s); }
+.stepper button { cursor: pointer; border-radius: var(--radius); }
 .stepper button:disabled { cursor: default; opacity: 1; }
-.stepper .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stepper .n { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); font-size: var(--fs-xs); font-weight: 700; }
+.stepper .t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stepper .n { position: relative; z-index: 1; flex: none; display: inline-grid; place-items: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--border); background: var(--surface); font-size: var(--fs-xs); font-weight: 700; }
 .stepper .n svg { width: 12px; height: 12px; }
 .stepper li.now .n { background: var(--accent); border-color: var(--accent); color: var(--surface); }
-.stepper li.now .t { color: var(--text); font-weight: 600; }
+.stepper li.now .t { color: var(--accent); }
 .stepper li.done .n { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .stepper li.done .t { color: var(--text); }
 .stepper.vertical { flex-direction: column; }
-.stepper.vertical li { flex: none; flex-direction: column; align-items: flex-start; }
-.stepper.vertical li + li::before { flex: none; width: 2px; min-width: 0; height: 16px; margin: 4px 0 4px 11px; }
+.stepper.vertical li { flex: none; justify-content: flex-start; }
+.stepper.vertical li + li { margin-top: 16px; }
+.stepper.vertical li + li::before { top: -17px; left: calc(var(--dot) / 2 - 1px); width: 2px; height: 18px; }
+.stepper.vertical button, .stepper.vertical .step { flex-direction: row; gap: 8px; padding: 0; }
 @media (max-width: 600px) {
-    .stepper:not(.vertical) .t { display: none; }
-    .stepper:not(.vertical) li.now .t { display: inline; }
-    .stepper:not(.vertical) li { flex: 1 1 auto; }
-    .stepper:not(.vertical) li.now { flex: 0 0 auto; }
-    .stepper:not(.vertical) li + li::before { flex: 1 1 4px; min-width: 4px; margin: 0 3px; }
+    .stepper:not(.vertical) .t { visibility: hidden; }
+    .stepper:not(.vertical) li.now .t { visibility: visible; max-width: none; overflow: visible; }
+    /* under the first and the last dot the label grows inwards, never past the edge of the screen */
+    .stepper:not(.vertical) li.now:first-child .t { transform: translateX(calc(50% - var(--dot) / 2)); }
+    .stepper:not(.vertical) li.now:last-child .t { transform: translateX(calc(var(--dot) / 2 - 50%)); }
 }
 
 /* ---------- a gold / active star is filled, never only outlined ---------- */
