@@ -164,6 +164,7 @@
 .gv-labels { pointer-events: none; }
 .gv-label { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .gv-label.focus { fill: var(--accent); }
+.gv-leader { stroke: var(--muted); stroke-width: .8; }
 .gv-label.edge { fill: var(--accent); font-size: 10.5px; }
 .gv-label.dim { fill: var(--muted); opacity: .55; }
 .gv-model { display: block; max-width: 100%; margin: 0 auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); cursor: grab; touch-action: none; }
