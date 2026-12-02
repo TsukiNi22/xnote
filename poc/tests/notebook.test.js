@@ -159,9 +159,18 @@ check("wiki editor: completion popup inserts a page link, save keeps it", functi
     area.value = "See [[Buoy";
     area.selectionStart = area.selectionEnd = area.value.length;
     area.dispatchEvent({ type: "input", target: area });
-    const options = env.all(".nb-suggest-item");
+    const pop = env.one(".xs-pop.nb-suggest");
+    assert.ok(pop && pop.parentNode === env.document.body, "the popup is a child of body");
+    const options = env.all(".xs-item", pop);
     assert.ok(options.length && options[0].textContent.indexOf("Buoy hardware") >= 0, "suggestions");
     assert.ok(options[0].classList.contains("kb-active"));
+    assert.ok(options[0].querySelector("mark"), "the match is highlighted");
+    key(area, "p", { ctrlKey: true });
+    assert.ok(env.all(".xs-item", pop)[options.length - 1].classList.contains("kb-active"), "Ctrl+P wraps to the last row");
+    key(area, "n", { ctrlKey: true });
+    key(area, "Escape");
+    assert.ok(!env.one(".xs-pop.nb-suggest"), "Esc closes");
+    key(area, " ", { ctrlKey: true });
     key(area, "Enter");
     assert.strictEqual(area.value, "See [[Buoy hardware]]");
     env.click("Save");
@@ -224,4 +233,18 @@ check("tables: arrows and Enter edit a cell, every view type renders, the row dr
     ["Board", "Cards", "Calendar"].forEach(function (label) { env.click(label, env.one(".nb-viewbar")); noError(env, label); });
     env.go("#/notebook/tables/projects/r1");
     assert.ok(env.one(".drawer .nb-rowdrawer"), "row drawer");
+});
+check("templates, tasks and bookmarks search through the shared matcher and highlight", function () {
+    const env = boot();
+    /* media is left out: its thumbnails need the SVG parsing the DOM stub does not have */
+    [["#/notebook/templates", "meet", ".nb-tpl-grid mark"], ["#/notebook/tasks", "gask", "table.dt mark"], ["#/notebook/bookmarks", "tide", ".list mark"]].forEach(function (c) {
+        env.go(c[0]);
+        env.type(env.all("input", env.root).filter(function (el) { return el.getAttribute("type") === "search"; })[0], c[1]);
+        env.flush();
+        noError(env, c[0]);
+        assert.ok(env.one(c[2]), c[0] + " highlights " + c[1]);
+        env.type(env.all("input", env.root).filter(function (el) { return el.getAttribute("type") === "search"; })[0], "zzzzqq");
+        assert.ok(!env.one(c[2]), c[0] + " nothing under the threshold");
+        env.type(env.all("input", env.root).filter(function (el) { return el.getAttribute("type") === "search"; })[0], "");
+    });
 });

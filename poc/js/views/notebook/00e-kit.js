@@ -55,6 +55,12 @@
         return XN.search.filter(items, query, { fields: [{ key: "title", get: getText }], limit: limit });
     };
 
+    /* the text with the matches of a query in <mark> (for what ui.list / ui.table do not highlight themselves) */
+    kit.mark = function (text, query) {
+        const ranges = String(query || "").trim() ? XN.search.ranges(query, text) : [];
+        return ranges.length ? XN.search.markNodes(text, ranges) : text;
+    };
+
     /* ---------- Popover: a small dialog beside an element, a child of body; Esc or a click outside closes it ---------- */
     let current = null;
     kit.popover = function (anchor, opts) {
