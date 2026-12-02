@@ -33,7 +33,7 @@
                     XN.ui.action({ label: XN.t("app.bl.reveal"), icon: "folder", onClick: function () { app.revealBase(base, inst); } }),
                     XN.ui.action({ label: XN.t(pinned ? "app.picker.unpin" : "app.picker.pin"), icon: "star", pressed: pinned, onClick: function () {
                         session.pinned[base.id] = !pinned;
-                        app.keepFocus(function () { ctx.refresh(); });
+                        ctx.refresh();
                     } }),
                     XN.ui.action({ label: XN.t("app.nav.settings"), icon: "settings", href: settingsHref(base) })),
                 XN.ui.props([
@@ -117,7 +117,7 @@
                 if (toolbar) { toolbar.setCount(app.tn("app.launch.bases", found.length)); }
             }
 
-            const select = h("select", { "aria-label": XN.t("app.picker.install"), onchange: function (ev) { session.installId = ev.target.value; ctx.local.selected = null; app.keepFocus(function () { ctx.refresh(); }); } },
+            const select = h("select", { "aria-label": XN.t("app.picker.install"), onchange: function (ev) { session.installId = ev.target.value; ctx.local.selected = null; ctx.refresh(); } },
                 app.installs().map(function (i) { return h("option", { value: i.id, selected: i.id === inst.id }, i.name + " - " + i.path); }));
             toolbar = XN.ui.toolbar({ search: { complete: false, value: ctx.local.q || "", placeholder: XN.t("app.picker.search"), onInput: function (v) { ctx.local.q = v; draw(); } },
                 filters: [h("span.cluster.xs", XN.icon(app.kindIcon(inst.kind)), h("code", inst.path), XN.ui.copyButton(inst.path, XN.t("app.picker.path")), XN.ui.tag(app.osLabel(inst.os))), app.installs().length > 1 ? select : null],

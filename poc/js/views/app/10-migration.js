@@ -40,7 +40,7 @@
 
     function levelPicker(ctx, st, plan) {
         if (plan.levels.length < 2) { return h("div.cluster", XN.ui.levelBadge(plan.level), h("span.muted.small", XN.t("app.mig.level.forced"))); }
-        const seg = XN.ui.seg(plan.levels.map(function (l) { return { value: l, label: XN.t("level." + l) }; }), plan.level, function (v) { st.level = v; st.dry = null; app.keepFocus(function () { ctx.refresh(); }); }, XN.t("app.mig.level"));
+        const seg = XN.ui.seg(plan.levels.map(function (l) { return { value: l, label: XN.t("level." + l) }; }), plan.level, function (v) { st.level = v; st.dry = null; ctx.refresh(); }, XN.t("app.mig.level"));
         if (plan.level !== "custom") { return seg; }
         const sw = function (key, label) {
             return h("label.app-switch", h("input", { type: "checkbox", checked: !!st.custom[key], onchange: function (ev) { st.custom[key] = ev.target.checked; st.dry = null; ctx.refresh(); } }), h("span", h("b", label)));
