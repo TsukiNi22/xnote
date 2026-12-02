@@ -38,7 +38,7 @@
 
             return h("div",
                 XN.ui.pageHeader({ eyebrow: XN.t("mode.notebook"), title: ctx.data.base.name, lead: XN.t("nb.home.lead") }),
-                h("div.grid", { style: { "--min": "170px", marginBottom: "var(--card-gap)" } },
+                h("div.grid.stats", { style: { "--min": "170px", marginBottom: "var(--card-gap)" } },
                     counter("wiki", d.pages.length, XN.t("nb.home.pages"), XN.router.href("notebook.wiki")),
                     counter("tasks", open.length, XN.t("nb.home.open_tasks"), XN.router.href("notebook.tasks")),
                     counter("media", d.media.length, XN.t("nb.home.media"), XN.router.href("notebook.media")),

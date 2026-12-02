@@ -94,3 +94,12 @@
 @media (max-width: 600px) {
     :root[data-style="dense"] .nb-pagetile .cluster { display: none; }
 }
+
+/* ===== Home stat tiles: 2 columns on phones, 3 up to 1100px, then auto-fill ===== */
+@media (max-width: 600px) {
+    .grid.stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
+    .grid.stats .tile { padding: 10px; }
+}
+@media (min-width: 601px) and (max-width: 1099px) {
+    .grid.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
