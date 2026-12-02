@@ -87,6 +87,8 @@
             st.camera = st.camera || {};
             st.hidden = st.hidden || {};
             st.layers = st.layers || {};
+            /* the nodes dragged by hand, kept until "re-arrange" */
+            st.pins = st.pins || {};
             let centre = false;
             if (ctx.params[0] !== st.appliedParam) {
                 st.appliedParam = ctx.params[0];
@@ -142,7 +144,7 @@
             }
 
             const view = XN.graphview.create({
-                nodes: m.nodes, edges: m.edges, positions: st.positions, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: st.pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
                 layerNames: [0, 1, 2].map(function (i) { return XN.t("pr.graph.layer." + i); }), ariaLabel: XN.t("pr.graph.aria"), onSelect: drawInfo, onOpen: open,
             });
             if (centre) { view.select(st.selected, true); } else { drawInfo(st.selected); }
@@ -162,7 +164,8 @@
                 tool("left", "pr.graph.turn_left", function () { view.rotate(-15, 0); }), tool("right", "pr.graph.turn_right", function () { view.rotate(15, 0); }),
                 tool("up", "pr.graph.tilt_up", function () { view.rotate(0, 8); }), tool("down", "pr.graph.tilt_down", function () { view.rotate(0, -8); }),
                 tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
-                tool("fullscreen", "viewer.fit", function () { view.fit(); }));
+                tool("fullscreen", "viewer.fit", function () { view.fit(); }),
+                tool("refresh", "pr.graph.relayout", function () { st.pins = {}; st.camera.fitted = false; ctx.refresh(); }));
 
             /* legend: the kinds, each one a filter */
             const KINDS = [["person", "circle", XN.t("profiler.type.person")], ["org", "square", XN.t("profiler.type.org")], ["place", "diamond", XN.t("profiler.type.place")],

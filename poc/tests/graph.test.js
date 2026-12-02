@@ -82,5 +82,67 @@ check("a hidden layer and the flat mode", function () {
     env.click("Flat (2D)");
     assert.ok(env.all(".gv-plane").every(function (p) { return p.getAttribute("display") === "none"; }));
 });
+check("a moved node stays until re-arrange", function () {
+    env.go("#/profiler/graph");
+    env.flush();
+    const node = env.one(".gv-node");
+    const at = node.getAttribute("transform");
+    key(node, "ArrowRight", { ctrlKey: true });
+    assert.notStrictEqual(node.getAttribute("transform"), at);
+    const button = env.all(".pr-gbar button").filter(function (b) { return /Re-arrange/.test(b.getAttribute("title") || b.getAttribute("aria-label") || b.textContent); })[0];
+    assert.ok(button, "no re-arrange button");
+    button.dispatchEvent({ type: "click", target: button, preventDefault: function () {}, stopPropagation: function () {} });
+    env.flush();
+    assert.strictEqual(env.one(".gv-node").getAttribute("transform").replace(/translate\([^)]*\)/, ""), at.replace(/translate\([^)]*\)/, ""));
+});
+
+check("with limits every label stays inside, sliding under its node; a node outside has none", function () {
+    const limits = { x0: -100, y0: -60, x1: 100, y1: 60 };
+    const items = [{ id: "edge", x: 96, y: 0, r: 8, w: 80, h: 14, priority: 2 }, { id: "low", x: -96, y: 52, r: 8, w: 80, h: 14, priority: 1 }, { id: "out", x: 300, y: 0, r: 8, w: 40, h: 14, priority: 3 }];
+    const placed = gv.placeLabels(items, items.map(function (it) { return { id: it.id, x: it.x, y: it.y, r: it.r }; }), limits);
+    assert.ok(placed.edge && placed.low && !placed.out, JSON.stringify(placed));
+    [placed.edge, placed.low].forEach(function (p) { assert.ok(p.box.x0 >= -100 && p.box.x1 <= 100 && p.box.y0 >= -60 && p.box.y1 <= 60, JSON.stringify(p.box)); });
+});
+check("the layer gap is per instance and a drag turns back into the same move", function () {
+    const cam = { mode: "layers", yaw: 25, tilt: 50, zoom: 1.3, panX: 4, panY: -2 };
+    assert.ok(gv.project({ x: 0, z: 0 }, 2, cam, 500).y > gv.project({ x: 0, z: 0 }, 2, cam, 100).y);
+    const a = gv.project({ x: 30, z: -20 }, 1, cam);
+    const by = gv.unproject(8, -6, cam, a.scale);
+    const b = gv.project({ x: 30 + by.x, z: -20 + by.z }, 1, cam);
+    assert.ok(Math.abs(b.x - a.x - 8) < 2 && Math.abs(b.y - a.y + 6) < 2, JSON.stringify([a, b]));
+});
+const few = [{ id: "a", layer: 0, label: "Alpha" }, { id: "b", layer: 1, label: "Beta" }, { id: "c", layer: 2, label: "Gamma" }];
+const far = { a: { x: -300, z: 0 }, b: { x: 0, z: 200 }, c: { x: 300, z: -200 } };
+function build(extra) { return gv.create(Object.assign({ nodes: few, edges: edges, positions: far, camera: { mode: "flat", yaw: 0, tilt: 50, zoom: 1, panX: 0, panY: 0, fitted: false } }, extra)); }
+check("spread scales the places without touching the positions of the caller", function () {
+    const one = build({}).points();
+    const wide = build({ spread: { x: 0.5, z: 1 }, camera: { mode: "flat", yaw: 0, tilt: 50, zoom: 1, panX: 0, panY: 0, fitted: true } }).points();
+    assert.ok(wide.c.x - wide.a.x < (one.c.x - one.a.x) / one.a.scale * 0.6);
+    assert.strictEqual(far.a.x, -300);
+});
+check("a node is moved by drag or Ctrl+arrows, and the pin keeps it there", function () {
+    const pins = {};
+    const seen = [];
+    const view = build({ pins: pins, spread: 2, onMove: function (id) { seen.push(id); } });
+    const before = view.points().a;
+    view.moveNode("a", 40, 0);
+    assert.ok(Math.abs(view.points().a.x - before.x - 40) < 1, JSON.stringify([before, view.points().a]));
+    const node = view.el.querySelectorAll(".gv-node").filter(function (n) { return n.getAttribute("data-id") === "a"; })[0];
+    key(node, "ArrowDown", { ctrlKey: true });
+    assert.ok(view.points().a.y > before.y + 19);
+    assert.deepStrictEqual(seen.join(), "a,a");
+    assert.strictEqual(far.a.x, -300);
+    assert.ok(pins.a.x > -300 && pins.a.z > 0, JSON.stringify(pins));
+    const cam = { mode: "flat", yaw: 0, tilt: 50, zoom: 1, panX: 0, panY: 0, fitted: true };
+    const again = build({ pins: pins, spread: 2, camera: cam }).points().a;
+    assert.ok(Math.abs(again.x - pins.a.x * 2) < 0.01 && Math.abs(again.y - pins.a.z * 2) < 0.01, JSON.stringify(again));
+});
+check("maxLabels keeps the best labels at the fitted view and adds the others on zoom", function () {
+    const view = build({ maxLabels: 1, edgeFade: true, positions: { a: { x: -100, z: 0 }, b: { x: 0, z: 70 }, c: { x: 100, z: -70 } } });
+    assert.deepStrictEqual(view.el.querySelectorAll(".gv-label").map(function (l) { return l.textContent; }), ["Beta"]);
+    view.zoom(1.5);
+    assert.ok(view.el.querySelectorAll(".gv-label").length > 1);
+    assert.ok(view.el.querySelectorAll(".gv-faded").length === 1);
+});
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }
