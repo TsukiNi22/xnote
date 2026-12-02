@@ -167,3 +167,55 @@ check("install: the suggested folders are a choice list; a double-click goes on"
     env.flush();
     assert.strictEqual(env.XN.router.current.params[0], "os");
 });
+
+/* ---------- settings ---------- */
+check("settings: author and content preferences use the shared state keys", function () {
+    const env = fresh();
+    const st = env.XN.state;
+    env.go("#/app/settings/author");
+    assert.strictEqual(st.get("author.default"), "Anonymous");
+    const input = env.one("[data-focus=author.default]") || env.all("input").filter(function (i) { return i.getAttribute("data-focus") === "author.default"; })[0];
+    env.type(input, "Marlowe");
+    assert.strictEqual(st.get("author.default"), "Marlowe");
+    env.type(input, "   ");
+    assert.strictEqual(st.get("author.default"), "Anonymous");
+    env.go("#/app/settings/content");
+    assert.strictEqual(env.XN.app.contentPrefs().langs.join(","), "en,fr");
+    assert.ok(env.text().indexOf("not translated") >= 0);
+    const de = env.all("input").filter(function (i) { return i.getAttribute("data-focus") === "lang:de"; })[0];
+    de.checked = true;
+    de.dispatchEvent({ type: "change", target: de });
+    assert.strictEqual(st.get("content.langs").join(","), "en,fr,de");
+});
+check("content fallback: default, any, hide", function () {
+    const r = fresh().XN.app.resolveContent;
+    assert.strictEqual(r(["en", "fr"], "fr", "en", "default").translated, true);
+    assert.strictEqual(r(["en"], "fr", "en", "default").lang, "en");
+    assert.strictEqual(r(["de"], "fr", "en", "default").lang, null);
+    assert.strictEqual(r(["de"], "fr", "en", "any").lang, "de");
+    assert.strictEqual(r(["en"], "fr", "en", "hide").lang, null);
+});
+check("settings filter: finds by label and keyword in both languages, Enter jumps and marks", function () {
+    const env = fresh();
+    env.go("#/app/settings/general");
+    const input = env.one(".app-set-filter input");
+    env.type(input, "panic");
+    assert.strictEqual(env.all(".app-set-hit")[0].getAttribute("data-section"), "protections");
+    env.type(input, "anonyme");
+    assert.strictEqual(env.all(".app-set-hit")[0].getAttribute("data-section"), "author");
+    key(input, "Enter");
+    env.flush();
+    assert.strictEqual(env.XN.router.current.params[0], "author");
+    assert.ok(env.one(".app-hit"), "the setting is marked");
+});
+check("settings filter: every entry has its strings and its section", function () {
+    const env = fresh("fr");
+    const app = env.XN.app;
+    const all = ["general", "server", "mcp", "protections", "sources", "author", "content", "appearance"];
+    const entries = app.settingsEntries(all, app.findBase("blue-heron"));
+    entries.forEach(function (e) {
+        assert.ok(e.label && e.label !== e.key, e.key);
+        assert.ok(app.sections[e.section], e.section);
+    });
+    assert.ok(entries.length > app.settingsEntries(all, app.findBase("harbour-notes")).length);
+});

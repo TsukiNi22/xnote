@@ -11,8 +11,8 @@
     const session = app.session;
 
     app.sections = app.sections || {};
-    const ORDER = ["general", "server", "mcp", "protections", "sources", "appearance"];
-    const TAB_ICON = { general: "settings", server: "globe", mcp: "bolt", protections: "shield", sources: "globe", appearance: "sun" };
+    const ORDER = ["general", "server", "mcp", "protections", "sources", "author", "content", "appearance"];
+    const TAB_ICON = { general: "settings", server: "globe", mcp: "bolt", protections: "shield", sources: "globe", author: "edit", content: "book", appearance: "sun" };
 
     /* settings of a base can only be edited once it is decrypted: open it here (no navigation), then redraw */
     function unlockHere(base, ctx) {
@@ -54,12 +54,14 @@
     function lockedView(ctx, base) {
         return frame({ sub: h("span.cluster", XN.icon("lock"), app.label(base)), lead: XN.t("app.set.lead_locked"),
             actions: [{ label: XN.t("app.nav.bases"), icon: "database", href: XN.router.href("app.picker") }, { label: XN.t("app.set.unlock"), icon: "unlock", primary: true, onClick: function () { unlockHere(base, ctx); } }] },
+            app.settingsFilter(ctx, base, ["content", "appearance"]),
             h("div.callout.warn", h("b", XN.t("app.set.locked_title")), h("p", XN.t("app.set.locked_text"))),
             aboutPanel(base),
             h("div.app-two",
                 lockedCard(XN.t("app.set.tab.general"), ctx, base), lockedCard(XN.t("app.set.tab.server"), ctx, base),
                 lockedCard(XN.t("app.set.tab.mcp"), ctx, base), lockedCard(XN.t("app.set.tab.protections"), ctx, base)),
             lockedCard(XN.t("app.set.tab.sources"), ctx, base),
+            app.sections.content(ctx, base, null),
             app.sections.appearance(ctx, base, null));
     }
 
@@ -137,6 +139,15 @@
         if (route.mode !== "app") { root.removeAttribute("data-xn-neutral"); } else if (route.viewId !== "app.settings") { root.setAttribute("data-xn-neutral", "1"); }
     });
 
+    /* a jump from the filter: mark the setting once the page is drawn */
+    function markHit(ctx, root) {
+        const label = ctx.local.hit;
+        if (!label) { return root; }
+        ctx.local.hit = null;
+        setTimeout(function () { app.markSetting(root.querySelector(".split2-main") || root, label); }, 0);
+        return root;
+    }
+
     XN.views.register("app.settings", {
         titleKey: "app.nav.settings", icon: "settings", section: "app", order: 10, nav: true,
         render: function (ctx) {
@@ -145,7 +156,7 @@
             const shown = app.isUnlocked(base) && base === app.currentBase();
             const root = document.getElementById("app");
             if (root) { if (shown) { root.removeAttribute("data-xn-neutral"); } else { root.setAttribute("data-xn-neutral", "1"); } }
-            if (!app.isUnlocked(base)) { return lockedView(ctx, base); }
+            if (!app.isUnlocked(base)) { return markHit(ctx, lockedView(ctx, base)); }
             const id = ORDER.indexOf(ctx.params[0]) >= 0 ? ctx.params[0] : "general";
             const sub = ctx.params[1] && ctx.params[1] !== "-" ? ctx.params[1] : "";
             const pending = app.pendingProposals(base);
@@ -155,9 +166,10 @@
                     badge: s === "mcp" && pending ? XN.ui.tag(String(pending), "warn") : null };
             }) }] });
             const flags = app.baseFlags(base);
-            return h("div.app-settings", frame({ sub: base.name, lead: XN.t("app.set.lead"),
+            return markHit(ctx, h("div.app-settings", frame({ sub: base.name, lead: XN.t(["author", "content", "appearance"].indexOf(id) >= 0 ? "app.set.lead_app" : "app.set.lead"),
                 actions: [XN.ui.levelBadge(base.level), flags.sensitive ? h("span.badge.warn", XN.icon("fingerprint"), XN.t("level.sensitive_badge")) : null].filter(Boolean) },
-                XN.ui.split({ sideWidth: "200px", side: nav, main: app.sections[id](Object.assign({}, ctx, { sub: sub }), base, app.settingsOf(base)) })));
+                app.settingsFilter(ctx, base, ORDER),
+                XN.ui.split({ sideWidth: "200px", side: nav, main: app.sections[id](Object.assign({}, ctx, { sub: sub }), base, app.settingsOf(base)) }))));
         },
     });
 })();
