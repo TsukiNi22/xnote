@@ -79,12 +79,20 @@ Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below)
   panel: live layout on / off, strength, link distance, "gather each category", freeze / resume, re-arrange. A dragged node
   stays where it is put.
 - **Views**: 3D (layers) and 2D (flat); **"categories only"** shows one node per kind with its count and the links between
-  kinds, and a category opens back into its nodes. **Fullscreen** keeps the axes, the toolbar and the options panel next to
-  the graph (`Esc` leaves it). The view **turns freely in 3D**; the axes give back the start angle (click) or the start view
+  kinds, and a category opens back into its nodes. **Fullscreen** keeps the axes, the toolbar and the options next to the
+  graph (`Esc` leaves it). The view **turns freely in 3D**; the axes give back the start angle (click) or the start view
   (double click).
+- **Options drawer**: the options open in a drawer **beside the canvas** (left, `min(290px, 50%)` wide); the canvas keeps
+  the width left, the drawer scrolls inside the canvas height and nothing below the graph moves. On a narrow graph (a phone,
+  under 600 px) the drawer goes **under the canvas**, which keeps its size, and the page grows; in fullscreen there it is a
+  **bottom sheet** (45 % at most, scrolling) and the canvas shrinks above it.
 - **Interactions** like the `/doc` project graph: dragging the background orbits the view (pans in 2D, or with `Shift` /
-  the right button), dragging a node moves it on its plane, the wheel zooms; the arrows and `W` `A` `S` `D` move the view, `Q`
-  / `E` move it down / up in 3D (`Shift` goes faster); `Ctrl` + arrows move the focused node; `0` fits, `R` resets.
+  the right button), dragging a node moves it on its plane, the wheel / pinch / `+` `-` zoom; the arrows and `W` `A` `S` `D`
+  move the view, `Q` / `E` move it down / up in 3D (`Shift` goes faster); `Ctrl` + arrows move the focused node; `F`
+  centres on the selection, `0` fits, `R` gives the start view; `Tab` goes through the nodes, `Enter` opens, `Backspace`
+  closes a category, `Esc` closes or leaves fullscreen.
+- **Gesture help**: no gesture text under the graph; a **"?"** button at the end of the toolbar opens a popover (dialog,
+  `Esc` closes it) with the full list of gestures and keys above.
 - **No overlap**: nodes never cover each other on screen; names and plane names stay inside the canvas, clear of the nodes
   and of each other. Controls sit beside the canvas, never over the nodes.
 - **Known limits**: a link line can cross a label; at 390 px wide only the selected node's name is guaranteed in the
@@ -118,17 +126,33 @@ Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below)
   feed the browser's key generator), compute SHA3 / BLAKE2b / BLAKE3 / Argon2id for real.
 
 ### Import / export (App)
-View `#/app/transfer` (export or import).
-- **Export** goes through `XN.ui.archiveExport`. The include list holds the bases of the install, their attachments and
+View `#/app/transfer` (export or import). The export side picks a **kind of content** (whole base, Vault, Notebook,
+Profiler, settings), the base it comes from, and lists **every data format** of that kind; each one opens the shared
+dialog on it ("Export as ...").
+
+| Kind | Data formats (**R** = the POC writes a real plain file) |
+|---|---|
+| Whole base | xnote native `.xnote`, JSON (R), encrypted backup `.xnbak` |
+| Vault | KeePass `.kdbx`, Bitwarden JSON encrypted, Bitwarden JSON (R), 1Password `.1pux`, Proton Pass JSON (R), CSV (R), xnote `.xnote` |
+| Notebook | Markdown (R), HTML (R), PDF, JSON (R), Obsidian vault |
+| Profiler | JSON (R), CSV (R), PDF, GraphML, GEXF, Markdown (R), AI compact `.txt` (R) |
+| Settings | JSON (R) |
+
+- **Export** goes through `XN.ui.archiveExport`. A whole-base export holds the bases of the install, their attachments and
   history (open bases only) and the settings. A locked base stays **sealed**: it goes in as its encrypted file, named only by
-  its listing label.
-- **Import** (simulated): the format is found from the first bytes or the name, then a password when the archive is
-  encrypted, a contents picker, conflicts (**keep / replace / rename**) and a summary. Nothing of the file is unpacked.
+  its listing label, and is unlocked first when one of its contents is chosen. The Vault rows, its formats and its **double
+  confirmation** of a clear export are the Vault's own, shared with this view (same rule in both places).
+- **Import mirrors export**: the same kinds and data formats. A plain data file is recognised by its extension and name
+  hints (`bitwarden`, `proton`, `note`, `case`, ...), an archive by its first bytes or name, and the data format can be
+  corrected by hand. Then a password when the file is encrypted, a contents picker, conflicts (**keep / replace /
+  rename**) and a summary. Simulated: only the name and first bytes are read, nothing is unpacked.
 
 ### Archive export (shared dialog)
-One dialog for every export: the **data format** when the exporter has several, an include list (sizes, required items),
-the container **zip / 7z / tar.gz / tar.zst** or a **plain file** (no archive: one item; several items fall back to zip), a
-level, and an optional password. With a password the archive is **AES-256**, with a warning that a lost password cannot be
+One dialog for every export: the **data format** when the exporter has several (a format the POC cannot write is tagged
+**Simulated**, a format that encrypts itself says so), an include list (sizes, required items), the container **plain file,
+zip, 7z, tar.gz or tar.zst** (plain file = no archive, the single checked item under its own extension; several items fall
+back to zip with a note), a level, and an optional password, **with or without** for every container (an encrypted tar or
+plain file, which has no encryption of its own, gets `.enc` added to its name). With a password the archive is **AES-256**, with a warning that a lost password cannot be
 recovered and a hint when it is weak. Without a password the archive is **plain**, with a warning that anyone holding the
 file can read it. A sensitive base refuses an export without password when the selection holds readable data; a readable format
 (clear text) is a danger: warning, and two confirmations when it leaves without password. The
@@ -271,6 +295,8 @@ backup first; dry-run report; several validations. Settings of an install change
 - **Stepper**: the lines join the dots. **Stars**: outlined, filled gold when on (favorite, rating).
 - **Top bar**: nothing overlaps in the top bar, the toolbars and the steppers, and the bar's bottom line (its border and
   accent line) stays free of any control. `tests/layout.test.js` guards it.
+- **Dialogs (modals)** fit **between the top bar and the bottom bars** (POC bar and status bar), whatever the window
+  height: head and **footer stay visible**, only the body scrolls. `tests/layout.test.js` guards it.
 - **Components tab** of `styles.html`: every shared widget (search field, completion, palette, link, language tag,
   author field, archive dialog, graph, 3D turntable, ...) shown live, one frame per theme.
 
@@ -281,10 +307,11 @@ backup first; dry-run report; several validations. Settings of an install change
 | Links | status, preview card and archive snapshot are **fixtures**; no request is sent | xnote checks the link itself through the route (Tor by default), builds the preview, queries the Internet Archive, cleans and archives the page |
 | OSINT tools | catalogue, commands and per-OS installs shown; runs and installs **simulated** (fake output, short delay) | detects the tools on `PATH`, runs them as a child process (rules of "OSINT lookups"), never installs anything by itself |
 | 3D models on nodes / viewer | a **simulated** turntable | a real glTF / OBJ / STL viewer |
-| Archive export | only a **zip without password** (stored, no compression) and a **plain text file** (CSV, Bitwarden and Proton JSON, with a placeholder instead of every secret) are really written; 7z, tar.gz, tar.zst, AES-256, `.kdbx`, `.1pux`, encrypted Bitwarden and `.xnote` are **never written** | writes every format, AES-256 when a password is given, from the decrypted data in RAM only |
+| Archive export | only a **zip without password** (stored, no compression, demo content) and a **plain file without password** of a format marked R in "Import / export (App)" (Vault ones with a placeholder instead of every secret) are really written; 7z, tar.gz, tar.zst, AES-256 / `.enc`, `.xnote`, `.xnbak`, `.kdbx`, `.1pux`, encrypted Bitwarden, PDF, GraphML, GEXF and Obsidian are **never written** (tagged Simulated) | writes every container and data format, AES-256 when a password is given, from the decrypted data in RAM only |
 | Read-only open | a session flag in the page | the server refuses every write of that session |
-| Archive import | **simulated** wizard: format detection, password, contents, conflicts, summary; nothing unpacked | unpacks, decrypts and merges with the chosen conflict rule, then a migration check |
-| Vault generator | SHA-2, HKDF-SHA-512, Ed25519, RSA, ECDSA and the OpenSSH formats **real** (WebCrypto); SHA3, BLAKE2b, BLAKE3 **simulated**; no passphrase on private keys; extra entropy not applied to keys | every algorithm real (Argon2id too), a passphrase on every private key, extra entropy mixed into key generation, `getrandom(2)` || Author / edited by | kept in the page state | stored with each version in the base (history, blame) |
+| Archive import | **simulated** wizard: archive or plain data file detection (name, first bytes), data format, password, contents, conflicts, summary; nothing unpacked | unpacks, decrypts and merges with the chosen conflict rule, then a migration check |
+| Vault generator | SHA-2, HKDF-SHA-512, Ed25519, RSA, ECDSA and the OpenSSH formats **real** (WebCrypto); SHA3, BLAKE2b, BLAKE3 **simulated**; no passphrase on private keys; extra entropy not applied to keys | every algorithm real (Argon2id too), a passphrase on every private key, extra entropy mixed into key generation, `getrandom(2)` |
+| Author / edited by | kept in the page state | stored with each version in the base (history, blame) |
 | Content languages | per-language values in the fake data | one column per language in SQLite, universal values stored once |
 | Preferences, text rule sets | `localStorage` of the page | stored in the base (encrypted with it) |
 | Palette recents, scroll positions | `sessionStorage` of the page | kept in RAM by the server for the session only |
