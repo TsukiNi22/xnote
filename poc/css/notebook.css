@@ -1,26 +1,5 @@
-/* xnote POC - Notebook mode: layout helpers of the views, link graph, mini calendar, calendar grid, task rows, tables (cells, rating, kanban), web search.
+/* xnote POC - Notebook mode: layout helpers of the views, mini calendar, calendar grid, task rows, tables (cells, rating, kanban), web search.
    Tokens only: every style (graphite, console, cluster, ops) and both themes restyle this file through the density tokens. */
-
-/* ===== Link graph ===== */
-.gr-wrap { overflow: hidden; }
-.panel.flush > .panel-body > .gr-wrap { border-radius: 0; }
-.gr { display: block; width: 100%; height: auto; max-height: 70vh; background: var(--bg); touch-action: none; }
-.gr-edge { stroke: var(--line); stroke-width: 1.2; opacity: 0.7; }
-.gr-edge.hot { stroke: var(--accent); stroke-width: 2; opacity: 1; }
-.gr-edge.dim { opacity: 0.12; }
-.gr-node { cursor: grab; outline: none; }
-.gr-node:active { cursor: grabbing; }
-.gr-node circle { fill: var(--node-alt); stroke: var(--accent); stroke-width: 2; }
-.gr-node text { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
-.gr-node.orphan circle { stroke: var(--warn); fill: var(--warn-soft); }
-.gr-node.missing circle { stroke: var(--line); stroke-dasharray: 3 3; fill: var(--bg); }
-.gr-node.sel circle { fill: var(--accent); }
-.gr-node:focus-visible circle { stroke-width: 4; }
-.gr-node.dim { opacity: 0.25; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-xs); color: var(--muted); }
-.gr-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent); background: var(--node-alt); }
-.gr-key.missing { border-color: var(--line); border-style: dashed; background: var(--bg); }
-.gr-key.orphan { border-color: var(--warn); background: var(--warn-soft); }
 
 /* ===== Mini calendar (journal) ===== */
 .mini-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: var(--fs-s); }

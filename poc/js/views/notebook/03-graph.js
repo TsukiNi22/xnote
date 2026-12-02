@@ -1,157 +1,219 @@
-/* xnote POC - Notebook > Graph: link graph of the wiki (SVG, force layout, draggable nodes, pointer + touch).
-   Click a node = select (neighbours highlighted, side panel), double click or "Open" = open the page.
-   Route: #/notebook/graph[/<page id>] preselects a node. View id: notebook.graph */
+/* xnote POC - Notebook > Graph: the wiki as three depth layers (pages / sections / tags and media) drawn by the shared graph
+   renderer (XN.graphview, js/views/profiler/05a-graph-renderer.js), flat or layered. A click or the focus selects a node
+   (neighbours highlighted, side panel), double click or Enter opens it. Route: #/notebook/graph[/<page id>] shows a page and its
+   neighbours. Model: XN.notebook.graphModel(hiddenKinds). View id: notebook.graph */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const h = XN.h;
     const s = XN.s;
+    const t = XN.t;
     const ui = XN.ui;
     const nb = XN.notebook;
-    const W = 960; // viewBox size
-    const H = 600;
-    const MAX_ITER = 260; // initial layout iterations
+    const LAYERS = [0, 1, 2];
+    /* the wiki has many links: seen from higher than by default, its three planes stay apart */
+    const CAMERA = { mode: "layers", yaw: -10, tilt: 56, zoom: 1, panX: 0, panY: 0, fitted: false };
+    /* wide planes (narrow ones on a phone); the whole graph is also flattened a little, a few neighbours get the depth back */
+    const SPREAD = { wide: 1.2, narrow: 0.75, whole: 0.85, around: 1.2 };
+    /* node kinds, each one a legend filter: [kind, shape, icon] */
+    const KINDS = [["page", "circle", "wiki"], ["orphan", "circle", "wiki"], ["missing", "circle", "plus"],
+        ["section", "hex", "folder"], ["tag", "diamond", "tag"], ["media", "square", "image"]];
+    const SHAPE = {};
+    const ICON = {};
+    KINDS.forEach(function (k) { SHAPE[k[0]] = k[1]; ICON[k[0]] = k[2]; });
+    const PICTURES = ["image", "gif", "video"];
 
-    function layout(nodes, edges, pos) {
-        const byId = {};
-        nodes.forEach(function (n, i) {
-            byId[n.id] = n;
-            if (!pos[n.id]) { const a = (i / nodes.length) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(a) * 340, y: H / 2 + Math.sin(a) * 230, vx: 0, vy: 0 }; }
-        });
-        return byId;
+    /* ---------- Node pictures (svg 40 x 40, fake: drawn from a seed) ---------- */
+    function art(seed) {
+        const rnd = XN.util.rng("thumb-" + seed);
+        const back = ["var(--accent-soft)", "var(--warn-soft)", "var(--code-bg)", "var(--ok-soft)"][Math.floor(rnd() * 4)];
+        const hill = 18 + rnd() * 12;
+        return s("svg", { viewBox: "0 0 40 40" }, s("rect", { width: 40, height: 40, fill: back }), s("circle", { cx: 10 + rnd() * 20, cy: 12, r: 4, fill: "var(--warn)" }),
+            s("path", { d: "M0 40 L0 " + (hill + 6).toFixed(0) + " L14 " + hill.toFixed(0) + " L24 " + (hill + 9).toFixed(0) + " L31 " + (hill + 2).toFixed(0) + " L40 " + (hill + 8).toFixed(0) + " L40 40 Z", fill: "var(--muted)" }));
     }
-    function step(nodes, edges, pos, alpha) {
-        for (let i = 0; i < nodes.length; i += 1) {
-            const a = pos[nodes[i].id];
-            for (let j = i + 1; j < nodes.length; j += 1) {
-                const b = pos[nodes[j].id];
-                let dx = a.x - b.x;
-                let dy = a.y - b.y;
-                const d2 = Math.max(dx * dx + dy * dy, 80);
-                const f = (11000 / d2) * alpha;
-                const d = Math.sqrt(d2);
-                dx = (dx / d) * f; dy = (dy / d) * f;
-                a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
-            }
+    function initials(title) {
+        const letters = String(title).split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase();
+        return s("svg", { viewBox: "0 0 40 40" }, s("rect", { width: 40, height: 40, fill: "var(--accent-soft)" }),
+            s("text", { x: 20, y: 25, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "var(--text)" }, letters));
+    }
+    /* the media a page embeds, in any of its languages */
+    function embedded(page) {
+        const bodies = [page.body].concat(Object.keys(page.tr || {}).map(function (l) { return page.tr[l].body; })).join("\n");
+        const seen = {};
+        return (bodies.match(/\(media:[\w-]+\)/g) || []).map(function (ref) { return ref.slice(7, -1); })
+            .filter(function (id) { const fresh = !seen[id]; seen[id] = true; return fresh; }).map(nb.media).filter(Boolean);
+    }
+    /* the picture of a page: the first one it embeds, the initials of a person page */
+    function cover(page) {
+        const picture = embedded(page).filter(function (m) { return PICTURES.indexOf(m.type) >= 0; })[0];
+        if (picture) { return function () { return art(picture.seed || picture.id); }; }
+        return page.folder === "People" ? function () { return initials(page.title); } : null;
+    }
+
+    /* ---------- Model: {nodes, edges, byId}; `hidden` is {kind: true} ---------- */
+    nb.graphModel = function (hidden) {
+        const off = hidden || {};
+        const base = nb.graph();
+        const orphans = {};
+        nb.orphans().forEach(function (p) { orphans[p.id] = true; });
+        const nodes = [];
+        const edges = [];
+        const byId = {};
+        const seen = {};
+        function add(node) {
+            if (off[node.kind] || byId[node.id]) { return; }
+            node.shape = SHAPE[node.kind];
+            node.icon = node.icon || ICON[node.kind];
+            node.title = node.label + " - " + t("nb.graph.legend." + node.kind);
+            byId[node.id] = node;
+            nodes.push(node);
         }
-        edges.forEach(function (e) {
-            const a = pos[e.from];
-            const b = pos[e.to];
-            if (!a || !b) { return; }
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const d = Math.sqrt(dx * dx + dy * dy) || 1;
-            const f = (d - 120) * 0.016 * alpha;
-            a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+        function link(from, to, weak) {
+            const key = from + " " + to;
+            if (!byId[from] || !byId[to] || seen[key]) { return; }
+            seen[key] = true;
+            edges.push({ from: from, to: to, weak: weak });
+        }
+        base.nodes.forEach(function (n) {
+            const page = n.missing ? null : nb.page(n.id);
+            add({ id: n.id, label: n.title, layer: 0, kind: n.missing ? "missing" : orphans[n.id] ? "orphan" : "page", image: page ? cover(page) : null, page: page });
         });
-        nodes.forEach(function (n) {
-            const p = pos[n.id];
-            p.vx += (W / 2 - p.x) * 0.0016 * alpha; p.vy += (H / 2 - p.y) * 0.0032 * alpha;
-            if (!p.fixed) { p.x += p.vx; p.y += p.vy; }
-            p.vx *= 0.82; p.vy *= 0.82;
-            p.x = XN.util.clamp(p.x, 60, W - 60); p.y = XN.util.clamp(p.y, 24, H - 36);
+        base.edges.forEach(function (e) { link(e.from, e.to, false); });
+        nb.data().pages.forEach(function (p) {
+            const section = "s:" + p.folder;
+            add({ id: section, label: p.folder, layer: 1, kind: "section", folder: p.folder });
+            link(p.id, section, true);
+            p.tags.forEach(function (tag) {
+                add({ id: "t:" + tag, label: "#" + tag, layer: 2, kind: "tag", tag: tag });
+                link(p.id, "t:" + tag, true);
+            });
+            embedded(p).forEach(function (m) {
+                add({ id: "m:" + m.id, label: m.title, layer: 2, kind: "media", media: m, icon: XN.viewers.icon(m.type), badge: m.type === "3d" ? "3D" : "",
+                    image: PICTURES.indexOf(m.type) >= 0 ? function () { return art(m.seed || m.id); } : null });
+                link(p.id, "m:" + m.id, true);
+            });
         });
+        return { nodes: nodes, edges: edges, byId: byId };
+    };
+    function neighbours(m, id) {
+        const found = {};
+        m.edges.forEach(function (e) {
+            if (e.from === id) { found[e.to] = true; }
+            if (e.to === id) { found[e.from] = true; }
+        });
+        return Object.keys(found).map(function (k) { return m.byId[k]; });
+    }
+    /* only a node and its neighbours */
+    function around(m, id) {
+        const keep = {};
+        keep[id] = true;
+        neighbours(m, id).forEach(function (n) { keep[n.id] = true; });
+        return { nodes: m.nodes.filter(function (n) { return keep[n.id]; }), edges: m.edges.filter(function (e) { return keep[e.from] && keep[e.to]; }), byId: m.byId };
+    }
+    /* where a node leads: {href, state (set before going), create} */
+    function target(node) {
+        if (node.page) { return { href: XN.router.href("notebook.wiki", node.page.id) }; }
+        if (node.media) { return { href: XN.router.href("notebook.media", node.media.id) }; }
+        if (node.folder) { return { href: XN.router.href("notebook.wiki"), state: { nbWikiSection: node.folder } }; }
+        if (node.tag) { return { href: XN.router.href("notebook.wiki"), state: { nbWikiTag: node.tag } }; }
+        return { href: XN.router.href("notebook.wiki", "new", node.label), create: true };
+    }
+
+    function positions(m, round, width, depth) {
+        const out = XN.graphview.layout(m.nodes, m.edges, "xnote-notebook-" + round);
+        Object.keys(out).forEach(function (id) { out[id].x *= width; out[id].z *= depth; });
+        return out;
     }
 
     XN.views.register("notebook.graph", {
         titleKey: "nb.nav.graph", icon: "graph", section: "main", order: 20, wide: true,
         render: function (ctx) {
             const st = ctx.local;
-            st.pos = st.pos || {};
-            if (ctx.params[0]) { st.selected = ctx.params[0]; st.local = true; }
-            const full = nb.graph();
-            let nodes = full.nodes.filter(function (n) { return (st.missing !== false || !n.missing) && (!st.tag || n.tags.indexOf(st.tag) >= 0 || (n.missing && !st.tag)); });
-            if (st.local && st.selected) {
-                const near = {};
-                near[st.selected] = true;
-                full.edges.forEach(function (e) { if (e.from === st.selected) { near[e.to] = true; } if (e.to === st.selected) { near[e.from] = true; } });
-                nodes = nodes.filter(function (n) { return near[n.id]; });
+            st.camera = st.camera || Object.assign({}, CAMERA);
+            st.hidden = st.hidden || {};
+            st.layers = st.layers || {};
+            st.round = st.round || 0;
+            if (ctx.params[0] !== st.appliedParam) {
+                st.appliedParam = ctx.params[0];
+                if (ctx.params[0]) { st.selected = ctx.params[0]; st.focus = ctx.params[0]; }
             }
-            const ids = {};
-            nodes.forEach(function (n) { ids[n.id] = true; });
-            const edges = full.edges.filter(function (e) { return ids[e.from] && ids[e.to]; });
-            const pos = st.pos;
-            layout(nodes, edges, pos);
-            if (!st.laidOut || st.laidOutCount !== nodes.length) { for (let i = 0; i < MAX_ITER; i += 1) { step(nodes, edges, pos, 1 - i / MAX_ITER * 0.8); } st.laidOut = true; st.laidOutCount = nodes.length; }
+            const full = nb.graphModel(st.hidden);
+            const m = st.focus && full.byId[st.focus] ? around(full, st.focus) : full;
+            const narrow = window.innerWidth < 600;
+            const width = narrow ? Math.max(320, Math.min(window.innerWidth - 28, 560)) : 1000;
+            const height = narrow ? 460 : 720;
+            const key = st.round + ":" + m.nodes.map(function (n) { return n.id; }).join(",");
+            if (st.key !== key) { st.key = key; st.positions = positions(m, st.round, narrow ? SPREAD.narrow : SPREAD.wide, m === full ? SPREAD.whole : SPREAD.around); st.camera.fitted = false; }
 
-            const orphans = {};
-            nb.orphans().forEach(function (p) { orphans[p.id] = true; });
-            const svg = s("svg", { class: "gr", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": XN.t("nb.graph.aria") });
-            const edgeEls = edges.map(function (e) { const el = s("line", { class: "gr-edge" }); svg.appendChild(el); return { el: el, e: e }; });
-            const nodeEls = nodes.map(function (n) {
-                const r = XN.util.clamp(6 + n.deg * 1.3, 7, 17);
-                const g = s("g", { class: "gr-node" + (n.missing ? " missing" : "") + (orphans[n.id] ? " orphan" : "") + (st.selected === n.id ? " sel" : ""), tabindex: "0", role: "button", "aria-label": n.title });
-                g.appendChild(s("circle", { r: r }));
-                g.appendChild(s("text", { y: r + 13, "text-anchor": "middle" }, n.title.length > 22 ? n.title.slice(0, 21) + "…" : n.title));
-                svg.appendChild(g);
-                return { g: g, n: n };
-            });
-            function draw() {
-                edgeEls.forEach(function (x) { const a = pos[x.e.from]; const b = pos[x.e.to]; x.el.setAttribute("x1", a.x); x.el.setAttribute("y1", a.y); x.el.setAttribute("x2", b.x); x.el.setAttribute("y2", b.y); });
-                nodeEls.forEach(function (x) { const p = pos[x.n.id]; x.g.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")"); });
+            const info = h("div.stack-l.nb-ginfo");
+            let view = null;
+            function go(to) {
+                if (to.state) { XN.state.set(to.state); }
+                ctx.go(to.href);
             }
-            function highlight() {
-                const sel = st.hover || st.selected;
-                const near = {};
-                if (sel) { near[sel] = true; edges.forEach(function (e) { if (e.from === sel) { near[e.to] = true; } if (e.to === sel) { near[e.from] = true; } }); }
-                nodeEls.forEach(function (x) { x.g.classList.toggle("dim", !!sel && !near[x.n.id]); x.g.classList.toggle("sel", st.selected === x.n.id); });
-                edgeEls.forEach(function (x) { x.el.classList.toggle("dim", !!sel && x.e.from !== sel && x.e.to !== sel); x.el.classList.toggle("hot", !!sel && (x.e.from === sel || x.e.to === sel)); });
+            /* a missing page is only created from its button, never by Enter or a double click */
+            function open(id) {
+                const node = m.nodes.filter(function (n) { return n.id === id; })[0];
+                if (node && node.kind !== "missing") { go(target(node)); }
             }
-            const info = h("div");
-            function drawInfo() {
+            function drawInfo(id) {
+                st.selected = id;
                 XN.clear(info);
-                const n = nodes.filter(function (x) { return x.id === st.selected; })[0];
-                if (!n) { info.appendChild(ui.state({ kind: "empty", icon: "graph", title: XN.t("nb.graph.pick"), text: XN.t("nb.graph.hint") })); return; }
-                const page = nb.page(n.id);
-                const status = n.missing ? ui.tag(XN.t("nb.wiki.missing"), "warn") : (page && orphans[page.id] ? ui.tag(XN.t("nb.wiki.orphan"), "warn") : ui.tag(XN.t("nb.graph.legend.page"), "ok"));
-                info.appendChild(ui.panel({ title: n.title, icon: "wiki", actions: [{ label: st.local ? XN.t("nb.graph.show_all") : XN.t("nb.graph.local"), icon: "graph", ghost: true, sm: true, onClick: function () { st.local = !st.local; st.laidOut = false; ctx.refresh(); } }],
-                    footer: h("a.btn.primary.sm", { href: page ? XN.router.href("notebook.wiki", page.id) : XN.router.href("notebook.wiki", "new", n.title) }, XN.icon(page ? "wiki" : "plus"), page ? XN.t("ui.open") : XN.t("ui.create")) },
-                    ui.props([{ k: XN.t("nb.wiki.status"), v: status }, { k: XN.t("nb.graph.links_k"), v: n.deg }, page ? { k: XN.t("nb.wiki.id"), v: page.id, mono: true, copy: true } : null])));
+                const node = m.nodes.filter(function (n) { return n.id === id; })[0];
+                if (!node) { info.appendChild(ui.state({ kind: "empty", icon: "graph", title: t("nb.graph.pick"), text: t("nb.graph.hint") })); return; }
+                const near = neighbours(m, id);
+                const to = target(node);
+                info.appendChild(h("div.cluster", XN.icon(node.icon), h("h3.nb-gtitle", node.label)));
+                if (node.media) { info.appendChild(h("div.nb-gpic", XN.viewers.thumb(node.media))); }
+                info.appendChild(ui.props([
+                    { k: t("nb.graph.kind"), v: t("nb.graph.legend." + node.kind) },
+                    { k: t("nb.graph.layer"), v: t("nb.graph.layer." + node.layer) },
+                    { k: t("nb.graph.links_k"), v: near.length },
+                    node.page ? { k: t("nb.wiki.id"), v: node.page.id, mono: true, copy: true } : null,
+                ]));
+                info.appendChild(h("div.cluster",
+                    ui.action({ label: to.create ? t("ui.create") : t("ui.open"), icon: to.create ? "plus" : ICON[node.kind], primary: true, href: to.state ? null : to.href, onClick: to.state ? function () { go(to); } : null }),
+                    ui.action({ label: st.focus ? t("nb.graph.show_all") : t("nb.graph.local"), icon: "filter", onClick: function () { st.focus = st.focus ? "" : id; ctx.refresh(); } })));
+                info.appendChild(ui.list(near.map(function (n) {
+                    return { title: n.label, sub: t("nb.graph.legend." + n.kind), icon: n.icon, onClick: function () { view.select(n.id, true); view.focusSelected(); } };
+                }), { dense: true }));
             }
-            /* pointer drag */
-            function toSvg(ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
-            let alpha = 0;
-            let frame = 0;
-            function animate() {
-                if (alpha < 0.02 || !svg.isConnected) { frame = 0; return; }
-                step(nodes, edges, pos, alpha);
-                alpha *= 0.96;
-                draw();
-                frame = requestAnimationFrame(animate);
-            }
-            function kick() { alpha = 0.6; if (!frame) { frame = requestAnimationFrame(animate); } }
-            nodeEls.forEach(function (x) {
-                let drag = null;
-                x.g.addEventListener("pointerdown", function (ev) { ev.preventDefault(); x.g.setPointerCapture(ev.pointerId); drag = { moved: false }; pos[x.n.id].fixed = true; });
-                x.g.addEventListener("pointermove", function (ev) { if (!drag) { return; } drag.moved = true; const p = toSvg(ev); pos[x.n.id].x = p.x; pos[x.n.id].y = p.y; kick(); draw(); });
-                x.g.addEventListener("pointerup", function () {
-                    pos[x.n.id].fixed = false;
-                    if (drag && !drag.moved) { st.selected = x.n.id; highlight(); drawInfo(); }
-                    drag = null;
-                });
-                x.g.addEventListener("dblclick", function () { if (!x.n.missing) { ctx.go(XN.router.href("notebook.wiki", x.n.id)); } });
-                x.g.addEventListener("mouseenter", function () { st.hover = x.n.id; highlight(); });
-                x.g.addEventListener("mouseleave", function () { st.hover = null; highlight(); });
-                x.g.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { st.selected = x.n.id; highlight(); drawInfo(); } });
-            });
-            draw();
-            highlight();
-            drawInfo();
 
-            const tags = nb.tagCounts();
-            const chips = [h("button.chip" + (!st.tag ? ".on" : ""), { type: "button", onclick: function () { st.tag = null; st.laidOut = false; ctx.refresh(); } }, XN.t("ui.all"))].concat(
-                Object.keys(tags).sort().slice(0, 6).map(function (tg) { return h("button.chip" + (st.tag === tg ? ".on" : ""), { type: "button", onclick: function () { st.tag = st.tag === tg ? null : tg; st.laidOut = false; ctx.refresh(); } }, "#" + tg); }));
-            const bar = ui.toolbar({
-                filters: chips,
-                count: XN.t("nb.graph.count", { n: nodes.length, e: edges.length }),
-                actions: [{ label: XN.t("nb.graph.relayout"), icon: "refresh", sm: true, onClick: function () { st.pos = {}; st.laidOut = false; ctx.refresh(); } }],
+            view = XN.graphview.create({
+                nodes: m.nodes, edges: m.edges, positions: st.positions, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                layerNames: LAYERS.map(function (i) { return t("nb.graph.layer." + i); }), ariaLabel: t("nb.graph.aria"), onSelect: drawInfo, onOpen: open,
             });
-            bar.insertBefore(h("label.small.nb-check", h("input", { type: "checkbox", checked: st.missing !== false, onchange: function (ev) { st.missing = ev.target.checked; st.laidOut = false; ctx.refresh(); } }), " " + XN.t("nb.graph.show_missing")), bar.querySelector(".grow"));
-            const legend = h("div.legend", h("span.gr-key"), XN.t("nb.graph.legend.page"), h("span.gr-key.missing"), XN.t("nb.graph.legend.missing"), h("span.gr-key.orphan"), XN.t("nb.graph.legend.orphan"));
-            return ui.page({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.graph"), lead: XN.t("nb.graph.lead"), wide: true },
+            drawInfo(st.selected);
+
+            const modeBox = h("span");
+            function drawMode(focus) {
+                XN.clear(modeBox);
+                modeBox.appendChild(ui.seg([{ value: "layers", label: t("nb.graph.mode.layers") }, { value: "flat", label: t("nb.graph.mode.flat") }], st.camera.mode,
+                    function (v) { view.setMode(v); drawMode(true); }, t("nb.graph.mode")));
+                if (focus) { const on = modeBox.querySelector("button.on"); if (on) { on.focus(); } }
+            }
+            drawMode(false);
+            function tool(icon, label, onClick) { return h("button.icon-btn.sq", { type: "button", "aria-label": t(label), title: t(label), onclick: onClick }, XN.icon(icon)); }
+            const layers = h("fieldset.nb-glayers", h("legend.sr", t("nb.graph.layers")), LAYERS.map(function (i) {
+                return h("label.nb-check", h("input", { type: "checkbox", checked: !st.layers[i], onchange: function (ev) { view.setLayer(i, ev.target.checked); } }), h("span", t("nb.graph.layer." + i)));
+            }));
+            const bar = h("div.nb-gbar", modeBox, layers, h("span.grow"),
+                tool("left", "nb.graph.turn_left", function () { view.rotate(-15, 0); }), tool("right", "nb.graph.turn_right", function () { view.rotate(15, 0); }),
+                tool("up", "nb.graph.tilt_up", function () { view.rotate(0, 8); }), tool("down", "nb.graph.tilt_down", function () { view.rotate(0, -8); }),
+                tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
+                tool("fullscreen", "viewer.fit", function () { view.fit(); }),
+                tool("refresh", "nb.graph.relayout", function () { st.round += 1; ctx.refresh(); }));
+            const legend = h("div.nb-glegend", { role: "group", "aria-label": t("nb.graph.legend") }, KINDS.map(function (k) {
+                return h("button.chip" + (st.hidden[k[0]] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[k[0]] ? "false" : "true", "data-kind": k[0],
+                    onclick: function () { st.hidden[k[0]] = !st.hidden[k[0]]; ctx.refresh(); } }, h("span.nb-key." + k[1] + ".k-" + k[0], { "aria-hidden": "true" }), t("nb.graph.legend." + k[0]));
+            }), h("span.small.muted.nb-gcount", t("nb.graph.count", { n: m.nodes.length, e: m.edges.length })));
+
+            view.el.classList.add("nb-gv");
+            return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.graph"), lead: t("nb.graph.lead"), wide: true },
                 bar,
-                ui.split({ sideWidth: "300px", sideBox: false, side: h("div.nb-side", info), main: ui.panel({ title: XN.t("nb.nav.graph"), icon: "graph", flush: true, footer: legend }, h("div.gr-wrap", svg)) }));
+                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "320px", main: ui.panel({ flush: true, title: t("nb.nav.graph"), icon: "graph", footer: t("nb.graph.gesture") }, view.el, legend),
+                    side: [ui.panel({ title: t("nb.graph.selection"), icon: "wiki" }, info)] }));
         },
     });
 })();

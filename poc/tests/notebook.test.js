@@ -151,6 +151,43 @@ check("wiki page: crumbs, languages, contents, embeds, tree keyboard", function 
     env.flush();
     assert.ok(env.one(".nb-untranslated"), "untranslated notice");
 });
+check("graph: pages, sections, tags and media in three layers, neighbour focus, flat or layered", function () {
+    const env = boot();
+    env.go("#/notebook/graph");
+    const nb = env.XN.notebook;
+    const m = nb.graphModel();
+    noError(env, "graph");
+    assert.strictEqual(m.byId["buoy-hardware"].layer, 0);
+    assert.strictEqual(m.byId["s:Projects"].layer, 1);
+    assert.strictEqual(m.byId["t:lanternfish"].layer, 2);
+    assert.strictEqual(m.byId["m:m-hull-3d"].badge, "3D");
+    assert.ok(m.byId["buoy-hardware"].image, "a page that embeds a picture carries it");
+    assert.ok(m.edges.every(function (e) { return m.byId[e.from] && m.byId[e.to]; }));
+    const untagged = nb.graphModel({ tag: true });
+    assert.ok(untagged.nodes.every(function (n) { return n.kind !== "tag"; }) && untagged.edges.length < m.edges.length);
+    assert.strictEqual(env.all(".gv-node").length, m.nodes.length);
+
+    env.go("#/notebook/graph/buoy-hardware");
+    noError(env, "graph around a page");
+    assert.ok(env.all(".gv-node").length < m.nodes.length);
+    assert.strictEqual(env.one(".gv-node.sel").getAttribute("data-id"), "buoy-hardware");
+    const button = function (text) { return env.all("button, a.btn").filter(function (el) { return el.textContent.trim() === text; })[0]; };
+    button("Whole graph").click();
+    env.flush();
+    assert.strictEqual(env.all(".gv-node").length, m.nodes.length);
+    button("Flat (2D)").click();
+    assert.ok(env.all(".gv-plane").every(function (el) { return el.getAttribute("display") === "none"; }));
+    env.one("[data-kind=tag]").click();
+    env.flush();
+    assert.strictEqual(env.all(".gv-node.gv-k-tag").length, 0);
+
+    const section = env.all(".gv-node").filter(function (el) { return el.getAttribute("data-id") === "s:Projects"; })[0];
+    section.focus();
+    key(section, "Enter");
+    env.flush();
+    assert.strictEqual(env.location.hash, "#/notebook/wiki");
+    noError(env, "wiki of a section");
+});
 check("wiki editor: completion popup inserts a page link, save keeps it", function () {
     const env = boot();
     env.XN.state.set({ nbEditMode: "split" });
