@@ -235,6 +235,40 @@
         return [{ id: "pinned", items: top }, { id: "recent", items: last }, { id: "others", items: others }].filter(function (g) { return g.items.length; });
     };
 
+    /* ---------- Import of an archive: format detection and what each entry becomes ---------- */
+    const MAGIC = [["zip", [0x50, 0x4b, 0x03, 0x04]], ["7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]], ["tar.gz", [0x1f, 0x8b]], ["tar.zst", [0x28, 0xb5, 0x2f, 0xfd]],
+        ["tar.xz", [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00]], ["tar.bz2", [0x42, 0x5a, 0x68]], ["tar", [0x75, 0x73, 0x74, 0x61, 0x72], 257]];
+    const EXTS = [["zip", ".zip"], ["7z", ".7z"], ["tar.gz", ".tar.gz"], ["tar.gz", ".tgz"], ["tar.zst", ".tar.zst"], ["tar.zst", ".tzst"], ["tar.xz", ".tar.xz"], ["tar.bz2", ".tar.bz2"], ["tar", ".tar"]];
+    /* name and (optional) first bytes -> {format | null, encrypted: true | false | null (cannot be told)}.
+       The bytes win over the name; ".enc" marks an encrypted tar, whose bytes say nothing */
+    app.detectArchive = function (name, head) {
+        let low = String(name || "").toLowerCase();
+        const sealed = low.endsWith(".enc");
+        if (sealed) { low = low.slice(0, -4); }
+        const bytes = !sealed && head ? head : [];
+        const magic = MAGIC.filter(function (m) { return m[1].every(function (b, i) { return bytes[(m[2] || 0) + i] === b; }); })[0];
+        const ext = EXTS.filter(function (e) { return low.endsWith(e[1]); })[0];
+        const format = magic ? magic[0] : ext ? ext[0] : null;
+        if (!format) { return { format: null, encrypted: false }; }
+        if (sealed) { return { format: format, encrypted: true }; }
+        /* bit 0 of the general purpose flags of a zip entry */
+        if (format === "zip") { return { format: format, encrypted: magic && bytes.length > 6 ? (bytes[6] & 1) === 1 : null }; }
+        return { format: format, encrypted: format === "7z" ? null : false };
+    };
+    /* entries: [{id, name, exists, renameable}] ; picked / choice: {id: bool} / {id: "keep" | "replace" | "rename"} ; taken: names in use.
+       -> [{id, name, action: "add" | "keep" | "replace" | "rename" | "skip", newName}] ; keeping what is there is the default */
+    app.importPlan = function (entries, picked, choice, taken) {
+        const used = (taken || []).slice();
+        return entries.map(function (e) {
+            if (!picked[e.id]) { return { id: e.id, name: e.name, action: "skip", newName: null }; }
+            let action = e.exists ? choice[e.id] || "keep" : "add";
+            if (action === "rename" && !e.renameable) { action = "keep"; }
+            const newName = action === "rename" ? app.uniqueLabel(e.name, used.concat(e.name)) : null;
+            if (newName) { used.push(newName); }
+            return { id: e.id, name: e.name, action: action, newName: newName };
+        });
+    };
+
     /* ---------- Content languages (settings): what a reader gets for a missing translation ---------- */
     app.CONTENT_LANGS = [{ id: "en", name: "English" }, { id: "fr", name: "Français" }, { id: "de", name: "Deutsch" }, { id: "es", name: "Español" }, { id: "it", name: "Italiano" }];
     app.FALLBACKS = ["default", "any", "hide"];

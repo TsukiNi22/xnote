@@ -30,7 +30,8 @@
                 h("div.app-detail-actions",
                     XN.ui.action({ label: enc ? XN.t("app.pass.unlock") : XN.t("ui.open"), icon: enc ? "unlock" : "right", primary: true, onClick: function () { app.requestOpen(base); } }),
                     XN.ui.action({ label: XN.t("app.bl.readonly"), icon: "eye", onClick: function () { app.openReadOnly(base); } }),
-                    XN.ui.action({ label: XN.t("app.bl.reveal"), icon: "folder", onClick: function () { app.revealBase(base, inst); } }),
+                    XN.ui.action({ label: XN.t("app.bl.copy_path"), icon: "copy", onClick: function () { app.copyPath(item.path); } }),
+                    XN.ui.action({ label: XN.t("app.tx.export_one"), icon: "archive", onClick: function () { app.exportArchive(inst, { only: base.id }); } }),
                     XN.ui.action({ label: XN.t(pinned ? "app.picker.unpin" : "app.picker.pin"), icon: "star", pressed: pinned, onClick: function () {
                         session.pinned[base.id] = !pinned;
                         ctx.refresh();
@@ -54,25 +55,6 @@
             ctx.local.selected = null;
             ctx.refresh();
         }, XN.t("app.picker.remove"));
-    }
-
-    /* a fake archive becomes a new open base of the install */
-    function importBase(ctx, inst) {
-        const input = h("input", { type: "text", value: "/home/demo/Downloads/harbour-export.zip", "aria-label": XN.t("app.picker.import_path"), style: { width: "100%" } });
-        function run() {
-            const n = inst.bases.length + 1;
-            const base = { id: "imported-" + n, folder: "imported-" + n, mode: "notebook", level: "open", custom: { encrypted: false, sensitive: false }, name: "Imported notes " + n, size: "1.2 MB", opened: XN.util.today(), failures: 0, maxFailures: 5 };
-            inst.bases.push(base);
-            ctx.local.selected = base.id;
-            ctx.local.q = "";
-            api.close();
-            ctx.refresh();
-            XN.ui.toast(XN.t("app.picker.imported", { name: base.name }));
-        }
-        input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); run(); } });
-        const api = XN.ui.modal({ title: XN.t("app.picker.import"), width: 520,
-            body: h("div.stack-l", h("p.muted.small", XN.t("app.picker.import_note")), XN.ui.field(XN.t("app.picker.import_path"), input)),
-            actions: [{ label: XN.t("ui.cancel") }, { label: XN.t("app.picker.import_go"), primary: true, close: false, onClick: run }] });
     }
 
     XN.views.register("app.picker", {
@@ -134,7 +116,8 @@
 
             return XN.ui.page({ eyebrow: XN.t("app.picker.eyebrow"), title: XN.t("app.picker.title"), lead: XN.t("app.picker.lead"), wide: true,
                 secondary: [{ label: XN.t("app.nav.settings"), icon: "settings", href: XN.router.href("app.settings") },
-                    { label: XN.t("app.picker.import"), icon: "download", onClick: function () { importBase(ctx, inst); } },
+                    { label: XN.t("app.picker.import"), icon: "download", href: XN.router.href("app.transfer", "import") },
+                    { label: XN.t("app.picker.export"), icon: "archive", onClick: function () { app.exportArchive(inst); } },
                     { label: XN.t("app.picker.new"), icon: "plus", href: XN.router.href("app.install") }] },
                 /* a destroyed base is gone from the picker until the demo is restored */
                 gone.length ? h("div.callout.warn.app-gone", XN.icon("alert"), " ", h("span", app.tn("app.picker.gone", gone.length)), " ",

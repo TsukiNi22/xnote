@@ -102,7 +102,7 @@
         const inst = app.installOf(base);
         const panels = [XN.ui.panel({ title: XN.t("app.set.gen.title"), icon: "settings",
             actions: [flags.encrypted ? { label: XN.t("app.palette.lock"), icon: "lock", onClick: app.lockCurrent } : null,
-                { label: XN.t("app.set.gen.backup"), icon: "download", onClick: function () { XN.ui.toast(XN.t("app.set.gen.backup_done")); } }].filter(Boolean) },
+                { label: XN.t("app.set.gen.backup"), icon: "archive", onClick: function () { app.exportArchive(inst, { only: base.id }); } }].filter(Boolean) },
             XN.ui.props([
                 { k: XN.t("app.set.gen.name"), v: base.name },
                 { k: XN.t("app.set.gen.mode"), v: h("span.cluster", XN.icon(app.modeIcon(base.mode)), app.modeName(base.mode), XN.ui.tag(XN.t("app.set.gen.fixed"))) },
