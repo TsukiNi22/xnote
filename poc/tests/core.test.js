@@ -135,3 +135,71 @@ check("\"/\" opens the palette outside a text field; a view can claim it; Ctrl+K
     assert.ok(XN.palette.isOpen());
     XN.palette.close();
 });
+
+/* ---------- keyboard core ---------- */
+function docKey(env, name, target, extra) {
+    const ev = Object.assign({ type: "keydown", key: name, target: target || env.document.activeElement, defaultPrevented: false, preventDefault: function () { this.defaultPrevented = true; }, stopPropagation: function () {}, stopImmediatePropagation: function () { this.stopped = true; } }, extra || {});
+    (env.document.listeners.keydown || []).slice().forEach(function (f) { if (!ev.stopped) { f(ev); } });
+    return ev;
+}
+check("roving: arrows, Home / End, type-ahead, one tab stop, in a list and in tabs", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    const list = XN.ui.list([{ title: "Anchor" }, { title: "Buoy" }, { title: "Cable" }]);
+    env.document.body.appendChild(list);
+    const rows = list.querySelectorAll(".row");
+    const at = function () { return rows.indexOf(env.document.activeElement); };
+    rows[0].focus();
+    assert.ok(docKey(env, "ArrowDown").defaultPrevented);
+    assert.strictEqual(at(), 1);
+    docKey(env, "End");
+    assert.strictEqual(at(), 2);
+    docKey(env, "Home");
+    assert.strictEqual(at(), 0);
+    docKey(env, "c");
+    assert.strictEqual(at(), 2);
+    assert.deepStrictEqual(rows.map(function (r) { return r.getAttribute("tabindex"); }), ["-1", "-1", "0"]);
+    const tabs = XN.ui.tabs([{ value: "a", label: "A" }, { value: "b", label: "B" }], "a", function () {});
+    env.document.body.appendChild(tabs);
+    const buttons = tabs.querySelectorAll("button");
+    buttons[0].focus();
+    docKey(env, "ArrowLeft");
+    assert.strictEqual(env.document.activeElement, buttons[1], "wraps");
+    assert.ok(!docKey(env, "ArrowDown").defaultPrevented, "tabs leave the vertical arrows to the page");
+    list.remove();
+    tabs.remove();
+});
+check("overlays: a menu takes and returns the focus, a modal traps Tab and Esc closes only the top one", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    const anchor = XN.h("button", "Open");
+    env.document.body.appendChild(anchor);
+    anchor.focus();
+    const menu = XN.ui.menu(anchor, [{ label: "One", onClick: function () {} }, { label: "Two", onClick: function () {} }]);
+    assert.strictEqual(env.document.activeElement.textContent, "One");
+    docKey(env, "ArrowDown");
+    assert.strictEqual(env.document.activeElement.textContent, "Two");
+    docKey(env, "Escape");
+    assert.ok(!menu.parentNode && env.document.activeElement === anchor);
+    const drawer = XN.ui.drawer({ title: "Form", body: XN.h("input", { type: "text" }) });
+    const modal = XN.ui.modal({ title: "Sure?", actions: [{ label: "No" }, { label: "Yes", primary: true }] });
+    const inside = modal.el.querySelectorAll("button");
+    inside[inside.length - 1].focus();
+    assert.ok(docKey(env, "Tab").defaultPrevented);
+    assert.strictEqual(env.document.activeElement, inside[0]);
+    docKey(env, "Escape");
+    assert.ok(!modal.el.parentNode.parentNode && drawer.el.parentNode.parentNode, "the modal closed, the drawer stayed");
+    drawer.close();
+    anchor.remove();
+});
+check("skip link, and the focus survives a redraw of the same screen", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    assert.ok(env.document.body.firstChild.classList.contains("skip-link"));
+    env.XN.views.register("notebook.zzfocus", { titleKey: "ui.search", nav: false, render: function () { return XN.h("div", XN.h("button", "First"), XN.h("button", "Second")); } });
+    env.go("#/notebook/zzfocus");
+    env.all("button", env.one(".content-inner", env.root))[1].focus();
+    const old = env.document.activeElement;
+    XN.shell.renderView();
+    assert.ok(env.document.activeElement !== old && env.document.activeElement.textContent === "Second", env.document.activeElement.textContent);
+});

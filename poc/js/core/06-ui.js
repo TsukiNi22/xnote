@@ -40,9 +40,14 @@
         if (first) { first.focus(); }
         return api;
     };
+    /* capture phase, registered at load: the modal on top closes before a drawer under it hears Esc; the palette and the completion
+       popup (above the modal) close first */
     document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape" && modalStack.length && !XN.paletteOpen) { modalStack[modalStack.length - 1].close(); ev.stopPropagation(); }
-    });
+        if (ev.key !== "Escape" || !modalStack.length || XN.paletteOpen || document.querySelector(".xs-pop, .menu")) { return; }
+        modalStack[modalStack.length - 1].close();
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+    }, true);
     ui.confirm = function (title, text, onYes) {
         ui.modal({ title: title, width: 440, body: h("p", text), actions: [
             { label: XN.t("ui.cancel") },
