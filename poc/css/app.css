@@ -11,6 +11,7 @@
 .app[data-xn-app="launch"] .mode-chip, .app[data-xn-app="install"] .mode-chip, .app[data-xn-app="migration"] .mode-chip,
 .app[data-xn-app="launch"] .search-entry, .app[data-xn-app="install"] .search-entry, .app[data-xn-app="migration"] .search-entry { display: none; }
 :root[data-style="clean"] .app[data-xn-app] .topbar .brand { display: flex; }
+.app[data-xn-neutral="1"] .base-block, .app[data-xn-neutral="1"] .mode-chip { display: none; }
 body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 
 /* ===== Screens ===== */
@@ -148,4 +149,16 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
     .app-steps { gap: 4px; }
     .app-steps li.now .t { display: none; }
     .app-steps li.now button { padding-right: 4px; }
+}
+/* ---------- phone: tabs on several rows, tables as stacked cards ---------- */
+@media (max-width: 600px) {
+    .app-settings .tabs { flex-wrap: wrap; overflow: visible; }
+    .app-settings .tabs button { padding: 7px 8px; }
+    .app-stack thead { display: none; }
+    .app-stack, .app-stack tbody, .app-stack tr, .app-stack td { display: block; width: 100%; }
+    .app-stack tr { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--gap-s); padding: 4px var(--pad); background: var(--surface); }
+    .app-stack td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-s); border: 0; padding: 4px 0; white-space: normal; text-align: right; }
+    .app-stack td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; text-align: left; }
+    .app-stack td:not([data-label])::before { content: none; }
+    .app-stack td.app-what { min-width: 0; }
 }

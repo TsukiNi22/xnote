@@ -41,7 +41,7 @@
         }
         const why = refusal(base);
         return h("li", h("div.row.app-refused", { style: { cursor: "default" } }, XN.icon("lock"),
-            h("div.text", h("div.title", label, " ", app.clearMark()), h("div.sub", XN.t("app.launch.refused." + why))),
+            h("div.text", h("div.title", label, " ", app.clearMark(base)), h("div.sub", XN.t("app.launch.refused." + why))),
             XN.ui.levelBadge(base.level),
             h("button.btn.sm", { type: "button", onclick: function () { app.sensitiveFound(base); } }, XN.icon("alert"), XN.t("app.launch.why"))));
     }

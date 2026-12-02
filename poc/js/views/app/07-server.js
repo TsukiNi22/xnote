@@ -82,12 +82,13 @@
                         h("button.btn.primary", { type: "button", onclick: function () { pairDemo(ctx, srv); } }, XN.icon("plus"), XN.t("app.srv.pair")))),
                     h("ol.app-pake", ["1", "2", "3", "4", "5"].map(function (n) { return h("li", XN.t("app.srv.pake." + n)); }))))));
             const rows = srv.devices.map(function (d) {
-                return h("tr", h("td", h("span.cluster", XN.icon(d.kind === "phone" ? "pin" : d.kind === "tablet" ? "cards" : "terminal"), h("b", d.name))), h("td", XN.ui.badge(XN.t("app.srv.net." + d.net))),
-                    h("td", h("code", d.addr)), h("td.nowrap", XN.i18n.date(d.paired, "short")), h("td.nowrap", d.seen),
+                const lab = function (k) { return { "data-label": XN.t("app.srv.col." + k) }; };
+                return h("tr", h("td", lab("name"), h("span.cluster", XN.icon(d.kind === "phone" ? "pin" : d.kind === "tablet" ? "cards" : "terminal"), h("b", d.name))), h("td", lab("net"), XN.ui.badge(XN.t("app.srv.net." + d.net))),
+                    h("td", lab("addr"), h("code", d.addr)), h("td.nowrap", lab("paired"), XN.i18n.date(d.paired, "short")), h("td.nowrap", lab("seen"), d.seen),
                     h("td", h("button.btn.sm", { type: "button", onclick: function () { XN.ui.confirm(XN.t("app.srv.revoke_title", { name: d.name }), XN.t("app.srv.revoke_text"), function () { srv.devices = srv.devices.filter(function (x) { return x.id !== d.id; }); XN.ui.toast(XN.t("app.srv.revoked", { name: d.name })); ctx.refresh(); }); } }, XN.icon("close"), XN.t("app.srv.revoke"))));
             });
             cards.push(XN.ui.card(XN.t("app.srv.devices"), srv.devices.length
-                ? h("div.table-wrap", h("table.tbl", h("thead", h("tr", ["name", "net", "addr", "paired", "seen", ""].map(function (k) { return h("th", { scope: "col" }, k ? XN.t("app.srv.col." + k) : ""); }))), h("tbody", rows)))
+                ? h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["name", "net", "addr", "paired", "seen", ""].map(function (k) { return h("th", { scope: "col" }, k ? XN.t("app.srv.col." + k) : ""); }))), h("tbody", rows)))
                 : XN.ui.empty(XN.t("app.srv.no_devices"), "globe")));
         }
         cards.push(h("div.callout", XN.icon("alert"), " ", h("b", XN.t("app.srv.wipe_title")), " ", XN.t("app.srv.wipe_text")));

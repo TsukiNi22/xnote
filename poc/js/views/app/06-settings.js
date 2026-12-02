@@ -34,7 +34,7 @@
     function aboutCard(base) {
         const inst = app.installOf(base);
         const dl = h("dl.kv",
-            h("dt", XN.t("app.set.about.listed")), h("dd.cluster", app.label(base), app.clearMark()),
+            h("dt", XN.t("app.set.about.listed")), h("dd.cluster", app.label(base), app.clearMark(base)),
             h("dt", XN.t("app.set.about.level")), h("dd", XN.ui.levelBadge(base.level)),
             h("dt", XN.t("app.set.about.install")), h("dd", h("code", inst ? inst.path : "-")),
             h("dt", XN.t("app.set.about.folder")), h("dd", h("code", base.folder)),
@@ -86,7 +86,7 @@
                     base.display = disp.value.trim() || undefined;
                     XN.ui.toast(XN.t("app.set.saved"));
                     ctx.refresh();
-                } }, XN.icon("check"), XN.t("ui.save")), app.clearMark()))));
+                } }, XN.icon("check"), XN.t("ui.save")), app.clearMark(base)))));
         }
         return h("div", cards);
     };
@@ -102,10 +102,22 @@
                 XN.ui.field(XN.t("poc.lang"), XN.ui.seg([{ value: "en", label: "English" }, { value: "fr", label: "Français" }], prefs.lang, function (v) { XN.state.set({ lang: v }); }, XN.t("poc.lang"))))));
     };
 
+    /* every other screen of the main app is neutral too */
+    XN.bus.on("route", function (ev) {
+        const route = ev && ev.route;
+        const root = document.getElementById("app");
+        if (!root || !route) { return; }
+        if (route.mode !== "app") { root.removeAttribute("data-xn-neutral"); } else if (route.viewId !== "app.settings") { root.setAttribute("data-xn-neutral", "1"); }
+    });
+
     XN.views.register("app.settings", {
         titleKey: "app.nav.settings", icon: "settings", section: "app", order: 10, nav: true,
         render: function (ctx) {
             const base = ctx.params[2] ? (app.findBase(ctx.params[2]) || app.currentBase()) : app.currentBase();
+            /* a locked base must not show the name of another base in the top bar */
+            const shown = app.isUnlocked(base) && base === app.currentBase();
+            const root = document.getElementById("app");
+            if (root) { if (shown) { root.removeAttribute("data-xn-neutral"); } else { root.setAttribute("data-xn-neutral", "1"); } }
             if (!app.isUnlocked(base)) { return lockedView(ctx, base); }
             const id = ORDER.indexOf(ctx.params[0]) >= 0 ? ctx.params[0] : "general";
             const sub = ctx.params[1] && ctx.params[1] !== "-" ? ctx.params[1] : "";

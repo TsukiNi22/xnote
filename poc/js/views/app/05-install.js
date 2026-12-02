@@ -124,7 +124,7 @@
             XN.clear(preview);
             if (!f.encrypted) { preview.appendChild(h("div.row", { style: { cursor: "default" } }, XN.icon(app.modeIcon(st.mode)), h("span.title", st.realName || XN.t("app.install.name.placeholder")))); return; }
             const shown = st.useDisplay && st.display.trim() ? st.display.trim() : (st.alias || "?");
-            preview.appendChild(h("div.row", { style: { cursor: "default" } }, XN.icon("lock"), h("span.title", app.uniqueLabel(shown, takenLabels(st))), app.clearMark(), XN.ui.levelBadge(st.level)));
+            preview.appendChild(h("div.row", { style: { cursor: "default" } }, XN.icon("lock"), h("span.title", app.uniqueLabel(shown, takenLabels(st))), app.clearMark({ display: st.useDisplay ? st.display : "" }), XN.ui.levelBadge(st.level)));
         }
         const real = h("input", { type: "text", value: st.realName, placeholder: XN.t("app.install.name.placeholder"), "aria-label": XN.t("app.install.name.real"), style: { width: "100%" }, oninput: function (ev) { st.realName = ev.target.value; drawPreview(); change(); } });
         const out = [XN.ui.field(f.encrypted ? XN.t("app.install.name.real_enc") : XN.t("app.install.name.real"), real)];
@@ -191,7 +191,7 @@
             [XN.t("app.install.sum.name"), st.realName || "-"],
         ];
         if (f.encrypted) {
-            rows.push([XN.t("app.install.sum.listed"), h("span.cluster", st.useDisplay && st.display.trim() ? st.display.trim() : st.alias, app.clearMark())]);
+            rows.push([XN.t("app.install.sum.listed"), h("span.cluster", st.useDisplay && st.display.trim() ? st.display.trim() : st.alias, app.clearMark({ display: st.useDisplay ? st.display : "" }))]);
             rows.push([XN.t("app.install.sum.pass"), XN.t("app.strength." + app.strength(st.pass).score)]);
             rows.push([XN.t("app.install.sum.duress"), st.duress ? XN.t("app.duress.action." + st.duressAction) : XN.t("app.no")]);
             rows.push([XN.t("app.install.sum.failures"), String(st.maxFailures)]);
