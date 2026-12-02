@@ -131,8 +131,19 @@
 .pr-pre { margin: 0; padding: var(--pad); max-height: 62vh; overflow: auto; background: var(--code-bg); border: 0; font-family: var(--mono); font-size: var(--fs-s); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .pr-mdbox { max-height: 62vh; overflow: auto; padding: 14px 16px; }
 .pr-md table { display: block; max-width: 100%; overflow-x: auto; }
-.pr-paper { background: Canvas; color: CanvasText; border: 1px solid var(--border); border-radius: var(--radius); padding: 32px 36px; box-shadow: 0 1px 6px rgb(0 0 0 / .12); color-scheme: light; max-width: 820px; margin: 0 auto; width: 100%; }
+/* the paper is light in BOTH themes: every token its content uses is redefined from the light system colors */
+.pr-paper {
+    --bg: Canvas; --surface: Canvas; --surface-head: Canvas; --text: CanvasText; --accent: LinkText;
+    --muted: color-mix(in srgb, CanvasText 68%, Canvas); --border: color-mix(in srgb, CanvasText 25%, Canvas);
+    --code-bg: color-mix(in srgb, CanvasText 7%, Canvas); --accent-soft: color-mix(in srgb, LinkText 10%, Canvas);
+    --ok: color-mix(in srgb, green 65%, CanvasText); --warn: color-mix(in srgb, darkorange 55%, CanvasText);
+    --ok-soft: color-mix(in srgb, CanvasText 6%, Canvas); --warn-soft: color-mix(in srgb, CanvasText 10%, Canvas);
+    background: Canvas; color: CanvasText; border: 1px solid var(--border); border-radius: var(--radius); padding: 32px 36px; box-shadow: 0 1px 6px rgb(0 0 0 / .12); color-scheme: light; max-width: 820px; margin: 0 auto; width: 100%;
+}
 .pr-paper .md { color: CanvasText; }
+.pr-paper .md a { color: LinkText; }
+.pr-paper .md code, .pr-paper .md pre { background: var(--code-bg); color: CanvasText; }
+.pr-paper .md pre code { background: none; }
 .pr-paper .md th { background: color-mix(in srgb, CanvasText 8%, Canvas); color: CanvasText; }
 .pr-paper .md th, .pr-paper .md td { border-color: color-mix(in srgb, CanvasText 25%, Canvas); }
 .pr-paper-foot { margin-top: 24px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); font-size: var(--fs-xs); color: color-mix(in srgb, CanvasText 65%, Canvas); }

@@ -1,19 +1,32 @@
 /* xnote POC - small safe Markdown renderer (no raw HTML allowed: everything is escaped).
    XN.md.render(src, opts) -> HTML string;  XN.md.mount(node, src, opts) renders + wires links / media / external clicks.
    Supported: # headings (fences: ``` or ~~~), paragraphs, **bold** *italic* ~~strike~~ `code`, [text](url), [[Wiki link]] / [[Target|label]],
-   ![alt](media:id), #tags, lists (nested, ordered, - [ ] tasks), > quotes and > [!note|warn|ok] callouts, ``` fences
-   (highlighted), pipe tables, ---.
+   ![alt](media:id), #tags, <https://...> and <name@example.org> autolinks, lists (nested, ordered, - [ ] tasks),
+   > quotes and > [!note|warn|ok] callouts, ``` fences (highlighted), pipe tables (:--- alignment, \| escapes),
+   [^id] footnotes, ---.
    opts: { resolveLink(target) -> {href, exists, label?} , headings: [] (collects {level, text, id}), idPrefix } */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const esc = XN.util.esc;
+    /* a code span longer than this and without any space is a token (hash, path, key): it may break anywhere */
+    const LONG_CODE = 28;
+    const AUTOLINK_RE = /<((?:https?|ftp):\/\/[^\s<>]+|mailto:[^\s<>]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)>/g;
+    const BAD_SCHEME_RE = /^\s*(?:javascript|data|vbscript|file):/i;
+
+    function codeSpan(code) {
+        return "<code" + (code.length > LONG_CODE && !/\s/.test(code) ? " class='long'" : "") + ">" + esc(code) + "</code>";
+    }
 
     function inline(text, opts) {
         const stash = [];
         function keep(html) { stash.push(html); return "\u0002" + (stash.length - 1) + "\u0002"; }
-        let s = text.replace(/`([^`]+)`/g, function (all, code) { return keep("<code>" + esc(code) + "</code>"); });
+        let s = text.replace(/`([^`]+)`/g, function (all, code) { return keep(codeSpan(code)); });
+        s = s.replace(AUTOLINK_RE, function (all, target) {
+            const mail = !/^[a-z]+:/i.test(target);
+            return keep("<a class='autolink' href='" + esc(mail ? "mailto:" + target : target) + "' data-ext='1' rel='noopener noreferrer'>" + esc(target) + "</a>");
+        });
         s = esc(s);
         s = s.replace(/!\[([^\]]*)\]\(media:([\w-]+)\)/g, function (all, alt, id) {
             return keep("<figure class='md-media' data-media='" + id + "'><figcaption class='muted xs'>" + alt + "</figcaption></figure>");
@@ -23,7 +36,15 @@
             const shown = label || (res && res.label) || target;
             return keep("<a class='wiki" + (res && res.exists ? "" : " missing") + "' href='" + esc(res ? res.href : "#") + "' data-target='" + esc(target.trim()) + "'>" + shown + "</a>");
         });
+        s = s.replace(/\[\^([\w-]+)\]/g, function (all, id) {
+            const notes = opts && opts.notes;
+            if (!notes || notes.defs[id] === undefined) { return all; }
+            let at = notes.order.indexOf(id);
+            if (at < 0) { at = notes.order.push(id) - 1; }
+            return keep("<sup class='fn-ref'><a href='#" + notes.prefix + "fn-" + id + "' data-fn='" + notes.prefix + "fn-" + id + "'>" + (at + 1) + "</a></sup>");
+        });
         s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (all, label, url) {
+            if (BAD_SCHEME_RE.test(url)) { return label; }
             const ext = /^[a-z]+:\/\//i.test(url);
             return keep("<a href='" + url + "'" + (ext ? " data-ext='1' rel='noopener noreferrer'" : "") + ">" + label + "</a>");
         });
@@ -36,7 +57,28 @@
     }
 
     function isTableSep(line) { return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line); }
-    function cells(line) { return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); }
+    /* cells of a table row: a "|" escaped by "\" or inside a `code span` does not split */
+    function cells(line) {
+        const src = line.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1");
+        const out = [""];
+        let code = false;
+        for (let i = 0; i < src.length; i += 1) {
+            const c = src[i];
+            if (c === "\\" && src[i + 1] === "|") { out[out.length - 1] += "|"; i += 1; continue; }
+            if (c === "`") { code = !code; }
+            if (c === "|" && !code) { out.push(""); } else { out[out.length - 1] += c; }
+        }
+        return out.map(function (c) { return c.trim(); });
+    }
+    function alignOf(sep) {
+        const left = sep.charAt(0) === ":";
+        const right = sep.charAt(sep.length - 1) === ":";
+        return left && right ? "center" : right ? "right" : left ? "left" : "";
+    }
+    function tableCell(tag, text, align, opts) {
+        const cls = tag === "td" && /^`[^`]+`$/.test(text) ? " class='mono'" : "";
+        return "<" + tag + (tag === "th" ? " scope='col'" : "") + cls + (align ? " style='text-align:" + align + "'" : "") + ">" + inline(text, opts) + "</" + tag + ">";
+    }
     const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 
     function renderList(lines, start, opts) {
@@ -47,10 +89,19 @@
         let html = ordered ? "<ol>" : "<ul>";
         while (i < lines.length) {
             const m = LIST_RE.exec(lines[i]);
-            if (!m || m[1].length < baseIndent) { break; }
+            if (!m) {
+                /* an indented line continues the item above it */
+                const more = /^(\s+)(\S.*)$/.exec(lines[i]);
+                if (!more || more[1].length <= baseIndent || /^(?:```|~~~|>|#|\|)/.test(more[2])) { break; }
+                const rest = " " + inline(more[2], opts);
+                html = html.replace(/<\/li>$/, function () { return rest + "</li>"; });
+                i += 1;
+                continue;
+            }
+            if (m[1].length < baseIndent) { break; }
             if (m[1].length > baseIndent) {
                 const sub = renderList(lines, i, opts);
-                html = html.replace(/<\/li>$/, sub.html + "</li>");
+                html = html.replace(/<\/li>$/, function () { return sub.html + "</li>"; });
                 i = sub.next;
                 continue;
             }
@@ -65,9 +116,41 @@
         return { html: html + (ordered ? "</ol>" : "</ul>"), next: i };
     }
 
+    /* takes the "[^id]: text" definitions out of the source (never inside a fence); indented lines continue a note */
+    function splitNotes(lines) {
+        const body = [];
+        const defs = {};
+        let fence = false;
+        let last = "";
+        lines.forEach(function (line) {
+            if (/^(?:```|~~~)/.test(line)) { fence = !fence; }
+            const m = fence ? null : /^\[\^([\w-]+)\]:\s*(.*)$/.exec(line);
+            if (m) { defs[m[1]] = m[2]; last = m[1]; return; }
+            if (last && !fence && /^\s{2,}\S/.test(line)) { defs[last] += " " + line.trim(); return; }
+            last = "";
+            body.push(line);
+        });
+        return { body: body, defs: defs };
+    }
+    function footnotes(notes, opts) {
+        if (!notes.order.length) { return ""; }
+        let out = "<section class='footnotes'><ol>";
+        for (let i = 0; i < notes.order.length; i += 1) {
+            const id = notes.order[i];
+            out += "<li id='" + notes.prefix + "fn-" + id + "' tabindex='-1'>" + inline(notes.defs[id], opts) + "</li>";
+        }
+        return out + "</ol></section>";
+    }
+
     function render(src, opts) {
-        opts = opts || {};
-        const lines = String(src).replace(/\r/g, "").split("\n");
+        opts = Object.assign({}, opts);
+        const split = splitNotes(String(src).replace(/\r/g, "").split("\n"));
+        opts.notes = { defs: split.defs, order: [], prefix: opts.idPrefix || "h-" };
+        const out = renderBlocks(split.body, opts);
+        return out + footnotes(opts.notes, opts);
+    }
+
+    function renderBlocks(lines, opts) {
         const prefix = opts.idPrefix || "h-";
         let out = "";
         let i = 0;
@@ -99,21 +182,22 @@
                 if (call) {
                     const kind = call[1].toLowerCase();
                     buf[0] = call[2];
-                    out += "<div class='callout" + (kind === "note" ? "" : " " + kind) + "'>" + render(buf.join("\n"), opts) + "</div>";
+                    out += "<div class='callout" + (kind === "note" ? "" : " " + kind) + "'>" + renderBlocks(buf.join("\n").split("\n"), opts) + "</div>";
                 } else {
-                    out += "<blockquote>" + render(buf.join("\n"), opts) + "</blockquote>";
+                    out += "<blockquote>" + renderBlocks(buf, opts) + "</blockquote>";
                 }
                 continue;
             }
             if (line.indexOf("|") >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
                 const head = cells(line);
+                const align = cells(lines[i + 1]).map(alignOf);
                 i += 2;
                 let body = "";
                 while (i < lines.length && lines[i].indexOf("|") >= 0 && !/^\s*$/.test(lines[i])) {
-                    body += "<tr>" + cells(lines[i]).map(function (c) { return "<td>" + inline(c, opts) + "</td>"; }).join("") + "</tr>";
+                    body += "<tr>" + cells(lines[i]).map(function (c, n) { return tableCell("td", c, align[n], opts); }).join("") + "</tr>";
                     i += 1;
                 }
-                out += "<div class='table-wrap'><table><thead><tr>" + head.map(function (c) { return "<th scope='col'>" + inline(c, opts) + "</th>"; }).join("") + "</tr></thead><tbody>" + body + "</tbody></table></div>";
+                out += "<div class='table-wrap'><table><thead><tr>" + head.map(function (c, n) { return tableCell("th", c, align[n], opts); }).join("") + "</tr></thead><tbody>" + body + "</tbody></table></div>";
                 continue;
             }
             if (LIST_RE.test(line)) {
@@ -139,6 +223,7 @@
         node.querySelectorAll("a[data-ext]").forEach(function (a) {
             a.addEventListener("click", function (ev) { ev.preventDefault(); XN.ui.toast(XN.t("ui.external_blocked", { url: a.getAttribute("href") })); });
         });
+        wireNotes(node);
         node.querySelectorAll("figure.md-media").forEach(function (fig) {
             const media = opts.media ? opts.media(fig.getAttribute("data-media")) : null;
             if (!media) { return; }
@@ -150,9 +235,23 @@
         return node;
     }
 
+    /* the app routes on the hash: a footnote link scrolls to its note instead of changing it */
+    function wireNotes(node) {
+        node.querySelectorAll("a[data-fn]").forEach(function (a) {
+            a.addEventListener("click", function (ev) {
+                ev.preventDefault();
+                const note = node.querySelector("[id='" + a.getAttribute("data-fn") + "']");
+                if (!note) { return; }
+                if (note.scrollIntoView) { note.scrollIntoView({ block: "center" }); }
+                if (note.focus) { note.focus(); }
+            });
+        });
+    }
+
     /* plain text of a markdown source (search index, previews) */
     function strip(src) {
         return String(src).replace(/(?:```|~~~)[\s\S]*?(?:```|~~~)/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+            .replace(AUTOLINK_RE, "$1").replace(/\[\^[\w-]+\]:?/g, " ")
             .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
             .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*_`~|-]+/g, " ").replace(/\s+/g, " ").trim();
     }
@@ -162,5 +261,5 @@
         String(src).replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]+)?\]\]/g, function (all, t) { out.push(t.trim()); return all; });
         return out;
     }
-    XN.md = { render: render, mount: mount, strip: strip, links: links, inline: inline };
+    XN.md = { render: render, mount: mount, strip: strip, links: links, inline: inline, wireNotes: wireNotes };
 })();
