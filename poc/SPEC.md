@@ -36,7 +36,7 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 |---|---|
 | **Profiler** | entities (people, organisations, places, accounts / usernames, e-mails, phones, domains / IPs), relation graph (drag), quick switch of person; timeline by decade / year / month with the age at each date and a "go to" box (`18 ans`, `2019`, `mars 2021`); sources + reliability (URL / file / fingerprint / date; verified / probable / rumor; last change of each value and its author); Answer view (type a keyword, the answer comes at once, ready answers); one-page sheet; exports (AI compact / Markdown / PDF) |
 | **Notebook** | always Open. Markdown wiki with `[[links]]`, backlinks, link graph, page templates; daily journal, tasks (due date, priority), calendar; media library (images, video, audio, GIF, PDF, 3D models glTF / OBJ / STL), bookmarks with preview, code snippets with highlighting; Notion-like tables (typed columns, filters, sorts, table / cards / kanban views) |
-| **Vault** | encrypted at least (Restricted by default). Accounts (site, login, password, URL, recovery codes), TOTP 2FA codes, password / passphrase generator, strength and reuse; API keys (service, scope, created / expiry, rotation reminder, expired ones highlighted, last use); secure copy (masked, reveal while held, clipboard cleared after N s, per-entry expiry, lock after inactivity); documents, SSH / GPG keys, seed phrases, cards, Wi-Fi, secure notes; import / export KeePass `.kdbx`, Bitwarden, CSV |
+| **Vault** | encrypted at least (Restricted by default). Accounts (site, login, password, URL, recovery codes), TOTP 2FA codes, password / passphrase generator, strength and reuse; API keys (service, scope, created / expiry, rotation reminder, expired ones highlighted, last use); secure copy (masked, reveal while held, clipboard cleared after N s, per-entry expiry, lock after inactivity); documents, SSH / GPG keys, seed phrases, cards, Wi-Fi, secure notes; import KeePass `.kdbx`, Bitwarden, CSV; export KeePass `.kdbx`, Bitwarden JSON (encrypted or clear), 1Password `.1pux` (not encrypted), Proton Pass JSON, CSV, xnote |
 
 Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below).
 
@@ -126,10 +126,12 @@ View `#/app/transfer` (export or import).
   encrypted, a contents picker, conflicts (**keep / replace / rename**) and a summary. Nothing of the file is unpacked.
 
 ### Archive export (shared dialog)
-One dialog for every export: an include list (sizes, required items), the format **zip / 7z / tar.gz / tar.zst**, a level,
-and an optional password. With a password the archive is **AES-256**, with a warning that a lost password cannot be
+One dialog for every export: the **data format** when the exporter has several, an include list (sizes, required items),
+the container **zip / 7z / tar.gz / tar.zst** or a **plain file** (no archive: one item; several items fall back to zip), a
+level, and an optional password. With a password the archive is **AES-256**, with a warning that a lost password cannot be
 recovered and a hint when it is weak. Without a password the archive is **plain**, with a warning that anyone holding the
-file can read it. A sensitive base refuses an archive without password when the selection holds readable data. The
+file can read it. A sensitive base refuses an export without password when the selection holds readable data; a readable format
+(clear text) is a danger: warning, and two confirmations when it leaves without password. The
 password is never kept after the dialog closes.
 
 ## Levels
@@ -279,7 +281,7 @@ backup first; dry-run report; several validations. Settings of an install change
 | Links | status, preview card and archive snapshot are **fixtures**; no request is sent | xnote checks the link itself through the route (Tor by default), builds the preview, queries the Internet Archive, cleans and archives the page |
 | OSINT tools | catalogue, commands and per-OS installs shown; runs and installs **simulated** (fake output, short delay) | detects the tools on `PATH`, runs them as a child process (rules of "OSINT lookups"), never installs anything by itself |
 | 3D models on nodes / viewer | a **simulated** turntable | a real glTF / OBJ / STL viewer |
-| Archive export | only a **zip without password** is really written (stored, no compression, demo content); 7z, tar.gz, tar.zst and AES-256 are **never written** | writes every format, AES-256 when a password is given, from the decrypted data in RAM only |
+| Archive export | only a **zip without password** (stored, no compression) and a **plain text file** (CSV, Bitwarden and Proton JSON, with a placeholder instead of every secret) are really written; 7z, tar.gz, tar.zst, AES-256, `.kdbx`, `.1pux`, encrypted Bitwarden and `.xnote` are **never written** | writes every format, AES-256 when a password is given, from the decrypted data in RAM only |
 | Read-only open | a session flag in the page | the server refuses every write of that session |
 | Archive import | **simulated** wizard: format detection, password, contents, conflicts, summary; nothing unpacked | unpacks, decrypts and merges with the chosen conflict rule, then a migration check |
 | Vault generator | SHA-2, HKDF-SHA-512, Ed25519, RSA, ECDSA and the OpenSSH formats **real** (WebCrypto); SHA3, BLAKE2b, BLAKE3 **simulated**; no passphrase on private keys; extra entropy not applied to keys | every algorithm real (Argon2id too), a passphrase on every private key, extra entropy mixed into key generation, `getrandom(2)` || Author / edited by | kept in the page state | stored with each version in the base (history, blame) |

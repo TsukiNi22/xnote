@@ -523,18 +523,54 @@
         });
     };
 
-    /* ---------- Export policy ---------- */
+    /* ---------- Export formats and policy ---------- */
+    /* clear = readable by whoever opens the file; real = the POC writes it for real (text, with placeholders instead of secrets).
+       1PUX is a zip of clear JSON: it has no encryption of its own */
     L.EXPORT_FORMATS = [
-        { id: "kdbx", ext: "kdbx", clear: false }, { id: "bitwarden-enc", ext: "json", clear: false },
-        { id: "bitwarden-json", ext: "json", clear: true }, { id: "csv", ext: "csv", clear: true },
+        { id: "kdbx", ext: "kdbx", clear: false, real: false }, { id: "bitwarden-enc", ext: "json", clear: false, real: false },
+        { id: "bitwarden-json", ext: "json", clear: true, real: true }, { id: "1pux", ext: "1pux", clear: true, real: false },
+        { id: "proton", ext: "json", clear: true, real: true }, { id: "csv", ext: "csv", clear: true, real: true },
+        { id: "xnote", ext: "xnote", clear: false, real: false },
     ];
-    /* a clear-text export is a danger; on a sensitive base it is refused (decrypted data never goes to disk) */
+    /* a clear-text export is a danger (two confirmations); on a sensitive base it only leaves inside a password-protected export
+       (decrypted data never goes to disk) */
     L.exportPolicy = function (formatId, flags) {
         const f = L.EXPORT_FORMATS.filter(function (x) { return x.id === formatId; })[0];
-        if (!f) { return { allowed: false, clear: false, confirmations: 0, reason: "unknown" }; }
-        if (!f.clear) { return { allowed: true, clear: false, confirmations: 1, reason: null }; }
-        if (flags && flags.sensitive) { return { allowed: false, clear: true, confirmations: 0, reason: "sensitive" }; }
-        return { allowed: true, clear: true, confirmations: 2, reason: null };
+        if (!f) { return { allowed: false, clear: false, confirmations: 0, password: false }; }
+        if (!f.clear) { return { allowed: true, clear: false, confirmations: 1, password: false }; }
+        const sensitive = !!(flags && flags.sensitive);
+        return { allowed: true, clear: true, confirmations: sensitive ? 0 : 2, password: sensitive };
+    };
+
+    /* ---------- The text of the readable formats ---------- */
+    /* the real shape of each file, NEVER a secret value: this placeholder stands for every password */
+    L.NO_SECRET = "(secret not exported by the POC)";
+    L.csvLine = function (cells) { return cells.map(function (c) { return "\"" + String(c === undefined || c === null ? "" : c).replace(/"/g, "\"\"") + "\""; }).join(",") + "\n"; };
+    /* rows = [{title, type, folder, url, user, note, favorite}] -> the file text, null for a format the POC does not write */
+    L.exportText = function (formatId, rows) {
+        const isLogin = function (r) { return !!(r.url || r.user); };
+        const json = function (value) { return JSON.stringify(value, null, 2) + "\n"; };
+        if (formatId === "csv") {
+            return [["folder", "type", "title", "url", "username", "password", "notes"]].concat(rows.map(function (r) {
+                return [r.folder, r.type, r.title, r.url, r.user, L.NO_SECRET, r.note];
+            })).map(L.csvLine).join("");
+        }
+        if (formatId === "bitwarden-json") {
+            const folders = [];
+            rows.forEach(function (r) { if (r.folder && folders.indexOf(r.folder) < 0) { folders.push(r.folder); } });
+            return json({ encrypted: false, folders: folders.map(function (name, i) { return { id: "folder-" + (i + 1), name: name }; }), items: rows.map(function (r, i) {
+                const item = { id: "item-" + (i + 1), folderId: r.folder ? "folder-" + (folders.indexOf(r.folder) + 1) : null, type: isLogin(r) ? 1 : 2, name: r.title, notes: r.note || null, favorite: !!r.favorite };
+                if (isLogin(r)) { item.login = { uris: r.url ? [{ uri: r.url }] : [], username: r.user || null, password: L.NO_SECRET }; } else { item.secureNote = { type: 0 }; }
+                return item;
+            }) });
+        }
+        if (formatId === "proton") {
+            return json({ version: "poc-demo", encrypted: false, vaults: { "vault-1": { name: "Personal", items: rows.map(function (r, i) {
+                return { itemId: "item-" + (i + 1), data: { type: isLogin(r) ? "login" : "note", metadata: { name: r.title, note: r.note || "" },
+                    content: isLogin(r) ? { itemUsername: r.user || "", password: L.NO_SECRET, urls: r.url ? [r.url] : [] } : {} } };
+            }) } } });
+        }
+        return null;
     };
 
     /* ---------- Search documents: titles, sites, logins and tags only, NEVER a secret value ---------- */
