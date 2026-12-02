@@ -148,40 +148,87 @@
     /* ---------- Generators ---------- */
     L.SETS = { lower: "abcdefghijklmnopqrstuvwxyz", upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", digits: "0123456789", symbols: "!@#$%^&*-_=+?.,:;~" };
     L.AMBIGUOUS = "O0oIl1|";
+    L.CLASSES = ["lower", "upper", "digits", "symbols", "custom"];
     L.normalizePasswordOptions = function (opts) {
-        const o = Object.assign({ length: 20, lower: true, upper: true, digits: true, symbols: true, avoidAmbiguous: false }, opts || {});
+        const o = Object.assign({ length: 20, lower: true, upper: true, digits: true, symbols: true, custom: false, customSet: "", exclude: "", avoidAmbiguous: false, noRepeat: false }, opts || {});
         o.length = L.clamp(Math.round(Number(o.length) || 20), 4, 128);
-        if (!o.lower && !o.upper && !o.digits && !o.symbols) { o.lower = true; }
+        o.customSet = String(o.customSet || "");
+        o.exclude = String(o.exclude || "");
+        const min = {};
+        L.CLASSES.forEach(function (k) {
+            const n = o.min && o.min[k] !== undefined ? Number(o.min[k]) : 1;
+            min[k] = L.clamp(Math.round(n) || 0, 0, 32);
+        });
+        o.min = min;
+        if (!o.lower && !o.upper && !o.digits && !o.symbols && !(o.custom && o.customSet)) { o.lower = true; }
         return o;
     };
-    /* the character sets of the options, ambiguous characters removed when asked */
-    L.charsets = function (opts) {
+    /* the enabled classes [{key, chars, min}]: excluded (and ambiguous) characters removed, a character belongs to one class only */
+    L.charClasses = function (opts) {
         const o = L.normalizePasswordOptions(opts);
-        return ["lower", "upper", "digits", "symbols"].filter(function (k) { return o[k]; }).map(function (k) {
-            return o.avoidAmbiguous ? L.SETS[k].split("").filter(function (c) { return L.AMBIGUOUS.indexOf(c) < 0; }).join("") : L.SETS[k];
-        });
+        const banned = o.exclude + (o.avoidAmbiguous ? L.AMBIGUOUS : "");
+        const seen = new Set();
+        return L.CLASSES.filter(function (k) { return o[k]; }).map(function (k) {
+            const source = k === "custom" ? Array.from(o.customSet).filter(function (c) { return c.trim() !== "" && c.length === 1; }) : L.SETS[k].split("");
+            const chars = source.filter(function (c) {
+                if (banned.indexOf(c) >= 0 || seen.has(c)) { return false; }
+                seen.add(c);
+                return true;
+            }).join("");
+            return { key: k, chars: chars, min: o.min[k] };
+        }).filter(function (c) { return c.chars.length; });
     };
+    /* the character sets of the options, as strings */
+    L.charsets = function (opts) { return L.charClasses(opts).map(function (c) { return c.chars; }); };
+    /* what will really be generated: {classes, pool, length, warnings: ["empty" | "min_raised" | "repeat_capped"]} */
+    L.passwordPlan = function (opts) {
+        const o = L.normalizePasswordOptions(opts);
+        const warnings = [];
+        const classes = L.charClasses(o).map(function (c) { return { key: c.key, chars: c.chars, min: o.noRepeat ? Math.min(c.min, c.chars.length) : c.min }; });
+        const pool = classes.map(function (c) { return c.chars; }).join("");
+        if (!pool) { return { classes: classes, pool: pool, length: 0, warnings: ["empty"] }; }
+        let total = classes.reduce(function (n, c) { return n + c.min; }, 0);
+        for (let i = 0; total > 128; i = (i + 1) % classes.length) {
+            if (classes[i].min > 0) { classes[i].min -= 1; total -= 1; }
+        }
+        let length = o.length;
+        if (total > length) { length = total; warnings.push("min_raised"); }
+        if (o.noRepeat && length > pool.length) { length = pool.length; warnings.push("repeat_capped"); }
+        return { classes: classes, pool: pool, length: length, warnings: warnings };
+    };
+    /* bits from the settings (the minimum counts are neglected) */
     L.passwordEntropy = function (opts) {
         const o = L.normalizePasswordOptions(opts);
-        const pool = L.charsets(o).join("").length;
-        return Math.round(o.length * Math.log2(pool) * 10) / 10;
+        const plan = L.passwordPlan(o);
+        let bits = 0;
+        for (let i = 0; i < plan.length; i += 1) { bits += Math.log2(o.noRepeat ? plan.pool.length - i : plan.pool.length); }
+        return Math.round(bits * 10) / 10;
     };
-    /* every selected set is present at least once (when the length allows it), then shuffled */
+    function shuffle(list, rand) {
+        for (let i = list.length - 1; i > 0; i -= 1) {
+            const j = rand(i + 1);
+            const t = list[i];
+            list[i] = list[j];
+            list[j] = t;
+        }
+        return list;
+    }
+    /* the minimum of every class first, the rest from the whole pool, then shuffled; "" when no character is left */
     L.generatePassword = function (opts, randInt) {
         const o = L.normalizePasswordOptions(opts);
         const rand = randInt || L.secureInt;
-        const sets = L.charsets(o);
-        const all = sets.join("");
+        const plan = L.passwordPlan(o);
         const out = [];
-        if (o.length >= sets.length) { sets.forEach(function (set) { out.push(set[rand(set.length)]); }); }
-        while (out.length < o.length) { out.push(all[rand(all.length)]); }
-        for (let i = out.length - 1; i > 0; i -= 1) {
-            const j = rand(i + 1);
-            const t = out[i];
-            out[i] = out[j];
-            out[j] = t;
+        const used = new Set();
+        function take(chars) {
+            const left = o.noRepeat ? Array.from(chars).filter(function (c) { return !used.has(c); }) : chars;
+            const c = left[rand(left.length)];
+            used.add(c);
+            out.push(c);
         }
-        return out.join("");
+        plan.classes.forEach(function (cls) { for (let i = 0; i < cls.min && out.length < plan.length; i += 1) { take(cls.chars); } });
+        while (out.length < plan.length) { take(plan.pool); }
+        return shuffle(out, rand).join("");
     };
 
     L.WORDS = ("acid acre aged also arch area atom aunt avid away axle bake bald band bark barn base bath bead beam bean bear beef bell belt bend bike bird blow blue boat body " +
@@ -216,6 +263,93 @@
         if (o.number) { out += (o.separator === " " ? " " : o.separator) + rand(100); }
         return out;
     };
+
+    /* ---------- PIN and pronounceable ---------- */
+    L.normalizePinOptions = function (opts) {
+        const o = Object.assign({ length: 6, noRepeat: false, noTrivial: true }, opts || {});
+        o.length = L.clamp(Math.round(Number(o.length) || 6), 4, o.noRepeat ? 10 : 32);
+        return o;
+    };
+    /* a run of three: 111, 123, 321 */
+    L.isTrivialPin = function (pin) {
+        for (let i = 0; i + 2 < pin.length; i += 1) {
+            const a = Number(pin[i + 1]) - Number(pin[i]);
+            if (a === Number(pin[i + 2]) - Number(pin[i + 1]) && Math.abs(a) <= 1) { return true; }
+        }
+        return false;
+    };
+    L.generatePin = function (opts, randInt) {
+        const o = L.normalizePinOptions(opts);
+        const rand = randInt || L.secureInt;
+        let pin = "";
+        for (let tries = 0; tries < 200; tries += 1) {
+            const digits = "0123456789".split("");
+            pin = "";
+            for (let i = 0; i < o.length; i += 1) {
+                const at = rand(digits.length);
+                pin += digits[at];
+                if (o.noRepeat) { digits.splice(at, 1); }
+            }
+            if (!o.noTrivial || !L.isTrivialPin(pin)) { break; }
+        }
+        return pin;
+    };
+    L.pinEntropy = function (opts) {
+        const o = L.normalizePinOptions(opts);
+        let bits = 0;
+        for (let i = 0; i < o.length; i += 1) { bits += Math.log2(o.noRepeat ? 10 - i : 10); }
+        return Math.round(bits * 10) / 10;
+    };
+    L.CONSONANTS = "bdfghjklmnprstvz";
+    L.VOWELS = "aeiou";
+    L.normalizePronounceableOptions = function (opts) {
+        const o = Object.assign({ length: 14, capitalize: true, digits: 2 }, opts || {});
+        o.length = L.clamp(Math.round(Number(o.length) || 14), 4, 128);
+        o.digits = L.clamp(Math.round(Number(o.digits) || 0), 0, Math.min(8, o.length - 4));
+        return o;
+    };
+    /* consonant / vowel in turn, then the digits */
+    L.generatePronounceable = function (opts, randInt) {
+        const o = L.normalizePronounceableOptions(opts);
+        const rand = randInt || L.secureInt;
+        let out = "";
+        for (let i = 0; i < o.length - o.digits; i += 1) {
+            const set = i % 2 === 0 ? L.CONSONANTS : L.VOWELS;
+            out += set[rand(set.length)];
+        }
+        if (o.capitalize) { out = out.charAt(0).toUpperCase() + out.slice(1); }
+        for (let i = 0; i < o.digits; i += 1) { out += String(rand(10)); }
+        return out;
+    };
+    L.pronounceableEntropy = function (opts) {
+        const o = L.normalizePronounceableOptions(opts);
+        const letters = o.length - o.digits;
+        return Math.round((Math.ceil(letters / 2) * Math.log2(L.CONSONANTS.length) + Math.floor(letters / 2) * Math.log2(L.VOWELS.length) + o.digits * Math.log2(10)) * 10) / 10;
+    };
+
+    /* ---------- One entry point for the four modes ---------- */
+    L.GEN_MODES = ["password", "passphrase", "pronounceable", "pin"];
+    L.generate = function (mode, opts, randInt) {
+        const fn = { password: L.generatePassword, passphrase: L.generatePassphrase, pronounceable: L.generatePronounceable, pin: L.generatePin }[mode] || L.generatePassword;
+        return fn(opts, randInt);
+    };
+    L.generatorEntropy = function (mode, opts) {
+        const fn = { password: L.passwordEntropy, passphrase: L.passphraseEntropy, pronounceable: L.pronounceableEntropy, pin: L.pinEntropy }[mode] || L.passwordEntropy;
+        return fn(opts);
+    };
+    /* guesses per second of the three attack scenarios */
+    L.CRACK_RATES = [{ id: "online", rate: 100 }, { id: "slow", rate: 1e4 }, { id: "fast", rate: 1e10 }];
+    /* "options" holds only what differs from the defaults */
+    L.PRESETS = [
+        { id: "default", mode: "password", options: {} },
+        { id: "strong", mode: "password", options: { length: 32, avoidAmbiguous: true, min: { lower: 2, upper: 2, digits: 2, symbols: 2 } } },
+        { id: "max", mode: "password", options: { length: 64 } },
+        { id: "typable", mode: "password", options: { length: 24, symbols: false, avoidAmbiguous: true } },
+        { id: "legacy", mode: "password", options: { length: 12, symbols: false } },
+        { id: "phrase", mode: "passphrase", options: { words: 6, capitalize: true, number: true } },
+        { id: "speak", mode: "pronounceable", options: { length: 16 } },
+        { id: "pin", mode: "pin", options: { length: 6 } },
+    ];
 
     /* ---------- Fake TOTP: deterministic from the seed and the time step (NOT RFC 6238) ---------- */
     function mix(seedBytes, step, salt) {

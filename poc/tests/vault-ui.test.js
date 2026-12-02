@@ -12,6 +12,7 @@ function check(name, fn) {
 const vault = function () { return XN.vault; };
 const key = function (el, type, k) { el.dispatchEvent({ type: type, key: k, code: k === " " ? "Space" : k, repeat: false, target: el, preventDefault: function () {}, stopPropagation: function () {} }); };
 
+XN.util.copyText = function () {}; // the DOM stub has no text selection
 XN.state.set({ mode: "vault" });
 env.go("#/vault/entry/note-router");
 
@@ -104,4 +105,27 @@ check("new entry form: note and the hidden option", function () {
     const e = XN.data.get("vault").entries.filter(function (x) { return x.title === "Form test"; })[0];
     assert.ok(e && e.noteHidden && e.notes === null);
     assert.strictEqual(vault().noteText(e), "Secret words of the test");
+});
+check("generator: modes, presets, history on copy, wiped on lock", function () {
+    env.go("#/vault/generator");
+    const value = function () { return env.one(".vault-gen-value", env.root).textContent; };
+    assert.strictEqual(value().length, 20);
+    const num = env.all("input[type=number]", env.root)[0];
+    env.type(num, "40");
+    assert.strictEqual(value().length, 40);
+    env.click("Copy", env.root);
+    assert.ok(env.text(env.root).indexOf("Password · ") >= 0, "history row");
+    env.click("PIN (6)", env.root);
+    assert.ok(/^[0-9]{6}$/.test(value()), value());
+    env.click("Easy to say", env.root);
+    assert.strictEqual(value().length, 16);
+    env.click("Save as an entry", env.root);
+    const input = env.one("input[type=password]", env.root);
+    assert.strictEqual(input.value.length, 16, "handed to the new entry form");
+    assert.strictEqual(vault().pendingPassword, null);
+    env.click("Clear now", env.document.body); // the stub draws no icon for the "cleared" toast
+    vault().lock("manual");
+    vault().unlock();
+    env.go("#/vault/generator");
+    assert.ok(env.text(env.root).indexOf("Copied and replaced values show here.") >= 0, "history wiped");
 });
