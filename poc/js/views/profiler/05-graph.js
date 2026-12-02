@@ -166,7 +166,7 @@
                 if (!e || !ids[e.id]) { info.appendChild(h("p.muted.small", XN.t("pr.graph.hint"))); return; }
                 const rels = lib.relationsOf(d, e.id);
                 info.appendChild(h("div.cluster", XN.icon(pr.typeIcon(e.type)), h("h3", { style: { margin: 0 } }, e.name)));
-                info.appendChild(h("div.cluster", pr.relBadge(lib.entityReliability(d, e)), h("span.chip", pr.typeLabel(e.type)), h("span.badge", pr.plural("pr.graph.links", rels.length))));
+                info.appendChild(h("div.cluster", pr.entRel(e), h("span.chip", pr.typeLabel(e.type)), h("span.badge", pr.plural("pr.graph.links", rels.length))));
                 info.appendChild(h("p.small.muted", { style: { margin: 0 } }, pr.pick(e.summary)));
                 info.appendChild(h("ul.list.pr-neigh", rels.slice(0, 8).map(function (x) {
                     return h("li", h("button.row", { type: "button", onclick: function () { select(x.other.id, true); } }, XN.icon(x.dir === "out" ? "right" : "left"), h("span.text", h("div.title", x.other.name), h("div.sub", pr.relLabel(x.rel.type)))));

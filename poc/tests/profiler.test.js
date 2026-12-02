@@ -163,7 +163,12 @@ check("entityReliability: the weakest sources drag it down, rumours show", funct
     assert.strictEqual(lib.entityReliability(d, elena), "verified");
     const hugo = lib.byId(d.entities, "hugo-delmas");
     assert.ok(lib.reliabilityCounts(d, hugo).rumor >= 1);
-    assert.strictEqual(lib.entityReliability(d, hugo), "probable");
+    assert.strictEqual(lib.entityReliability(d, hugo), "rumor");
+    const tomas = lib.byId(d.entities, "tomas-brandt");
+    assert.strictEqual(lib.entityReliability(d, tomas), "rumor");
+    assert.strictEqual(lib.entityMixed(d, tomas), true);
+    assert.strictEqual(lib.entityMixed(d, elena), false);
+    assert.strictEqual(lib.entityMixed(d, lib.byId(d.entities, "phone-tip")), false);
     assert.strictEqual(lib.entityReliability(d, lib.byId(d.entities, "phone-tip")), "rumor");
     assert.strictEqual(lib.worst(["verified", "rumor", "probable"]), "rumor");
     assert.strictEqual(lib.worst(["verified", "probable"]), "probable");
@@ -268,6 +273,9 @@ check("exportMarkdown: headings, tables, English fallbacks without a translator"
 check("exportMarkdown: uses the translator and picks the language of the data", function () {
     const t = lib.exportMarkdown(d, { scope: "elena-voss", lang: "fr", today: TODAY, t: function (k) { return k === "pr.md.fields" ? "Champs" : k; } });
     assert.ok(/### Champs|## Champs/.test(t));
+    const keyed = lib.exportMarkdown(d, { scope: "elena-voss", lang: "fr", today: TODAY, t: function (k) { return k === "pr.key.job" ? "Poste" : k; } });
+    assert.ok(/\| Poste \| Operations director \|/.test(keyed), "field label translated");
+    assert.ok(/\| residence \|/.test(keyed), "fallback to the raw key");
     assert.ok(/Directrice des opérations/.test(t));
     const all = lib.exportMarkdown(d, { scope: "case", lang: "en", today: TODAY });
     d.entities.forEach(function (e) { assert.ok(all.indexOf(e.name) >= 0, e.name); });

@@ -88,13 +88,12 @@
             if (e.type === "person") { pr.setPerson(e.id); }
             const st = ctx.local;
             st.refresh = ctx.refresh;
-            const rel = lib.entityReliability(d, e);
             const counts = lib.reliabilityCounts(d, e);
             const last = lib.lastChange(e);
             const isCurrent = e.type === "person" && pr.person().id === e.id;
 
             const ident = XN.ui.card("", h("div.stack-l",
-                h("div.cluster", pr.relBadge(rel), h("span.muted.small", lib.REL_ORDER.filter(function (r) { return counts[r]; }).map(function (r) { return counts[r] + " " + XN.t("profiler.reliability." + r).toLowerCase(); }).join(" · ")), pr.sensMark(),
+                h("div.cluster", pr.entRel(e), h("span.muted.small", lib.REL_ORDER.filter(function (r) { return counts[r]; }).map(function (r) { return counts[r] + " " + XN.t("profiler.reliability." + r).toLowerCase(); }).join(" · ")), pr.sensMark(),
                     h("span.chip", XN.icon(pr.typeIcon(e.type)), pr.typeLabel(e.type))),
                 e.aliases.length ? h("div.small", h("span.muted", XN.t("pr.sheet.aliases") + " "), e.aliases.join(", ")) : null,
                 e.tags.length ? h("div.cluster", e.tags.map(function (t) { return XN.ui.chip("#" + t); })) : null,

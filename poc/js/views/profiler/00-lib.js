@@ -184,12 +184,15 @@
         const f = lib.fields(d, e).filter(function (x) { return x.key === key; })[0];
         return f ? f.current : null;
     };
+    /* reliability of an entity = the LOWEST reliability of its current fields (never an average: one rumour must show) */
     lib.entityReliability = function (d, e) {
         const f = lib.fields(d, e);
-        if (!f.length) { return "probable"; }
-        let sum = 0;
-        f.forEach(function (x) { sum += SCORE[x.reliability]; });
-        return lib.fromScore(sum / f.length);
+        return f.length ? lib.worst(f.map(function (x) { return x.reliability; })) : "probable";
+    };
+    /* true when the fields do not all have the same reliability */
+    lib.entityMixed = function (d, e) {
+        const f = lib.fields(d, e);
+        return f.some(function (x) { return x.reliability !== f[0].reliability; });
     };
     lib.reliabilityCounts = function (d, e) {
         const out = { verified: 0, probable: 0, rumor: 0 };
@@ -406,7 +409,7 @@
             const head = ["E " + e.id, e.name, e.type];
             if (e.born) { head.push("b" + e.born + " (" + lib.ageAt(e.born, today) + "y)"); }
             if (full) {
-                head.push("rel " + lib.entityReliability(d, e));
+                head.push("rel " + lib.entityReliability(d, e) + (lib.entityMixed(d, e) ? " mixed" : ""));
                 const lc = lib.lastChange(e);
                 if (lc) { head.push("last " + lc.date + " " + lc.author); }
             } else { head.unshift("~"); }
@@ -448,7 +451,7 @@
             lines.push("| " + [labelOf(t, "pr.md.field", "Field"), labelOf(t, "pr.md.value", "Value"), labelOf(t, "pr.md.source", "Source"), labelOf(t, "pr.md.reliability", "Reliability"), labelOf(t, "pr.md.date", "Date"), labelOf(t, "pr.md.author", "Author")].join(" | ") + " |");
             lines.push("|---|---|---|---|---|---|");
             fields.forEach(function (f) {
-                lines.push("| " + [f.key, mdCell(f.current.value), f.current.source, labelOf(t, "profiler.reliability." + f.reliability, f.reliability), f.current.date, f.current.author].join(" | ") + " |");
+                lines.push("| " + [labelOf(t, "pr.key." + f.key, f.key), mdCell(f.current.value), f.current.source, labelOf(t, "profiler.reliability." + f.reliability, f.reliability), f.current.date, f.current.author].join(" | ") + " |");
             });
             lines.push("");
         }
