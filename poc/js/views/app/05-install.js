@@ -54,12 +54,19 @@
     }
 
     /* ---------- Step bodies ---------- */
+    function basesAt(path) {
+        const inst = app.installs().filter(function (i) { return i.path === path; })[0];
+        return inst ? app.listedBases(inst).length : 0;
+    }
     function stepTarget(st, change, again) {
         const pathInput = h("input", { type: "text", value: st.target.path, "aria-label": XN.t("app.install.target.path"), style: { width: "100%" }, oninput: function (ev) { st.target.path = ev.target.value; change(); } });
         const body = st.target.kind === "folder"
             ? h("div.stack", XN.ui.field(XN.t("app.install.target.path"), pathInput),
-                h("div.cluster", FAKE_FOLDERS.map(function (p) { return XN.ui.chip(p, { icon: "folder", onClick: function () { st.target.path = p; again(); } }); })))
-            : h("div.stack", FAKE_KEYS.map(function (k) {
+                app.radios(XN.t("app.install.target.folders"), FAKE_FOLDERS.map(function (path) {
+                    const there = basesAt(path);
+                    return app.optTile({ icon: "folder", title: path, text: there ? app.tn("app.install.target.there", there) : XN.t("app.install.target.empty"), on: st.target.path === path, onClick: function () { st.target.path = path; again(); } });
+                })))
+            : app.radios(XN.t("app.install.target.keys"), FAKE_KEYS.map(function (k) {
                 return app.optTile({ icon: "usb", title: k.label, text: XN.t("app.install.target.free", { free: k.free }) + " · " + k.path, on: st.target.path === k.path + "/xnote", onClick: function () { st.target.path = k.path + "/xnote"; again(); } });
             }));
         return h("div.stack-l",
@@ -82,13 +89,13 @@
     function stepOs(st, change, again) {
         const opts = [["linux", "terminal"], ["windows", "fullscreen"], ["both", "database"]];
         return h("div.stack-l",
-            h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.install.step.os") }, opts.map(function (o) {
+            app.radios(XN.t("app.install.step.os"), opts.map(function (o) {
                 return app.optTile({ icon: o[1], title: XN.t("app.os." + o[0]), text: XN.t("app.install.os." + o[0]), on: st.os === o[0], onClick: function () { st.os = o[0]; again(); } });
             })),
             h("p.muted.small", XN.t("app.install.os.note")), layoutPreview(st));
     }
     function stepMode(st, change, again) {
-        return h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.install.step.mode") }, app.MODES.map(function (m) {
+        return app.radios(XN.t("app.install.step.mode"), app.MODES.map(function (m) {
             return app.optTile({ icon: app.modeIcon(m), title: app.modeName(m), text: XN.t("mode.desc." + m) + " " + XN.t("app.install.mode." + m), on: st.mode === m, onClick: function () {
                 st.mode = m;
                 st.level = app.defaultLevel(m);
@@ -111,7 +118,7 @@
             return h("label.app-switch", box, h("span", h("b", XN.t("level." + key)), h("small", XN.t("app.install.level.sw_" + key) + (rule.forced ? " " + XN.t(rule.value ? "app.install.level.forced_on" : "app.install.level.forced_off") : ""))));
         }
         return h("div.stack-l",
-            h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.install.step.level") }, tiles),
+            app.radios(XN.t("app.install.step.level"), tiles),
             st.level === "custom" ? h("div.card", { style: { marginBottom: 0 } }, h("div.stack", sw("encrypted"), sw("sensitive"))) : null,
             h("div.callout" + (f.sensitive ? ".warn" : ""), h("b", XN.t("app.install.level.effective")), " ",
                 XN.t("app.install.level.eff", { encrypted: XN.t(f.encrypted ? "app.yes" : "app.no"), sensitive: XN.t(f.sensitive ? "app.yes" : "app.no") })),
@@ -170,7 +177,7 @@
         return h("div.stack-l", h("p.muted", XN.t("app.install.duress.lead")),
             h("label.app-switch", h("input", { type: "checkbox", checked: st.duress, onchange: function (ev) { st.duress = ev.target.checked; again(); } }), h("span", h("b", XN.t("app.install.duress.enable")), h("small", XN.t("app.install.duress.enable_note")))),
             XN.ui.field(XN.t("app.install.duress.field"), field),
-            h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.install.duress.action") }, ["decoy", "wipe"].map(function (a) {
+            app.radios(XN.t("app.install.duress.action"), ["decoy", "wipe"].map(function (a) {
                 return app.optTile({ icon: a === "decoy" ? "shield" : "trash", title: XN.t("app.duress.action." + a), text: XN.t("app.duress.action." + a + "_text"), on: st.duressAction === a, disabled: !st.duress, onClick: function () { st.duressAction = a; again(); } });
             })),
             problem(st, "duress") && st.duress ? h("p.small.app-hint.warn", XN.t(problem(st, "duress"))) : null);
@@ -267,6 +274,12 @@
                 h("button.btn.ghost", { type: "button", onclick: function () { ctx.local.st = null; XN.router.go(XN.router.href("app.install")); } }, XN.t("app.install.done.another")))));
     }
 
+    /* a new step starts on its chosen tile, else its first field */
+    function focusStep(panel) {
+        const el = panel.querySelector("[role=radio][aria-checked=true]") || panel.querySelector("input") || panel.querySelector("[role=radio]") || panel.querySelector("button.primary");
+        if (el && el.focus) { el.focus(); }
+    }
+
     /* ---------- The view ---------- */
     XN.views.register("app.install", {
         titleKey: "app.nav.install", icon: "plus", nav: false, layout: "full",
@@ -283,7 +296,9 @@
             const ids = stepsFor(st);
             const id = ids.indexOf(route) >= 0 ? route : ids[0];
             const at = ids.indexOf(id);
-            function go(stepId) { XN.router.go(XN.router.href("app.install", stepId)); }
+            function go(stepId) { ctx.local.enter = true; XN.router.go(XN.router.href("app.install", stepId)); }
+            function next() { if (!problem(st, id) && at < ids.length - 1) { go(ids[at + 1]); } }
+            function again() { app.keepFocus(function () { ctx.refresh(); }); }
             const stepper = XN.ui.stepper(ids.map(function (sid, i) { return { label: XN.t("app.install.step." + sid), disabled: i > at, onClick: function () { go(sid); } }; }), at, { label: XN.t("app.install.steps") });
             const foot = h("div.app-wiz-foot");
             function drawFoot() {
@@ -296,11 +311,26 @@
             }
             const body = {
                 target: stepTarget, os: stepOs, mode: stepMode, level: stepLevel, name: stepName, pass: stepPass, duress: stepDuress, failures: stepFailures, summary: stepSummary,
-            }[id](st, drawFoot, function () { ctx.refresh(); });
+            }[id](st, drawFoot, again);
             drawFoot();
-            return XN.ui.page(spec, stepper,
-                XN.ui.panel({ title: XN.t("app.install.step." + id), actions: [h("span.muted.xs", XN.t("app.install.stepof", { n: at + 1, total: ids.length }))], footer: foot },
-                    h("div.stack-l", h("p.muted", XN.t("app.install.help." + id)), body)));
+            const panel = XN.ui.panel({ title: XN.t("app.install.step." + id), actions: [h("span.muted.xs", XN.t("app.install.stepof", { n: at + 1, total: ids.length }))], footer: foot },
+                h("div.stack-l", h("p.muted", XN.t("app.install.help." + id)), body));
+            if (ctx.local.enter) {
+                ctx.local.enter = false;
+                setTimeout(function () { focusStep(panel); }, 0);
+            }
+            const page = XN.ui.page(spec, stepper, panel, h("p.muted.xs", XN.t("app.install.keys")));
+            /* Enter in a field or on the chosen tile goes on, a double-click on a tile too, Esc goes one step back */
+            page.addEventListener("keydown", function (ev) {
+                const el = ev.target;
+                if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+                const field = el.tagName === "INPUT" && el.getAttribute("type") !== "checkbox";
+                const chosen = el.getAttribute && el.getAttribute("aria-checked") === "true" && el.getAttribute("role") === "radio";
+                if (ev.key === "Enter" && (field || chosen)) { ev.preventDefault(); if (id === "summary") { return; } next(); }
+                else if (ev.key === "Escape" && at > 0) { ev.preventDefault(); go(ids[at - 1]); }
+            });
+            page.addEventListener("dblclick", function (ev) { if (ev.target.closest && ev.target.closest(".app-opt")) { next(); } });
+            return page;
         },
     });
 })();

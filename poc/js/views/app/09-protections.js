@@ -83,8 +83,8 @@
                 h("p.muted.small", XN.t("app.install.duress.lead")),
                 toggle(ctx, prot, "duress", XN.t("app.install.duress.enable"), XN.t("app.prot.duress_text")),
                 prot.duress ? h("div.stack-l", duressField.el,
-                    h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.install.duress.action") }, ["decoy", "wipe"].map(function (k) {
-                        return app.optTile({ icon: k === "decoy" ? "eye" : "trash", title: XN.t("app.duress.action." + k), text: XN.t("app.duress.action." + k + "_text"), on: prot.duressAction === k, onClick: function () { prot.duressAction = k; ctx.refresh(); } });
+                    app.radios(XN.t("app.install.duress.action"), ["decoy", "wipe"].map(function (k) {
+                        return app.optTile({ icon: k === "decoy" ? "eye" : "trash", title: XN.t("app.duress.action." + k), text: XN.t("app.duress.action." + k + "_text"), on: prot.duressAction === k, onClick: function () { prot.duressAction = k; app.keepFocus(function () { ctx.refresh(); }); } });
                     }))) : null)));
 
         panels.push(XN.ui.panel({ title: XN.t("app.prot.failures"), icon: "alert", tone: "warn", actions: [sim(XN.t("app.prot.sim_fail"), function () { app.countdown(base, { max: prot.maxFailures }); })] },

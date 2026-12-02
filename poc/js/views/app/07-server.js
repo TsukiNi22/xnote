@@ -66,8 +66,8 @@
         const flags = app.baseFlags(base);
         if (!srv.code) { srv.code = newCode(); }
         const on = srv.mode !== "off";
-        const modeTiles = h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.srv.mode") }, MODES.map(function (m) {
-            return app.optTile({ icon: m.icon, title: XN.t("app.srv.mode." + m.id), text: XN.t("app.srv.mode." + m.id + "_text"), on: srv.mode === m.id, onClick: function () { srv.mode = m.id; ctx.refresh(); } });
+        const modeTiles = app.radios(XN.t("app.srv.mode"), MODES.map(function (m) {
+            return app.optTile({ icon: m.icon, title: XN.t("app.srv.mode." + m.id), text: XN.t("app.srv.mode." + m.id + "_text"), on: srv.mode === m.id, onClick: function () { srv.mode = m.id; app.keepFocus(function () { ctx.refresh(); }); } });
         }));
         let hostField = null;
         if (srv.mode === "other") {

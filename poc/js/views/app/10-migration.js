@@ -40,7 +40,7 @@
 
     function levelPicker(ctx, st, plan) {
         if (plan.levels.length < 2) { return h("div.cluster", XN.ui.levelBadge(plan.level), h("span.muted.small", XN.t("app.mig.level.forced"))); }
-        const seg = XN.ui.seg(plan.levels.map(function (l) { return { value: l, label: XN.t("level." + l) }; }), plan.level, function (v) { st.level = v; st.dry = null; ctx.refresh(); }, XN.t("app.mig.level"));
+        const seg = XN.ui.seg(plan.levels.map(function (l) { return { value: l, label: XN.t("level." + l) }; }), plan.level, function (v) { st.level = v; st.dry = null; app.keepFocus(function () { ctx.refresh(); }); }, XN.t("app.mig.level"));
         if (plan.level !== "custom") { return seg; }
         const sw = function (key, label) {
             return h("label.app-switch", h("input", { type: "checkbox", checked: !!st.custom[key], onchange: function (ev) { st.custom[key] = ev.target.checked; st.dry = null; ctx.refresh(); } }), h("span", h("b", label)));
@@ -53,7 +53,7 @@
         const labels = app.baseLabels(inst.bases);
         const select = h("select", { "aria-label": XN.t("app.mig.src.field"), onchange: function (ev) { XN.router.go(XN.router.href("app.migration", ev.target.value)); } },
             inst.bases.map(function (b) { return h("option", { value: b.id, selected: b.id === base.id }, labels[b.id] + " (" + app.modeName(b.mode) + ")"); }));
-        const tiles = h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.mig.to.title") }, app.MODES.filter(function (m) { return m !== base.mode; }).map(function (m) {
+        const tiles = app.radios(XN.t("app.mig.to.title"), app.MODES.filter(function (m) { return m !== base.mode; }).map(function (m) {
             const k = app.migrationKind(base.mode, m);
             return app.optTile({ icon: app.modeIcon(m), title: app.modeName(m), text: XN.t(k === "possible" ? "app.mig.to.possible" : "app.mig.to.impossible"), on: st.to === m, onClick: function () { st.to = m; st.level = null; st.conf = [false, false]; st.dry = null; ctx.refresh(); } });
         }));

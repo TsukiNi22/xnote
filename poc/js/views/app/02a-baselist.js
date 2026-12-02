@@ -55,7 +55,13 @@
             actions: [{ label: XN.t("ui.close"), primary: true }] });
     };
 
-    /* app.baseList({label, groups: [{id, title, items}], selected, compact, onSelect(item), onOpen(item), onRemove(item)})
+    /* the name with the matched characters marked (XN.search when there) */
+    function named(label, query) {
+        const ranges = query && XN.search.ranges ? XN.search.ranges(query, label) : [];
+        return ranges.length ? XN.search.markNodes(label, ranges) : label;
+    }
+
+    /* app.baseList({label, groups: [{id, title, items}], selected, compact, query, onSelect(item), onOpen(item), onRemove(item)})
        item: {id, label, icon, mark, path, appName (node), tags: [nodes], size, opened}
        Returns the node; node.select(id, focus), node.focusList(), node.selected() */
     app.baseList = function (o) {
@@ -73,7 +79,7 @@
             const el = h("div.bl-row", { role: "option", "data-id": it.id, "aria-selected": "false", tabindex: "-1" },
                 h("span.bl-ico", XN.icon(it.icon)),
                 h("span.bl-main",
-                    h("span.bl-name", h("b", it.label), it.mark || null),
+                    h("span.bl-name", h("b", named(it.label, o.query)), it.mark || null),
                     h("span.bl-path", { title: it.path }, it.path)),
                 o.compact ? null : h("span.bl-app", it.appName || null),
                 h("span.bl-tags", it.tags || null),
@@ -153,13 +159,17 @@
 
     /* a view redrawn by ctx.refresh() keeps the keyboard focus on the same control (found again by its mark) */
     app.keepFocus = function (redraw) {
-        const el = document.activeElement;
-        const mark = el && el.getAttribute ? el.getAttribute("data-focus") || el.getAttribute("aria-label") : null;
+        const mark = focusMark(document.activeElement);
         redraw();
         if (!mark) { return; }
-        const all = document.querySelectorAll("[data-focus], [aria-label]");
+        const all = document.querySelectorAll("button, a, input, select, [data-focus]");
         for (let i = 0; i < all.length; i += 1) {
-            if ((all[i].getAttribute("data-focus") || all[i].getAttribute("aria-label")) === mark && all[i].focus) { all[i].focus(); return; }
+            if (focusMark(all[i]) === mark && all[i].focus) { all[i].focus(); return; }
         }
     };
+    function focusMark(el) {
+        if (!el || !el.getAttribute) { return null; }
+        const name = el.getAttribute("data-focus") || el.getAttribute("aria-label");
+        return name || (el.tagName === "BUTTON" || el.tagName === "A" ? el.tagName + ":" + el.textContent : null);
+    }
 })();

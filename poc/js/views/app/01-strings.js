@@ -925,6 +925,9 @@
             "app.picker.import_path": "Archive path", "app.picker.import_go": "Import archive", "app.picker.imported": "{name} imported (simulated).",
             "app.picker.keys": "Click to select, double-click or Enter to open. Arrows, Home and End move, type a name to jump, Delete removes from the list.",
             "app.launch.selection": "Selected base",
+            "app.install.target.keys": "USB keys", "app.install.target.folders": "Suggested folders", "app.install.target.empty": "New install",
+            "app.install.target.there.one": "{n} base already there", "app.install.target.there.other": "{n} bases already there",
+            "app.install.keys": "Arrows choose, Enter or double-click goes on, Esc goes one step back.",
         },
         fr: {
             "app.bl.encrypted": "chiffrée", "app.bl.synced": "synchro", "app.bl.synced_k": "Synchronisée", "app.bl.synced_yes": "Oui, sur le réseau local (simulé)",
@@ -939,6 +942,9 @@
             "app.picker.import_path": "Chemin de l'archive", "app.picker.import_go": "Importer l'archive", "app.picker.imported": "{name} importée (simulé).",
             "app.picker.keys": "Un clic sélectionne, un double-clic ou Entrée ouvre. Flèches, Début et Fin déplacent, tapez un nom pour y aller, Suppr retire de la liste.",
             "app.launch.selection": "Base sélectionnée",
+            "app.install.target.keys": "Clés USB", "app.install.target.folders": "Dossiers proposés", "app.install.target.empty": "Nouvelle installation",
+            "app.install.target.there.one": "{n} base déjà là", "app.install.target.there.other": "{n} bases déjà là",
+            "app.install.keys": "Les flèches choisissent, Entrée ou un double-clic continue, Échap revient d'une étape.",
         },
     });
 })();
