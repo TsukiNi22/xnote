@@ -7,7 +7,7 @@
         en: {
             /* common */
             "app.nav.home": "Home", "app.nav.launch": "Launch", "app.nav.install": "Install", "app.nav.bases": "Bases", "app.nav.settings": "Settings", "app.nav.migration": "Migration",
-            "app.pocbar": "App screens",
+            "app.pocbar": "App screens", "app.search.neutral": "Search…", "app.status.main": "Main app",
             "app.os.linux": "Linux", "app.os.windows": "Windows", "app.os.both": "Linux + Windows",
             "app.clear.short": "clear text", "app.clear.title": "This label is stored in clear text: anyone can read it without the passphrase",
             "app.strength.0": "Very weak", "app.strength.1": "Weak", "app.strength.2": "Fair", "app.strength.3": "Strong", "app.strength.4": "Very strong", "app.strength.bits": "bits (estimate)", "app.strength.empty": "Type a passphrase",
@@ -239,6 +239,9 @@
             "app.prot.duress_saved": "Duress passphrase saved (simulated)",
             "app.prot.duress_demo": "Demo: {pass} triggers it.",
             "app.prot.failures": "Failed attempts",
+            "app.demo.menu": "Overlays", "app.demo.eyebrow": "Debug", "app.demo.title": "Overlays of the application", "app.demo.lead": "Opens each full-page screen and popup without waiting for a scenario. Each link calls the same hook the scenarios use.",
+            "app.demo.wipe": "Wipe screen", "app.demo.others": "Other overlays", "app.demo.neutral": "Neutral page (panic key)", "app.demo.countdown": "Failures countdown", "app.demo.passphrase": "Passphrase prompt", "app.demo.mcp-incoming": "Incoming MCP call", "app.demo.inbox": "MCP inbox",
+            "app.demo.note": "Debug only: the incoming MCP call turns the MCP server on for the current base, then simulates a proposal.",
             /* migration: impossible changes (more strings in the migration section) */
             "app.mig.no.profiler_vault": "A Profiler holds entities and sources, not secrets. Nothing maps to vault entries, and putting clear data in a vault protects nothing. Export it instead.",
             "app.mig.no.notebook_vault": "A Notebook is Open and its pages are clear text by design. A vault is built from secrets: use the import of the vault instead.",
@@ -304,10 +307,13 @@
             "app.mig.done.text": "{from} was converted into {to}.",
             "app.mig.done.open": "Open the new base",
             "app.mig.done.another": "Migrate another",
+            "app.mig.install":"Install","app.mig.dry.title":"Dry run","app.mig.dry.lead":"A dry run goes through the whole conversion without writing anything, and tells you what would happen. It is required before the migration.","app.mig.dry.run":"Run the dry run","app.mig.dry.again":"Run it again","app.mig.dry.done":"Dry run done, nothing was written","app.mig.dry.need":"Run the dry run first","app.mig.dry.note":"Based on the content of the base as it is now. If you change the target, run it again.",
+            "app.mig.dry.pages":"{n} pages would be written","app.mig.dry.links":"{n} links would be written","app.mig.dry.documents":"{n} documents would be attached to entities","app.mig.dry.relations":"{n} untyped relations would be created","app.mig.dry.secrets":"{n} secrets would be written in clear text","app.mig.dry.dropped":"{n} items would lose information","app.mig.dry.history":"{n} versions of history would not be carried over",
+            "app.mig.work.backup":"Write the encrypted backup","app.mig.done.backup":"Encrypted backup kept in {path}",
         },
         fr: {
             "app.nav.home": "Accueil", "app.nav.launch": "Lancement", "app.nav.install": "Installation", "app.nav.bases": "Bases", "app.nav.settings": "Réglages", "app.nav.migration": "Migration",
-            "app.pocbar": "Écrans de l'app",
+            "app.pocbar": "Écrans de l'app", "app.search.neutral": "Rechercher…", "app.status.main": "Application principale",
             "app.os.linux": "Linux", "app.os.windows": "Windows", "app.os.both": "Linux + Windows",
             "app.clear.short": "en clair", "app.clear.title": "Ce libellé est stocké en clair : n'importe qui peut le lire sans la phrase secrète",
             "app.strength.0": "Très faible", "app.strength.1": "Faible", "app.strength.2": "Moyenne", "app.strength.3": "Forte", "app.strength.4": "Très forte", "app.strength.bits": "bits (estimation)", "app.strength.empty": "Saisissez une phrase secrète",
@@ -534,6 +540,9 @@
             "app.prot.duress_saved": "Phrase de contrainte enregistrée (simulé)",
             "app.prot.duress_demo": "Démo : {pass} la déclenche.",
             "app.prot.failures": "Échecs de saisie",
+            "app.demo.menu": "Overlays", "app.demo.eyebrow": "Debug", "app.demo.title": "Overlays de l'application", "app.demo.lead": "Ouvre chaque écran plein page et chaque fenêtre sans attendre un scénario. Chaque lien appelle le même point d'entrée que les scénarios.",
+            "app.demo.wipe": "Écran d'effacement", "app.demo.others": "Autres overlays", "app.demo.neutral": "Page neutre (touche panique)", "app.demo.countdown": "Compte à rebours des échecs", "app.demo.passphrase": "Demande de phrase secrète", "app.demo.mcp-incoming": "Appel MCP entrant", "app.demo.inbox": "Boîte MCP",
+            "app.demo.note": "Debug seulement : l'appel MCP entrant active le serveur MCP de la base courante, puis simule une proposition.",
             "app.mig.no.profiler_vault": "Un Profiler contient des entités et des sources, pas des secrets. Rien ne correspond à des entrées de coffre, et mettre des données en clair dans un coffre ne protège rien. Exportez-le plutôt.",
             "app.mig.no.notebook_vault": "Un Notebook est Ouvert et ses pages sont en clair par conception. Un coffre est fait de secrets : utilisez plutôt l'import du coffre.",
             "app.mig.no.vault_profiler": "Les secrets perdraient leur protection et finiraient dans un graphe d'entités. Seul un Notebook peut recevoir un coffre, après un déchiffrement.",
@@ -598,6 +607,9 @@
             "app.mig.done.text": "{from} a été convertie en {to}.",
             "app.mig.done.open": "Ouvrir la nouvelle base",
             "app.mig.done.another": "En migrer une autre",
+            "app.mig.install":"Installation","app.mig.dry.title":"Essai à blanc","app.mig.dry.lead":"Un essai à blanc parcourt toute la conversion sans rien écrire, et dit ce qui se passerait. Il est obligatoire avant la migration.","app.mig.dry.run":"Lancer l'essai à blanc","app.mig.dry.again":"Le relancer","app.mig.dry.done":"Essai à blanc terminé, rien n'a été écrit","app.mig.dry.need":"Lancez d'abord l'essai à blanc","app.mig.dry.note":"Basé sur le contenu actuel de la base. Si vous changez la cible, relancez-le.",
+            "app.mig.dry.pages":"{n} pages seraient écrites","app.mig.dry.links":"{n} liens seraient écrits","app.mig.dry.documents":"{n} documents seraient rattachés à des entités","app.mig.dry.relations":"{n} relations sans type seraient créées","app.mig.dry.secrets":"{n} secrets seraient écrits en clair","app.mig.dry.dropped":"{n} éléments perdraient de l'information","app.mig.dry.history":"{n} versions de l'historique ne seraient pas reprises",
+            "app.mig.work.backup":"Écrire la sauvegarde chiffrée","app.mig.done.backup":"Sauvegarde chiffrée conservée dans {path}",
         },
     });
 })();

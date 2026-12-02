@@ -19,7 +19,9 @@
     app.kindIcon = function (kind) { return kind === "usb" ? "usb" : "folder"; };
 
     /* small marker of a label stored in clear text (alias or custom display name) */
-    app.clearMark = function () {
+    /* with a base (or a {display} object): only a custom display name is flagged, a generated alias is not */
+    app.clearMark = function (base) {
+        if (base && !app.hasClearLabel(base)) { return null; }
         return h("span.app-clear", { title: XN.t("app.clear.title"), "aria-label": XN.t("app.clear.title") }, XN.icon("eye"), h("span", XN.t("app.clear.short")));
     };
 

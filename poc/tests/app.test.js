@@ -188,3 +188,15 @@ check("MCP answers per mode: refused as if the endpoint did not exist", function
     assert.strictEqual(app.mcpDecide("write_page", "full").result, "ok");
     assert.strictEqual(app.mcpDecide("nope", "full").result, "refused");
 });
+
+/* ---------- clear-text label (SPEC: only a custom display name) ---------- */
+require("../js/views/app/00a-labels.js");
+check("clear-text mark: generated alias is not flagged", function () {
+    assert.strictEqual(app.hasClearLabel({ alias: "Otter" }), false);
+    assert.strictEqual(app.hasClearLabel({ alias: "Otter", display: "" }), false);
+    assert.strictEqual(app.hasClearLabel({ alias: "Otter", display: "   " }), false);
+});
+check("clear-text mark: custom display name is flagged", function () {
+    assert.strictEqual(app.hasClearLabel({ alias: "Fern", display: "Shopping lists" }), true);
+    assert.strictEqual(app.hasClearLabel(null), false);
+});

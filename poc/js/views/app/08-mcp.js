@@ -14,12 +14,13 @@
         const flags = app.baseFlags(base);
         const rows = app.MCP_MODES.map(function (m) {
             const picked = mcp.mode === m.id;
+            const lab = function (k) { return { "data-label": XN.t("app.mcp.col." + k) }; };
             return h("tr", { class: picked ? "sel" : "" },
-                h("td.nowrap", h("label.cluster.app-radio", h("input", { type: "radio", name: "mcp-mode", checked: picked, "aria-label": XN.t("app.mcp.mode." + m.id), onchange: function () { mcp.mode = m.id; ctx.refresh(); } }), h("code", m.id))),
-                h("td", XN.t(m.reads ? "app.yes" : "app.no")),
-                h("td.nowrap", XN.t("app.mcp.writes." + m.writes)),
-                h("td.nowrap", m.warn ? h("span.badge.warn", XN.icon("alert"), XN.t("app.mcp.warn." + m.warn)) : h("span.muted", "-")),
-                h("td.small.app-what", XN.t("app.mcp.mode." + m.id)));
+                h("td.nowrap", lab("mode"), h("label.cluster.app-radio", h("input", { type: "radio", name: "mcp-mode", checked: picked, "aria-label": XN.t("app.mcp.mode." + m.id), onchange: function () { mcp.mode = m.id; ctx.refresh(); } }), h("code", m.id))),
+                h("td", lab("reads"), XN.t(m.reads ? "app.yes" : "app.no")),
+                h("td.nowrap", lab("writes"), XN.t("app.mcp.writes." + m.writes)),
+                h("td.nowrap", lab("warning"), m.warn ? h("span.badge.warn", XN.icon("alert"), XN.t("app.mcp.warn." + m.warn)) : h("span.muted", "-")),
+                h("td.small.app-what", lab("what"), XN.t("app.mcp.mode." + m.id)));
         });
         const portInput = h("input", { type: "number", min: "1024", max: "65535", value: String(mcp.portValue), disabled: mcp.port === "auto", "aria-label": XN.t("app.mcp.port"), style: { width: "7em" }, oninput: function (ev) { mcp.portValue = Number(ev.target.value) || mcp.portValue; } });
         const authorTag = h("span.chip.on", XN.icon("bolt"), app.authorTag(mcp.author));
@@ -36,7 +37,7 @@
                     portInput))),
             XN.ui.card(XN.t("app.mcp.modes"), h("div.stack-l",
                 h("p.muted.small", XN.t("app.mcp.modes_note")),
-                h("div.table-wrap", h("table.tbl", h("thead", h("tr", ["mode", "reads", "writes", "warning", "what"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows))),
+                h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["mode", "reads", "writes", "warning", "what"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows))),
                 h("div.callout", XN.t("app.mcp.refused_note")))),
             XN.ui.card(XN.t("app.mcp.signature"), h("div.stack-l",
                 h("p.muted.small", XN.t("app.mcp.signature_note")),
@@ -52,15 +53,16 @@
         const tool = h("select", { "aria-label": XN.t("app.mcp.sim_tool") }, Object.keys(app.MCP_TOOLS).map(function (t) { return h("option", { value: t }, t); }));
         tool.value = "propose_edit";
         const rows = mcp.log.map(function (c) {
-            return h("tr", h("td.nowrap.num", c.at), h("td", h("code", c.tool)), h("td", c.args || "-"), h("td", h("code", c.mode)),
-                h("td", h("span.badge" + (c.result === "refused" ? ".warn" : c.result === "inbox" ? ".accent" : ".ok"), XN.t("app.mcp.result." + c.result))), h("td.small", c.note));
+            const lab = function (k) { return { "data-label": XN.t("app.mcp.col." + k) }; };
+            return h("tr", h("td.nowrap.num", lab("time"), c.at), h("td", lab("tool"), h("code", c.tool)), h("td", lab("args"), c.args || "-"), h("td", lab("mode"), h("code", c.mode)),
+                h("td", lab("result"), h("span.badge" + (c.result === "refused" ? ".warn" : c.result === "inbox" ? ".accent" : ".ok"), XN.t("app.mcp.result." + c.result))), h("td.small", lab("note"), c.note));
         });
         return XN.ui.card(XN.t("app.mcp.log"), h("div.stack-l",
             h("p.muted.small", XN.t("app.mcp.log_note")),
             h("div.cluster", { style: { alignItems: "flex-end" } }, XN.ui.field(XN.t("app.mcp.sim_tool"), tool),
                 h("button.btn", { type: "button", onclick: function () { app.mcpIncoming({ tool: tool.value, args: "Mooring checklist" }); ctx.refresh(); } }, XN.icon("bolt"), XN.t("app.mcp.sim"))),
             !mcp.enabled ? h("div.callout.warn", XN.t("app.mcp.sim_off")) : null,
-            h("div.table-wrap", h("table.tbl", h("thead", h("tr", ["time", "tool", "args", "mode", "result", "note"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows)))));
+            h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["time", "tool", "args", "mode", "result", "note"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows)))));
     }
 
     function diffBlock(p) {

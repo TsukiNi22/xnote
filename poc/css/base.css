@@ -114,10 +114,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
     max-width: calc(100vw - 16px);
     display: flex; align-items: center; gap: 10px; padding: 6px 10px;
     background: var(--surface); color: var(--text);
-    border: 1px solid var(--line); border-radius: 999px;
+    border: 1px solid var(--line); border-radius: 20px;
     box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
-    font-size: var(--fs-xs); overflow-x: auto;
+    font-size: var(--fs-xs); flex-wrap: wrap; justify-content: center;
 }
+/* the labels give way before the bar would scroll sideways; on a phone it stays one row that scrolls */
+@media (max-width: 1500px) { .poc-label { display: none; } }
+@media (max-width: 600px) { .pocbar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; border-radius: 999px; } }
+body { padding-bottom: var(--poc-h, 0px); }
+.poc-extra .btn { white-space: nowrap; }
 .pocbar.collapsed .poc-group, .pocbar.collapsed .poc-extra { display: none; }
 .poc-tag { font-weight: 800; letter-spacing: .08em; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 4px 6px; border-radius: 999px; }
 .poc-group { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -161,6 +166,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 600px) {
     .mode-chip span { display: none; }
     .brand span { display: none; }
+    .brand, .mode-chip { flex: none; }
+    .mode-chip { margin-left: 4px; }
 }
 @media (pointer: coarse) {
     .nav-item, .btn, .icon-btn { min-height: 44px; }

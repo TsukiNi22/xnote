@@ -45,11 +45,13 @@
         return h("div.base-block", shell.baseSwitch(shell.baseName(mode), "base-name"), XN.ui.levelBadge(XN.state.get("level")),
             h("span.sens-badge", XN.icon("fingerprint"), XN.t("level.sensitive_badge")));
     }
+    /* the screens of the main app (launch, install, picker, settings, migration) are not "inside" the base the toolbar points to */
+    function onAppScreen() { const r = XN.router.current; return !!r && r.mode === "app"; }
     function buildTopbar() {
         const mode = XN.state.get("mode");
         const modeDef = XN.modes.get(mode);
         const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), onclick: function () { XN.palette.open(); } },
-            XN.icon("search"), h("span", XN.t("search.placeholder", { base: shell.baseName(mode) })), h("kbd", "Ctrl K"));
+            XN.icon("search"), h("span", onAppScreen() ? XN.t("app.search.neutral") : XN.t("search.placeholder", { base: shell.baseName(mode) })), h("kbd", "Ctrl K"));
         return h("header.topbar",
             h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
             brand(), baseBlock(),
@@ -89,6 +91,10 @@
     function buildStatus() {
         const mode = XN.state.get("mode");
         const flags = XN.state.flags();
+        if (onAppScreen()) {
+            return h("footer.statusbar", h("span", h("b", XN.t("app.status.main"))), h("span", (XN.router.current || {}).hash || ""), h("span.grow"),
+                h("span", XN.t("status.demo_date", { date: XN.util.today() })));
+        }
         const eng = XN.search.engine(mode);
         return h("footer.statusbar", h("span", h("b", XN.t("mode." + mode))), h("span", (XN.router.current || {}).hash || ""),
             h("span", XN.t("status.index", { docs: eng.size, terms: eng.vocabSize })), h("span.grow"),
@@ -188,6 +194,11 @@
         const bar = buildPocbar();
         if (refs.pocbar) { refs.pocbar.replaceWith(bar); } else { document.body.appendChild(bar); }
         refs.pocbar = bar;
+        shell.fitPocbar();
+    };
+    /* the content keeps a free band as high as the (fixed) toolbar, whatever its height */
+    shell.fitPocbar = function () {
+        if (refs.pocbar) { document.documentElement.style.setProperty("--poc-h", refs.pocbar.offsetHeight + (XN.state.get("style") === "dense" ? 0 : 20) + "px"); }
     };
 
     shell.mount = function (el) {
@@ -215,6 +226,7 @@
             else { shell.renderPocbar(); }
         });
         XN.bus.on("pocbar", shell.renderPocbar);
+        window.addEventListener("resize", shell.fitPocbar);
         document.addEventListener("click", function (ev) { if (refs.sidebar.classList.contains("open") && !refs.sidebar.contains(ev.target) && !ev.target.closest(".menu-btn")) { refs.sidebar.classList.remove("open"); } });
     };
 })();
