@@ -333,6 +333,39 @@ check("XN.ui second batch: table hooks and groups, toolbar handle, panel, split,
     assert.ok(cls(ui.stepper(["A", "B"], 0, { vertical: true }), "vertical"));
 });
 
+/* ---------- 1d. a dialog stays between the top bar and the bottom bars; its body scrolls, head and buttons stay ---------- */
+check("modal: the box fits between the bars and its footer is visible (1440x900, 1440x1200, 390x844)", function () {
+    [[1440, 900, false], [1440, 1200, false], [390, 844, true]].forEach(function (v) {
+        const where = v[0] + "x" + v[1] + ": ";
+        const at = function (sel) { return styleAt(sel, v[0], v[2]); };
+        const back = at(".modal-back");
+        const pads = back.padding.match(/calc\((?:[^()]|\([^()]*\))*\)|\S+/g);
+        /* the POC bar sets --poc-h itself: a tall one here */
+        const sum = function (value) {
+            return String(value).replace(/var\(--poc-h, 0px\)/g, "80px").replace(/var\((--[\w-]+)\)/g, function (m, k) { return styleAt(":root", v[0], v[2])[k]; })
+                .match(/\d+(?=px)/g).reduce(function (n, x) { return n + Number(x); }, 0);
+        };
+        const top = sum(pads[0]);
+        const bottom = sum(pads[2]);
+        assert.ok(back.position === "fixed" && back.inset === "0" && back["align-items"] === "flex-start", where + "the backdrop covers the window");
+        assert.ok(top > px("var(--topbar-h)"), where + "below the top bar, with a margin (" + top + ")");
+        assert.ok(bottom > 80 + px("var(--status-h)"), where + "above the status bar and the POC bar, with a margin (" + bottom + ")");
+        const box = at(".modal");
+        assert.ok(box.display === "flex" && box["flex-direction"] === "column" && box["max-height"] === "100%", where + "the box never grows past that space");
+        assert.ok(v[1] - top - bottom > 400, where + "room is left for the head, the body and the buttons");
+        assert.ok(at(".modal-head").flex === "none" && at(".modal-foot").flex === "none", where + "head and footer keep their size");
+        assert.ok(at(".modal-body")["min-height"] === "0" && at(".modal-body")["overflow-y"] === "auto", where + "the body scrolls inside");
+    });
+    const env = boot({ lang: "en" });
+    const parts = function (box) { return box.children.map(function (c) { return c.className.split(" ")[0]; }).join(); };
+    const plain = env.XN.ui.modal({ title: "x", body: env.XN.h("p", "y"), actions: [{ label: "ok" }] });
+    assert.strictEqual(parts(plain.el), "modal-head,modal-body,modal-foot");
+    plain.close();
+    const archive = env.XN.ui.archiveExport({ items: [{ id: "a", label: "A" }] });
+    assert.strictEqual(parts(archive.el), "modal-head,modal-body,modal-foot", "the footer of the export dialog is not inside the scrolling body");
+    archive.close();
+});
+
 check("popovers stay inside the window, and a star icon is marked so that it can be filled", function () {
     const env = boot({ lang: "en" });
     const ui = env.XN.ui;
