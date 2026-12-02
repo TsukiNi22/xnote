@@ -17,7 +17,7 @@
     prof.ACCOUNT_STATUS = ["active", "private", "closed", "unknown"];
 
     function emptySpeech() {
-        return { tone: "neutral", formality: 3, vocabulary: [], expressions: [], sentence: "medium", languages: [], emoji: "none", emojiList: [], typos: [], greeting: "", signature: "" };
+        return { tone: "neutral", formality: 3, vocabulary: [], expressions: [], sentence: "medium", languages: [], emoji: "none", emojiList: [], typos: [], greeting: "", signature: "", description: "" };
     }
     prof.empty = function () {
         return { life: [], photos: [], links: [], accounts: [], passwords: [], apiKeys: [], speech: emptySpeech(), custom: [], display: { order: SECTIONS.slice(), hidden: {}, density: "comfortable" } };

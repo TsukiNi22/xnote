@@ -170,7 +170,8 @@
             const setSelect = h("select", { "data-focus-key": "pr-text-set", onchange: function (ev) { st.set = ev.target.value; ctx.refresh(); } },
                 allSets().map(function (x) { return h("option", { value: x.id, selected: x.id === set.id }, pr.pick(x.name)); }));
             const voice = h("div.small.muted.pr-voice", XN.t("pr.tx.voice", { tone: XN.t("pr.pf.tone." + speech.tone), formality: speech.formality, sentence: XN.t("pr.pf.sentence." + speech.sentence).toLowerCase() }), " ",
-                h("a", { href: XN.router.href("profiler.entity", st.person, "profile") }, XN.t("pr.tx.edit_voice")));
+                h("a", { href: XN.router.href("profiler.entity", st.person, "profile") }, XN.t("pr.tx.edit_voice")),
+                speech.description ? h("div.xs", pr.text(speech.description)) : null);
             drawMode(false);
             drawRules();
             draw();
