@@ -123,7 +123,8 @@
             pop.appendChild(h("div.xs-foot", h("span.xs-count", { "aria-live": "polite" }), h("span", h("kbd", "Tab"), " ", XN.t("search.hint.accept"))));
             input.setAttribute("aria-expanded", "true");
             mark(0);
-            if (window.innerHeight && ui.placeMenu) { ui.placeMenu(pop, input); }
+            /* placeMenu allows the whole window: the popup keeps its own height limit on top of it */
+            if (window.innerHeight && ui.placeMenu) { pop.style.maxHeight = ""; ui.placeMenu(pop, input); pop.style.maxHeight = "min(340px, " + pop.style.maxHeight + ")"; }
         }
 
         input.setAttribute("role", "combobox");
