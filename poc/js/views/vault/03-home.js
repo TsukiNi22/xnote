@@ -8,7 +8,7 @@
     const vault = XN.vault;
 
     function tile(icon, value, label, href, cls) {
-        return h("a.tile.vault-tile" + (cls ? "." + cls : ""), { href: href }, h("div.cluster", XN.icon(icon), h("span.muted.small", label)), h("div.vault-big", String(value)));
+        return h("a.tile.vault-tile" + (cls ? "." + cls : ""), { href: href }, XN.icon(icon), h("span.vault-tile-label", label), h("div.vault-big", String(value)));
     }
 
     function entryRow(e, audit) {
@@ -33,7 +33,7 @@
             const tone = audit.score >= 80 ? "ok" : (audit.score >= 55 ? "mid" : "bad");
 
             const health = XN.ui.card(XN.t("vault.home.health"), h("div.stack-l",
-                h("div.vault-score." + tone, ring.svg, h("div.num", String(audit.score)), h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", XN.t("vault.home.score_note", { n: audit.checked })))),
+                h("div.vault-score." + tone, ring.svg, h("div.num", String(audit.score)), h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", vault.scoreNote(audit)))),
                 h("div.grid", { style: { "--min": "130px" } },
                     tile("alert", audit.weak.length, XN.t("vault.audit.weak"), XN.router.href("vault.audit"), audit.weak.length ? "warn" : ""),
                     tile("copy", audit.reused.length, XN.t("vault.audit.reused"), XN.router.href("vault.audit"), audit.reused.length ? "warn" : ""),

@@ -48,7 +48,7 @@
             "mode.desc.profiler": "Entités, relations, chronologie et sources d'une enquête",
             "mode.desc.notebook": "Wiki Markdown, journal, tâches, médias, favoris, extraits de code et tableaux",
             "mode.desc.vault": "Comptes, codes TOTP, clés d'API, documents et secrets",
-            "level.open": "Ouvert", "level.restricted": "Restreint", "level.custom": "Perso",
+            "level.open": "Ouvert", "level.restricted": "Restreint", "level.custom": "Personnalisé",
             "level.desc.open": "Ni chiffrée, ni sensible", "level.desc.restricted": "Chiffrée et sensible (aucune trace)", "level.desc.custom": "À vous de choisir : chiffrée et / ou sensible",
             "level.not_allowed": "Impossible en mode {mode}", "level.encrypted": "chiffrée", "level.sensitive": "sensible", "level.sensitive_badge": "RAM seule",
             "section.main": "Principal", "section.app": "Application", "section.library": "Bibliothèque", "section.organize": "Organiser", "section.tools": "Outils", "section.data": "Données",

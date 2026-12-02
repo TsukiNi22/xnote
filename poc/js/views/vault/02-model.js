@@ -93,6 +93,9 @@
         });
     };
     vault.audit = function () { return L.audit(vault.items(), XN.util.today()); };
+    /* number in the locale of the interface (126.4 -> "126,4" in French) */
+    vault.num = function (n) { return new Intl.NumberFormat(XN.i18n.locale(), { maximumFractionDigits: 1 }).format(n); };
+    vault.scoreNote = function (audit) { return XN.t("vault.home.score_note", { s: audit.score, r: audit.atRisk, n: audit.checked }); };
     /* the health flags of one entry: [{kind, kindClass, days?}] from the audit */
     vault.flagsOf = function (entry, audit) {
         const a = audit || vault.audit();
@@ -384,7 +387,7 @@
         const segs = [];
         for (let i = 0; i < 5; i += 1) { segs.push(h("i", { class: i <= st.score ? "on" : "" })); }
         return h("div.vault-meter", { "data-score": st.score, role: "meter", "aria-valuemin": 0, "aria-valuemax": 4, "aria-valuenow": st.score, "aria-label": XN.t("vault.strength") },
-            h("div.segs", segs), h("span.lbl", XN.t("vault.strength." + st.label)), h("span.muted.xs.num", XN.t("vault.bits", { n: st.bits })));
+            h("div.segs", segs), h("span.lbl", XN.t("vault.strength." + st.label)), h("span.muted.xs.num", XN.t("vault.bits", { n: vault.num(st.bits) })));
     };
     /* simulated key rotation: a new key at the provider, the old one revoked */
     vault.rotateKey = function (entry) {

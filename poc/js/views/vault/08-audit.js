@@ -7,6 +7,8 @@
     const h = XN.h;
     const vault = XN.vault;
 
+    const TILE_ICON = { expired: "key", soon: "calendar", rotation: "refresh", weak: "alert", reused: "copy", old: "clock" };
+
     XN.views.register("vault.audit", {
         titleKey: "vault.nav.audit", icon: "shield", section: "secrets", order: 25, wide: true,
         count: function () { const a = vault.audit(); return a.weak.length + a.reused.length + a.expired.length; },
@@ -42,7 +44,7 @@
                 section("expired", "key", a.expired, function (it) { return XN.t("vault.audit.expired_row", { n: Math.abs(it.days) }); }, function (e) { return [e.type === "apikey" ? rotate(e) : null, open(e)]; }),
                 section("soon", "calendar", a.soon, function (it) { return XN.t("vault.audit.soon_row", { n: it.days }); }, function (e) { return [open(e), snooze("soon", e)]; }),
                 section("rotation", "refresh", a.rotation, function (it, e) { return XN.t("vault.audit.rotation_row", { n: Math.abs(it.days), every: e.rotateEvery }); }, function (e) { return [rotate(e), open(e)]; }),
-                section("weak", "alert", a.weak, function (it, e) { return XN.t("vault.audit.weak_row", { bits: it.bits }) + " · " + e._pw.issues.map(function (i) { return XN.t("vault.issue." + i); }).join(", "); }, function (e) { return [change(e), open(e)]; }),
+                section("weak", "alert", a.weak, function (it, e) { return XN.t("vault.audit.weak_row", { bits: vault.num(it.bits) }) + " · " + e._pw.issues.map(function (i) { return XN.t("vault.issue." + i); }).join(", "); }, function (e) { return [change(e), open(e)]; }),
                 section("reused", "copy", a.reused, function (it, e) {
                     return XN.t("vault.audit.reused_row", { names: vault.reusedWith(e).map(function (id) { return vault.entry(id).title; }).join(", ") });
                 }, function (e) { return [change(e), open(e)]; }),
@@ -51,11 +53,11 @@
 
             return h("div", vault.header(XN.t("vault.nav.audit"), XN.t("vault.audit.lead")),
                 h("section.card.vault-audit-top", h("div.vault-score." + tone, ring.svg, h("div.num", String(a.score)),
-                    h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", XN.t("vault.home.score_note", { n: a.checked })))),
+                    h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", vault.scoreNote(a)))),
                     h("div.grid", { style: { "--min": "120px" } },
                         ["expired", "soon", "rotation", "weak", "reused", "old"].map(function (k) {
                             return h("a.tile.vault-tile" + (a[k].length && k !== "soon" ? ".warn" : ""), { href: "#/vault/audit", onclick: function (ev) { ev.preventDefault(); const t = document.getElementById("audit-" + k); if (t) { t.scrollIntoView({ block: "start" }); } } },
-                                h("span.muted.small", XN.t("vault.audit." + k)), h("div.vault-big", String(a[k].length)));
+                                XN.icon(TILE_ICON[k]), h("span.vault-tile-label", XN.t("vault.audit." + k)), h("div.vault-big", String(a[k].length)));
                         }))),
                 sections);
         },

@@ -323,7 +323,7 @@
     };
     /* items: [{id, type, title, updated, expires, rotateEvery, pw: {score, bits, sig} | null}] */
     L.audit = function (items, today) {
-        const out = { weak: [], reused: [], old: [], expired: [], soon: [], rotation: [], groups: [], score: 100, checked: 0 };
+        const out = { weak: [], reused: [], old: [], expired: [], soon: [], rotation: [], groups: [], score: 100, checked: 0, atRisk: 0 };
         out.groups = L.findReuse(items.filter(function (it) { return it.pw; }).map(function (it) { return { id: it.id, sig: it.pw.sig }; }));
         const reusedIds = {};
         out.groups.forEach(function (g) { g.ids.forEach(function (id) { reusedIds[id] = g.sig; }); });
@@ -341,6 +341,9 @@
             const rot = L.rotation(it.updated, it.rotateEvery, today);
             if (rot.state === "overdue") { out.rotation.push({ id: it.id, due: rot.due, days: rot.days }); }
         });
+        const risky = {};
+        out.weak.concat(out.reused, out.old).forEach(function (it) { risky[it.id] = true; });
+        out.atRisk = Object.keys(risky).length; // distinct password entries with at least one issue (always <= checked)
         const penalty = out.weak.length * 8 + out.reused.length * 6 + out.old.length * 3 + out.expired.length * 10 + out.soon.length * 3 + out.rotation.length * 5;
         out.score = L.clamp(100 - penalty, 0, 100);
         return out;

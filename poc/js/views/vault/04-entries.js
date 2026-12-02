@@ -36,7 +36,7 @@
                     const flags = vault.flagsOf(e, audit);
                     list.appendChild(h("li.vault-li",
                         h("a.row", { href: vault.href(e.id) }, XN.icon(vault.typeIcon(e.type)),
-                            h("span.text", h("div.title", e.title, e.favorite ? XN.icon("star") : null),
+                            h("span.text", h("div.title", e.title, e.favorite ? XN.icon("star", 14) : null),
                                 h("div.sub", [vault.typeLabel(e.type), e.user, e.url ? e.url.replace(/^https?:\/\//, "") : null, vault.folderName(e.folder)].filter(Boolean).join(" · "))),
                             h("span.vault-flags", flags.slice(0, 3).map(vault.flagBadge))),
                         h("div.vault-quick",
@@ -58,7 +58,7 @@
                         oninput: XN.util.debounce(function (ev) { st.q = ev.target.value; fill(); }, 150) }),
                     h("select", { "aria-label": XN.t("vault.entries.sort"), onchange: function (ev) { st.sort = ev.target.value; fill(); } },
                         ["title", "updated", "type"].map(function (k) { return h("option", { value: k, selected: st.sort === k }, XN.t("vault.entries.sort_" + k)); }))),
-                chips, h("section.card.vault-card-list", list), h("div.callout", XN.t("vault.entries.note")));
+                chips, h("section.card.vault-card-list", list), h("div.callout.small", XN.t("vault.entries.note")));
         },
     });
 })();
