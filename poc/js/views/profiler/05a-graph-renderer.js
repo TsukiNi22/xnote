@@ -134,6 +134,7 @@
                 x.line.classList.toggle("hot", hot);
                 x.line.classList.toggle("dim", !!focus && !hot);
             });
+            const names = [];
             planes.forEach(function (pl) {
                 const show = cam.mode === "layers" && !hidden[pl.layer] && nodes.some(function (n) { return n.layer === pl.layer; });
                 pl.poly.setAttribute("display", show ? "inline" : "none");
@@ -144,10 +145,12 @@
                 const left = q.slice().sort(function (a, b) { return a.x - b.x; })[0];
                 pl.text.setAttribute("x", (left.x + 8).toFixed(1));
                 pl.text.setAttribute("y", (left.y - 6).toFixed(1));
+                const width = String(pl.text.textContent || "").length * CHAR_W * 1.3;
+                names.push({ id: "plane:" + pl.layer, x0: left.x + 8, y0: left.y - 17, x1: left.x + 8 + width, y1: left.y - 3 });
             });
-            drawLabels(focus, circles);
+            drawLabels(focus, circles, names);
         }
-        function drawLabels(focus, circles) {
+        function drawLabels(focus, circles, names) {
             const items = circles.map(function (c) {
                 const n = byId[c.id];
                 const text = clipped(n.label, c.id === focus ? 40 : 22);
@@ -164,7 +167,7 @@
             }
             /* a dimmed node gets a label only where there is room left */
             items.forEach(function (it) { if (it.dim) { it.priority -= 2000; } });
-            const placed = gv.placeLabels(items, circles);
+            const placed = gv.placeLabels(items, circles.concat(names));
             XN.clear(labelLayer);
             items.forEach(function (it) {
                 const at = placed[it.id];
