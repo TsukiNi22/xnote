@@ -1,0 +1,306 @@
+/* xnote POC - Profiler > Graph: the relation graph (SVG). Nodes are draggable (pointer events, touch works), the background pans,
+   the wheel / two fingers / buttons zoom, a filter by kind hides node types, the neighbours of the hovered / selected node are
+   highlighted. Click (tap) selects a node and shows its panel; "Open" (or double click / Enter on a selected node) opens the sheet.
+   Route: #/profiler/graph[/<entity id>] preselects and centres a node. View id: profiler.graph */
+(function () {
+    "use strict";
+
+    const XN = window.XN;
+    const h = XN.h;
+    const s = XN.s;
+    const pr = XN.profiler;
+    const lib = pr.lib;
+    const W = 1000; // viewBox size
+    const H = 640;
+    const ITER = 300;
+    const TYPES = ["person", "org", "place", "account", "email", "phone", "domain", "ip"];
+    const SHAPE = { person: "circle", org: "square", place: "diamond", account: "hex", email: "hex", phone: "hex", domain: "hex", ip: "hex" };
+    const GROUP = { person: "person", org: "org", place: "place", account: "digital", email: "digital", phone: "digital", domain: "digital", ip: "digital" };
+
+    function initialPositions(nodes, pos) {
+        const rnd = XN.util.rng("pr-graph");
+        const byType = {};
+        TYPES.forEach(function (t, i) { byType[t] = i; });
+        nodes.forEach(function (n) {
+            if (pos[n.id]) { return; }
+            const a = (byType[n.type] / TYPES.length) * Math.PI * 2 + rnd() * 0.9;
+            const r = 180 + rnd() * 160;
+            pos[n.id] = { x: W / 2 + Math.cos(a) * r * 1.4, y: H / 2 + Math.sin(a) * r, vx: 0, vy: 0 };
+        });
+    }
+    function step(nodes, edges, pos, alpha) {
+        for (let i = 0; i < nodes.length; i += 1) {
+            const a = pos[nodes[i].id];
+            for (let j = i + 1; j < nodes.length; j += 1) {
+                const b = pos[nodes[j].id];
+                let dx = a.x - b.x;
+                let dy = a.y - b.y;
+                const d2 = Math.max(dx * dx + dy * dy, 400);
+                const d = Math.sqrt(d2);
+                const f = (24000 / d2) * alpha;
+                dx = (dx / d) * f; dy = (dy / d) * f;
+                a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
+            }
+        }
+        edges.forEach(function (e) {
+            const a = pos[e.from];
+            const b = pos[e.to];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            const f = (d - 150) * 0.02 * alpha;
+            a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+        });
+        nodes.forEach(function (n) {
+            const p = pos[n.id];
+            p.vx += (W / 2 - p.x) * 0.004 * alpha; p.vy += (H / 2 - p.y) * 0.007 * alpha;
+            if (!p.fixed) { p.x += p.vx; p.y += p.vy; }
+            p.vx *= 0.8; p.vy *= 0.8;
+            p.x = XN.util.clamp(p.x, 30, W - 30); p.y = XN.util.clamp(p.y, 30, H - 40);
+        });
+    }
+    /* view that frames every node (padding for the labels), zoom kept readable */
+    function fitView(nodes, pos) {
+        if (!nodes.length) { return { x: 0, y: 0, k: 1 }; }
+        let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+        nodes.forEach(function (n) { const p = pos[n.id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
+        const k = XN.util.clamp(Math.min(W / (x1 - x0 + 140), H / (y1 - y0 + 120)), 0.5, 1.5);
+        return { x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k, k: k };
+    }
+    function shape(kind, r) {
+        if (kind === "square") { return s("rect", { x: -r, y: -r, width: r * 2, height: r * 2, rx: 4 }); }
+        if (kind === "diamond") { return s("polygon", { points: "0," + (-r * 1.3) + " " + (r * 1.3) + ",0 0," + (r * 1.3) + " " + (-r * 1.3) + ",0" }); }
+        if (kind === "hex") {
+            const pts = [];
+            for (let i = 0; i < 6; i += 1) { pts.push((Math.cos(Math.PI / 3 * i) * r * 1.1).toFixed(1) + "," + (Math.sin(Math.PI / 3 * i) * r * 1.1).toFixed(1)); }
+            return s("polygon", { points: pts.join(" ") });
+        }
+        return s("circle", { r: r });
+    }
+
+    XN.views.register("profiler.graph", {
+        titleKey: "pr.nav.graph", icon: "graph", section: "main", order: 20, wide: true, count: function (ctx) { return ctx.data.relations.length; },
+        render: function (ctx) {
+            const d = ctx.data;
+            const st = ctx.local;
+            st.pos = st.pos || {};
+            st.view = st.view || { x: 0, y: 0, k: 1 };
+            st.hidden = st.hidden || {};
+            if (ctx.params[0] !== st.appliedParam) {
+                st.appliedParam = ctx.params[0];
+                if (ctx.params[0] && pr.entity(ctx.params[0])) { st.selected = ctx.params[0]; st.centre = true; }
+            }
+            if (!st.selected) { st.selected = pr.person().id; }
+            const sel0 = st.selected;
+            const near0 = {};
+            near0[sel0] = true;
+            lib.neighbours(d, sel0).forEach(function (id) { near0[id] = true; });
+            const nodes = d.entities.filter(function (e) { return !st.hidden[e.type] && (!st.focus || near0[e.id]); });
+            const ids = {};
+            nodes.forEach(function (n) { ids[n.id] = true; });
+            const edges = d.relations.filter(function (r) { return ids[r.from] && ids[r.to]; });
+            const pos = st.pos;
+            initialPositions(nodes, pos);
+            const key = nodes.map(function (n) { return n.id; }).join(",");
+            if (st.laidOutKey !== key) { for (let i = 0; i < ITER; i += 1) { step(nodes, edges, pos, 1 - (i / ITER) * 0.85); } st.laidOutKey = key; st.view = fitView(nodes, pos); }
+            const degree = {};
+            edges.forEach(function (e) { degree[e.from] = (degree[e.from] || 0) + 1; degree[e.to] = (degree[e.to] || 0) + 1; });
+
+            const svg = s("svg", { class: "pr-gr", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": XN.t("pr.graph.aria") });
+            svg.appendChild(s("defs", s("marker", { id: "pr-arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, s("path", { d: "M0 0 10 5 0 10z", class: "pr-arrow" }))));
+            const view = s("g", { class: "pr-view" });
+            svg.appendChild(view);
+            const edgeEls = edges.map(function (e) {
+                const line = s("line", { class: "pr-edge", "marker-end": "url(#pr-arrow)" });
+                const label = s("text", { class: "pr-edge-label", "text-anchor": "middle" }, pr.relLabel(e.type));
+                view.appendChild(line);
+                return { e: e, line: line, label: label };
+            });
+            edgeEls.forEach(function (x) { view.appendChild(x.label); });
+            const nodeEls = nodes.map(function (n) {
+                const r = XN.util.clamp(8 + (degree[n.id] || 0) * 1.4, 9, 20);
+                const g = s("g", { class: "pr-node pr-g-" + GROUP[n.type], tabindex: "0", role: "button", "aria-label": n.name + " - " + pr.typeLabel(n.type) });
+                g.appendChild(shape(SHAPE[n.type], r));
+                g.appendChild(s("text", { y: r + 14, "text-anchor": "middle" }, n.name.length > 22 ? n.name.slice(0, 21) + "…" : n.name));
+                view.appendChild(g);
+                return { g: g, n: n, r: r };
+            });
+            const byId = {};
+            nodeEls.forEach(function (x) { byId[x.n.id] = x; });
+
+            function applyView() { view.setAttribute("transform", "translate(" + st.view.x.toFixed(1) + " " + st.view.y.toFixed(1) + ") scale(" + st.view.k.toFixed(3) + ")"); }
+            function draw() {
+                edgeEls.forEach(function (x) {
+                    const a = pos[x.e.from];
+                    const b = pos[x.e.to];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const ra = byId[x.e.from].r;
+                    const rb = byId[x.e.to].r + 3;
+                    x.line.setAttribute("x1", (a.x + (dx / len) * ra).toFixed(1)); x.line.setAttribute("y1", (a.y + (dy / len) * ra).toFixed(1));
+                    x.line.setAttribute("x2", (b.x - (dx / len) * rb).toFixed(1)); x.line.setAttribute("y2", (b.y - (dy / len) * rb).toFixed(1));
+                    x.label.setAttribute("x", ((a.x + b.x) / 2).toFixed(1)); x.label.setAttribute("y", ((a.y + b.y) / 2 - 4).toFixed(1));
+                });
+                nodeEls.forEach(function (x) { const p = pos[x.n.id]; x.g.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")"); });
+            }
+            function highlight() {
+                const focus = st.hover || st.selected;
+                const near = {};
+                if (focus) { near[focus] = true; edges.forEach(function (e) { if (e.from === focus) { near[e.to] = true; } if (e.to === focus) { near[e.from] = true; } }); }
+                const me = pr.person().id;
+                nodeEls.forEach(function (x) {
+                    x.g.classList.toggle("dim", !!focus && !near[x.n.id]);
+                    x.g.classList.toggle("sel", st.selected === x.n.id);
+                    x.g.classList.toggle("me", me === x.n.id);
+                });
+                edgeEls.forEach(function (x) {
+                    const hot = !!focus && (x.e.from === focus || x.e.to === focus);
+                    x.line.classList.toggle("hot", hot); x.line.classList.toggle("dim", !!focus && !hot); x.label.classList.toggle("show", hot);
+                });
+            }
+            const info = h("div.stack-l");
+            function drawInfo() {
+                XN.clear(info);
+                const e = pr.entity(st.selected);
+                if (!e || !ids[e.id]) { info.appendChild(h("p.muted.small", XN.t("pr.graph.hint"))); return; }
+                const rels = lib.relationsOf(d, e.id);
+                info.appendChild(h("div.cluster", XN.icon(pr.typeIcon(e.type)), h("h3", { style: { margin: 0 } }, e.name)));
+                info.appendChild(h("div.cluster", pr.relBadge(lib.entityReliability(d, e)), h("span.chip", pr.typeLabel(e.type)), h("span.badge", pr.plural("pr.graph.links", rels.length))));
+                info.appendChild(h("p.small.muted", { style: { margin: 0 } }, pr.pick(e.summary)));
+                info.appendChild(h("ul.list.pr-neigh", rels.slice(0, 8).map(function (x) {
+                    return h("li", h("button.row", { type: "button", onclick: function () { select(x.other.id, true); } }, XN.icon(x.dir === "out" ? "right" : "left"), h("span.text", h("div.title", x.other.name), h("div.sub", pr.relLabel(x.rel.type)))));
+                })));
+                info.appendChild(h("div.cluster", h("a.btn.primary", { href: XN.router.href("profiler.entity", e.id) }, XN.icon("user"), XN.t("pr.graph.open")),
+                    e.type === "person" && pr.person().id !== e.id ? h("button.btn", { type: "button", onclick: function () { pr.switchTo(e.id); } }, XN.icon("user"), XN.t("pr.sheet.set_current")) : null,
+                    h("button.btn", { type: "button", onclick: function () { st.focus = !st.focus; st.laidOutKey = ""; ctx.refresh(); } }, XN.icon("filter"), st.focus ? XN.t("pr.graph.show_all") : XN.t("pr.graph.focus"))));
+            }
+            function select(id, centre) {
+                st.selected = id;
+                if (centre) { centreOn(id); }
+                highlight(); drawInfo();
+            }
+            function centreOn(id) {
+                const p = pos[id];
+                if (!p) { return; }
+                st.view.x = W / 2 - p.x * st.view.k;
+                st.view.y = H / 2 - p.y * st.view.k;
+                applyView();
+            }
+            function toGraph(ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(view.getScreenCTM().inverse()); }
+            function zoomAt(factor, cx, cy) {
+                const k = XN.util.clamp(st.view.k * factor, 0.35, 4);
+                const real = k / st.view.k;
+                st.view.x = cx - (cx - st.view.x) * real;
+                st.view.y = cy - (cy - st.view.y) * real;
+                st.view.k = k;
+                applyView();
+            }
+            function svgUnits(ev) { const r = svg.getBoundingClientRect(); const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y, scale: W / (r.width || W) }; }
+
+            /* force animation after a drag */
+            let alpha = 0;
+            let frame = 0;
+            function animate() {
+                if (alpha < 0.02 || !svg.isConnected) { frame = 0; return; }
+                step(nodes, edges, pos, alpha);
+                alpha *= 0.95;
+                draw();
+                frame = requestAnimationFrame(animate);
+            }
+            function kick() { alpha = 0.5; if (!frame) { frame = requestAnimationFrame(animate); } }
+
+            /* node drag (pointer events: mouse, pen and touch) */
+            nodeEls.forEach(function (x) {
+                let drag = null;
+                x.g.addEventListener("pointerdown", function (ev) {
+                    ev.preventDefault(); ev.stopPropagation();
+                    x.g.setPointerCapture(ev.pointerId);
+                    drag = { moved: 0, sx: ev.clientX, sy: ev.clientY };
+                    pos[x.n.id].fixed = true;
+                });
+                x.g.addEventListener("pointermove", function (ev) {
+                    if (!drag) { return; }
+                    drag.moved = Math.max(drag.moved, Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy));
+                    if (drag.moved < 4) { return; }
+                    const p = toGraph(ev);
+                    pos[x.n.id].x = p.x; pos[x.n.id].y = p.y; pos[x.n.id].vx = 0; pos[x.n.id].vy = 0;
+                    kick(); draw();
+                });
+                x.g.addEventListener("pointerup", function () {
+                    pos[x.n.id].fixed = false;
+                    if (drag && drag.moved < 4) { select(x.n.id, false); }
+                    drag = null;
+                });
+                x.g.addEventListener("pointercancel", function () { pos[x.n.id].fixed = false; drag = null; });
+                x.g.addEventListener("dblclick", function () { ctx.go(XN.router.href("profiler.entity", x.n.id)); });
+                x.g.addEventListener("mouseenter", function () { st.hover = x.n.id; highlight(); });
+                x.g.addEventListener("mouseleave", function () { st.hover = null; highlight(); });
+                x.g.addEventListener("focus", function () { st.hover = x.n.id; highlight(); });
+                x.g.addEventListener("blur", function () { st.hover = null; highlight(); });
+                x.g.addEventListener("keydown", function (ev) {
+                    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (st.selected === x.n.id) { ctx.go(XN.router.href("profiler.entity", x.n.id)); } else { select(x.n.id, false); } }
+                });
+            });
+            /* background: pan with one pointer, pinch with two, wheel zoom */
+            const pointers = {};
+            let pinch = 0;
+            svg.addEventListener("pointerdown", function (ev) {
+                pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+                svg.setPointerCapture(ev.pointerId);
+                pinch = 0;
+            });
+            svg.addEventListener("pointermove", function (ev) {
+                const p = pointers[ev.pointerId];
+                if (!p) { return; }
+                const ids2 = Object.keys(pointers);
+                const u = svgUnits(ev);
+                if (ids2.length >= 2) {
+                    const a = pointers[ids2[0]];
+                    const b = pointers[ids2[1]];
+                    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinch) {
+                        const c = svgUnits({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+                        zoomAt(dist / pinch, c.x, c.y);
+                    }
+                    pinch = dist;
+                    p.x = ev.clientX; p.y = ev.clientY;
+                    return;
+                }
+                st.view.x += (ev.clientX - p.x) * u.scale;
+                st.view.y += (ev.clientY - p.y) * u.scale;
+                p.x = ev.clientX; p.y = ev.clientY;
+                applyView();
+            });
+            function release(ev) { delete pointers[ev.pointerId]; pinch = 0; }
+            svg.addEventListener("pointerup", release);
+            svg.addEventListener("pointercancel", release);
+            svg.addEventListener("wheel", function (ev) { ev.preventDefault(); const u = svgUnits(ev); zoomAt(ev.deltaY < 0 ? 1.15 : 1 / 1.15, u.x, u.y); }, { passive: false });
+
+            draw();
+            applyView();
+            if (st.centre) { st.centre = false; centreOn(st.selected); }
+            highlight();
+            drawInfo();
+
+            const counts = {};
+            d.entities.forEach(function (e) { counts[e.type] = (counts[e.type] || 0) + 1; });
+            const tools = h("div.toolbar",
+                h("button.chip" + (!Object.keys(st.hidden).some(function (k) { return st.hidden[k]; }) ? ".on" : ""), { type: "button", onclick: function () { st.hidden = {}; st.laidOutKey = ""; ctx.refresh(); } }, XN.t("ui.all")),
+                TYPES.filter(function (t) { return counts[t]; }).map(function (t) {
+                    return h("button.chip.pr-kind-" + GROUP[t] + (st.hidden[t] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[t] ? "false" : "true", onclick: function () { st.hidden[t] = !st.hidden[t]; st.laidOutKey = ""; ctx.refresh(); } },
+                        XN.icon(pr.typeIcon(t)), pr.typeLabel(t) + " " + counts[t]);
+                }),
+                h("span.grow"),
+                h("button.icon-btn", { type: "button", "aria-label": XN.t("viewer.zoom_out"), onclick: function () { zoomAt(1 / 1.25, W / 2, H / 2); } }, XN.icon("zoomout")),
+                h("button.icon-btn", { type: "button", "aria-label": XN.t("viewer.zoom_in"), onclick: function () { zoomAt(1.25, W / 2, H / 2); } }, XN.icon("zoomin")),
+                h("button.btn.sm", { type: "button", onclick: function () { st.view = fitView(nodes, pos); applyView(); } }, XN.icon("fullscreen"), XN.t("viewer.fit")),
+                h("button.btn.sm", { type: "button", onclick: function () { st.pos = {}; st.laidOutKey = ""; ctx.refresh(); } }, XN.icon("refresh"), XN.t("pr.graph.relayout")));
+
+            const legend = h("div.legend", h("span.pr-key.circle"), XN.t("profiler.type.person"), h("span.pr-key.square"), XN.t("profiler.type.org"), h("span.pr-key.diamond"), XN.t("profiler.type.place"), h("span.pr-key.hex"), XN.t("pr.graph.digital"), h("span.pr-key.me"), XN.t("pr.graph.current"));
+            return h("div", pr.head({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead") }), tools,
+                h("div.split.pr-gsplit", h("div.card.pr-gwrap", svg, h("div.pr-gnote", XN.t("pr.graph.gesture"))),
+                    h("div.card.pr-gside", info, legend)));
+        },
+    });
+})();
