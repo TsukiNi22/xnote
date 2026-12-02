@@ -34,6 +34,17 @@
     lib.isoOf = isoOf;
     lib.byId = byId;
     lib.pick = pick;
+    /* language used to resolve bilingual {en, fr} values: the interface language (set by the model), forced during an export */
+    let langOf = function () { return "en"; };
+    let forcedLang = "";
+    function L() { return forcedLang || langOf(); }
+    lib.setLangSource = function (fn) { langOf = fn; };
+    lib.text = function (value) { return pick(value, L()); };
+    function withLang(lang, fn) {
+        const before = forcedLang;
+        forcedLang = lang || before;
+        try { return fn(); } finally { forcedLang = before; }
+    }
     lib.REL_ORDER = REL_ORDER;
 
     /* ---------- dates and ages ---------- */
@@ -173,7 +184,7 @@
         const groups = {};
         e.attrs.forEach(function (row, i) {
             if (!groups[row.key]) { groups[row.key] = []; order.push(row.key); }
-            groups[row.key].push({ key: row.key, value: row.value, date: row.date, author: row.author, source: row.source, index: i });
+            groups[row.key].push({ key: row.key, value: lib.text(row.value), date: row.date, author: row.author, source: row.source, index: i });
         });
         return order.map(function (key) {
             const rows = groups[key].sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.index - a.index; });
@@ -202,7 +213,7 @@
     /* the most recent change of an entity: {date, author, key, value, source} or null */
     lib.lastChange = function (e) {
         let best = null;
-        e.attrs.forEach(function (row, i) { if (!best || row.date > best.date || (row.date === best.date && i > best.index)) { best = { date: row.date, author: row.author, key: row.key, value: row.value, source: row.source, index: i }; } });
+        e.attrs.forEach(function (row, i) { if (!best || row.date > best.date || (row.date === best.date && i > best.index)) { best = { date: row.date, author: row.author, key: row.key, value: lib.text(row.value), source: row.source, index: i }; } });
         return best;
     };
     /* the latest changes of the whole case: [{entity, row}], newest first */
@@ -344,7 +355,7 @@
         if (kind === "last") {
             const ev = lib.eventsOf(d, e.id).filter(function (t) { return t.date <= today; });
             const t = ev[ev.length - 1];
-            if (t) { out.push(item(d, kind, pick(t.title, "en"), { eventId: t.id, source: t.source, date: t.date, entityId: e.id })); }
+            if (t) { out.push(item(d, kind, pick(t.title, L()), { eventId: t.id, source: t.source, date: t.date, entityId: e.id })); }
         }
         return out;
     }
@@ -396,7 +407,8 @@
     lib.scopeSources = function (d, o) { return scopeSources(d, entityScope(d, o || {})); };
 
     /* AI compact (rtk-like): one line per fact, prefixes E / R / T / S, no decoration. */
-    lib.exportCompact = function (d, o) {
+    lib.exportCompact = function (d, o) { o = o || {}; return withLang(o.lang || "en", function () { return exportCompact(d, o); }); };
+    function exportCompact(d, o) {
         o = o || {};
         const lang = o.lang || "en";
         const today = o.today || DEMO_TODAY;
@@ -422,10 +434,10 @@
                 lines.push(" " + f.key + "=" + f.current.value + " @" + f.current.date + " " + f.current.source + " " + f.reliability + (prev.length ? " (was " + prev.join("; ") + ")" : ""));
             });
         });
-        sc.relations.forEach(function (r) { lines.push("R " + r.from + " " + r.type + " " + r.to + " " + r.since + (r.until ? ".." + r.until : "") + " " + r.source + " " + lib.reliabilityOfSource(d, r.source) + (r.note ? " \"" + clean(r.note) + "\"" : "")); });
+        sc.relations.forEach(function (r) { lines.push("R " + r.from + " " + r.type + " " + r.to + " " + r.since + (r.until ? ".." + r.until : "") + " " + r.source + " " + lib.reliabilityOfSource(d, r.source) + (r.note ? " \"" + clean(pick(r.note, lang)) + "\"" : "")); });
         sc.events.forEach(function (t) { lines.push("T " + t.date + (t.time ? " " + t.time : "") + " " + t.kind + " " + clean(pick(t.title, lang)) + " | " + t.entities.join(",") + " | " + t.source); });
         if (o.sources !== false) {
-            scopeSources(d, sc).forEach(function (s) { lines.push("S " + s.id + " " + s.reliability + " " + s.kind + " " + s.date + " " + clean(s.title) + (s.url ? " " + s.url : s.file ? " file:" + s.file : "") + (s.sha256 ? " sha256:" + s.sha256.slice(0, 16) + "…" : "")); });
+            scopeSources(d, sc).forEach(function (s) { lines.push("S " + s.id + " " + s.reliability + " " + s.kind + " " + s.date + " " + clean(pick(s.title, lang)) + (s.url ? " " + s.url : s.file ? " file:" + s.file : "") + (s.sha256 ? " sha256:" + s.sha256.slice(0, 16) + "…" : "")); });
         }
         return lines.join("\n") + "\n";
     };
@@ -461,7 +473,7 @@
             rels.forEach(function (x) {
                 const label = labelOf(t, "profiler.rel." + x.rel.type, x.rel.type.replace(/_/g, " "));
                 const text = x.dir === "out" ? label + " **" + x.other.name + "**" : "**" + x.other.name + "** " + label + " " + e.name;
-                lines.push("- " + text + " (" + x.rel.since + (x.rel.until ? " → " + x.rel.until : "") + ", " + x.rel.source + ")" + (x.rel.note ? " — " + clean(x.rel.note) : ""));
+                lines.push("- " + text + " (" + x.rel.since + (x.rel.until ? " → " + x.rel.until : "") + ", " + x.rel.source + ")" + (x.rel.note ? " — " + clean(pick(x.rel.note, lang)) : ""));
             });
             lines.push("");
         }
@@ -475,7 +487,8 @@
             lines.push("");
         }
     }
-    lib.exportMarkdown = function (d, o) {
+    lib.exportMarkdown = function (d, o) { o = o || {}; return withLang(o.lang || "en", function () { return exportMarkdown(d, o); }); };
+    function exportMarkdown(d, o) {
         o = o || {};
         const t = o.t;
         const lang = o.lang || "en";
@@ -494,7 +507,7 @@
             lines.push("| " + ["id", labelOf(t, "pr.md.title", "Title"), labelOf(t, "pr.md.reliability", "Reliability"), labelOf(t, "pr.md.date", "Date"), labelOf(t, "pr.md.reference", "Reference"), "sha256"].join(" | ") + " |");
             lines.push("|---|---|---|---|---|---|");
             scopeSources(d, sc).forEach(function (s) {
-                lines.push("| " + [s.id, mdCell(s.title), labelOf(t, "profiler.reliability." + s.reliability, s.reliability), s.date, s.url ? "<" + s.url + ">" : s.file ? "`" + s.file + "`" : "", s.sha256 ? "`" + s.sha256.slice(0, 16) + "…`" : ""].join(" | ") + " |");
+                lines.push("| " + [s.id, mdCell(pick(s.title, lang)), labelOf(t, "profiler.reliability." + s.reliability, s.reliability), s.date, s.url ? "<" + s.url + ">" : s.file ? "`" + s.file + "`" : "", s.sha256 ? "`" + s.sha256.slice(0, 16) + "…`" : ""].join(" | ") + " |");
             });
             lines.push("");
         }

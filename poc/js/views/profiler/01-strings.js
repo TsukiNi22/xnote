@@ -123,7 +123,7 @@
             "pr.key.badge": "Badge", "pr.key.outlet": "Média", "pr.key.registration": "Immatriculation", "pr.key.employees": "Effectif", "pr.key.status": "Statut", "pr.key.seat": "Siège", "pr.key.type": "Type",
             "pr.key.coordinates": "Coordonnées", "pr.key.address": "Adresse", "pr.key.cameras": "Caméras", "pr.key.distance": "Distance", "pr.key.platform": "Plateforme", "pr.key.followers": "Abonnés", "pr.key.posts": "Messages",
             "pr.key.identity": "Identité", "pr.key.provider": "Fournisseur", "pr.key.operator": "Opérateur", "pr.key.registrar": "Registraire", "pr.key.nameserver": "Serveur de noms", "pr.key.asn": "ASN", "pr.key.country": "Pays",
-            "pr.key.service": "Service", "pr.key.languages": "Langues", "pr.key.sighting": "Observation", "pr.key.transfer": "Mutation", "pr.key.alleged-role": "Rôle supposé", "pr.key.alleged-asset": "Avoir supposé",
+            "pr.key.service": "Service", "pr.key.languages": "Langues", "pr.key.sighting": "Observation", "pr.key.transfer": "Mutation", "pr.key.alleged-role": "Rôle supposé", "pr.key.alleged-asset": "Actif supposé",
             "profiler.rel.reported": "a signalé",
         },
     });

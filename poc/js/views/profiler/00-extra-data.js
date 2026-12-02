@@ -27,16 +27,16 @@
         const e = lib.byId(d.entities, id);
         e.attrs.push({ key: key, value: value, date: date, author: author, source: source });
     }
-    row("tomas-brandt", "sighting", "Seen unloading crates at night (anonymous tip)", "2026-11-02", B, "s14");
-    row("hugo-delmas", "transfer", "Moved after an internal complaint (hearsay)", "2026-02-09", B, "s14");
-    row("oliver-finch", "alleged-role", "Possibly the author of the leaked schedule (unconfirmed)", "2026-03-21", B, "s14");
-    row("marcus-lindqvist", "alleged-asset", "Offshore account (unconfirmed)", "2026-11-02", A, "s14");
+    row("tomas-brandt", "sighting", { en: "Seen unloading crates at night (anonymous tip)", fr: "Vu en train de décharger des caisses de nuit (signalement anonyme)" }, "2026-11-02", B, "s14");
+    row("hugo-delmas", "transfer", { en: "Moved after an internal complaint (hearsay)", fr: "Muté après une plainte interne (ouï-dire)" }, "2026-02-09", B, "s14");
+    row("oliver-finch", "alleged-role", { en: "Possibly the author of the leaked schedule (unconfirmed)", fr: "Auteur possible du planning divulgué (non confirmé)" }, "2026-03-21", B, "s14");
+    row("marcus-lindqvist", "alleged-asset", { en: "Offshore account (unconfirmed)", fr: "Compte offshore (non confirmé)" }, "2026-11-02", A, "s14");
     d.entities.push({
         id: "phone-tip", type: "phone", name: "+1 555-0199", aliases: ["555-0199"], tags: ["phone", "anonymous"],
         summary: { en: "Number of the anonymous caller who reported a second night loading.", fr: "Numéro de l'appelant anonyme qui a signalé un second chargement de nuit." },
-        attrs: [{ key: "type", value: "Prepaid mobile (claimed)", date: "2026-03-21", author: B, source: "s14" }, { key: "operator", value: "Unknown", date: "2026-03-21", author: B, source: "s14" }],
+        attrs: [{ key: "type", value: { en: "Prepaid mobile (claimed)", fr: "Mobile prépayé (déclaré)" }, date: "2026-03-21", author: B, source: "s14" }, { key: "operator", value: { en: "Unknown", fr: "Inconnu" }, date: "2026-03-21", author: B, source: "s14" }],
     });
-    d.relations.push({ id: "r41", from: "phone-tip", to: "warehouse-12", type: "reported", since: "2026-03-21", source: "s14", note: "Anonymous call, not verified" });
+    d.relations.push({ id: "r41", from: "phone-tip", to: "warehouse-12", type: "reported", since: "2026-03-21", source: "s14", note: { en: "Anonymous call, not verified", fr: "Appel anonyme, non vérifié" } });
 
     /* ---------- sources: location, fingerprint, archive ---------- */
     const WHERE = {
@@ -112,4 +112,30 @@
         media("m14", "video", "Press interview clip", "mp4", 15200000, ["nadia-rahal", "elena-voss"], "s09", { duration: 120, caption: "Interview of 12 November 2025", tags: ["press"] }),
         media("m15", "image", "Invoice copy of 2025-06-30", "jpg", 210000, ["marcus-lindqvist", "tomas-brandt"], "s03", { caption: "Copy without original letterhead", tags: ["invoice"] }),
     ];
+
+    /* title and caption in both languages: the viewers read plain strings, so they are served by getters that follow the interface language */
+    const MEDIA_FR = {
+        m01: ["Photo de profil partagée de @bluejay_ops", "Photo partagée par le compte et par Elena Voss"],
+        m02: ["Formulaire de douane du 2025-01-14", "Tamponné sans ouverture"],
+        m03: ["Extrait de caméra de l'entrepôt 12, nuit du 17 octobre 2024", "Coupure de 11 minutes dans l'enregistrement"],
+        m04: ["Enregistrement de la déclaration de Yara Okonkwo", "Témoin direct"],
+        m05: ["Modèle de coque du Blue Heron II", "Modèle simplifié issu de l'export AIS"],
+        m06: ["Rejeu de la trace AIS, 18 octobre 2024", "Coupure du transpondeur après la sortie du port"],
+        m07: ["Courrier de sinistre Tidewater", "Déclaration de perte et références de la police"],
+        m08: ["Quai est et entrepôt 12", "Photo prise depuis la cabine de la grue"],
+        m09: ["Portrait d'Elena Voss (fictif)", "Photo du registre de résidence"],
+        m10: ["Extrait du registre des clés de l'entrepôt 12", "Entrée de la nuit du 17 octobre 2024"],
+        m11: ["Capture du message de heronwatch sur le forum", "Planning de chargement publié à 22:14"],
+        m12: ["Appel de signalement anonyme", "Voix modifiée, contenu non vérifié"],
+        m13: ["Extrait du registre de Northgate Holdings", "Propriétaires, dirigeants, siège"],
+        m14: ["Extrait d'interview presse", "Interview du 12 novembre 2025"],
+        m15: ["Copie de la facture du 2025-06-30", "Copie sans en-tête d'origine"],
+    };
+    d.media.forEach(function (m) {
+        const fr = MEDIA_FR[m.id];
+        if (!fr) { return; }
+        const en = [m.title, m.caption];
+        Object.defineProperty(m, "title", { enumerable: true, configurable: true, get: function () { return XN.i18n.lang === "fr" ? fr[0] : en[0]; } });
+        Object.defineProperty(m, "caption", { enumerable: true, configurable: true, get: function () { return XN.i18n.lang === "fr" ? fr[1] : en[1]; } });
+    });
 })();

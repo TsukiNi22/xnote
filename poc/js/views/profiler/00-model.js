@@ -29,6 +29,9 @@
     pr.relLabel = function (type) { return XN.i18n.has("profiler.rel." + type) ? XN.t("profiler.rel." + type) : type.replace(/_/g, " "); };
     pr.keyLabel = function (key) { return XN.i18n.has("pr.key." + key) ? XN.t("pr.key." + key) : key.replace(/[-_]/g, " "); };
     pr.pick = function (value) { return XN.i18n.pick(value); };
+    lib.setLangSource(function () { return XN.i18n.lang; });
+    /* the phone icon (the core set has none): the phone entities used the speaker icon */
+    if (!XN.icons.has("phone")) { XN.icons.add("phone", "<path d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z'/>"); }
     pr.date = function (iso) { return XN.i18n.date(iso, "short"); };
     pr.ageText = function (born, iso) {
         const age = lib.ageAt(born, iso);
@@ -61,7 +64,7 @@
     pr.sourceChip = function (id) {
         const src = pr.source(id);
         if (!src) { return null; }
-        return h("a.chip.pr-src." + src.reliability, { href: XN.router.href("profiler.sources", id), title: src.title + " - " + XN.t("profiler.reliability." + src.reliability) }, XN.icon("archive"), id);
+        return h("a.chip.pr-src." + src.reliability, { href: XN.router.href("profiler.sources", id), title: pr.pick(src.title) + " - " + XN.t("profiler.reliability." + src.reliability) }, XN.icon("archive"), id);
     };
     pr.entityLink = function (entity, opts) {
         opts = opts || {};
@@ -140,7 +143,7 @@
             docs.push({ id: "event:" + t.id, section: "timeline", title: pr.pick(t.title), tags: [t.kind], route: XN.router.href("profiler.timeline", t.id), icon: "clock", meta: t.date, fields: { alias: t.date, body: names.join(" ") } });
         });
         data.sources.forEach(function (s) {
-            docs.push({ id: "source:" + s.id, section: "sources", title: s.title, tags: [s.kind, s.reliability], route: XN.router.href("profiler.sources", s.id), icon: "archive", meta: XN.t("profiler.reliability." + s.reliability),
+            docs.push({ id: "source:" + s.id, section: "sources", title: pr.pick(s.title), tags: [s.kind, s.reliability], route: XN.router.href("profiler.sources", s.id), icon: "archive", meta: XN.t("profiler.reliability." + s.reliability),
                 fields: { alias: s.id, body: pr.pick(s.note) + " " + s.date + " " + (s.url || s.file) } });
         });
         (data.media || []).forEach(function (m) {

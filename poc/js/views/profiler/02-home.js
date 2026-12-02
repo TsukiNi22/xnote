@@ -62,7 +62,7 @@
 
             const changesCard = XN.ui.card(XN.t("pr.home.recent_changes"), h("ul.list", changes.map(function (c) {
                 return h("li", h("a.row", { href: XN.router.href("profiler.entity", c.entity.id) }, XN.icon(pr.typeIcon(c.entity.type)),
-                    h("span.text", h("div.title", c.entity.name), h("div.sub", pr.keyLabel(c.row.key) + ": " + c.row.value)),
+                    h("span.text", h("div.title", c.entity.name), h("div.sub", pr.keyLabel(c.row.key) + ": " + pr.pick(c.row.value))),
                     h("span.meta", pr.date(c.row.date) + " · " + c.row.author)));
             })));
 

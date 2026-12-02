@@ -28,7 +28,7 @@
                 h("td", pr.relBadge(f.reliability)), h("td", pr.sourceChip(f.current.source)), h("td", h("div.nowrap", pr.date(f.current.date)), h("div.muted.xs", f.current.author))));
             if (open) {
                 f.rows.slice(1).forEach(function (r) {
-                    rows.push(h("tr.pr-old", h("th", { scope: "row" }, h("span.muted", XN.t("pr.sheet.before"))), h("td", h("s", r.value)),
+                    rows.push(h("tr.pr-old", h("th", { scope: "row" }, h("span.muted", XN.t("pr.sheet.before"))), h("td", h("s", pr.pick(r.value))),
                         h("td", pr.relBadge(lib.reliabilityOfSource(d, r.source), false)), h("td", pr.sourceChip(r.source)), h("td", h("div.nowrap", pr.date(r.date)), h("div.muted.xs", r.author))));
                 });
             }
@@ -43,7 +43,7 @@
             const when = pr.date(r.since) + (r.until ? " → " + pr.date(r.until) : "");
             return h("li", h("div.pr-relrow", h("span.pr-dir", { title: XN.t(x.dir === "out" ? "pr.sheet.dir_out" : "pr.sheet.dir_in") }, XN.icon(x.dir === "out" ? "right" : "left")),
                 h("div.pr-relmain", h("div", x.dir === "in" ? [pr.entityLink(x.other), " "] : null, h("span.pr-relname", pr.relLabel(r.type)), x.dir === "out" ? [" ", pr.entityLink(x.other)] : [" ", h("span.muted", e.name)]),
-                    h("div.muted.xs", when + (r.note ? " - " + r.note : ""))),
+                    h("div.muted.xs", when + (r.note ? " - " + pr.pick(r.note) : ""))),
                 h("span.pr-relside", pr.relBadge(lib.reliabilityOfSource(d, r.source), false), pr.sourceChip(r.source))));
         })) : XN.ui.empty(XN.t("pr.sheet.no_relations"), "graph");
         return XN.ui.card(XN.t("pr.sheet.relations") + " " + rels.length, body, { actions: h("a.btn.sm", { href: XN.router.href("profiler.graph", e.id) }, XN.icon("graph"), XN.t("pr.nav.graph")) });
@@ -75,7 +75,7 @@
         const rows = e.attrs.map(function (r, i) { return { row: r, i: i }; }).sort(function (a, b) { return a.row.date < b.row.date ? 1 : a.row.date > b.row.date ? -1 : b.i - a.i; });
         if (!rows.length) { return null; }
         return XN.ui.card(XN.t("pr.sheet.log"), h("ul.list", rows.slice(0, 12).map(function (x) {
-            return h("li.pr-log", h("span.num.muted.nowrap", pr.date(x.row.date)), h("span.grow", h("b", pr.keyLabel(x.row.key)), ": ", x.row.value), h("span.muted.small", x.row.author), pr.sourceChip(x.row.source));
+            return h("li.pr-log", h("span.num.muted.nowrap", pr.date(x.row.date)), h("span.grow", h("b", pr.keyLabel(x.row.key)), ": ", pr.pick(x.row.value)), h("span.muted.small", x.row.author), pr.sourceChip(x.row.source));
         })));
     }
 
