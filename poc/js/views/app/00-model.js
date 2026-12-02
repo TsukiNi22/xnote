@@ -250,11 +250,21 @@
             const calm = !flags.sensitive;
             store[base.id] = {
                 server: { mode: calm ? "lan" : "off", port: "auto", host: "", code: "", devices: calm ? app.data().devices.map(function (d) { return Object.assign({}, d); }) : [] },
-                mcp: { enabled: false, port: "auto", portValue: 7421, mode: "read", author: "Tsukini", log: app.data().mcp.log.map(function (c) { return Object.assign({}, c); }), inbox: app.data().mcp.inbox.map(function (p) { return Object.assign({}, p); }) },
+                mcp: { enabled: false, port: "auto", portValue: 7421, mode: "read", author: "Tsukini", log: app.data().mcp.log.map(function (c) { return Object.assign({}, c); }), inbox: app.data().mcp.inbox.map(function (p) { return Object.assign({}, p); }), history: [] },
                 prot: { panic: flags.sensitive, usb: flags.sensitive, serverLost: flags.sensitive, screenLock: flags.sensitive, idle: flags.sensitive, idleMin: 10, duress: false, duressAction: "decoy", maxFailures: base.maxFailures || 5 },
             };
         }
         return store[base.id];
+    };
+    /* demo reset: settings back to their defaults, bases created by a migration or an install removed */
+    const demoBases = {};
+    app.installs().forEach(function (inst) { demoBases[inst.id] = inst.bases.map(function (b) { return b.id; }); });
+    app.resetSettings = function () {
+        Object.keys(store).forEach(function (k) { delete store[k]; });
+        app.data().installs = app.installs().filter(function (inst) { return !!demoBases[inst.id]; });
+        app.installs().forEach(function (inst) {
+            if (demoBases[inst.id]) { inst.bases = inst.bases.filter(function (b) { return demoBases[inst.id].indexOf(b.id) >= 0; }); }
+        });
     };
     app.pendingProposals = function (base) { return app.settingsOf(base || app.currentBase()).mcp.inbox.filter(function (p) { return p.status === "pending"; }).length; };
 

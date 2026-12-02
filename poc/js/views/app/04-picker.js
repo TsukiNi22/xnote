@@ -40,6 +40,7 @@
         render: function (ctx) {
             const inst = app.install();
             const labels = app.baseLabels(inst.bases);
+            const gone = inst.bases.filter(function (b) { return session.destroyed[b.id]; });
             const select = h("select", { "aria-label": XN.t("app.picker.install"), onchange: function (ev) { session.installId = ev.target.value; ctx.refresh(); } },
                 app.installs().map(function (i) { return h("option", { value: i.id, selected: i.id === inst.id }, i.name + " - " + i.path); }));
             return h("div.app-screen",
@@ -48,7 +49,10 @@
                 h("div.card", h("div.toolbar", { style: { marginBottom: 0 } }, XN.icon(app.kindIcon(inst.kind)), h("code", inst.path), XN.ui.badge(app.osLabel(inst.os)),
                     h("span.grow"), XN.ui.field(XN.t("app.picker.install"), select))),
                 inst.bases.length === 1 ? h("div.callout", XN.t("app.picker.single")) : null,
-                h("div.grid.app-bases", { style: { "--min": "250px" } }, inst.bases.map(function (b) { return app.isEncrypted(b) ? lockedTile(b, labels[b.id]) : openTile(b); })),
+                /* a destroyed base is gone from the picker until the demo is restored */
+                gone.length ? h("div.callout.warn.app-gone", XN.icon("alert"), " ", h("span", app.tn("app.picker.gone", gone.length)), " ",
+                    h("button.btn.sm", { type: "button", onclick: function () { app.restoreDemo(); XN.router.go(XN.router.href("app.picker")); } }, XN.icon("refresh"), XN.t("app.picker.restore"))) : null,
+                h("div.grid.app-bases", { style: { "--min": "250px" } }, inst.bases.filter(function (b) { return !session.destroyed[b.id]; }).map(function (b) { return app.isEncrypted(b) ? lockedTile(b, labels[b.id]) : openTile(b); })),
                 h("div.callout", h("b", XN.t("app.picker.legend_title")), h("p", XN.icon("lock"), " ", XN.t("app.picker.legend_locked")), h("p", app.clearMark(), " ", XN.t("app.picker.legend_clear"))));
         },
     });

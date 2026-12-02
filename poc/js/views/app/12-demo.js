@@ -1,6 +1,8 @@
 /* xnote POC - application screens: debug trigger of every overlay, without a scenario. Route #/app/demo/<overlay>[/<arg>]:
-   wipe/<usb|server|lock|idle|panic|duress|destruct>, neutral, countdown, passphrase, mcp-incoming, inbox. Each one only
-   calls the existing hooks of XN.app (11-overlays.js, 02-parts.js). Linked from the POC toolbar ("Overlays"). */
+   wipe/<usb|server|lock|idle|panic|duress|destruct>, neutral, passphrase, mcp-incoming, inbox, and every scenario of
+   the panel (usb, usb-open, server-lost, server-back, lock, idle, panic, duress, duress-wipe, self-destruct, self-destruct-fast,
+   countdown, sensitive-found, mcp-read, mcp-propose, mcp-full, mcp-append, mcp-sensitive). Each one only calls the existing hooks of XN.app
+   (11-overlays.js, 02-parts.js, 13-scenarios.js). Linked from the POC toolbar ("Overlays"). */
 (function () {
     "use strict";
 
@@ -10,7 +12,7 @@
 
     const REASONS = ["usb", "server", "lock", "idle", "panic", "duress", "destruct"];
     const OTHERS = [
-        { id: "neutral", icon: "panic" }, { id: "countdown", icon: "alert" }, { id: "passphrase", icon: "lock" },
+        { id: "neutral", icon: "panic" }, { id: "passphrase", icon: "lock" },
         { id: "mcp-incoming", icon: "bolt" }, { id: "inbox", icon: "inbox" },
     ];
 
@@ -22,7 +24,6 @@
     const RUN = {
         wipe: function (arg) { app.wipe(REASONS.indexOf(arg) >= 0 ? arg : "usb"); },
         neutral: function () { app.panic(); },
-        countdown: function () { app.countdown(lockedBase()); },
         passphrase: function () { const b = lockedBase(); if (b) { app.session.unlockedId = null; app.askPassphrase(b); } },
         "mcp-incoming": function () {
             const base = app.currentBase();
@@ -31,7 +32,12 @@
         },
         inbox: function () { app.showInbox(); },
     };
-    app.demo = function (name, arg) { if (!RUN[name]) { return false; } RUN[name](arg); return true; };
+    /* an overlay of the list above, or a scenario of the panel (13-scenarios.js) */
+    app.demo = function (name, arg) {
+        if (app.runScenario && app.runScenario(name)) { return true; }
+        if (RUN[name]) { RUN[name](arg); return true; }
+        return false;
+    };
 
     XN.views.register("app.demo", {
         titleKey: "app.demo.menu", icon: "bolt", nav: false, layout: "full",
@@ -48,6 +54,9 @@
                 XN.ui.pageHeader({ eyebrow: XN.t("app.demo.eyebrow"), title: XN.t("app.demo.title"), lead: XN.t("app.demo.lead") }),
                 XN.ui.card(XN.t("app.demo.wipe"), h("div.cluster", REASONS.map(function (r) { return link(XN.t("app.wipe." + r + ".title"), "alert", "wipe", r); }))),
                 XN.ui.card(XN.t("app.demo.others"), h("div.cluster", OTHERS.map(function (o) { return link(XN.t("app.demo." + o.id), o.icon, o.id); }))),
+                (app.GROUPS || []).map(function (g) {
+                    return XN.ui.card(XN.t("app.sc.group." + g), h("div.cluster", app.SCENARIOS.filter(function (sc) { return sc.group === g; }).map(function (sc) { return link(XN.t("app.sc." + sc.id + ".title"), sc.icon, sc.id); })));
+                }),
                 h("div.callout", XN.t("app.demo.note")));
         },
     });
