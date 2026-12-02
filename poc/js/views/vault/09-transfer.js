@@ -119,21 +119,37 @@
     /* ---------- Export: the data format and scope in a panel, then the shared archive dialog (data format, plain file or archive);
        readable formats get a danger panel and, without password, the double confirmation ---------- */
     function formatById(id) { return L.EXPORT_FORMATS.filter(function (f) { return f.id === id; })[0]; }
-    /* what the dialog shows for each data format */
-    function dataFormats() {
+    /* what the dialog shows for each data format (also the application's Import / export) */
+    vault.dataFormats = function () {
         return L.EXPORT_FORMATS.map(function (f) {
             return { id: f.id, ext: f.ext, label: t("vault.fmt." + f.id), real: f.real, encrypted: !f.clear,
                 detail: t("vault.exp.desc_" + f.id) + (f.real ? " " + t("vault.exp.no_secret") : ""), warn: f.clear ? t("vault.exp.warn_clear") : null };
         });
-    }
+    };
     /* the readable fields of the entries: no secret, no hidden note */
-    function exportRows(entries, folders) {
+    vault.exportRows = function (entries, folders) {
         return entries.map(function (e) {
             const folder = folders.filter(function (f) { return f.id === e.folder; })[0];
             return { title: e.title, type: e.type, folder: folder ? XN.i18n.pick(folder.name) : "", url: e.url || "", user: e.user || "",
                 note: e.noteHidden ? "" : vault.noteText(e), favorite: !!e.favorite };
         });
-    }
+    };
+    /* the two steps before a readable file leaves without password: a warning, then a typed word */
+    vault.confirmTwice = function (count, formatId, proceed) {
+        function second() {
+            const word = t("vault.exp.type_word");
+            const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
+            const err = h("p.small.warn-text", { hidden: true, role: "alert" }, t("vault.exp.type_error", { word: word }));
+            ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
+                actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
+                    if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
+                    m.close();
+                    proceed();
+                } }] });
+        }
+        ui.modal({ title: t("vault.exp.confirm1_title"), width: 520, body: h("div.stack-l", h("div.callout.warn", XN.icon("alert"), " ", t("vault.exp.confirm1_text", { n: count, format: t("vault.fmt." + formatId) }))),
+            actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.continue"), danger: true, close: true, onClick: function () { setTimeout(second, 0); } }] });
+    };
     /* the include list for one data format. Extras start unchecked, so that a plain file works at once. The files hold no secret value */
     function archiveItems(entries, folders, fmt) {
         const files = entries.reduce(function (all, e) { return all.concat((e.attachments || []).map(function (f) { return { entry: e.title, name: f.name, size: f.size }; })); }, []);
@@ -141,7 +157,7 @@
         const audit = vault.audit();
         const main = { id: "data", label: t("vault.exp.item_data", { format: t("vault.fmt." + fmt.id) }), detail: t("vault.exp.item_entries", { n: entries.length }),
             required: true, clear: fmt.clear, path: "vault." + fmt.ext,
-            data: function () { return L.exportText(fmt.id, exportRows(entries, folders)) || "xnote POC demo export: " + entries.length + " entries, no secret value inside.\n"; } };
+            data: function () { return L.exportText(fmt.id, vault.exportRows(entries, folders)) || "xnote POC demo export: " + entries.length + " entries, no secret value inside.\n"; } };
         if (!fmt.real) { main.size = 640 + entries.length * 910; }
         const items = [main];
         if (files.length) {
@@ -164,29 +180,14 @@
         const policy = L.exportPolicy(x.format, flags);
         const entries = ctx.data.entries.filter(function (e) { return x.scope === "all" || e.folder === x.scope; });
         const count = entries.length;
-        function confirmTwice(formatId, proceed) {
-            function second() {
-                const word = t("vault.exp.type_word");
-                const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
-                const err = h("p.small.warn-text", { hidden: true }, t("vault.exp.type_error", { word: word }));
-                ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
-                    actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
-                        if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
-                        m.close();
-                        proceed();
-                    } }] });
-            }
-            ui.modal({ title: t("vault.exp.confirm1_title"), width: 520, body: h("div.stack-l", h("div.callout.warn", XN.icon("alert"), " ", t("vault.exp.confirm1_text", { n: count, format: t("vault.fmt." + formatId) }))),
-                actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.continue"), danger: true, close: true, onClick: function () { setTimeout(second, 0); } }] });
-        }
         function run() {
             if (!count) { return; }
             let done = null;
             ui.archiveExport({
                 title: t("vault.exp.archive_title"), lead: t("vault.exp.count", { n: count }), fileName: "personal-vault-" + XN.util.today(),
-                formats: dataFormats(), dataFormat: x.format, sensitive: flags.sensitive,
+                formats: vault.dataFormats(), dataFormat: x.format, sensitive: flags.sensitive,
                 items: function (id) { return archiveItems(entries, ctx.data.folders, formatById(id)); },
-                confirm: function (r, proceed) { if (formatById(r.dataFormat).clear && !r.encrypted) { confirmTwice(r.dataFormat, proceed); } else { proceed(); } },
+                confirm: function (r, proceed) { if (formatById(r.dataFormat).clear && !r.encrypted) { vault.confirmTwice(count, r.dataFormat, proceed); } else { proceed(); } },
                 onDone: function (r) { done = { name: r.name, n: count, sha: r.sha256, clear: r.readable, format: r.dataFormat }; },
                 onClose: function () {
                     if (!done) { return; }
