@@ -59,6 +59,8 @@
             "web.fake.sum.3": "Its definition is still debated, which is why this card keeps the source and the date of the summary.",
             "web.fake.kind.1": "Harbour", "web.fake.kind.2": "Cafe", "web.fake.kind.3": "Workshop", "web.fake.kind.4": "Library", "web.fake.kind.5": "Lighthouse", "web.fake.kind.6": "Market",
             "web.fake.street": "Quay Street", "web.fake.town": "Examplia",
+            "web.url_k": "URL", "web.none_text": "Try fewer or different words.", "web.no_source_text": "Turn a source on in the settings to search this tab.",
+            "web.not_run_title": "Search not sent yet", "web.empty_title": "Search the web from here",
         },
         fr: {
             "web.nav": "Recherche web", "web.lead": "Mots, sujets, images, lieux et copies anciennes d'une page, transformés en notes. Rien n'est envoyé pendant la saisie.",
@@ -114,6 +116,8 @@
             "web.fake.sum.3": "Sa définition reste discutée, c'est pourquoi cette fiche garde la source et la date du résumé.",
             "web.fake.kind.1": "Port", "web.fake.kind.2": "Café", "web.fake.kind.3": "Atelier", "web.fake.kind.4": "Bibliothèque", "web.fake.kind.5": "Phare", "web.fake.kind.6": "Marché",
             "web.fake.street": "Quai de l'Exemple", "web.fake.town": "Examplie",
+            "web.url_k": "URL", "web.none_text": "Essayez moins de mots, ou d'autres mots.", "web.no_source_text": "Activez une source dans les réglages pour chercher dans cet onglet.",
+            "web.not_run_title": "Recherche pas encore envoyée", "web.empty_title": "Cherchez sur le web d'ici",
         },
     });
 })();

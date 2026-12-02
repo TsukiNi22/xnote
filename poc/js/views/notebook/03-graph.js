@@ -7,6 +7,7 @@
     const XN = window.XN;
     const h = XN.h;
     const s = XN.s;
+    const ui = XN.ui;
     const nb = XN.notebook;
     const W = 960; // viewBox size
     const H = 600;
@@ -101,13 +102,12 @@
             function drawInfo() {
                 XN.clear(info);
                 const n = nodes.filter(function (x) { return x.id === st.selected; })[0];
-                if (!n) { info.appendChild(h("p.muted.small", XN.t("nb.graph.hint"))); return; }
+                if (!n) { info.appendChild(ui.state({ kind: "empty", icon: "graph", title: XN.t("nb.graph.pick"), text: XN.t("nb.graph.hint") })); return; }
                 const page = nb.page(n.id);
-                info.appendChild(h("h3", { style: { marginTop: 0 } }, n.title));
-                info.appendChild(h("div.cluster", n.missing ? XN.ui.badge(XN.t("nb.wiki.missing"), "warn") : null, XN.ui.badge(XN.t("nb.graph.links", { n: n.deg })), page && orphans[page.id] ? XN.ui.badge(XN.t("nb.wiki.orphan"), "warn") : null));
-                info.appendChild(h("div.cluster", { style: { marginTop: "10px" } },
-                    h("a.btn.primary", { href: page ? XN.router.href("notebook.wiki", page.id) : XN.router.href("notebook.wiki", "new", n.title) }, XN.icon(page ? "wiki" : "plus"), page ? XN.t("ui.open") : XN.t("ui.create")),
-                    h("button.btn", { type: "button", onclick: function () { st.local = !st.local; st.laidOut = false; ctx.refresh(); } }, XN.icon("graph"), st.local ? XN.t("nb.graph.show_all") : XN.t("nb.graph.local"))));
+                const status = n.missing ? ui.tag(XN.t("nb.wiki.missing"), "warn") : (page && orphans[page.id] ? ui.tag(XN.t("nb.wiki.orphan"), "warn") : ui.tag(XN.t("nb.graph.legend.page"), "ok"));
+                info.appendChild(ui.panel({ title: n.title, icon: "wiki", actions: [{ label: st.local ? XN.t("nb.graph.show_all") : XN.t("nb.graph.local"), icon: "graph", ghost: true, sm: true, onClick: function () { st.local = !st.local; st.laidOut = false; ctx.refresh(); } }],
+                    footer: h("a.btn.primary.sm", { href: page ? XN.router.href("notebook.wiki", page.id) : XN.router.href("notebook.wiki", "new", n.title) }, XN.icon(page ? "wiki" : "plus"), page ? XN.t("ui.open") : XN.t("ui.create")) },
+                    ui.props([{ k: XN.t("nb.wiki.status"), v: status }, { k: XN.t("nb.graph.links_k"), v: n.deg }, page ? { k: XN.t("nb.wiki.id"), v: page.id, mono: true, copy: true } : null])));
             }
             /* pointer drag */
             function toSvg(ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -140,15 +140,18 @@
             drawInfo();
 
             const tags = nb.tagCounts();
-            const tools = h("div.toolbar",
-                h("button.chip" + (!st.tag ? ".on" : ""), { type: "button", onclick: function () { st.tag = null; st.laidOut = false; ctx.refresh(); } }, XN.t("ui.all")),
-                Object.keys(tags).sort().slice(0, 8).map(function (t) { return h("button.chip" + (st.tag === t ? ".on" : ""), { type: "button", onclick: function () { st.tag = st.tag === t ? null : t; st.laidOut = false; ctx.refresh(); } }, "#" + t); }),
-                h("span.grow"),
-                h("label.small", h("input", { type: "checkbox", checked: st.missing !== false, onchange: function (ev) { st.missing = ev.target.checked; st.laidOut = false; ctx.refresh(); } }), " " + XN.t("nb.graph.show_missing")),
-                h("button.btn.sm", { type: "button", onclick: function () { st.pos = {}; st.laidOut = false; ctx.refresh(); } }, XN.icon("refresh"), XN.t("nb.graph.relayout")));
-            return h("div", XN.ui.pageHeader({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.graph"), lead: XN.t("nb.graph.lead") }), tools,
-                h("div.split", { style: { gridTemplateColumns: "minmax(0, 1fr) minmax(220px, 280px)" } }, h("div.card.gr-wrap", { style: { padding: "0", marginBottom: 0 } }, svg),
-                    h("div.card", { style: { marginBottom: 0 } }, info, h("div.legend", h("span.gr-key"), XN.t("nb.graph.legend.page"), h("span.gr-key.missing"), XN.t("nb.graph.legend.missing"), h("span.gr-key.orphan"), XN.t("nb.graph.legend.orphan")))));
+            const chips = [h("button.chip" + (!st.tag ? ".on" : ""), { type: "button", onclick: function () { st.tag = null; st.laidOut = false; ctx.refresh(); } }, XN.t("ui.all"))].concat(
+                Object.keys(tags).sort().slice(0, 6).map(function (tg) { return h("button.chip" + (st.tag === tg ? ".on" : ""), { type: "button", onclick: function () { st.tag = st.tag === tg ? null : tg; st.laidOut = false; ctx.refresh(); } }, "#" + tg); }));
+            const bar = ui.toolbar({
+                filters: chips,
+                count: XN.t("nb.graph.count", { n: nodes.length, e: edges.length }),
+                actions: [{ label: XN.t("nb.graph.relayout"), icon: "refresh", sm: true, onClick: function () { st.pos = {}; st.laidOut = false; ctx.refresh(); } }],
+            });
+            bar.insertBefore(h("label.small.nb-check", h("input", { type: "checkbox", checked: st.missing !== false, onchange: function (ev) { st.missing = ev.target.checked; st.laidOut = false; ctx.refresh(); } }), " " + XN.t("nb.graph.show_missing")), bar.querySelector(".grow"));
+            const legend = h("div.legend", h("span.gr-key"), XN.t("nb.graph.legend.page"), h("span.gr-key.missing"), XN.t("nb.graph.legend.missing"), h("span.gr-key.orphan"), XN.t("nb.graph.legend.orphan"));
+            return ui.page({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.graph"), lead: XN.t("nb.graph.lead"), wide: true },
+                bar,
+                ui.split({ sideWidth: "300px", side: h("div.nb-side", info), main: ui.panel({ title: XN.t("nb.nav.graph"), icon: "graph", flush: true, footer: legend }, h("div.gr-wrap", svg)) }));
         },
     });
 })();
