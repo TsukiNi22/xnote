@@ -173,9 +173,11 @@ check("graph: pages, sections, tags and media in three layers, neighbour focus, 
     home().focus();
     key(home(), "ArrowRight", { ctrlKey: true });
     assert.notStrictEqual(home().getAttribute("transform"), start, "Ctrl+arrows move a node");
-    env.all("button").filter(function (el) { return el.getAttribute("aria-label") === "Re-arrange"; })[0].click();
+    env.one("[data-act=rearrange]").click();
     env.flush();
     assert.strictEqual(home().getAttribute("transform"), start, "re-arrange puts it back");
+    assert.ok(env.one(".gv-options .nb-glegend") && !env.one(".nb-gbar"), "the filters are in the shared options, no toolbar of its own");
+    assert.strictEqual(env.all("[data-layer]").length, 3);
 
     env.go("#/notebook/graph/buoy-hardware");
     noError(env, "graph around a page");
@@ -185,11 +187,28 @@ check("graph: pages, sections, tags and media in three layers, neighbour focus, 
     button("Whole graph").click();
     env.flush();
     assert.strictEqual(env.all(".gv-node").length, m.nodes.length);
-    button("Flat (2D)").click();
+    button("2D").click();
     assert.ok(env.all(".gv-plane").every(function (el) { return el.getAttribute("display") === "none"; }));
     env.one("[data-kind=tag]").click();
     env.flush();
     assert.strictEqual(env.all(".gv-node.gv-k-tag").length, 0);
+
+    env.one("[data-opt=\"gv.cats_only\"]").checked = true;
+    env.one("[data-opt=\"gv.cats_only\"]").dispatchEvent({ type: "change", target: env.one("[data-opt=\"gv.cats_only\"]") });
+    env.flush();
+    assert.strictEqual(env.all(".gv-node").length, env.all(".gv-node.gv-cat").length, "categories only");
+    assert.strictEqual(env.one("[data-category=orphan]").textContent, "Orphan page");
+    env.go("#/notebook/graph");
+    env.go("#/notebook/graph/buoy-hardware");
+    assert.strictEqual(env.one(".gv-node.sel").getAttribute("data-id"), "buoy-hardware", "a linked page opens its category");
+    const listed = env.all(".nb-ginfo .list button, .nb-ginfo .list a, .nb-ginfo li button").filter(function (el) { return el.textContent.indexOf("Projects") >= 0; })[0];
+    assert.ok(listed, "neighbour in the side list");
+    listed.click();
+    env.flush();
+    assert.strictEqual(env.one(".gv-node.sel").getAttribute("data-id"), "s:Projects", "its category opens too");
+    env.one("[data-act=fullscreen]").click();
+    env.flush();
+    assert.ok(env.one(".gv-frame.nb-gv").classList.contains("full") && env.one(".gv-frame.full .gv-options .nb-glegend"), "fullscreen keeps the options");
 
     const section = env.all(".gv-node").filter(function (el) { return el.getAttribute("data-id") === "s:Projects"; })[0];
     section.focus();
@@ -197,6 +216,8 @@ check("graph: pages, sections, tags and media in three layers, neighbour focus, 
     env.flush();
     assert.strictEqual(env.location.hash, "#/notebook/wiki");
     noError(env, "wiki of a section");
+    env.go("#/notebook/graph");
+    assert.ok(!env.one(".gv-frame.full"), "opening a node left fullscreen");
 });
 check("wiki editor: completion popup inserts a page link, save keeps it", function () {
     const env = boot();

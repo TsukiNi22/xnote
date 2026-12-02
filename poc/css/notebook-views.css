@@ -432,17 +432,15 @@ a.nb-author:hover { color: var(--accent); }
 .nb-hours.single .nb-hour-cell.today { background: transparent; }
 
 /* ===== Link graph (the renderer and its .gv-* classes are in profiler-extra.css) ===== */
-.nb-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--gap); }
-.nb-gbar .grow { flex: 1 1 auto; }
-.nb-glayers { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 8px; padding: 0; border: 0; font-size: var(--fs-s); }
 .nb-gv .gv-k-orphan .gv-shape { fill: var(--warn-soft); stroke: var(--warn); }
 .nb-gv .gv-k-orphan .gv-ring { stroke: var(--warn); }
 .nb-gv .gv-k-missing .gv-shape { fill: var(--bg); stroke: var(--line); stroke-dasharray: 3 3; }
 .nb-gv .gv-k-section .gv-shape { fill: var(--ok-soft); stroke: var(--ok); }
 .nb-gv .gv-k-tag .gv-shape { fill: var(--node); stroke: var(--line); }
-.nb-glegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px var(--pad); border-top: 1px solid var(--border); }
+.nb-glegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gv-options .nb-glegend { max-width: 300px; }
 .nb-glegend .chip { display: inline-flex; align-items: center; gap: 6px; }
-.nb-gcount { margin-left: auto; }
+.nb-gcount { flex-basis: 100%; }
 .nb-key { display: inline-block; flex: none; width: 10px; height: 10px; border: 2px solid var(--accent); background: var(--node-alt); }
 .nb-key.circle { border-radius: 50%; }
 .nb-key.square { border-radius: 2px; }
@@ -457,5 +455,5 @@ a.nb-author:hover { color: var(--accent); }
 .nb-gtitle { margin: 0; overflow-wrap: anywhere; }
 .nb-gpic > .thumb { width: 100%; height: 140px; aspect-ratio: auto; }
 @media print {
-    .nb-gbar, .nb-glegend { display: none; }
+    .nb-gv .gv-bar, .nb-gv .gv-options { display: none; }
 }
