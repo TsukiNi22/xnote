@@ -308,7 +308,8 @@
         XN.bus.emit("route", { route: XN.router.current, modeChanged: false });
     });
     XN.bus.on("pref:mode", syncOverlay);
-    XN.bus.on("pref:lang", function () { if (overlay) { overlay.remove(); overlay = null; syncOverlay(); } });
+    /* "pref:lang" fires before the shell applies the language (shell.applyPrefs listens to "pref"): set it first so the overlay is drawn in the new one */
+    XN.bus.on("pref:lang", function () { if (overlay) { XN.i18n.set(XN.state.get("lang")); overlay.remove(); overlay = null; syncOverlay(); } });
     XN.bus.on("route", function () { hideAll(); vault.touch(); });
     ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (name) { document.addEventListener(name, vault.touch, true); });
     window.addEventListener("blur", hideAll);

@@ -232,3 +232,26 @@ check("the data file itself never indexes a secret", function () {
     assert.ok(/XN\.search\.register\("vault"/.test(src));
     assert.ok(!/fields:\s*\{[^}]*body/.test(src.split("XN.search.register(\"vault\"")[1].split("}")[0]));
 });
+
+/* ---------- lock overlay language (the whole POC in a node vm with the tiny DOM of boot.js) ---------- */
+check("lock overlay: locked in EN, switching to FR redraws it in French", function () {
+    const env = require("./boot.js")({ lang: "en" });
+    const XN = env.XN;
+    XN.icon = function () { return env.document.createElement("span"); }; // the stub does not parse the SVG markup of the icons
+    XN.state.set({ mode: "vault" });
+    env.flush();
+    XN.vault.lock("manual");
+    env.flush();
+    const before = env.one("#vaultLock");
+    assert.ok(before, "the lock overlay is shown");
+    assert.ok(before.textContent.indexOf(XN.t("vault.lock.title")) >= 0, "EN text first");
+    const en = XN.t("vault.lock.title");
+    XN.state.set({ lang: "fr" });
+    env.flush();
+    const after = env.one("#vaultLock");
+    assert.ok(after, "the overlay is still shown");
+    XN.i18n.set("fr");
+    const fr = XN.t("vault.lock.title");
+    assert.notStrictEqual(en, fr);
+    assert.ok(after.textContent.indexOf(fr) >= 0 && after.textContent.indexOf(en) < 0, "overlay text: " + after.textContent.slice(0, 80));
+});
