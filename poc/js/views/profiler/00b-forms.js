@@ -1,6 +1,7 @@
 /* xnote POC - Profiler: the edit drawer shared by the profile sections and the text tool, and the author of a change.
-   XN.profiler.formDrawer({title, fields: [{key, label, type: text | date | textarea | lines | select | check | password | number,
-   options: [{value, label}], required, help}], values, author: true, check(values) -> {key: error} | null, onSave(values, stamp)}). */
+   XN.profiler.formDrawer({title, fields: [{key, label, type: text | date | textarea | lines | select | check | password | number | ml,
+   options: [{value, label}], required, help, multiline}], values, author: true, check(values) -> {key: error} | null, onSave(values, stamp)}).
+   "ml": a text in several content languages (XN.ui.langEditor), saved as {en, fr, ...}, or "" when every language is empty. */
 (function () {
     "use strict";
 
@@ -37,9 +38,25 @@
         return f.type === "password" || f.type === "textarea" ? input.value : input.value.trim();
     }
 
+    /* the language editor has its own label and buttons: it cannot sit inside a <label> */
+    function mlControl(f, value) {
+        const editor = ui.langEditor({ value: value, label: f.label, multiline: f.multiline, rows: f.rows || 3, universal: false });
+        const message = h("small.field-msg.err", { role: "alert" });
+        const node = h("div.pr-ml", editor, message);
+        node.setError = function (text) { message.textContent = text || ""; editor.input.setAttribute("aria-invalid", text ? "true" : "false"); };
+        return { f: f, input: editor.input, editor: editor, node: node };
+    }
+    function readMl(editor) {
+        const value = editor.value();
+        const out = {};
+        Object.keys(value).forEach(function (lang) { if (String(value[lang]).trim()) { out[lang] = value[lang]; } });
+        return Object.keys(out).length ? out : "";
+    }
+
     pr.formDrawer = function (opts) {
         const values = opts.values || {};
         const nodes = opts.fields.map(function (f) {
+            if (f.type === "ml") { return mlControl(f, values[f.key]); }
             const input = control(f, values[f.key]);
             if (f.type === "check") { return { f: f, input: input, node: h("label.pr-check", input, h("span", f.label)) }; }
             return { f: f, input: input, node: ui.field(f.label, input, { help: f.help || "", required: f.required }) };
@@ -50,7 +67,7 @@
         let drawer = null;
         function save() {
             const out = {};
-            nodes.forEach(function (n) { out[n.f.key] = read(n.f, n.input); });
+            nodes.forEach(function (n) { out[n.f.key] = n.editor ? readMl(n.editor) : read(n.f, n.input); });
             const errors = (opts.check && opts.check(out)) || {};
             nodes.forEach(function (n) {
                 if (n.f.required && !String(out[n.f.key]).trim()) { errors[n.f.key] = errors[n.f.key] || XN.t("pr.form.required"); }

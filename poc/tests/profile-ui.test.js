@@ -83,3 +83,25 @@ check("hiding a section and saving an item through the drawer", function () {
     assert.ok(saved[1].length > 0);
     assert.ok(!env.one(".drawer"));
 });
+check("a value missing in the interface language is shown with the not translated tag", function () {
+    XN.state.set({ lang: "fr" });
+    XN.i18n.lang = "fr";
+    env.go(XN.router.href("profiler.entity", "elena-voss", "profile"));
+    env.flush();
+    const tags = env.all("#pf-custom .lang-tag");
+    assert.strictEqual(tags.length, 1, "custom: " + tags.length);
+    assert.ok(env.one("#pf-custom").textContent.indexOf("Break gris") >= 0);
+    XN.state.set({ lang: "en" });
+    XN.i18n.lang = "en";
+    env.go(XN.router.href("profiler.entities"));
+    env.go(XN.router.href("profiler.entity", "elena-voss", "profile"));
+    assert.strictEqual(env.all("#pf-custom .lang-tag").length, 0);
+});
+check("a multilingual field is saved per language, empty as an empty string", function () {
+    let saved = null;
+    const fields = [{ key: "value", label: "V", type: "ml", required: true }, { key: "note", label: "N", type: "ml" }];
+    XN.profiler.formDrawer({ title: "t", fields: fields, values: { value: { en: "a", fr: "b" } }, onSave: function (v) { saved = v; } });
+    env.click("Save", env.one(".drawer"));
+    assert.strictEqual(JSON.stringify(saved.value), '{"en":"a","fr":"b"}');
+    assert.strictEqual(saved.note, "");
+});

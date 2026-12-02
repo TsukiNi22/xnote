@@ -28,7 +28,15 @@
     pr.typeLabel = function (type) { return XN.t("profiler.type." + type); };
     pr.relLabel = function (type) { return XN.i18n.has("profiler.rel." + type) ? XN.t("profiler.rel." + type) : type.replace(/_/g, " "); };
     pr.keyLabel = function (key) { return XN.i18n.has("pr.key." + key) ? XN.t("pr.key." + key) : key.replace(/[-_]/g, " "); };
-    pr.pick = function (value) { return XN.i18n.pick(value); };
+    /* a text of the case or of a profile in the interface language (XN.content); pr.text(value) -> what to show, with the greyed
+       "not translated" tag when it is missing; pr.langTag(value) -> that tag alone, or null */
+    pr.pick = function (value) { return XN.content.text(value); };
+    pr.langTag = function (value) { return XN.ui.langTag(XN.content.pick(value)); };
+    pr.text = function (value) {
+        if (XN.content.isMulti(value)) { return XN.ui.content(value); }
+        const plain = XN.content.text(value);
+        return plain === undefined || plain === null ? "" : String(plain);
+    };
     lib.setLangSource(function () { return XN.i18n.lang; });
     /* the phone icon (the core set has none): the phone entities used the speaker icon */
     if (!XN.icons.has("phone")) { XN.icons.add("phone", "<path d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z'/>"); }

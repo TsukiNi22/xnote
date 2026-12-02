@@ -50,7 +50,7 @@
             const owner = e.origin === "life" ? e.id.split(".")[1] : "";
             return h("div.stack-l",
                 h("div", ui.tag(kindLabel(e)), " ", h("span.muted.xs", (at + 1) + " / " + list.length)),
-                h("h3.pr-tl-title", pr.pick(e.title)),
+                h("h3.pr-tl-title", pr.text(e.title)),
                 ui.props([
                     { k: XN.t("pr.pf.date"), v: pr.date(e.date) + (e.time ? " " + e.time : "") },
                     age !== null ? { k: XN.t("pr.tl.age_of", { name: person.name }), v: XN.t("pr.age", { n: age }) } : null,
@@ -201,7 +201,7 @@
                         const age = person.born && e.who.indexOf(person.id) >= 0 ? lib.ageAt(person.born, e.date) : null;
                         return h("span", { "data-ev-id": e.id }, h("span.nowrap", pr.date(e.date)), h("span.xs.muted.pr-tl-sub", [e.time, age !== null ? XN.t("pr.age", { n: age }) : ""].filter(Boolean).join(" · ")));
                     } },
-                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (e) { return h("span", ui.tag(kindLabel(e)), " ", h("b", pr.pick(e.title))); } },
+                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (e) { return h("span", ui.tag(kindLabel(e)), " ", h("b", pr.text(e.title))); } },
                     { key: "who", label: XN.t("pr.tl.col.who"), width: "22%", render: function (e) { return whoNodes(e, 3); } },
                     { key: "where", label: XN.t("pr.tl.col.where"), width: "13%", render: whereNode },
                     { key: "src", label: XN.t("pr.pf.source"), width: "82px", render: function (e) { return e.source ? pr.sourceChip(e.source) : "-"; } },

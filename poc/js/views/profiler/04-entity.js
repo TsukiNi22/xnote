@@ -27,10 +27,10 @@
             const toggle = older ? h("button.btn.sm.ghost", { type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { st.open = st.open || {}; st.open[f.key] = !open; st.refresh(); } },
                 XN.icon(open ? "up" : "down"), pr.plural("pr.sheet.earlier", older)) : null;
             const text = String(pr.pick(f.current.value));
-            rows.push({ k: pr.keyLabel(f.key), text: text, node: h("span", text, SENSITIVE_KEYS.indexOf(f.key) >= 0 ? pr.sensMark() : null, toggle ? h("div", toggle) : null), rel: f.reliability, source: f.current.source, date: f.current.date, author: f.current.author });
+            rows.push({ k: pr.keyLabel(f.key), text: text, node: h("span", pr.text(f.current.value), SENSITIVE_KEYS.indexOf(f.key) >= 0 ? pr.sensMark() : null, toggle ? h("div", toggle) : null), rel: f.reliability, source: f.current.source, date: f.current.date, author: f.current.author });
             if (open) {
                 f.rows.slice(1).forEach(function (r) {
-                    rows.push({ k: XN.t("pr.sheet.before"), old: true, node: h("s.muted", pr.pick(r.value)), rel: lib.reliabilityOfSource(d, r.source), source: r.source, date: r.date, author: r.author });
+                    rows.push({ k: XN.t("pr.sheet.before"), old: true, node: h("s.muted", pr.text(r.value)), rel: lib.reliabilityOfSource(d, r.source), source: r.source, date: r.date, author: r.author });
                 });
             }
         });
@@ -59,7 +59,7 @@
                 { key: "dir", label: "", width: "28px", render: function (x) { return h("span.pr-dir", { title: XN.t(x.dir === "out" ? "pr.sheet.dir_out" : "pr.sheet.dir_in") }, XN.icon(x.dir === "out" ? "right" : "left")); } },
                 { key: "type", label: XN.t("pr.sheet.relation"), render: function (x) { return h("b", pr.relLabel(x.rel.type)); } },
                 { key: "other", label: XN.t("pr.sheet.entity"), render: function (x) { return h("span", pr.entityLink(x.other), h("span.muted.xs.pr-by", " " + pr.typeLabel(x.other.type))); } },
-                { key: "since", label: XN.t("pr.sheet.since"), render: function (x) { return h("div", h("span.nowrap", pr.date(x.rel.since) + (x.rel.until ? " → " + pr.date(x.rel.until) : "")), x.rel.note ? h("div.muted.xs", pr.pick(x.rel.note)) : null); } },
+                { key: "since", label: XN.t("pr.sheet.since"), render: function (x) { return h("div", h("span.nowrap", pr.date(x.rel.since) + (x.rel.until ? " → " + pr.date(x.rel.until) : "")), x.rel.note ? h("div.muted.xs", pr.text(x.rel.note)) : null); } },
                 { key: "rel", label: XN.t("pr.sheet.reliability"), render: function (x) { return pr.relBadge(lib.reliabilityOfSource(d, x.rel.source), false); } },
                 { key: "src", label: XN.t("pr.sheet.source"), render: function (x) { return pr.sourceChip(x.rel.source); } },
             ],
@@ -85,7 +85,7 @@
             ui.table({ caption: XN.t("pr.sheet.events"), rows: shown, rowId: function (t) { return t.id; }, onRow: function (t) { st.go(XN.router.href("profiler.timeline", t.id)); },
                 cols: [
                     { key: "date", label: XN.t("pr.sheet.date"), render: function (t) { return h("span.nowrap", pr.date(t.date) + (t.time ? " " + t.time : "")); } },
-                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (t) { return h("div", h("span.pr-kindtag", ui.tag(t.sub ? XN.t("pr.pf.life." + t.sub) : XN.t("profiler.kind." + t.kind))), " ", pr.pick(t.title)); } },
+                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (t) { return h("div", h("span.pr-kindtag", ui.tag(t.sub ? XN.t("pr.pf.life." + t.sub) : XN.t("profiler.kind." + t.kind))), " ", pr.text(t.title)); } },
                     { key: "age", label: XN.t("pr.tl.col.age"), render: function (t) { return e.born ? pr.ageText(e.born, t.date) : ""; } },
                     { key: "rel", label: XN.t("pr.sheet.reliability"), render: function (t) { return t.source ? pr.relBadge(lib.reliabilityOfSource(d, t.source), false) : "-"; } },
                     { key: "src", label: XN.t("pr.sheet.source"), render: function (t) { return pr.sourceChip(t.source); } },
@@ -105,7 +105,7 @@
         return ui.panel({ flush: true, title: XN.t("pr.sheet.sources") + " " + rows.length, icon: "archive" }, ui.table({ caption: XN.t("pr.sheet.sources"), rows: rows, rowId: function (s) { return s.id; },
             cols: [
                 { key: "id", label: "ID", render: function (s) { return pr.sourceChip(s.id); } },
-                { key: "title", label: XN.t("pr.src.title"), render: function (s) { return pr.pick(s.title); } },
+                { key: "title", label: XN.t("pr.src.title"), render: function (s) { return h("span", pr.text(s.title)); } },
                 { key: "kind", label: XN.t("pr.src.kind"), render: function (s) { return XN.t("profiler.source.kind." + s.kind); } },
                 { key: "date", label: XN.t("pr.sheet.date"), render: function (s) { return h("span.nowrap", pr.date(s.date)); } },
                 { key: "rel", label: XN.t("pr.sheet.reliability"), render: function (s) { return pr.relBadge(s.reliability, false); } },
@@ -118,7 +118,7 @@
             cols: [
                 { key: "date", label: XN.t("pr.sheet.date"), render: function (x) { return h("span.nowrap", pr.date(x.row.date)); } },
                 { key: "key", label: XN.t("pr.sheet.field"), render: function (x) { return h("b", pr.keyLabel(x.row.key)); } },
-                { key: "val", label: XN.t("pr.sheet.value"), render: function (x) { return String(pr.pick(x.row.value)); } },
+                { key: "val", label: XN.t("pr.sheet.value"), render: function (x) { return h("span", pr.text(x.row.value)); } },
                 { key: "author", label: XN.t("pr.sheet.author"), render: function (x) { return x.row.author; } },
                 { key: "src", label: XN.t("pr.sheet.source"), render: function (x) { return pr.sourceChip(x.row.source); } },
             ] }));
@@ -177,7 +177,7 @@
             const body = panes.map(function (p) { return h("div.pr-pane", { hidden: p.value !== st.tab }, p.node()); });
 
             const seedable = pr.lookups.seedOf(e);
-            return h("div.pr-sheet", pr.page({ eyebrow: pr.typeLabel(e.type), title: e.name, lead: pr.pick(e.summary),
+            return h("div.pr-sheet", pr.page({ eyebrow: pr.typeLabel(e.type), title: e.name, lead: e.summary ? h("span", pr.text(e.summary)) : "",
                 primary: seedable ? { label: XN.t("pr.lk.entity_btn"), icon: "search", href: XN.router.href("profiler.lookups", "entity", e.id) } : { label: XN.t("pr.nav.graph"), icon: "graph", href: XN.router.href("profiler.graph", e.id) },
                 secondary: [].concat(seedable ? [{ label: XN.t("pr.nav.graph"), icon: "graph", href: XN.router.href("profiler.graph", e.id) }] : [], [{ label: XN.t("pr.sheet.export"), icon: "download", href: XN.router.href("profiler.export", "markdown") }]) },
             identityPanel(d, e, isCurrent), tabs, body));

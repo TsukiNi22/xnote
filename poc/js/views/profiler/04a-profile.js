@@ -30,10 +30,10 @@
     function fieldsOf(section, item) {
         if (section === "life") {
             return [{ key: "date", label: XN.t("pr.pf.date"), type: "date", required: true }, { key: "kind", label: XN.t("pr.pf.kind"), type: "select", options: opts("pr.pf.life.", prof.LIFE_KINDS) },
-                { key: "title", label: XN.t("pr.pf.what"), required: true }, { key: "where", label: XN.t("pr.pf.where") }, { key: "source", label: XN.t("pr.pf.source"), type: "select", options: sourceOptions() }];
+                { key: "title", label: XN.t("pr.pf.what"), type: "ml", required: true }, { key: "where", label: XN.t("pr.pf.where") }, { key: "source", label: XN.t("pr.pf.source"), type: "select", options: sourceOptions() }];
         }
         if (section === "photos") { return [{ key: "title", label: XN.t("pr.pf.title"), required: true }, { key: "date", label: XN.t("pr.pf.date"), type: "date" }, { key: "source", label: XN.t("pr.pf.source"), type: "select", options: sourceOptions() }]; }
-        if (section === "links") { return [{ key: "label", label: XN.t("pr.pf.label"), required: true }, { key: "url", label: XN.t("pr.pf.url"), type: "url", required: true }, { key: "note", label: XN.t("pr.pf.note") }]; }
+        if (section === "links") { return [{ key: "label", label: XN.t("pr.pf.label"), required: true }, { key: "url", label: XN.t("pr.pf.url"), type: "url", required: true }, { key: "note", label: XN.t("pr.pf.note"), type: "ml" }]; }
         if (section === "accounts") {
             return [{ key: "platform", label: XN.t("pr.pf.platform"), required: true }, { key: "handle", label: XN.t("pr.pf.handle"), required: true }, { key: "url", label: XN.t("pr.pf.url"), type: "url" },
                 { key: "status", label: XN.t("pr.pf.status"), type: "select", options: opts("pr.pf.status.", prof.ACCOUNT_STATUS) }];
@@ -47,12 +47,12 @@
             return [{ key: "service", label: XN.t("pr.pf.service"), required: true }, { key: "key", label: XN.t("pr.pf.key"), type: "password", required: !item, help: item ? XN.t("pr.pf.secret_keep") : "" },
                 { key: "scope", label: XN.t("pr.pf.scope") }, { key: "created", label: XN.t("pr.pf.created"), type: "date" }, { key: "expires", label: XN.t("pr.pf.expires"), type: "date" }];
         }
-        return [{ key: "label", label: XN.t("pr.pf.label"), required: true }, { key: "value", label: XN.t("pr.pf.value"), type: "textarea", required: true }];
+        return [{ key: "label", label: XN.t("pr.pf.label"), required: true }, { key: "value", label: XN.t("pr.pf.value"), type: "ml", multiline: true, required: true }];
     }
     function edit(entity, section, item, refresh) {
         const p = prof.of(pr.data(), entity.id);
         const values = item ? Object.assign({}, item) : { kind: "other", status: "unknown" };
-        if (item && section === "life") { values.title = pr.pick(item.title); values.where = placeName(item); }
+        if (item && section === "life") { values.where = placeName(item); }
         if (section === "passwords") { values.secret = ""; }
         if (section === "apikeys") { values.key = ""; }
         pr.formDrawer({
@@ -63,8 +63,6 @@
                 if (section === "passwords" && item && !out.secret) { next.secret = item.secret; }
                 if (section === "apikeys" && item && !out.key) { next.key = item.key; }
                 if (section === "life") {
-                    /* an unchanged title keeps both languages; a typed one is the same in both */
-                    next.title = item && out.title === pr.pick(item.title) ? item.title : { en: out.title, fr: out.title };
                     next.whereId = item && out.where === placeName(item) ? item.whereId : "";
                     next.who = (item && item.who) || [];
                 }
@@ -101,7 +99,7 @@
             return table(entity, "life", rows, [
                 col("date", "pr.pf.date", function (r) { return h("span.nowrap", pr.date(r.date)); }),
                 col("kind", "pr.pf.kind", function (r) { return ui.tag(XN.t("pr.pf.life." + r.kind)); }),
-                col("title", "pr.pf.what", function (r) { return h("a", { href: XN.router.href("profiler.timeline", "life." + entity.id + "." + r.id) }, pr.pick(r.title)); }),
+                col("title", "pr.pf.what", function (r) { return h("span", h("a", { href: XN.router.href("profiler.timeline", "life." + entity.id + "." + r.id) }, pr.pick(r.title)), pr.langTag(r.title)); }),
                 col("where", "pr.pf.where", function (r) { return placeName(r); }),
                 col("who", "pr.pf.with", function (r) { return h("span.pr-tl-ents", (r.who || []).map(function (id) { const e = pr.entity(id); return e ? pr.entityLink(e) : null; })); }),
                 col("source", "pr.pf.source", function (r) { return r.source ? pr.sourceChip(r.source) : "-"; }),
@@ -123,7 +121,7 @@
         },
         links: function (entity, p, refresh) {
             return table(entity, "links", p.links, [col("label", "pr.pf.label", function (r) { return h("b", r.label); }), col("url", "pr.pf.url", function (r) { return link(r.url); }),
-                col("note", "pr.pf.note"), col("author", "pr.form.author", function (r) { return h("span.xs.muted", r.author); })], function (r) { return r.label; }, refresh);
+                col("note", "pr.pf.note", function (r) { return h("span", pr.text(r.note) || "-"); }), col("author", "pr.form.author", function (r) { return h("span.xs.muted", r.author); })], function (r) { return r.label; }, refresh);
         },
         accounts: function (entity, p, refresh) {
             const kind = { active: "ok", private: "accent", closed: "", unknown: "warn" };
@@ -146,6 +144,7 @@
             const sp = p.speech;
             const list = function (v) { return v.length ? h("span.pr-chips", v.map(function (x) { return ui.tag(x); })) : "-"; };
             return h("div.pr-pad", ui.props([
+                { k: XN.t("pr.pf.description"), v: h("span.pr-pre-line", pr.text(sp.description) || "-") },
                 { k: XN.t("pr.pf.tone"), v: XN.t("pr.pf.tone." + sp.tone) + " · " + sp.formality + "/5" },
                 { k: XN.t("pr.pf.sentence"), v: XN.t("pr.pf.sentence." + sp.sentence) },
                 { k: XN.t("pr.pf.languages"), v: list(sp.languages) },
@@ -158,7 +157,7 @@
             ]));
         },
         custom: function (entity, p, refresh) {
-            return table(entity, "custom", p.custom, [col("label", "pr.pf.label", function (r) { return h("b", r.label); }), col("value", "pr.pf.value", function (r) { return h("span.pr-pre-line", r.value); }),
+            return table(entity, "custom", p.custom, [col("label", "pr.pf.label", function (r) { return h("b", r.label); }), col("value", "pr.pf.value", function (r) { return h("span.pr-pre-line", pr.text(r.value)); }),
                 col("author", "pr.form.author", function (r) { return h("span.xs.muted", XN.t("pr.pf.by", { author: r.author, date: pr.date(r.changed) })); })], function (r) { return r.label; }, refresh);
         },
     };
@@ -180,6 +179,7 @@
             title: XN.t("pr.pf.edit") + " - " + XN.t("pr.pf.sec.speech"),
             values: Object.assign({}, sp, { languages: sp.languages, emojiList: sp.emojiList.join(" "), typos: sp.typos.map(function (x) { return x.from + " = " + x.to; }) }),
             fields: [
+                { key: "description", label: XN.t("pr.pf.description"), type: "ml", multiline: true },
                 { key: "tone", label: XN.t("pr.pf.tone"), type: "select", options: opts("pr.pf.tone.", ["formal", "neutral", "casual"]) },
                 { key: "formality", label: XN.t("pr.pf.formality"), type: "number" },
                 { key: "sentence", label: XN.t("pr.pf.sentence"), type: "select", options: opts("pr.pf.sentence.", ["short", "medium", "long"]) },
