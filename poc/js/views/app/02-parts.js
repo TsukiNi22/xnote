@@ -32,7 +32,7 @@
 
     /* choice tile (radio-like): app.optTile({icon, title, text, on, disabled, reason, onClick}) */
     app.optTile = function (o) {
-        return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },
+        return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "data-focus": "opt:" + o.title, "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },
             h("span.app-opt-head", o.icon ? XN.icon(o.icon) : null, h("b", o.title), o.on ? XN.icon("check") : null),
             o.text ? h("span.app-opt-text", o.text) : null,
             o.disabled && o.reason ? h("span.app-opt-reason", XN.icon("alert"), o.reason) : null);
@@ -74,6 +74,7 @@
         if (inst) { session.installId = inst.id; }
         session.baseId = base.id;
         session.unlockedId = app.isEncrypted(base) ? base.id : null;
+        session.readOnly = null;
         XN.bus.emit("vault:unlock", {});
         XN.state.set({ mode: base.mode, level: base.level, custom: app.normalizeCustom(base.mode, base.custom) });
         if (!quiet) { XN.router.go(XN.router.href(base.mode + "." + XN.modes.get(base.mode).defaultView)); }
@@ -170,6 +171,9 @@
         session.failures = {};
         session.decoy = null;
         session.duressUsed = null;
+        session.removed = {};
+        session.pinned = {};
+        session.readOnly = null;
         if (app.heartbeatStop) { app.heartbeatStop(); }
         if (app.resetSettings) { app.resetSettings(); }
         if (XN.net && XN.net.reset) { XN.net.reset(); }

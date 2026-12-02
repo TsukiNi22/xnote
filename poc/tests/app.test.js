@@ -395,7 +395,7 @@ check("scenarios: restoreDemo puts everything back", function () {
     assert.strictEqual(app.settingsOf(app.findBase("blue-heron")).prot.duress, false);
     assert.strictEqual(app.settingsOf(app.findBase("harbour-notes")).mcp.history.length, 0);
     env.go("#/app/picker");
-    assert.strictEqual(env.all("tbody tr", env.one(".app-bases")).length, 6);
+    assert.strictEqual(env.all(".bl-row", env.one(".app-bases")).length, 6);
 });
 check("scenarios: the panel lists every scenario, runs one and restores", function () {
     const env = fresh("fr");

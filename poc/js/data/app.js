@@ -5,7 +5,7 @@
      install = {id, name, path, kind: "folder" | "usb" | "system", os[], created, bases[]}
      base    = {id, folder, mode, level: "open" | "restricted" | "custom", custom: {encrypted, sensitive},
                 name (real name: encrypted when the base is, never shown while locked), alias (clear), display (custom
-                display name, clear, optional), size, opened (ISO day), failures, maxFailures}
+                display name, clear, optional), size, opened (ISO day), failures, maxFailures, pinned, synced (fake LAN sync)}
    The demo base of each mode is a base of the first install (its mode / level match the POC toolbar). */
 (function () {
     "use strict";
@@ -15,18 +15,18 @@
     const marlowe = {
         id: "marlowe", name: "Marlowe workstation", path: "/home/demo/xnote", kind: "folder", os: ["linux", "windows"], created: "2026-09-01",
         bases: [
-            { id: "harbour-notes", folder: "harbour-notes", mode: "notebook", level: "open", custom: { encrypted: false, sensitive: false }, name: "Harbour Notes", size: "3.4 MB", opened: "2026-12-01", failures: 0, maxFailures: 5 },
+            { id: "harbour-notes", folder: "harbour-notes", mode: "notebook", level: "open", custom: { encrypted: false, sensitive: false }, name: "Harbour Notes", pinned: true, synced: true, size: "3.4 MB", opened: "2026-12-01", failures: 0, maxFailures: 5 },
             { id: "registry-survey", folder: "registry-survey", mode: "profiler", level: "open", custom: { encrypted: false, sensitive: false }, name: "Public registry survey", size: "1.1 MB", opened: "2026-11-20", failures: 0, maxFailures: 5 },
-            { id: "blue-heron", folder: "b-7f3a", mode: "profiler", level: "restricted", custom: { encrypted: true, sensitive: true }, name: "Case Blue Heron", alias: "Otter", size: "2.8 MB", opened: "2026-12-01", failures: 0, maxFailures: 5 },
+            { id: "blue-heron", folder: "b-7f3a", mode: "profiler", level: "restricted", custom: { encrypted: true, sensitive: true }, name: "Case Blue Heron", alias: "Otter", pinned: true, size: "2.8 MB", opened: "2026-12-01", failures: 0, maxFailures: 5 },
             { id: "grey-lantern", folder: "b-c91d", mode: "profiler", level: "restricted", custom: { encrypted: true, sensitive: true }, name: "Case Grey Lantern", alias: "Otter", size: "0.9 MB", opened: "2026-10-14", failures: 2, maxFailures: 5 },
             { id: "personal-vault", folder: "b-02e8", mode: "vault", level: "restricted", custom: { encrypted: true, sensitive: true }, name: "Personal Vault", alias: "Fern", display: "Shopping lists", size: "0.4 MB", opened: "2026-12-02", failures: 0, maxFailures: 5 },
-            { id: "team-vault", folder: "b-a45c", mode: "vault", level: "custom", custom: { encrypted: true, sensitive: false }, name: "Team Vault", alias: "Quartz", size: "0.6 MB", opened: "2026-11-30", failures: 0, maxFailures: 8 },
+            { id: "team-vault", folder: "b-a45c", mode: "vault", level: "custom", custom: { encrypted: true, sensitive: false }, name: "Team Vault", alias: "Quartz", synced: true, size: "0.6 MB", opened: "2026-11-30", failures: 0, maxFailures: 8 },
         ],
     };
     const usb = {
         id: "usb-demo", name: "USB key KEY-DEMO", path: "/media/demo/KEY-DEMO/xnote", kind: "usb", os: ["linux", "windows"], created: "2026-11-02",
         bases: [
-            { id: "field-journal", folder: "field-journal", mode: "notebook", level: "open", custom: { encrypted: false, sensitive: false }, name: "Field journal", size: "0.8 MB", opened: "2026-11-27", failures: 0, maxFailures: 5 },
+            { id: "field-journal", folder: "field-journal", mode: "notebook", level: "open", custom: { encrypted: false, sensitive: false }, name: "Field journal", synced: true, size: "0.8 MB", opened: "2026-11-27", failures: 0, maxFailures: 5 },
             { id: "usb-secret", folder: "b-19be", mode: "profiler", level: "restricted", custom: { encrypted: true, sensitive: true }, name: "Case Amber Gate", alias: "Maple", size: "1.7 MB", opened: "2026-11-27", failures: 0, maxFailures: 5 },
         ],
     };

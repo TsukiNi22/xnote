@@ -201,11 +201,65 @@
     };
     app.authorTag = function (author) { return (String(author || "").trim() || "anonymous") + " · ai"; };
 
+    /* ---------- Base lists (picker, launch): keyboard moves, type-ahead, groups, matching ---------- */
+    /* index after a key in a list of `count` rows: arrows, Home / End, PageUp / PageDown; -1 = not a move key */
+    app.listMove = function (key, at, count, page) {
+        if (!count) { return -1; }
+        const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -(page || 5), PageDown: page || 5 }[key];
+        if (step !== undefined) { return Math.max(0, Math.min(count - 1, (at < 0 ? (step > 0 ? -1 : count) : at) + step)); }
+        return key === "Home" ? 0 : key === "End" ? count - 1 : -1;
+    };
+    function plain(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    /* type-ahead: the next label starting with `buffer` (the current row first when the buffer grows; one letter typed again moves on) */
+    app.typeAhead = function (labels, at, buffer) {
+        const raw = plain(buffer);
+        if (!raw || !labels.length) { return -1; }
+        const same = raw.split("").every(function (c) { return c === raw[0]; });
+        const q = same ? raw[0] : raw;
+        const from = at < 0 ? 0 : (q.length === 1 ? at + 1 : at);
+        for (let i = 0; i < labels.length; i += 1) {
+            const n = (from + i) % labels.length;
+            if (plain(labels[n]).indexOf(q) === 0) { return n; }
+        }
+        return -1;
+    };
+    /* [{id, items}] : pinned, then the last opened ones (`recent` of them), then the others; empty groups dropped */
+    app.groupBases = function (bases, pinned, recent) {
+        const max = recent === undefined ? 2 : recent;
+        const isPinned = function (b) { return !!(pinned && pinned[b.id] !== undefined ? pinned[b.id] : b.pinned); };
+        const byDate = function (a, b) { return String(b.opened).localeCompare(String(a.opened)); };
+        const top = bases.filter(isPinned);
+        const rest = bases.filter(function (b) { return !isPinned(b); });
+        const last = rest.slice().sort(byDate).slice(0, max);
+        const others = rest.filter(function (b) { return last.indexOf(b) < 0; });
+        return [{ id: "pinned", items: top }, { id: "recent", items: last }, { id: "others", items: others }].filter(function (g) { return g.items.length; });
+    };
+    /* items matching the query: XN.search.filter (typos, tiers) when given, else every word as a substring, accents folded.
+       fields: [{key, get(item)}], the order of the items is kept */
+    app.matchItems = function (items, query, fields, search) {
+        const words = plain(query).split(/\s+/).filter(Boolean);
+        if (!words.length) { return items.slice(); }
+        if (search && search.filter) { return search.filter(items, query, { fields: fields, keepOrder: true }); }
+        return items.filter(function (it) {
+            const hay = plain(fields.map(function (f) { return f.get(it); }).join(" "));
+            return words.every(function (w) { return hay.indexOf(w) >= 0; });
+        });
+    };
+
+    /* ---------- Content languages (settings): what a reader gets for a missing translation ---------- */
+    app.CONTENT_LANGS = [{ id: "en", name: "English" }, { id: "fr", name: "Français" }, { id: "de", name: "Deutsch" }, { id: "es", name: "Español" }, { id: "it", name: "Italiano" }];
+    app.FALLBACKS = ["default", "any", "hide"];
+    /* a valid list (known ids, in catalogue order) that always holds the default language */
+    app.contentLangs = function (langs, defaultLang) {
+        const wanted = (Array.isArray(langs) ? langs : ["en", "fr"]).concat(defaultLang || []);
+        return app.CONTENT_LANGS.map(function (l) { return l.id; }).filter(function (id) { return wanted.indexOf(id) >= 0; });
+    };
+
     if (typeof module !== "undefined" && module.exports) { module.exports = app; }
     if (typeof window === "undefined" || !XN.data || !XN.state) { return; }
 
     /* ---------- Session (browser only): installs, current base, unlocked base, per-base settings ---------- */
-    const session = (app.session = { installId: "marlowe", baseId: null, unlockedId: undefined, failures: {}, destroyed: {} });
+    const session = (app.session = { installId: "marlowe", baseId: null, unlockedId: undefined, failures: {}, destroyed: {}, removed: {}, pinned: {}, readOnly: null });
     app.data = function () { return XN.data.get("app"); };
     app.installs = function () { return app.data().installs; };
     app.install = function (id) { return XN.util.byId(app.installs(), id || session.installId) || app.installs()[0]; };

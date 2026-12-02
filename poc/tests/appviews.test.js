@@ -1,0 +1,133 @@
+/* Application views test (node, no dependency): node poc/tests/appviews.test.js
+   Base lists (picker, launch), install keyboard, settings author / content languages / filter. */
+"use strict";
+
+const assert = require("assert");
+const boot = require("./boot.js");
+
+function check(name, fn) {
+    try { fn(); console.log("ok   " + name); } catch (e) { console.error("FAIL " + name + ": " + e.message); process.exitCode = 1; }
+}
+function fresh(lang) { return boot({ lang: lang || "en" }); }
+function key(el, name) { el.dispatchEvent({ type: "keydown", key: name, target: el, preventDefault: function () {}, stopPropagation: function () { this.cancelBubble = true; } }); }
+function dbl(el) { el.dispatchEvent({ type: "dblclick", target: el }); }
+function rows(env, root) { return env.all(".bl-row", root || env.one(".app-bases")); }
+function selected(env, root) { return rows(env, root).filter(function (r) { return r.getAttribute("aria-selected") === "true"; })[0]; }
+function id(el) { return el.getAttribute("data-id"); }
+
+/* ---------- pure rules ---------- */
+const app = fresh().XN.app;
+check("list moves: arrows, Home / End, pages, clamped", function () {
+    assert.strictEqual(app.listMove("ArrowDown", 0, 3), 1);
+    assert.strictEqual(app.listMove("ArrowDown", 2, 3), 2);
+    assert.strictEqual(app.listMove("ArrowUp", -1, 3), 2);
+    assert.strictEqual(app.listMove("ArrowDown", -1, 3), 0);
+    assert.strictEqual(app.listMove("Home", 2, 3), 0);
+    assert.strictEqual(app.listMove("End", 0, 3), 2);
+    assert.strictEqual(app.listMove("PageDown", 0, 20), 5);
+    assert.strictEqual(app.listMove("a", 0, 3), -1);
+    assert.strictEqual(app.listMove("End", 0, 0), -1);
+});
+check("type-ahead: prefix, cycles on a repeated letter, accents folded", function () {
+    const labels = ["Otter", "Étude", "Echo", "Otter (2)"];
+    assert.strictEqual(app.typeAhead(labels, -1, "o"), 0);
+    assert.strictEqual(app.typeAhead(labels, 0, "o"), 3);
+    assert.strictEqual(app.typeAhead(labels, 0, "oo"), 3);
+    assert.strictEqual(app.typeAhead(labels, 0, "et"), 1);
+    assert.strictEqual(app.typeAhead(labels, 0, "zz"), -1);
+});
+check("groups: pinned, then the last opened, then the others; a pin override wins", function () {
+    const list = [{ id: "a", opened: "2026-01-01", pinned: true }, { id: "b", opened: "2026-03-01" }, { id: "c", opened: "2026-02-01" }, { id: "d", opened: "2025-01-01" }];
+    const ids = function (g) { return g.map(function (x) { return x.id + ":" + x.items.map(function (b) { return b.id; }).join(""); }).join(" "); };
+    assert.strictEqual(ids(app.groupBases(list)), "pinned:a recent:bc others:d");
+    assert.strictEqual(ids(app.groupBases(list, { a: false, d: true })), "pinned:d recent:bc others:a");
+});
+check("matching without XN.search: every word, accents folded, order kept", function () {
+    const fields = [{ key: "title", get: function (x) { return x; } }];
+    assert.deepStrictEqual(app.matchItems(["Étude du port", "Port", "Vault"], "port etude", fields), ["Étude du port"]);
+    assert.strictEqual(app.matchItems(["a", "b"], "  ", fields).length, 2);
+});
+
+/* ---------- picker ---------- */
+check("picker: a click selects (visible state, details) without opening", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    assert.strictEqual(rows(env).length, 6);
+    const row = rows(env).filter(function (r) { return id(r) === "registry-survey"; })[0];
+    row.click();
+    assert.strictEqual(id(selected(env)), "registry-survey");
+    assert.ok(row.classList.contains("on"));
+    assert.strictEqual(row.getAttribute("tabindex"), "0");
+    assert.strictEqual(rows(env).filter(function (r) { return r.getAttribute("tabindex") === "0"; }).length, 1);
+    assert.ok(env.text(env.one(".app-side")).indexOf("/home/demo/xnote/registry-survey") >= 0);
+    assert.strictEqual(env.XN.router.current.viewId, "app.picker");
+});
+check("picker: double-click and Enter open an open base", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    dbl(rows(env).filter(function (r) { return id(r) === "registry-survey"; })[0]);
+    env.flush();
+    assert.strictEqual(env.XN.router.current.viewId, "profiler.home");
+    env.go("#/app/picker");
+    rows(env).filter(function (r) { return id(r) === "harbour-notes"; })[0].click();
+    key(selected(env), "Enter");
+    env.flush();
+    assert.strictEqual(env.XN.router.current.mode, "notebook");
+});
+check("picker: arrows, Home, End and type-ahead move the selection; a locked base asks the passphrase", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    const order = rows(env).map(id);
+    key(selected(env), "Home");
+    assert.strictEqual(id(selected(env)), order[0]);
+    key(selected(env), "ArrowDown");
+    assert.strictEqual(id(selected(env)), order[1]);
+    key(selected(env), "End");
+    assert.strictEqual(id(selected(env)), order[order.length - 1]);
+    key(selected(env), "q");
+    assert.strictEqual(id(selected(env)), "team-vault");
+    key(selected(env), "Enter");
+    assert.ok(env.one(".modal"));
+});
+check("picker: rows never show the hidden name of a locked base, the search neither", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    assert.strictEqual(env.text().indexOf("Case Blue Heron"), -1);
+    env.type(env.one(".tb input"), "heron");
+    assert.strictEqual(rows(env).length, 0);
+    env.type(env.one(".tb input"), "otter");
+    assert.strictEqual(rows(env).length, 2);
+});
+check("picker: remove from list is confirmed, Put back restores", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    rows(env).filter(function (r) { return id(r) === "registry-survey"; })[0].click();
+    key(selected(env), "Delete");
+    env.click("Remove from list", env.one(".modal"));
+    assert.strictEqual(rows(env).length, 5);
+    env.click("Put back");
+    assert.strictEqual(rows(env).length, 6);
+});
+check("picker: import adds a base and selects it, read-only opens with the flag", function () {
+    const env = fresh();
+    env.go("#/app/picker");
+    env.click("Import");
+    env.click("Import archive", env.one(".modal"));
+    assert.strictEqual(rows(env).length, 7);
+    assert.strictEqual(id(selected(env)), "imported-7");
+    env.click("Open read-only", env.one(".app-side"));
+    assert.strictEqual(env.XN.app.session.readOnly, "imported-7");
+    env.XN.app.resetSettings();
+});
+
+/* ---------- launch ---------- */
+check("launch: the recent list selects, and opens from its action bar", function () {
+    const env = fresh();
+    env.go("#/app/launch");
+    const list = env.one(".bl.compact");
+    assert.strictEqual(rows(env, list).length, 4);
+    rows(env, list).filter(function (r) { return id(r) === "harbour-notes"; })[0].click();
+    assert.strictEqual(env.XN.router.current.viewId, "app.launch");
+    env.click("Open", env.one(".bl-bar"));
+    assert.strictEqual(env.XN.router.current.mode, "notebook");
+});
