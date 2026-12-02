@@ -1,0 +1,144 @@
+/* xnote POC - application screens: shared building blocks (mode names / icons, clear-text mark, strength meter, progress
+   bar, base opening, passphrase modal with the N-failures counter, duress and self-destruct). Namespace: XN.app. */
+(function () {
+    "use strict";
+
+    const XN = window.XN;
+    const h = XN.h;
+    const app = XN.app;
+    const session = app.session;
+
+    /* the demo passphrases of the POC (no real crypto: the modal just compares with these) */
+    app.DEMO = { pass: "demo-pass", duress: "decoy-demo" };
+
+    /* plural helper: key.one / key.other (tests/check.js cannot follow the suffix, so the calls go through here) */
+    app.tn = function (key, n, params) { return XN.tn(key, n, params); };
+    app.modeIcon = function (mode) { const def = XN.modes.get(mode); return def ? def.icon : "book"; };
+    app.modeName = function (mode) { return XN.t("mode." + mode); };
+    app.osLabel = function (list) { return XN.t(list.length > 1 ? "app.os.both" : "app.os." + list[0]); };
+    app.kindIcon = function (kind) { return kind === "usb" ? "usb" : "folder"; };
+
+    /* small marker of a label stored in clear text (alias or custom display name) */
+    app.clearMark = function () {
+        return h("span.app-clear", { title: XN.t("app.clear.title"), "aria-label": XN.t("app.clear.title") }, XN.icon("eye"), h("span", XN.t("app.clear.short")));
+    };
+
+    /* strength meter: 5 steps + label; `info` = app.strength(...) */
+    app.meter = function (info) {
+        const bars = [0, 1, 2, 3, 4].map(function (i) { return h("i", { class: info.length && i <= info.score ? "on s" + info.score : "" }); });
+        return h("div.app-meter", { role: "img", "aria-label": XN.t("app.strength." + info.score) },
+            h("div.app-meter-bars", bars),
+            h("span.app-meter-label", info.length ? XN.t("app.strength." + info.score) + " · " + info.bits + " " + XN.t("app.strength.bits") : XN.t("app.strength.empty")));
+    };
+
+    app.progress = function (pct, label) {
+        return h("div.app-progress", { role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(pct)), "aria-label": label || "" },
+            h("i", { style: { width: Math.round(pct) + "%" } }));
+    };
+    /* run `steps` (array of [delay ms, fn(pct)]) while the view `viewId` stays displayed */
+    app.runSteps = function (viewId, steps, done) {
+        let at = 0;
+        function next() {
+            if (!XN.router.current || XN.router.current.viewId !== viewId) { return; }
+            if (at >= steps.length) { if (done) { done(); } return; }
+            const step = steps[at];
+            at += 1;
+            setTimeout(function () {
+                if (!XN.router.current || XN.router.current.viewId !== viewId) { return; }
+                step[1]();
+                next();
+            }, step[0]);
+        }
+        next();
+    };
+
+    /* ---------- Opening a base (state of the demo = mode + level of the base) ---------- */
+    app.openBase = function (base) {
+        const inst = app.installOf(base);
+        if (inst) { session.installId = inst.id; }
+        session.baseId = base.id;
+        session.unlockedId = app.isEncrypted(base) ? base.id : null;
+        XN.state.set({ mode: base.mode, level: base.level, custom: app.normalizeCustom(base.mode, base.custom) });
+        XN.router.go(XN.router.href(base.mode + "." + XN.modes.get(base.mode).defaultView));
+    };
+    /* the passphrase is asked for an encrypted base, nothing for an open one */
+    app.requestOpen = function (base) {
+        if (session.destroyed[base.id]) { XN.ui.toast(XN.t("app.pass.destroyed"), "warn"); return; }
+        if (app.isEncrypted(base)) { app.askPassphrase(base); } else { app.openBase(base); }
+    };
+    app.lockCurrent = function () {
+        const base = app.currentBase();
+        session.unlockedId = null;
+        XN.ui.toast(XN.t("app.lock.done", { name: app.label(base) }));
+        XN.router.go(XN.router.href("app.picker"));
+    };
+
+    /* ---------- Passphrase modal with the N-failures counter ----------
+       opts: {failures, max, onOpen(base), onCancel} ; a wrong passphrase uses one try, the last one destroys the base. */
+    app.askPassphrase = function (base, opts) {
+        opts = opts || {};
+        const set = app.settingsOf(base);
+        const max = opts.max || set.prot.maxFailures;
+        if (opts.failures !== undefined) { session.failures[base.id] = opts.failures; }
+        if (session.failures[base.id] === undefined) { session.failures[base.id] = base.failures || 0; }
+        const input = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": XN.t("app.pass.field"), style: { width: "100%" } });
+        const msg = h("p.app-pass-msg", { role: "status", "aria-live": "polite" });
+        const dots = h("div.app-attempts");
+        let api = null;
+        function draw() {
+            const used = session.failures[base.id];
+            XN.clear(dots);
+            for (let i = 0; i < max; i += 1) { dots.appendChild(h("i", { class: i < used ? "used" : "" })); }
+            dots.setAttribute("aria-label", XN.t("app.pass.attempts", { used: used, max: max }));
+            dots.title = XN.t("app.pass.attempts", { used: used, max: max });
+        }
+        function submit() {
+            const value = input.value;
+            if (value === app.DEMO.pass) {
+                session.failures[base.id] = 0;
+                api.close();
+                (opts.onOpen || app.openBase)(base);
+                return;
+            }
+            if (value === app.DEMO.duress && set.prot.duress) { api.close(); app.duress(base); return; }
+            session.failures[base.id] += 1;
+            input.value = "";
+            if (session.failures[base.id] >= max) { api.close(); app.selfDestruct(base); return; }
+            const left = max - session.failures[base.id];
+            msg.textContent = app.tn("app.pass.wrong", left);
+            msg.className = "app-pass-msg warn";
+            draw();
+            input.focus();
+        }
+        input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+        draw();
+        api = XN.ui.modal({
+            title: XN.t("app.pass.title", { name: app.label(base) }), width: 460,
+            body: h("div.stack-l",
+                h("div.cluster", XN.icon("lock"), h("span", XN.t("app.pass.lead"))),
+                XN.ui.field(XN.t("app.pass.field"), input), dots, msg,
+                h("p.muted.xs", XN.t("app.pass.hint", { pass: app.DEMO.pass, duress: app.DEMO.duress }))),
+            actions: [
+                { label: XN.t("ui.cancel"), onClick: function () { if (opts.onCancel) { opts.onCancel(); } } },
+                { label: XN.t("app.pass.unlock"), primary: true, close: false, onClick: submit },
+            ],
+        });
+        return api;
+    };
+
+    /* duress passphrase: opens a credible decoy, or wipes the real base (SPEC) */
+    app.duress = function (base) {
+        const set = app.settingsOf(base);
+        if (set.prot.duressAction === "wipe") { app.wipe("duress", base); return; }
+        XN.ui.toast(XN.t("app.duress.decoy"), "warn");
+        app.openBase(base);
+    };
+    app.selfDestruct = function (base) {
+        session.destroyed[base.id] = true;
+        app.wipe("destruct", base);
+    };
+    app.restoreDemo = function () {
+        session.destroyed = {};
+        session.failures = {};
+    };
+})();

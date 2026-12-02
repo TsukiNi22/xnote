@@ -1,0 +1,61 @@
+/* xnote POC - application screens: launch, install wizard, base picker, settings, migration, wipe / neutral overlays.
+   Tokens only: every style (html-style, dense, clean) and both themes restyle this file through the tokens. */
+
+/* ===== Shell touches ===== */
+.base-switch { display: inline-flex; align-items: center; gap: 4px; max-width: 22ch; padding: 2px 6px; margin: -2px -6px; background: none; border: 1px solid transparent; border-radius: var(--radius); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.base-switch:hover { border-color: var(--accent); color: var(--accent); }
+.base-switch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.base-switch svg { width: 14px; height: 14px; flex: none; }
+/* main-app screens: no base is opened, so the base, mode and search of the top bar are hidden */
+.app[data-xn-app="launch"] .base-block, .app[data-xn-app="install"] .base-block, .app[data-xn-app="migration"] .base-block,
+.app[data-xn-app="launch"] .mode-chip, .app[data-xn-app="install"] .mode-chip, .app[data-xn-app="migration"] .mode-chip,
+.app[data-xn-app="launch"] .search-entry, .app[data-xn-app="install"] .search-entry, .app[data-xn-app="migration"] .search-entry { display: none; }
+:root[data-style="clean"] .app[data-xn-app] .topbar .brand { display: flex; }
+body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
+
+/* ===== Screens ===== */
+.app-screen { max-width: 960px; margin: 0 auto; }
+.app-screen .card .list { margin: 0; }
+.app-base { gap: 8px; }
+.app-base-head { display: flex; align-items: flex-start; gap: 8px; }
+.app-base-head > svg { margin-top: .3em; width: 18px; height: 18px; color: var(--muted); }
+.app-base-name { font-size: calc(var(--fs) + 1px); overflow-wrap: anywhere; }
+.app-base.destroyed { opacity: .6; border-style: dashed; }
+.app-hidden { letter-spacing: .02em; }
+.app-fails { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--warn); }
+.app-fails svg { width: 14px; height: 14px; }
+.app-clear { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-xs); color: var(--warn); background: var(--warn-soft); border: 1px dashed var(--warn); white-space: nowrap; font-weight: 600; }
+.app-clear svg { width: 12px; height: 12px; }
+.app-refused .title { overflow: visible; white-space: normal; }
+.app-refused .sub { white-space: normal; }
+.row.app-refused { cursor: default; }
+
+/* ===== Strength meter, progress, attempts ===== */
+.app-meter { display: flex; flex-direction: column; gap: 4px; }
+.app-meter-bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.app-meter-bars i { height: 6px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--border); }
+.app-meter-bars i.on { border-color: transparent; background: var(--warn); }
+.app-meter-bars i.on.s2 { background: var(--accent); }
+.app-meter-bars i.on.s3, .app-meter-bars i.on.s4 { background: var(--ok); }
+.app-meter-label { font-size: var(--fs-xs); color: var(--muted); }
+.app-progress { height: 10px; border-radius: 999px; background: var(--code-bg); border: 1px solid var(--border); overflow: hidden; }
+.app-progress i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+.app-attempts { display: flex; gap: 6px; flex-wrap: wrap; }
+.app-attempts i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); background: var(--bg); }
+.app-attempts i.used { background: var(--warn); border-color: var(--warn); }
+.app-pass-msg { min-height: 1.4em; margin: 0; font-size: var(--fs-s); }
+.app-pass-msg.warn { color: var(--warn); font-weight: 600; }
+
+/* ===== Overlays: wipe screen and neutral page ===== */
+.app-wipe { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text); overflow-y: auto; }
+.app-wipe-box { width: min(520px, 100%); text-align: center; padding: var(--card-pad); background: var(--surface); border: 1px solid var(--warn); border-radius: var(--radius-l); }
+.app-wipe-icon { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: var(--warn); background: var(--warn-soft); margin-bottom: 8px; }
+.app-wipe-icon svg { width: 32px; height: 32px; }
+.app-wipe-list { list-style: none; margin: 12px auto; padding: 0; display: inline-flex; flex-direction: column; gap: 4px; text-align: left; font-size: var(--fs-s); }
+.app-wipe-list li { display: flex; gap: 8px; align-items: center; }
+.app-wipe-list svg { color: var(--ok); width: 14px; height: 14px; }
+.app-neutral { position: fixed; inset: 0; z-index: 500; background: #ffffff; color: #222222; padding: 24px 32px; font: 16px/1.5 serif; overflow: auto; }
+.app-neutral h1 { font: 700 28px serif; color: #222222; margin: 0 0 12px; }
+.app-neutral address { font: italic 14px serif; }
+.app-neutral hr { border-top-color: #cccccc; }
+.app-neutral-back { position: fixed; right: 8px; bottom: 6px; border: 0; background: none; color: #bbbbbb; font: 11px sans-serif; cursor: pointer; }

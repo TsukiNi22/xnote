@@ -65,7 +65,8 @@
             } else {
                 st.res = engine.query(st.q, { section: st.section });
                 st.items = st.res.results.slice();
-                const extra = actionProviders[mode] ? actionProviders[mode](q) : [];
+                /* the provider of the mode, plus the "app" provider (settings, switch base, lock, migration) in every mode */
+                const extra = (actionProviders[mode] ? actionProviders[mode](q) : []).concat(mode !== "app" && actionProviders.app ? actionProviders.app(q) : []);
                 extra.forEach(function (a) { st.items.push({ doc: { id: "act:" + a.title, section: "actions", title: a.title, icon: a.icon, meta: a.meta, run: a.run }, titleHtml: XN.util.esc(a.title), snippet: { html: XN.util.esc(a.meta || "") }, action: true }); });
             }
             if (st.sel >= st.items.length) { st.sel = Math.max(0, st.items.length - 1); }

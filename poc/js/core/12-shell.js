@@ -34,9 +34,15 @@
         a.firstChild.outerHTML = LOGO;
         return a;
     }
+    /* the base name; a button opening the "switch base" menu when the application screens set shell.baseMenu(anchor) */
+    shell.baseSwitch = function (name, cls) {
+        if (!shell.baseMenu) { return h("span." + cls, { title: name }, name); }
+        const btn = h("button." + cls + ".base-switch", { type: "button", title: XN.t("app.switch.title"), "aria-haspopup": "menu", onclick: function () { shell.baseMenu(btn); } }, h("span", name), XN.icon("down"));
+        return btn;
+    };
     function baseBlock() {
         const mode = XN.state.get("mode");
-        return h("div.base-block", h("span.base-name", { title: shell.baseName(mode) }, shell.baseName(mode)), XN.ui.levelBadge(XN.state.get("level")),
+        return h("div.base-block", shell.baseSwitch(shell.baseName(mode), "base-name"), XN.ui.levelBadge(XN.state.get("level")),
             h("span.sens-badge", XN.icon("fingerprint"), XN.t("level.sensitive_badge")));
     }
     function buildTopbar() {
@@ -64,7 +70,7 @@
         const route = XN.router.current || { viewId: "" };
         const ctx = { mode: mode, data: XN.data.get(mode) };
         const side = h("aside.sidebar", { id: "sidebar", "aria-label": XN.t("ui.navigation") });
-        const head = h("div.sidebar-head", brand(), h("div.base-row", h("span", shell.baseName(mode)), XN.ui.levelBadge(XN.state.get("level"))));
+        const head = h("div.sidebar-head", brand(), h("div.base-row", shell.baseSwitch(shell.baseName(mode), "base-link"), XN.ui.levelBadge(XN.state.get("level"))));
         side.appendChild(head);
         let groups = XN.views.sections(mode);
         if (!groups.length) { side.appendChild(h("p.muted.small", { style: { padding: "0 10px" } }, XN.t("coming.sidebar"))); }
