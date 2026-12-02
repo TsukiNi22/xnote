@@ -907,3 +907,38 @@
         },
     });
 })();
+
+/* round 3: base lists (picker, launch) */
+(function () {
+    "use strict";
+    window.XN.i18n.register({
+        en: {
+            "app.bl.encrypted": "encrypted", "app.bl.synced": "synced", "app.bl.synced_k": "Synced", "app.bl.synced_yes": "Yes, on the local network (simulated)",
+            "app.bl.synced_no": "No", "app.bl.readonly": "Open read-only", "app.bl.readonly_done": "{name} opened read-only (simulated).",
+            "app.bl.reveal": "Reveal folder", "app.bl.reveal_text": "The file manager would open on this folder (simulated).",
+            "app.picker.details": "Selected base", "app.picker.details_none": "Select a base to see what can be done with it.",
+            "app.picker.col.app": "App", "app.picker.protection": "Protection", "app.picker.attempts": "Failed attempts",
+            "app.picker.pin": "Pin", "app.picker.unpin": "Unpin", "app.picker.group.pinned": "Pinned", "app.picker.group.recent": "Recent", "app.picker.group.others": "Other bases",
+            "app.picker.remove": "Remove from list", "app.picker.remove_text": "{name} leaves this list. Its files in {path} are not deleted.",
+            "app.picker.removed.one": "{n} base removed from the list.", "app.picker.removed.other": "{n} bases removed from the list.", "app.picker.restore_removed": "Put back",
+            "app.picker.import": "Import", "app.picker.import_note": "Pick an exported archive: it becomes a new base of this install (simulated).",
+            "app.picker.import_path": "Archive path", "app.picker.import_go": "Import archive", "app.picker.imported": "{name} imported (simulated).",
+            "app.picker.keys": "Click to select, double-click or Enter to open. Arrows, Home and End move, type a name to jump, Delete removes from the list.",
+            "app.launch.selection": "Selected base",
+        },
+        fr: {
+            "app.bl.encrypted": "chiffrée", "app.bl.synced": "synchro", "app.bl.synced_k": "Synchronisée", "app.bl.synced_yes": "Oui, sur le réseau local (simulé)",
+            "app.bl.synced_no": "Non", "app.bl.readonly": "Ouvrir en lecture seule", "app.bl.readonly_done": "{name} ouverte en lecture seule (simulé).",
+            "app.bl.reveal": "Afficher le dossier", "app.bl.reveal_text": "Le gestionnaire de fichiers s'ouvrirait sur ce dossier (simulé).",
+            "app.picker.details": "Base sélectionnée", "app.picker.details_none": "Sélectionnez une base pour voir ce qu'on peut en faire.",
+            "app.picker.col.app": "Application", "app.picker.protection": "Protection", "app.picker.attempts": "Essais manqués",
+            "app.picker.pin": "Épingler", "app.picker.unpin": "Désépingler", "app.picker.group.pinned": "Épinglées", "app.picker.group.recent": "Récentes", "app.picker.group.others": "Autres bases",
+            "app.picker.remove": "Retirer de la liste", "app.picker.remove_text": "{name} quitte cette liste. Ses fichiers dans {path} ne sont pas supprimés.",
+            "app.picker.removed.one": "{n} base retirée de la liste.", "app.picker.removed.other": "{n} bases retirées de la liste.", "app.picker.restore_removed": "Remettre",
+            "app.picker.import": "Importer", "app.picker.import_note": "Choisissez une archive exportée : elle devient une nouvelle base de cette installation (simulé).",
+            "app.picker.import_path": "Chemin de l'archive", "app.picker.import_go": "Importer l'archive", "app.picker.imported": "{name} importée (simulé).",
+            "app.picker.keys": "Un clic sélectionne, un double-clic ou Entrée ouvre. Flèches, Début et Fin déplacent, tapez un nom pour y aller, Suppr retire de la liste.",
+            "app.launch.selection": "Base sélectionnée",
+        },
+    });
+})();

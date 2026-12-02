@@ -24,36 +24,43 @@
         return inst ? [inst] : [];
     }
 
-    /* why a base is refused by the main app */
-    function refusal(base) {
-        const flags = app.baseFlags(base);
-        return flags.sensitive ? "sensitive" : "encrypted";
+    function openOrRefuse(base) { if (app.baseFlags(base).encrypted) { app.sensitiveFound(base); } else { app.openBase(base); } }
+
+    /* what can be done with the selected row: an encrypted base only explains why it is refused */
+    function actionsFor(item) {
+        if (!item) { return [h("span.muted.small", XN.t("app.picker.details_none"))]; }
+        const head = [h("span.bl-sel", item.label), h("span.grow")];
+        if (item.encrypted) { return head.concat([XN.ui.action({ label: XN.t("app.launch.why"), icon: "alert", sm: true, onClick: function () { app.sensitiveFound(item.base); } })]); }
+        return head.concat([
+            XN.ui.action({ label: XN.t("app.bl.reveal"), icon: "folder", sm: true, ghost: true, onClick: function () { app.revealBase(item.base, item.inst); } }),
+            XN.ui.action({ label: XN.t("app.bl.readonly"), icon: "eye", sm: true, onClick: function () { app.openReadOnly(item.base); } }),
+            XN.ui.action({ label: XN.t("ui.open"), icon: "unlock", sm: true, primary: true, onClick: function () { app.openBase(item.base); } })]);
     }
 
-    /* one table of the bases found: Open ones can be opened, the others are refused with the reason */
-    function foundTable(installs) {
-        const rows = [];
-        installs.forEach(function (inst) {
-            const labels = app.baseLabels(inst.bases);
-            inst.bases.forEach(function (b) { rows.push({ base: b, inst: inst, label: labels[b.id] }); });
-        });
-        return XN.ui.table({
-            caption: XN.t("app.launch.results"), rows: rows, rowId: function (r) { return r.base.id; },
-            cols: [
-                { key: "base", label: XN.t("app.launch.col.base"), render: function (r) {
-                    const enc = app.baseFlags(r.base).encrypted;
-                    return h("span.cluster", XN.icon(enc ? "lock" : app.modeIcon(r.base.mode)), h("b", r.label), enc ? app.clearMark(r.base) : null);
-                } },
-                { key: "mode", label: XN.t("app.launch.col.mode"), render: function (r) { return app.baseFlags(r.base).encrypted ? XN.ui.dot("warn", XN.t("app.launch.refused." + refusal(r.base) + "_short")) : XN.ui.dot("ok", app.modeName(r.base.mode)); } },
-                { key: "level", label: XN.t("app.launch.col.level"), render: function (r) { return XN.ui.levelBadge(r.base.level); } },
-                { key: "where", label: XN.t("app.launch.col.where"), mono: true, render: function (r) { return r.inst.path; } },
-                { key: "size", label: XN.t("app.launch.col.size"), align: "num", render: function (r) { return r.base.size; } },
-            ],
-            actions: function (r) {
-                return app.baseFlags(r.base).encrypted
-                    ? [{ label: XN.t("app.launch.why"), icon: "alert", onClick: function () { app.sensitiveFound(r.base); } }]
-                    : [{ label: XN.t("ui.open"), icon: "unlock", onClick: function () { app.openBase(r.base); } }];
-            },
+    /* a base list with the action bar of its selection under it */
+    function listBlock(ctx, key, label, groups, compact) {
+        const items = {};
+        const order = [];
+        groups.forEach(function (g) { g.items.forEach(function (it) { items[it.id] = it; order.push(it); }); });
+        const first = (order.filter(function (it) { return !it.encrypted; })[0] || order[0] || {}).id;
+        const selected = items[ctx.local[key]] ? ctx.local[key] : first;
+        const bar = h("div.bl-bar", { role: "group", "aria-label": XN.t("app.launch.selection") });
+        function draw(item) { XN.clear(bar); actionsFor(item).forEach(function (n) { bar.appendChild(n); }); }
+        draw(items[selected]);
+        return h("div", app.baseList({ label: label, groups: groups, selected: selected, compact: compact,
+            onSelect: function (it) { ctx.local[key] = it.id; draw(it); },
+            onOpen: function (it) { openOrRefuse(it.base); } }), bar);
+    }
+
+    function itemsOf(inst) {
+        const labels = app.baseLabels(inst.bases);
+        return app.listedBases(inst).map(function (b) {
+            const item = app.baseItem(b, labels[b.id], inst);
+            if (item.encrypted) {
+                const why = app.baseFlags(b).sensitive ? "sensitive" : "encrypted";
+                item.appName = XN.ui.dot("warn", XN.t("app.launch.refused." + why + "_short"));
+            }
+            return item;
         });
     }
 
@@ -96,7 +103,7 @@
         return h("div", h("div.app-pad.stack-l",
             XN.ui.toolbar({ count: app.tn("app.launch.found", total, { installs: installs.length }) }),
             locked ? h("div.callout.warn", h("b", XN.t("app.launch.warn_title")), h("p", app.tn("app.launch.warn_text", locked))) : null),
-            foundTable(installs));
+            listBlock(ctx, "found", XN.t("app.launch.results"), installs.map(function (i) { return { id: i.id, title: i.name + " · " + i.path, items: itemsOf(i) }; })));
     }
 
     /* the 3 modes as large cards: what each one is for, then "new base" */
@@ -111,20 +118,13 @@
         }));
     }
 
-    /* the bases opened last, across every install: one click opens an Open base, an encrypted one explains the refusal */
-    function recentList() {
+    /* the bases opened last, across every install */
+    function recentList(ctx) {
         const all = [];
-        app.installs().forEach(function (inst) {
-            const labels = app.baseLabels(inst.bases);
-            inst.bases.forEach(function (b) { all.push({ base: b, label: labels[b.id] }); });
-        });
+        app.installs().forEach(function (inst) { itemsOf(inst).forEach(function (it) { all.push(it); }); });
         all.sort(function (a, b) { return String(b.base.opened).localeCompare(String(a.base.opened)); });
-        return XN.ui.list(all.slice(0, 4).map(function (r) {
-            const enc = app.baseFlags(r.base).encrypted;
-            return { id: r.base.id, icon: enc ? "lock" : app.modeIcon(r.base.mode), title: r.label, sub: app.modeName(r.base.mode) + " · " + r.base.size,
-                meta: XN.i18n.date(r.base.opened, "short"), badge: enc ? XN.ui.tag(XN.t("app.launch.refused_tag"), "warn") : null,
-                onClick: enc ? function () { app.sensitiveFound(r.base); } : function () { app.openBase(r.base); } };
-        }), { dense: true, empty: XN.ui.state({ kind: "empty", title: XN.t("app.launch.recent_empty") }) });
+        if (!all.length) { return XN.ui.state({ kind: "empty", title: XN.t("app.launch.recent_empty") }); }
+        return listBlock(ctx, "recent", XN.t("app.launch.recent"), [{ id: "recent", items: all.slice(0, 4) }], true);
     }
 
     XN.views.register("app.launch", {
@@ -136,7 +136,7 @@
                 secondary: [{ label: XN.t("app.launch.migration"), icon: "refresh", href: XN.router.href("app.migration") }] },
                 XN.ui.section(XN.t("app.launch.modes"), null, modeCards()),
                 h("div.app-two",
-                    XN.ui.panel({ title: XN.t("app.launch.recent"), icon: "clock", flush: true }, recentList()),
+                    XN.ui.panel({ title: XN.t("app.launch.recent"), icon: "clock", flush: true }, recentList(ctx)),
                     XN.ui.panel({ title: XN.t("app.launch.find_title"), icon: "search",
                         actions: [{ label: XN.t("app.launch.scan_system"), icon: "search", disabled: busy, onClick: function () { startScan(ctx, "system"); } },
                             { label: XN.t("app.launch.choose"), icon: "folder", disabled: busy, onClick: function () { chooseFolder(ctx); } }] },

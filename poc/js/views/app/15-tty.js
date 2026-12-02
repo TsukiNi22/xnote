@@ -196,7 +196,7 @@
         if (k === "w" && (mode() === "profiler" || mode() === "notebook")) { XN.router.go(XN.router.href(mode() + ".web")); leave(ev); return; }
         if (k === "h") { XN.router.go(XN.router.href(mode() + ".home")); leave(ev); return; }
         if (visiblePicker()) {
-            const list = app.install().bases.filter(function (b) { return !app.session.destroyed[b.id]; });
+            const list = app.listedBases(app.install());
             if (k === "ArrowDown") { st.sel = Math.min(list.length - 1, st.sel + 1); leave(ev); render(); } else if (k === "ArrowUp") { st.sel = Math.max(0, st.sel - 1); leave(ev); render(); } else if (/^[1-9]$/.test(k)) { st.sel = Math.min(list.length - 1, Number(k) - 1); leave(ev); render(); } else if (k === "Enter" && list[st.sel]) { app.requestOpen(list[st.sel]); leave(ev); render(); } else if (k === "r") { app.restoreDemo(); leave(ev); render(); }
         }
     }

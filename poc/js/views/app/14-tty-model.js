@@ -91,7 +91,7 @@
         const labels = app.baseLabels(inst.bases);
         const body = [t("app.picker.title") + " · " + inst.path, ""];
         const gone = inst.bases.filter(function (b) { return session.destroyed[b.id]; });
-        const shown = inst.bases.filter(function (b) { return !session.destroyed[b.id]; });
+        const shown = inst.bases.filter(function (b) { return !session.destroyed[b.id] && !(session.removed && session.removed[b.id]); });
         shown.forEach(function (b, i) {
             const on = (opts.sel || 0) === i;
             const num = String(i + 1);
