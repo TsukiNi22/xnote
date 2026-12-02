@@ -37,7 +37,7 @@
             h("span.text", h("div.title", e.name, pr.sensMark()), h("div.sub", (e.aliases.length ? e.aliases.slice(0, 2).join(", ") + " · " : "") + (last ? XN.t("pr.ent.last", { date: pr.date(last.date), author: last.author }) : pr.pick(e.summary)))),
             showType ? h("span.chip", pr.typeLabel(e.type)) : null,
             media ? h("span.meta", { title: XN.t("pr.ent.media", { n: media }) }, XN.icon("media"), " " + media) : null,
-            pr.relBadge(lib.entityReliability(d, e))));
+            pr.entRel(e)));
     }
 
     XN.views.register("profiler.entities", {

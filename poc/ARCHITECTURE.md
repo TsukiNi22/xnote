@@ -105,7 +105,7 @@ history, masked values) when `sensitive` is set; the POC only simulates this.
 | File | Content |
 |---|---|
 | `js/data/notebook.js` | "Harbour Notes": 23 pages (broken links and an orphan on purpose), 12 journal days, 15 tasks, events, 15 media, 10 bookmarks, 8 snippets, 6 templates, 3 tables |
-| `js/data/profiler.js` | "Case Blue Heron": 29 entities (person, org, place, account, email, phone, domain, ip), 40 relations, 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
+| `js/data/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
 | `js/data/vault.js` | "Personal Vault": 26 entries (accounts, TOTP, API keys, documents, SSH / GPG keys, recovery phrase, cards, Wi-Fi, secure notes); every secret is a placeholder |
 
 ## Status (phase 1)

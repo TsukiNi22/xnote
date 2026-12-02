@@ -28,7 +28,7 @@
             return f ? [h("dt", pr.keyLabel(key)), h("dd", f.current.value, " ", pr.sourceChip(f.current.source))] : null;
         });
         return XN.ui.card(XN.t("pr.home.person"), h("div.stack-l",
-            h("div.cluster", XN.icon("user"), h("a.pr-ent.big", { href: XN.router.href("profiler.entity", person.id) }, h("span", person.name)), pr.relBadge(lib.entityReliability(d, person)), pr.sensMark()),
+            h("div.cluster", XN.icon("user"), h("a.pr-ent.big", { href: XN.router.href("profiler.entity", person.id) }, h("span", person.name)), pr.entRel(person), pr.sensMark()),
             h("p.muted.small", { style: { margin: 0 } }, pr.pick(person.summary)),
             person.born ? h("div.small", XN.t("pr.home.born", { date: pr.date(person.born), age: lib.ageAt(person.born, pr.today()) }), " ", pr.sourceChip(person.bornSource)) : null,
             h("dl.kv", facts),

@@ -51,6 +51,13 @@
         const icon = { verified: "shield", probable: "info", rumor: "alert" }[reliability] || "info";
         return h("span.badge.pr-rel." + reliability, { title: XN.t("pr.rel.hint." + reliability) }, withIcon === false ? null : XN.icon(icon), XN.t("profiler.reliability." + reliability));
     };
+    /* reliability of a whole entity: the lowest value, plus a "mixed" mark when its fields disagree */
+    pr.entRel = function (e) {
+        const d = pr.data();
+        const counts = lib.reliabilityCounts(d, e);
+        const mixed = lib.entityMixed(d, e) ? h("span.badge.pr-mixed", { title: XN.t("pr.rel.mixed_hint", counts) }, XN.icon("sort"), XN.t("pr.rel.mixed")) : null;
+        return h("span.pr-relgroup", pr.relBadge(lib.entityReliability(d, e)), mixed);
+    };
     pr.sourceChip = function (id) {
         const src = pr.source(id);
         if (!src) { return null; }
