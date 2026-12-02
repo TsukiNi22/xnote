@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-style="html-style">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>xnote - POC</title>
+<!-- xnote POC: open this file directly (file://). No server, no CDN, no web font, no ES module, no network.
+     A parallel session only ADDS files and ONE line in its own marked block below (see ARCHITECTURE.md). -->
+
+<!-- ===== CSS: core (do not edit) ===== -->
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/style-html.css">
+<link rel="stylesheet" href="css/style-dense.css">
+<link rel="stylesheet" href="css/style-clean.css">
+<!-- ===== CSS: Notebook ===== -->
+<link rel="stylesheet" href="css/notebook.css">
+<!-- ===== CSS: Profiler (add your css/profiler.css here) ===== -->
+<!-- ===== CSS: Vault (add your css/vault.css here) ===== -->
+<!-- ===== CSS: Application screens (add your css/app.css here) ===== -->
+</head>
+<body>
+<div id="app"><noscript>xnote POC needs JavaScript.</noscript></div>
+
+<!-- ===== JS: core (do not edit, order matters) ===== -->
+<script src="js/core/00-ns.js"></script>
+<script src="js/core/01-i18n.js"></script>
+<script src="js/core/02-state.js"></script>
+<script src="js/core/03-registry.js"></script>
+<script src="js/core/04-router.js"></script>
+<script src="js/core/05-icons.js"></script>
+<script src="js/core/06-ui.js"></script>
+<script src="js/core/07-highlight.js"></script>
+<script src="js/core/08-markdown.js"></script>
+<script src="js/core/09-viewers.js"></script>
+<script src="js/core/10-search.js"></script>
+<script src="js/core/11-palette.js"></script>
+<script src="js/core/12-shell.js"></script>
+<script src="js/core/13-strings.js"></script>
+
+<!-- ===== JS: fake data (one file per mode: js/data/<mode>.js) ===== -->
+<script src="js/data/notebook.js"></script>
+<script src="js/data/profiler.js"></script>
+<script src="js/data/vault.js"></script>
+
+<!-- ===== JS: Notebook views (done in phase 1) ===== -->
+<script src="js/views/notebook/00-model.js"></script>
+<script src="js/views/notebook/01-strings.js"></script>
+<script src="js/views/notebook/01-home.js"></script>
+<script src="js/views/notebook/02-wiki.js"></script>
+<script src="js/views/notebook/03-graph.js"></script>
+<script src="js/views/notebook/04-templates.js"></script>
+<script src="js/views/notebook/05-journal.js"></script>
+<script src="js/views/notebook/06-tasks.js"></script>
+<script src="js/views/notebook/07-calendar.js"></script>
+<script src="js/views/notebook/08-media.js"></script>
+<script src="js/views/notebook/09-bookmarks.js"></script>
+<script src="js/views/notebook/10-snippets.js"></script>
+<script src="js/views/notebook/11-tables.js"></script>
+
+<!-- ===== JS: Profiler views (add your js/views/profiler/*.js lines here, strings first) ===== -->
+
+<!-- ===== JS: Vault views (add your js/views/vault/*.js lines here, strings first) ===== -->
+
+<!-- ===== JS: Application screens (add your js/views/app/*.js lines here, strings first) ===== -->
+
+<!-- ===== JS: boot (always last) ===== -->
+<script src="js/core/14-app.js"></script>
+</body>
+</html>
