@@ -194,6 +194,10 @@
         };
     }
     shell.renderView = function () {
+        const same = XN.router.current && XN.router.current.viewId === lastViewId;
+        if (same && XN.ui.keepFocus) { XN.ui.keepFocus(drawView); } else { drawView(); }
+    };
+    function drawView() {
         const route = XN.router.current;
         if (!route || !refs.inner) { return; }
         const view = XN.views.get(route.viewId);
@@ -214,11 +218,14 @@
         }
         if (lastViewId !== route.viewId) { window.scrollTo(0, 0); } else { window.scrollTo(0, scroll); }
         lastViewId = route.viewId;
-    };
+    }
 
     /* ---------- Chrome (everything but the view) ---------- */
     shell.renderChrome = function () {
         if (!root) { return; }
+        if (XN.ui.keepFocus) { XN.ui.keepFocus(drawChrome); } else { drawChrome(); }
+    };
+    function drawChrome() {
         const flags = XN.state.flags();
         root.setAttribute("data-sensitive", flags.sensitive ? "1" : "0");
         root.setAttribute("data-encrypted", flags.encrypted ? "1" : "0");
@@ -233,8 +240,9 @@
         fillSlot();
         refs.sidebar = side;
         refs.status = status;
+        if (refs.skip) { refs.skip.textContent = XN.t("ui.skip"); }
         shell.renderPocbar();
-    };
+    }
     shell.renderPocbar = function () {
         const bar = buildPocbar();
         if (refs.pocbar) { refs.pocbar.replaceWith(bar); } else { document.body.appendChild(bar); }
@@ -261,6 +269,9 @@
         root.appendChild(refs.sidebar);
         root.appendChild(refs.content);
         root.appendChild(refs.status);
+        /* the first Tab stop: jump over the sidebar and the top bar (a real link would change the route) */
+        refs.skip = h("a.skip-link", { href: "#main", onclick: function (ev) { ev.preventDefault(); refs.content.focus(); } });
+        document.body.insertBefore(refs.skip, document.body.firstChild);
         shell.renderChrome();
 
         XN.bus.on("route", function () { shell.renderChrome(); shell.renderView(); });

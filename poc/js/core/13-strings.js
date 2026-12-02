@@ -6,7 +6,7 @@
     const XN = window.XN;
     XN.i18n.register({
         en: {
-            "ui.close": "Close", "ui.cancel": "Cancel", "ui.confirm": "Confirm", "ui.menu": "Open the menu", "ui.navigation": "Navigation",
+            "ui.skip": "Skip to the content", "ui.close": "Close", "ui.cancel": "Cancel", "ui.confirm": "Confirm", "ui.menu": "Open the menu", "ui.navigation": "Navigation",
             "ui.save": "Save", "ui.delete": "Delete", "ui.edit": "Edit", "ui.add": "Add", "ui.create": "Create", "ui.open": "Open", "ui.back": "Back",
             "ui.search": "Search", "ui.all": "All", "ui.none": "None", "ui.copy": "Copy", "ui.copied": "Copied", "ui.reset": "Reset", "ui.today": "Today",
             "ui.simulated": "Simulated in the POC", "ui.view_error": "This view failed: {view}",
@@ -46,7 +46,7 @@
             "reader.cleaned": "Cleaned reader view: {n} trackers and scripts removed", "reader.archive": "Archive", "reader.sensitive_off": "Preview is off by default on a sensitive base: the site would see your IP address. This reader view is a simulation.",
         },
         fr: {
-            "ui.close": "Fermer", "ui.cancel": "Annuler", "ui.confirm": "Confirmer", "ui.menu": "Ouvrir le menu", "ui.navigation": "Navigation",
+            "ui.skip": "Aller au contenu", "ui.close": "Fermer", "ui.cancel": "Annuler", "ui.confirm": "Confirmer", "ui.menu": "Ouvrir le menu", "ui.navigation": "Navigation",
             "ui.save": "Enregistrer", "ui.delete": "Supprimer", "ui.edit": "Modifier", "ui.add": "Ajouter", "ui.create": "Créer", "ui.open": "Ouvrir", "ui.back": "Retour",
             "ui.search": "Rechercher", "ui.all": "Tout", "ui.none": "Aucun", "ui.copy": "Copier", "ui.copied": "Copié", "ui.reset": "Réinitialiser", "ui.today": "Aujourd'hui",
             "ui.simulated": "Simulé dans le POC", "ui.view_error": "Cette vue a échoué : {view}",
