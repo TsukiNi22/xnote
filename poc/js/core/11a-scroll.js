@@ -110,7 +110,8 @@
             pending = null;
             rendered = { view: viewId, entry: entry, hash: XN.router.current ? XN.router.current.hash : "" };
             apply(pos);
-            if (pos && window.requestAnimationFrame) { window.requestAnimationFrame(function () { apply(pos); }); } // views that fill late
+            const moved = !!pos && !!(pos.win[0] || pos.win[1] || Object.keys(pos.els).length);
+            if (moved && window.requestAnimationFrame) { window.requestAnimationFrame(function () { apply(pos); }); } // views that fill late
         },
         keep: function (selector, fn) {
             const node = document.querySelector(selector);
