@@ -1,0 +1,84 @@
+/* xnote POC - Notebook mode: link graph, mini calendar, calendar grid, task rows, tables (cells, rating, kanban).
+   Tokens only: every style (html-style, dense, clean) and both themes restyle this file through the density tokens. */
+
+/* ===== Link graph ===== */
+.gr-wrap { overflow: hidden; }
+.gr { display: block; width: 100%; height: auto; max-height: 70vh; background: var(--bg); touch-action: none; }
+.gr-edge { stroke: var(--line); stroke-width: 1.2; opacity: 0.7; }
+.gr-edge.hot { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.gr-edge.dim { opacity: 0.12; }
+.gr-node { cursor: grab; outline: none; }
+.gr-node:active { cursor: grabbing; }
+.gr-node circle { fill: var(--node-alt); stroke: var(--accent); stroke-width: 2; }
+.gr-node text { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.gr-node.orphan circle { stroke: var(--warn); fill: var(--warn-soft); }
+.gr-node.missing circle { stroke: var(--line); stroke-dasharray: 3 3; fill: var(--bg); }
+.gr-node.sel circle { fill: var(--accent); }
+.gr-node:focus-visible circle { stroke-width: 4; }
+.gr-node.dim { opacity: 0.25; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; font-size: var(--fs-xs); color: var(--muted); }
+.gr-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent); background: var(--node-alt); }
+.gr-key.missing { border-color: var(--line); border-style: dashed; background: var(--bg); }
+.gr-key.orphan { border-color: var(--warn); background: var(--warn-soft); }
+
+/* ===== Mini calendar (journal) ===== */
+.mini-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: var(--fs-s); }
+.mini-cal .wd { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; padding: 2px 0; }
+.mini-cal .day { display: block; padding: 5px 0; border-radius: var(--radius); color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.mini-cal .day:hover { background: var(--code-bg); }
+.mini-cal .day.has { font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
+.mini-cal .day.today { border-color: var(--accent); }
+.mini-cal .day.sel { background: var(--accent); color: var(--surface); }
+
+/* ===== Calendar grid ===== */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wd { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 6px; }
+.cal-cell { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 92px; padding: 5px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; min-width: 0; overflow: hidden; }
+.cal-cell:hover { border-color: var(--accent); }
+.cal-cell.empty { background: none; border-color: transparent; cursor: default; }
+.cal-cell.today { border-color: var(--accent); }
+.cal-cell.today .n { background: var(--accent); color: var(--surface); }
+.cal-cell.sel { background: var(--accent-soft); border-color: var(--accent); }
+.cal-cell .n { align-self: flex-start; min-width: 22px; padding: 0 5px; border-radius: 999px; text-align: center; font-size: var(--fs-xs); font-weight: 700; }
+.cal-chip { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 4px; font-size: 11px; line-height: 1.5; background: var(--code-bg); color: var(--text); border-left: 3px solid var(--line); }
+.cal-chip.event-meeting { border-left-color: var(--accent); background: var(--accent-soft); }
+.cal-chip.event-deadline { border-left-color: var(--warn); background: var(--warn-soft); }
+.cal-chip.event-personal { border-left-color: var(--ok); background: var(--ok-soft); }
+.cal-chip.event-travel { border-left-color: var(--muted); }
+.cal-chip.task { border-left-color: var(--accent); }
+.cal-chip.task.done { text-decoration: line-through; opacity: 0.6; }
+.cal-chip.journal { border-left-color: var(--ok); font-style: italic; }
+.cal-more { font-size: 11px; color: var(--muted); padding-left: 4px; }
+
+/* ===== Tasks ===== */
+.task-row .title.done { text-decoration: line-through; color: var(--muted); }
+.task-row .meta.late, .row .meta.late { color: var(--warn); font-weight: 700; }
+.task-row input[type="checkbox"] { flex: none; }
+
+/* ===== Tables (Notion-like) ===== */
+.tbl input.cell, .tbl select.cell, .card-field input.cell, .card-field select.cell, .kan-card input.cell, .kan-card select.cell { width: 100%; min-width: 90px; height: var(--ctl-h); padding: 0 6px; border: 1px solid transparent; background: transparent; color: var(--text); border-radius: var(--radius); font: inherit; }
+.tbl input.cell[type="text"], .tbl input.cell[type="number"] { min-width: 110px; }
+.tbl td:first-child input.cell { min-width: 220px; font-weight: 600; }
+.tbl select.cell { min-width: 120px; }
+.tbl input.cell:hover, .tbl select.cell:hover, .card-field .cell:hover, .kan-card .cell:hover { border-color: var(--border); }
+.tbl input.cell:focus, .tbl select.cell:focus, .card-field .cell:focus, .kan-card .cell:focus { border-color: var(--accent); background: var(--surface); }
+.tbl td .rating, .card-field .rating { display: inline-flex; gap: 1px; }
+.rating .star { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--line); cursor: pointer; }
+.rating .star.on { color: var(--warn); }
+.rating .star svg { width: 15px; height: 15px; }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); }
+.chip.on svg { width: 12px; height: 12px; }
+.card-field { display: grid; gap: 2px; }
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: var(--gap); overflow-x: auto; padding-bottom: 8px; align-items: start; }
+.kan-col { display: grid; gap: 8px; padding: 10px; background: var(--bg); border: 1px dashed var(--border); border-radius: var(--radius-l); min-width: 0; }
+.kan-col.over { border-color: var(--accent); background: var(--accent-soft); }
+.kan-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-weight: 700; }
+.kan-card { display: grid; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: grab; min-width: 0; }
+.kan-card:hover { border-color: var(--accent); }
+.kan-card.drag { opacity: 0.45; }
+.kan-card .title { font-weight: 600; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+    .cal-cell { min-height: 58px; padding: 3px; }
+    .cal-chip { font-size: 0; padding: 0; height: 6px; border-left-width: 0; border-radius: 3px; }
+}
