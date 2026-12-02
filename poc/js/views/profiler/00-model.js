@@ -12,7 +12,7 @@
     let currentId = DEFAULT_PERSON;
 
     /* state shared by the timeline view and the palette ("go to a date"): zoom level, cursor day, selected event */
-    pr.tl = { level: "year", cursor: "2024-10-17", selected: "" };
+    pr.tl = { level: "year", cursor: "2024-10-17", selected: "", window: null };
 
     pr.data = function () { return XN.data.get("profiler"); };
     pr.entity = function (id) { return lib.byId(pr.data().entities, id); };
@@ -121,6 +121,7 @@
         pr.tl.level = g.level;
         pr.tl.cursor = g.date;
         pr.tl.selected = "";
+        pr.tl.window = null;
         XN.router.go(XN.router.href("profiler.timeline"));
     };
     pr.parseGoto = function (text) { return lib.parseGoto(text, { born: pr.person().born, today: pr.today() }); };
@@ -133,8 +134,8 @@
             docs.push({ id: "entity:" + e.id, section: "entities", title: e.name, tags: e.tags.concat([e.type]), route: XN.router.href("profiler.entity", e.id), icon: pr.typeIcon(e.type), meta: typeLabel,
                 fields: { alias: e.aliases.join(" "), subtitle: typeLabel, body: pr.pick(e.summary) + " " + lib.fields(data, e).map(function (f) { return f.key + " " + f.current.value; }).join(" ") } });
         });
-        data.timeline.forEach(function (t) {
-            const names = t.entities.map(function (id) { const e = lib.byId(data.entities, id); return e ? e.name : id; });
+        pr.profile.events(data).forEach(function (t) {
+            const names = t.who.concat(t.whereId ? [t.whereId] : []).map(function (id) { const e = lib.byId(data.entities, id); return e ? e.name : id; });
             docs.push({ id: "event:" + t.id, section: "timeline", title: pr.pick(t.title), tags: [t.kind], route: XN.router.href("profiler.timeline", t.id), icon: "clock", meta: t.date, fields: { alias: t.date, body: names.join(" ") } });
         });
         data.sources.forEach(function (s) {
