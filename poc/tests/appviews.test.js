@@ -144,7 +144,12 @@ check("export items: locked bases stay sealed and unnamed, `only` preselects one
     assert.strictEqual(by["base:blue-heron"].clear, false);
     assert.strictEqual(by["base:harbour-notes"].clear, true);
     assert.ok(by.attachments && by.history && by.settings);
-    assert.ok(items.every(function (it) { return (it.label + it.detail + String(it.data || "")).indexOf("Blue Heron") < 0; }), "hidden name");
+    const text = function (it) { return it.label + it.detail + String(typeof it.data === "function" ? it.data() : it.data || ""); };
+    ["xnote", "json", "backup"].forEach(function (f) {
+        assert.ok(a.exportItems(a.install(), null, f).every(function (it) { return text(it).indexOf("Blue Heron") < 0; }), "hidden name in " + f);
+    });
+    const backup = a.exportItems(a.install(), "harbour-notes", "backup").filter(function (it) { return it.checked !== false; });
+    assert.strictEqual(backup.map(function (it) { return it.id + " " + it.clear + " " + it.path.split(".").pop(); }).join(), "base:harbour-notes false xnbak", "one base, so a plain file");
     assert.ok(by["base:harbour-notes"].size > 1000000, "size read from the base");
     const one = a.exportItems(a.install(), "blue-heron").filter(function (it) { return it.checked !== false; });
     assert.strictEqual(one.map(function (it) { return it.id; }).join(","), "base:blue-heron");
@@ -163,6 +168,108 @@ check("export: the view, the picker and the settings backup open the shared arch
     open("#/app/transfer", "Choose what to export");
     open("#/app/picker", "Export");
     open("#/app/settings/general", "Back up");
+});
+check("export formats: every kind offers its data formats, the first item alone makes a plain file", function () {
+    const env = fresh();
+    const a = env.XN.app;
+    const ids = function (kind) { return a.dataFormats(kind).map(function (f) { return f.id; }).join(" "); };
+    assert.strictEqual(ids("base"), "xnote json backup");
+    assert.strictEqual(ids("vault"), env.XN.vaultLogic.EXPORT_FORMATS.map(function (f) { return f.id; }).join(" "));
+    assert.strictEqual(ids("notebook"), "markdown html pdf json obsidian");
+    assert.strictEqual(ids("profiler"), "json csv pdf graphml gexf markdown compact");
+    assert.strictEqual(ids("settings"), "json");
+    const base = { mode: "notebook" };
+    ["vault", "notebook", "profiler", "settings"].forEach(function (kind) {
+        a.dataFormats(kind).forEach(function (f) {
+            const items = a.contentItems(kind, base, f.id, "Otter");
+            assert.strictEqual(items.filter(function (it) { return it.required || it.checked; }).length, 1, kind + " " + f.id);
+            items.forEach(function (it) {
+                const data = typeof it.data === "function" ? it.data() : it.data;
+                assert.ok(data && data.length > 10 && data.indexOf("Case Blue Heron") < 0 && data.indexOf("[object ") < 0, kind + " " + f.id + " " + it.id);
+                if (f.id === "json" || (it.required && /bitwarden-json|proton/.test(f.id))) { JSON.parse(data); }
+                if (f.id === "csv" && /csv$/.test(it.path)) { assert.ok(data.charAt(0) === "\"", it.id); }
+                if (f.id === "html") { assert.ok(data.indexOf("<!doctype html>") === 0, it.id); }
+            });
+        });
+    });
+    const graph = a.contentItems("profiler", base, "graphml", "Otter")[0].data();
+    assert.ok(graph.indexOf("<graphml>") > 0 && graph.indexOf("<edge ") > 0);
+});
+check("export view: each kind lists its formats; a row opens the dialog on its format; a locked base is unlocked first", function () {
+    const env = fresh();
+    const modals = function () { return env.all(".modal"); };
+    const chosen = function () { return env.all("input", env.one(".modal")).filter(function (x) { return x.getAttribute("name") === "arc-data" && x.checked; })[0]; };
+    env.go("#/app/transfer");
+    assert.strictEqual(env.all(".app-tx-formats li").length, 3);
+    env.click("Notebook", env.one(".app-tx-kinds"));
+    assert.strictEqual(env.all(".app-tx-formats li").length, 5);
+    env.one("button", env.one("[data-format=html]")).click();
+    assert.strictEqual(chosen().value, "html");
+    env.click("Cancel", env.one(".modal"));
+    env.click("Vault", env.one(".app-tx-kinds"));
+    assert.strictEqual(env.all(".app-tx-formats li").length, 7);
+    env.one("button", env.one("[data-format=csv]")).click();
+    assert.ok(!env.one(".arc"), "the passphrase comes first");
+    const input = env.all("input", env.one(".modal")).filter(function (x) { return x.getAttribute("type") === "password"; })[0];
+    input.value = env.XN.app.DEMO.pass;
+    env.click("Unlock", env.one(".modal"));
+    env.flush();
+    assert.ok(env.one(".arc"), "then the dialog");
+    assert.strictEqual(chosen().value, "csv");
+    assert.ok(modals().length === 1);
+});
+check("export vault: a readable format without password keeps the two confirmations", function () {
+    const env = fresh();
+    const a = env.XN.app;
+    let done = null;
+    const team = env.XN.util.byId(a.install().bases, "team-vault");
+    a.isEncrypted = function () { return false; };
+    assert.strictEqual(a.baseFlags(team).sensitive, false);
+    a.exportArchive(a.install(), { kind: "vault", base: "team-vault", format: "csv", onDone: function (r) { done = r; } });
+    env.click("Export", env.one(".modal-foot"));
+    assert.ok(env.text(env.document.body).indexOf("Export in clear text?") >= 0);
+    env.click("I understand, continue");
+    env.flush();
+    const word = env.all("input").filter(function (x) { return x.getAttribute("placeholder") === "EXPORT"; })[0];
+    env.click("Export in clear text");
+    assert.strictEqual(done, null, "the word is needed");
+    word.value = "export";
+    env.click("Export in clear text");
+    assert.strictEqual(done.dataFormat, "csv");
+});
+check("import detection: the data format from the name, archives apart", function () {
+    const a = fresh().XN.app;
+    const is = function (name, want) { assert.strictEqual(a.detectData(name), want, name); };
+    is("team.kdbx", "vault/kdbx");
+    is("vault.1pux", "vault/1pux");
+    is("bitwarden_export.json", "vault/bitwarden-json");
+    is("bitwarden_encrypted.json", "vault/bitwarden-enc");
+    is("passwords.csv", "vault/csv");
+    is("case-entities.csv", "profiler/csv");
+    is("settings.json", "settings/json");
+    is("journal.pdf", "notebook/pdf");
+    is("graph.gexf", "profiler/gexf");
+    is("export.zip", null);
+    is("export.tar.gz", null);
+    is("export.exe", null);
+    assert.strictEqual(a.importFormats().length, 3 + 7 + 5 + 7 + 1);
+});
+check("import wizard: a plain data file, its format can be corrected; an encrypted format asks its password", function () {
+    const env = fresh();
+    env.go("#/app/transfer/import");
+    env.click("bitwarden-export.json");
+    assert.ok(env.text().indexOf("plain file, Vault · Bitwarden JSON") >= 0);
+    env.click("Next");
+    assert.strictEqual(env.all(".app-tx-list input").length, 3);
+    env.click("Next");
+    env.click("Import", env.one(".app-tx-foot"));
+    assert.ok(env.text().indexOf("Import finished (simulated)") >= 0);
+    assert.strictEqual(env.XN.app.listedBases(env.XN.app.install()).length, 6, "records add no base");
+    env.click("Import another file");
+    env.click("team-keepass.kdbx");
+    env.click("Next");
+    env.click("Next");
+    assert.ok(env.text().indexOf("needs its password") >= 0);
 });
 check("archive detection: bytes first, then the name; .enc and the zip flag mean encrypted", function () {
     const detect = fresh().XN.app.detectArchive;
