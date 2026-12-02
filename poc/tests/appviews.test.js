@@ -131,3 +131,39 @@ check("launch: the recent list selects, and opens from its action bar", function
     env.click("Open", env.one(".bl-bar"));
     assert.strictEqual(env.XN.router.current.mode, "notebook");
 });
+
+/* ---------- install ---------- */
+function radios(env) { return env.all("[role=radio]"); }
+function checked(env, group) { return env.all("[role=radio]", group).filter(function (r) { return r.getAttribute("aria-checked") === "true"; })[0]; }
+check("install: a radiogroup has one tab stop, arrows select, Enter goes on, Esc goes back", function () {
+    const env = fresh();
+    env.go("#/app/install/os");
+    let group = env.one("[role=radiogroup]");
+    assert.strictEqual(radios(env).filter(function (r) { return r.getAttribute("tabindex") === "0"; }).length, 1);
+    key(checked(env, group), "Home");
+    env.flush();
+    group = env.one("[role=radiogroup]");
+    assert.ok(checked(env, group).textContent.indexOf("Linux") >= 0);
+    key(checked(env, group), "ArrowRight");
+    env.flush();
+    group = env.one("[role=radiogroup]");
+    assert.ok(checked(env, group).textContent.indexOf("Windows") >= 0);
+    assert.strictEqual(env.document.activeElement.getAttribute("aria-checked"), "true");
+    key(env.document.activeElement, "Enter");
+    env.flush();
+    assert.strictEqual(env.XN.router.current.params[0], "mode");
+    key(env.document.activeElement, "Escape");
+    env.flush();
+    assert.strictEqual(env.XN.router.current.params[0], "os");
+});
+check("install: the suggested folders are a choice list; a double-click goes on", function () {
+    const env = fresh();
+    env.go("#/app/install/target");
+    assert.ok(env.text().indexOf("6 bases already there") >= 0);
+    const tile = radios(env)[1];
+    tile.click();
+    env.flush();
+    dbl(radios(env)[1]);
+    env.flush();
+    assert.strictEqual(env.XN.router.current.params[0], "os");
+});

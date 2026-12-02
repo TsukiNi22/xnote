@@ -107,7 +107,7 @@
                     holder.appendChild(XN.ui.state({ kind: "empty", icon: "search", title: q ? XN.t("ui.no_results") : XN.t("app.picker.none"), text: q ? XN.t("ui.no_results_text") : XN.t("app.picker.none_text"),
                         action: q ? null : { label: XN.t("app.picker.new"), icon: "plus", href: XN.router.href("app.install") } }));
                 } else {
-                    list = app.baseList({ label: XN.t("app.picker.title"), groups: groups, selected: selected,
+                    list = app.baseList({ label: XN.t("app.picker.title"), groups: groups, selected: selected, query: q,
                         onSelect: function (it) { ctx.local.selected = it.id; showDetails(it); },
                         onOpen: function (it) { app.requestOpen(it.base); },
                         onRemove: function (it) { removeBase(ctx, it); } });
@@ -119,7 +119,7 @@
 
             const select = h("select", { "aria-label": XN.t("app.picker.install"), onchange: function (ev) { session.installId = ev.target.value; ctx.local.selected = null; app.keepFocus(function () { ctx.refresh(); }); } },
                 app.installs().map(function (i) { return h("option", { value: i.id, selected: i.id === inst.id }, i.name + " - " + i.path); }));
-            toolbar = XN.ui.toolbar({ search: { value: ctx.local.q || "", placeholder: XN.t("app.picker.search"), onInput: function (v) { ctx.local.q = v; draw(); } },
+            toolbar = XN.ui.toolbar({ search: { complete: false, value: ctx.local.q || "", placeholder: XN.t("app.picker.search"), onInput: function (v) { ctx.local.q = v; draw(); } },
                 filters: [h("span.cluster.xs", XN.icon(app.kindIcon(inst.kind)), h("code", inst.path), XN.ui.copyButton(inst.path, XN.t("app.picker.path")), XN.ui.tag(app.osLabel(inst.os))), app.installs().length > 1 ? select : null],
                 count: app.tn("app.launch.bases", items.length) });
             const input = toolbar.querySelector("input");
