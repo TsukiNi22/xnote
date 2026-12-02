@@ -177,6 +177,11 @@
         return rec;
     };
 
+    /* the log emptied (the settings "Clear" button, after a confirm); the three fake past runs do not come back */
+    net.clearLog = function () { put({ netRuns: [] }); };
+    /* every net setting back to its default (the demo "Restore") */
+    net.reset = function () { put({ netRoute: null, netSensitiveOn: false, netSearxng: DEFAULT_SEARX, netEnabled: {}, netKeys: {}, netRuns: null, netLegal: false }); };
+
     /* ---------- Fingerprint: a deterministic fake SHA-256 look-alike (64 hex) of the raw answer ---------- */
     net.fingerprint = function (text) {
         const s = String(text);

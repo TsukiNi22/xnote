@@ -11,8 +11,8 @@
     const session = app.session;
 
     app.sections = app.sections || {};
-    const ORDER = ["general", "server", "mcp", "protections", "appearance"];
-    const TAB_ICON = { general: "settings", server: "globe", mcp: "bolt", protections: "shield", appearance: "sun" };
+    const ORDER = ["general", "server", "mcp", "protections", "sources", "appearance"];
+    const TAB_ICON = { general: "settings", server: "globe", mcp: "bolt", protections: "shield", sources: "globe", appearance: "sun" };
 
     /* settings of a base can only be edited once it is decrypted: open it here (no navigation), then redraw */
     function unlockHere(base, ctx) {
@@ -58,7 +58,7 @@
             h("div.callout.warn", h("b", XN.t("app.set.locked_title")), h("p", XN.t("app.set.locked_text"))),
             aboutCard(base),
             lockedCard(XN.t("app.set.tab.general"), ctx, base), lockedCard(XN.t("app.set.tab.server"), ctx, base),
-            lockedCard(XN.t("app.set.tab.mcp"), ctx, base), lockedCard(XN.t("app.set.tab.protections"), ctx, base),
+            lockedCard(XN.t("app.set.tab.mcp"), ctx, base), lockedCard(XN.t("app.set.tab.protections"), ctx, base), lockedCard(XN.t("app.set.tab.sources"), ctx, base),
             app.sections.appearance(ctx, base, null));
     }
 

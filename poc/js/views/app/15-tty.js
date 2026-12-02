@@ -147,6 +147,9 @@
         if (k === "q") { app.ttyOn(false); leave(ev); return; }
         if (k === "b") { XN.router.go(XN.router.href("app.picker")); leave(ev); return; }
         if (k === "s") { XN.router.go(XN.router.href("app.settings", "general", "-", app.currentBase().id)); leave(ev); return; }
+        if (k === "n") { XN.router.go(XN.router.href("app.settings", "sources", "-", app.currentBase().id)); leave(ev); return; }
+        if (k === "l" && mode() === "profiler") { XN.router.go(XN.router.href("profiler.lookups")); leave(ev); return; }
+        if (k === "w" && (mode() === "profiler" || mode() === "notebook")) { XN.router.go(XN.router.href(mode() + ".web")); leave(ev); return; }
         if (k === "h") { XN.router.go(XN.router.href(mode() + ".home")); leave(ev); return; }
         if (visiblePicker()) {
             const list = app.install().bases.filter(function (b) { return !app.session.destroyed[b.id]; });

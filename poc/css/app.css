@@ -120,6 +120,16 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-pake { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
 .app-prot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-s); padding: var(--pad); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .app-prot .app-switch { flex: 1 1 260px; }
+/* settings > Sources & network */
+.app-src > p { margin: 0 0 var(--gap-s); }
+.app-src-proxy { margin: 0; display: flex; align-items: center; gap: var(--gap-s); font-weight: 600; }
+.app-src-rules { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; color: var(--muted); font-size: var(--fs-s); }
+.app-src-tbl th[scope="row"] { font-weight: 600; text-align: left; }
+.app-src-tbl td .mono, .app-src-tbl td.mono { overflow-wrap: anywhere; }
+.app-src-tbl input[type="checkbox"] { width: 16px; height: 16px; }
+.app-src-key { align-items: flex-start; }
+.app-src-key > div:first-child { flex: 0 1 12em; }
+.app-src-key .cluster input { flex: 1 1 12em; min-width: 0; }
 .app-what { min-width: 18em; }
 .app-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-radio { cursor: pointer; flex-wrap: nowrap; white-space: nowrap; }

@@ -59,7 +59,7 @@
         screen.body.forEach(function (l) {
             if (len(l) <= cw) { body.push(l); return; }
             const indent = (/^\s*/.exec(l) || [""])[0];
-            wrap(l.trim(), cw - len(indent)).forEach(function (w, i) { body.push((i ? indent + "  " : indent) + w); });
+            wrap(l.trim(), cw - len(indent) - 2).forEach(function (w, i) { body.push((i ? indent + "  " : indent) + w); });
         });
         if (body.length > room) { const more = body.length - (room - 1); body = body.slice(0, room - 1); body.push(t("tty.more", { n: more })); }
         while (body.length < room) { body.push(""); }
@@ -252,6 +252,105 @@
         return { info: app.label(base), body: body, keys: [key("h", t("tty.k.home")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
     };
 
+    /* ---------- Sources & network: lookups, findings inbox, web search, settings tab (the same XN.net / XN.profiler / XN.web objects as the GUI) ---------- */
+    function routeLine() {
+        const r = XN.net.route();
+        const p = XN.net.proxy(r);
+        return "  " + t("tty.net.route") + ": " + t("app.src.route." + r) + (p ? " (" + p.host + ":" + p.port + ")" : " · " + t("tty.net.direct_ip"));
+    }
+    /* the sensitive-base policy as lines: off by default, Tor preselected, a confirm before a direct run */
+    function policyLines() {
+        const flags = XN.state.flags();
+        if (!flags.sensitive) { return ["  " + t("tty.net.open_base")]; }
+        const out = [];
+        if (XN.net.allowed().ok) { out.push("  [x] " + t("tty.net.on")); } else { out.push("  [ ] " + t("tty.net.off")); out.push("  !! " + t("tty.net.off_text")); }
+        out.push("  " + t("tty.net.tor_pre", { route: t("app.src.route." + XN.net.defaultRoute()) }));
+        if (XN.net.route() === "direct") { out.push("  !! " + t("tty.net.direct_confirm")); }
+        return out;
+    }
+    function tabsLine(list, cur, label) { return "  " + list.map(function (k) { return (k === cur ? "[" + label(k) + "]" : " " + label(k) + " "); }).join("  "); }
+    function paramText(v) { try { return decodeURIComponent(v || ""); } catch (e) { return v || ""; } }
+    const lang = function () { return XN.i18n.lang || XN.state.get("lang") || "en"; };
+
+    tty.lookups = function (params) {
+        params = params || [];
+        const lk = XN.profiler.lookups;
+        const d = XN.profiler.data();
+        const sens = XN.state.flags().sensitive;
+        const tab = params[0] === "findings" || params[0] === "log" ? params[0] : "seed";
+        const pending = lk.pending(d);
+        const labels = { seed: t("pr.lk.tab.seed"), findings: t("pr.lk.tab.findings") + " " + pending, log: t("pr.lk.tab.log") };
+        const body = [t("pr.nav.lookups") + " · " + app.label(app.currentBase()), "", routeLine()].concat(policyLines(), [tabsLine(["seed", "findings", "log"], tab, function (k) { return labels[k]; }), ""]);
+        if (tab === "seed") {
+            const type = params[0] === "seed" && params[1] ? params[1] : "username";
+            const value = params[0] === "seed" && params[2] ? paramText(params[2]) : "";
+            body.push(rule(t("tty.lk.seed")), "  " + t("pr.lk.type") + ": " + (XN.i18n.has("pr.lk.seed_type." + type) ? t("pr.lk.seed_type." + type) : type) + (value ? " · " + (sens ? lk.mask(value) : value) : ""), "");
+            body.push(rule(t("tty.lk.tools")));
+            lk.tools(type).forEach(function (x) {
+                body.push("  " + (x.enabled && x.state === "ready" ? "[x] " : "[ ] ") + x.tool.name + "  " + t("tty.lk.st." + x.state) + (x.tool.kind === "external" && x.tool.installed ? " " + x.tool.version : ""));
+            });
+        } else if (tab === "findings") {
+            const all = lk.store(d);
+            body.push(rule(t("tty.lk.findings", { n: pending, total: all.length })));
+            if (!all.length) { body.push("  " + t("pr.lk.f.none")); }
+            all.slice(0, 14).forEach(function (f) {
+                const tool = XN.net.get(f.tool);
+                body.push("  " + (f.status === "new" ? "●" : f.status === "accepted" ? "✓" : "✕") + " " + (XN.i18n.has("pr.lk.kind." + f.kind) ? t("pr.lk.kind." + f.kind) : f.kind) + "  " + lk.text(f.value, lang()) + "  (" + (tool ? tool.name : f.tool) + ")");
+            });
+            if (all.length > 14) { body.push("  … +" + (all.length - 14)); }
+        } else {
+            const runs = XN.net.log("lookup");
+            body.push(rule(t("tty.lk.log", { n: runs.length })));
+            if (!runs.length) { body.push("  " + t("pr.lk.log.empty")); }
+            runs.slice(0, 10).forEach(function (r) {
+                body.push("  " + r.date + "  " + (sens ? lk.mask(r.seed) : r.seed) + "  " + t("app.src.route." + r.route) + "  " + r.findings);
+            });
+        }
+        return { info: header(), body: body, keys: [key("h", t("tty.k.home")), key("n", t("tty.k.net")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
+    };
+
+    tty.web = function (params) {
+        params = params || [];
+        const web = XN.web;
+        const tabs = web.tabs();
+        const tab = tabs.indexOf(params[0]) >= 0 ? params[0] : tabs[0];
+        const q = paramText(params[1]);
+        const a = XN.net.allowed();
+        const body = [t("web.nav") + " · " + app.label(app.currentBase()), "", routeLine()].concat(policyLines(), [tabsLine(tabs, tab, function (k) { return t("web.tab." + k); }), ""]);
+        body.push(t("tty.web.sources", { names: web.sourceNames(tab, true) || "-" }), "");
+        if (!a.ok) { body.push(t("web.off.blocked")); } else if (!q) { body.push(t("tty.web.hint")); } else {
+            const items = web.results(q, tab);
+            body.push(rule(t("tty.web.results", { n: items.length, q: q })));
+            items.slice(0, 8).forEach(function (r) { body.push("  " + r.title + (r.site ? "  — " + r.site : "")); });
+            if (items.length > 8) { body.push("  … +" + (items.length - 8)); }
+        }
+        return { info: header(), body: body, keys: [key("h", t("tty.k.home")), key("n", t("tty.k.net")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
+    };
+
+    tty.sources = function (base) {
+        base = base || app.currentBase();
+        const net = XN.net;
+        const onoff = function (v) { return v ? "[x]" : "[ ]"; };
+        const list = net.catalogue.filter(function (s) { return s.kind === "builtin" && s.use.indexOf("pwned") < 0; });
+        const tools = net.catalogue.filter(function (s) { return s.kind === "external"; });
+        const body = [t("app.nav.settings") + " · " + app.label(base) + " · " + t("app.set.tab.sources"),
+            rule(t("app.src.route.title")), routeLine(), "  " + t("tty.src.searx", { url: net.searxng() }) + (net.isPublicSearx() ? "  !! " + t("tty.src.public") : ""), "",
+            rule(t("app.src.pol.title"))].concat(policyLines());
+        body.push(rule(t("app.src.keys.title")));
+        net.catalogue.filter(function (s) { return s.access === "key"; }).forEach(function (s) { body.push("  " + s.name + ": " + (net.hasKey(s.id) ? net.keyMask(s.id) : t("tty.src.nokey"))); });
+        const here = tools.filter(function (s) { return s.installed; });
+        body.push(rule(t("app.src.tools.title") + " " + here.length + "/" + tools.length), "  " + t("app.src.tools.note"),
+            "  " + here.map(function (s) { return onoff(net.enabled(s.id)) + " " + s.name + " " + s.version; }).join("  "),
+            "  " + t("app.src.tools.notfound") + ": " + tools.filter(function (s) { return !s.installed; }).map(function (s) { return s.name; }).join(", "));
+        body.push(rule(t("app.src.pwn.title")), "  " + onoff(net.enabled("pwned-passwords")) + " " + t("app.src.pwn.toggle") + " · " + t("tty.src.pwn_note"));
+        body.push(rule(t("app.src.log.title")), "  " + t("tty.src.log", { n: net.log().length }) + " · " + t(net.legalSeen() ? "app.src.legal.seen" : "app.src.legal.unseen"));
+        body.push(rule(t("app.src.list.title") + " " + list.filter(function (s) { return net.enabled(s.id); }).length + "/" + list.length));
+        body.push("  " + ["offline", "keyless", "key", "links"].map(function (acc) { return t("app.src.acc." + acc) + " " + list.filter(function (s) { return s.access === acc; }).length; }).join(" · "));
+        const off = list.filter(function (s) { return !net.enabled(s.id); });
+        if (off.length) { body.push("  " + t("tty.src.off") + ": " + off.map(function (s) { return s.name; }).join(", ")); }
+        return { info: app.label(base), body: body, keys: [key("h", t("tty.k.home")), key("s", t("tty.k.settings")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
+    };
+
     /* ---------- Views that cannot exist in a terminal: a "limited" line and, where there is one, the list form ---------- */
     tty.LIMITED = { "profiler.graph": "graph", "notebook.graph": "graph", "notebook.media": "media" };
     tty.limited = function (viewId, title) {
@@ -292,7 +391,7 @@
         if (ctx.search !== undefined && ctx.search !== null) { screen = tty.search(ctx.search); } else if (pass) { screen = tty.passphrase(pass, ctx.typed); } else if (count) { screen = tty.counting(count); } else if (ctx.dialog) { screen = tty.dialog(ctx.dialog); } else {
             const route = XN.router.current || { viewId: "app.picker" };
             const id = route.viewId;
-            if (id === "app.picker") { screen = tty.picker({ sel: ctx.sel }); } else if (id === "app.settings") { screen = tty.settings((route.params && route.params[2] && app.findBase(route.params[2])) || null); } else if (/\.home$/.test(id) || id === "vault.entries") { screen = tty.home(XN.state.get("mode")); } else if (tty.LIMITED[id]) { screen = tty.limited(id); } else {
+            if (id === "app.picker") { screen = tty.picker({ sel: ctx.sel }); } else if (id === "app.settings") { const sb = (route.params && route.params[2] && app.findBase(route.params[2])) || null; screen = route.params && route.params[0] === "sources" ? tty.sources(sb) : tty.settings(sb); } else if (id === "profiler.lookups") { screen = tty.lookups(route.params); } else if (id === "notebook.web" || id === "profiler.web") { screen = tty.web(route.params); } else if (/\.home$/.test(id) || id === "vault.entries") { screen = tty.home(XN.state.get("mode")); } else if (tty.LIMITED[id]) { screen = tty.limited(id); } else {
                 const view = XN.views.get ? XN.views.get(id) : null;
                 screen = tty.limited(id, view && view.titleKey ? XN.t(view.titleKey) : id);
             }
