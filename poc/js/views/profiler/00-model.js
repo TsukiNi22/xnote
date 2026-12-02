@@ -106,11 +106,11 @@
             h("button.icon-btn", { type: "button", "aria-label": XN.t("pr.switch.next"), onclick: function () { pr.step(1); } }, XN.icon("right")));
     };
     /* a Profiler screen: XN.ui.page with the eyebrow, the quick person switch before the actions and the sensitive banner first.
-       opts = {title, lead, eyebrow, primary, secondary[], tabs, noSwitch, wide}; the children follow. */
+       opts = {title, lead, eyebrow, primary, secondary[], tabs, noSwitch, noSensBanner, wide}; the children follow. */
     pr.page = function (opts) {
         const kids = Array.prototype.slice.call(arguments, 1);
         const spec = Object.assign({}, opts, { eyebrow: opts.eyebrow || XN.t("mode.profiler"), secondary: (opts.noSwitch ? [] : [pr.personSwitch()]).concat(opts.secondary || []) });
-        return XN.ui.page.apply(null, [spec, pr.sensBanner()].concat(kids));
+        return XN.ui.page.apply(null, [spec, opts.noSensBanner ? null : pr.sensBanner()].concat(kids));
     };
 
     /* [ and ] jump to the previous / next person from anywhere in the Profiler (not while typing) */

@@ -67,12 +67,12 @@
             function group(s) {
                 const rows = by[s];
                 const cols = [
-                    { key: "entry", label: t("vault.audit.col.entry"), render: function (r) { return h("a.vault-entry-link", { href: vault.href(r.e.id) }, XN.icon(vault.typeIcon(r.e.type)), h("span", r.e.title)); } },
-                    { key: "issue", label: t("vault.audit.col.issue"), render: function (r) { return ui.tag(r.label, r.tone); } },
+                    { key: "entry", label: t("vault.audit.col.entry"), width: "22%", render: function (r) { return h("a.vault-entry-link", { href: vault.href(r.e.id) }, XN.icon(vault.typeIcon(r.e.type)), h("span", r.e.title)); } },
+                    { key: "issue", label: t("vault.audit.col.issue"), width: "15%", render: function (r) { return ui.tag(r.label, r.tone); } },
                     { key: "detail", label: t("vault.audit.col.detail"), render: function (r) { return h("span.small", r.detail); } },
                 ];
                 return ui.panel({ title: t("vault.audit.sev." + s), count: rows.length, icon: { critical: "alert", warning: "flag", info: "info" }[s], flush: true, tone: s === "critical" && rows.length ? "danger" : null, id: "audit-" + s },
-                    ui.table({ cols: cols, rows: rows, caption: t("vault.audit.sev." + s), rowId: function (r, i) { return r.kind + ":" + r.e.id + ":" + i; }, actions: function (r) { return r.fix; }, actionsVisible: "always",
+                    ui.table({ cols: cols, rows: rows, fixed: true, actionsWidth: "300px", caption: t("vault.audit.sev." + s), rowId: function (r, i) { return r.kind + ":" + r.e.id + ":" + i; }, actions: function (r) { return r.fix; }, actionsVisible: "always",
                         empty: ui.state({ kind: "empty", icon: "check", title: t("vault.audit.none"), text: t("vault.audit.sev." + s + "_none") }) }));
             }
 

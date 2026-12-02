@@ -59,7 +59,7 @@
                     onRow: function (e) { ctx.go(XN.router.href("profiler.entity", e.id)); },
                     cols: [
                         { key: "name", label: XN.t("pr.ent.col.name"), sortable: true, render: function (e) {
-                            return h("div.pr-name", XN.icon(pr.typeIcon(e.type)), h("span.text", h("a.pr-ent", { href: XN.router.href("profiler.entity", e.id) }, h("span", e.name)), pr.sensMark(),
+                            return h("div.pr-name", XN.icon(pr.typeIcon(e.type)), h("span.text", h("span.pr-name-line", h("a.pr-ent", { href: XN.router.href("profiler.entity", e.id) }, h("span", e.name)), pr.sensMark()),
                                 e.aliases.length ? h("span.muted.xs", e.aliases.slice(0, 2).join(", ")) : null));
                         } },
                         { key: "type", label: XN.t("pr.ent.col.type"), sortable: true, render: function (e) { return pr.typeLabel(e.type); } },

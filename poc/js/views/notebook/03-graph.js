@@ -17,7 +17,7 @@
         const byId = {};
         nodes.forEach(function (n, i) {
             byId[n.id] = n;
-            if (!pos[n.id]) { const a = (i / nodes.length) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(a) * 220, y: H / 2 + Math.sin(a) * 160, vx: 0, vy: 0 }; }
+            if (!pos[n.id]) { const a = (i / nodes.length) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(a) * 340, y: H / 2 + Math.sin(a) * 230, vx: 0, vy: 0 }; }
         });
         return byId;
     }
@@ -29,7 +29,7 @@
                 let dx = a.x - b.x;
                 let dy = a.y - b.y;
                 const d2 = Math.max(dx * dx + dy * dy, 80);
-                const f = (5200 / d2) * alpha;
+                const f = (11000 / d2) * alpha;
                 const d = Math.sqrt(d2);
                 dx = (dx / d) * f; dy = (dy / d) * f;
                 a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
@@ -42,15 +42,15 @@
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
-            const f = (d - 95) * 0.02 * alpha;
+            const f = (d - 120) * 0.016 * alpha;
             a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
         });
         nodes.forEach(function (n) {
             const p = pos[n.id];
-            p.vx += (W / 2 - p.x) * 0.004 * alpha; p.vy += (H / 2 - p.y) * 0.006 * alpha;
+            p.vx += (W / 2 - p.x) * 0.0016 * alpha; p.vy += (H / 2 - p.y) * 0.0032 * alpha;
             if (!p.fixed) { p.x += p.vx; p.y += p.vy; }
             p.vx *= 0.82; p.vy *= 0.82;
-            p.x = XN.util.clamp(p.x, 30, W - 30); p.y = XN.util.clamp(p.y, 24, H - 36);
+            p.x = XN.util.clamp(p.x, 60, W - 60); p.y = XN.util.clamp(p.y, 24, H - 36);
         });
     }
 

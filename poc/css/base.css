@@ -162,8 +162,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (min-width: 861px) and (max-width: 1399px) { .poc-btn-label { display: none; } }
 @media (max-width: 860px) { .pocbar .poc-btn-label { display: inline; } }
 @media (max-width: 600px) {
-    .pocbar { gap: 4px 6px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); justify-content: flex-start; }
-    .pocbar .poc-extra { display: flex; flex-wrap: wrap; gap: 4px; }
+    /* one scrolling row instead of four wrapped ones: the demo bar must not eat the screen of a phone */
+    .pocbar { gap: 6px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .pocbar > *, .pocbar .poc-extra { flex: none; }
+    .pocbar .poc-extra { display: flex; flex-wrap: nowrap; gap: 4px; }
     .pocbar .seg button, .pocbar .lang-switch button { padding-left: 6px; padding-right: 6px; }
     .pocbar .poc-group .seg svg { display: none; }
 }

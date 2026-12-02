@@ -387,7 +387,7 @@
             }
             const body = st.tab === "findings" ? findingsTab(ctx, st) : st.tab === "log" ? logTab() : seedTab(ctx, st);
             syncRun(ctx, st);
-            return h("div.pr-lk", pr.page({ title: XN.t("pr.nav.lookups"), lead: XN.t("pr.lk.lead"), tabs: tabs, primary: primary }, body));
+            return h("div.pr-lk", pr.page({ title: XN.t("pr.nav.lookups"), lead: XN.t("pr.lk.lead"), tabs: tabs, primary: primary, noSensBanner: !XN.net.allowed().ok }, body));
         },
     });
 
