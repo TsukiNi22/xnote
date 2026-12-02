@@ -281,3 +281,8 @@ application screens (`#/app/*`: launch, settings, scenarios). Until then a mode 
   images / 3D / graphs, `tty-doc.js` palettes + Doc, `tty-styles.js` the 5 TTY styles, `tty-demo.js` the shared demo document).
 - The TTY styles are a real monospace cell grid (100 columns) drawn on a canvas, links are clickable cells, animations run in one rAF loop,
   paused when off screen, hidden, or with `prefers-reduced-motion`.
+- The "Components" tab (`#components`, `#components-<id>`) shows the shared widgets live: `components.js` draws one section per component with
+  a frame per theme, and each frame is `components.html?c=<id>&theme=&lang=` (the real POC scripts and CSS, which would clash with
+  `styles.css`; content in `frame.js`, its layout in `frame.css`). A new shared widget: add it to `XN.components.LIST` (`components.js`),
+  to `D.IDS` and `BUILD` (`frame.js`), its `cmp.<id>.name` / `.desc` strings, its script or stylesheet in `components.html` when needed, and
+  what the frame must show in `SHOWN` (`tests/styles.test.js`). Nothing in a frame may take the focus or call `scrollIntoView` at load.
