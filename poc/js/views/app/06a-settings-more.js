@@ -7,13 +7,12 @@
     const XN = window.XN;
     const h = XN.h;
     const app = XN.app;
-    const MAX_AUTHOR = 40;
     const MAX_HITS = 12;
 
     function pref(key, fallback) { const v = XN.state.get(key); return v === undefined || v === null || v === "" ? fallback : v; }
     function save(key, value) { const patch = {}; patch[key] = value; XN.state.set(patch); }
 
-    app.authorDefault = function () { return String(pref("author.default", "Anonymous")).trim() || "Anonymous"; };
+    app.authorDefault = function () { return XN.author.get(); };
     app.contentPrefs = function () {
         const defaultLang = pref("content.defaultLang", "en");
         return {
@@ -27,20 +26,18 @@
 
     /* ---------- Author / editor ---------- */
     app.sections.author = function () {
-        const input = h("input", { type: "text", value: app.authorDefault(), maxlength: "60", autocomplete: "off", "data-focus-key": "author.default" });
-        const field = XN.ui.field(XN.t("app.set.author.field"), input, { help: XN.t("app.set.author.help") });
-        const preview = h("b", app.authorDefault());
+        const preview = h("b", XN.author.get());
+        /* the raw text is saved: an emptied field means Anonymous, not the previous name */
         function apply() {
-            const v = input.value.trim();
-            field.setError(v.length > MAX_AUTHOR ? XN.t("app.set.err.display_long") : "");
-            if (v.length > MAX_AUTHOR) { return; }
-            save("author.default", v || "Anonymous");
-            preview.textContent = app.authorDefault();
+            XN.author.set(field.input.value);
+            preview.textContent = XN.author.get();
         }
-        input.addEventListener("input", apply);
+        const field = XN.ui.authorField({ value: XN.author.get(), label: XN.t("app.set.author.field"), help: XN.t("app.set.author.help"), onChange: apply });
+        /* leaving the field also saves a name taken from the completion list (no change event then) */
+        field.input.addEventListener("blur", apply);
         return XN.ui.panel({ title: XN.t("app.set.tab.author"), icon: "edit",
             footer: [h("span.muted.small", XN.t("app.set.author.preview")), preview, h("span.grow"),
-                XN.ui.action({ label: XN.t("app.set.author.reset"), icon: "refresh", sm: true, onClick: function () { input.value = "Anonymous"; apply(); } })] },
+                XN.ui.action({ label: XN.t("app.set.author.reset"), icon: "refresh", sm: true, onClick: function () { field.input.value = XN.author.DEFAULT; apply(); } })] },
             h("div.stack-l", h("p.muted.small", XN.t("app.set.appwide")), field));
     };
 
@@ -146,8 +143,7 @@
     app.settingsSearch = function (query, entries) {
         if (!String(query || "").trim()) { return []; }
         const fields = ["label", "keywords", "tab", "desc"].map(function (k) { return { key: k === "label" ? "title" : k === "desc" ? "body" : "keywords", get: function (e) { return e[k]; } }; });
-        const found = XN.search.filter ? XN.search.filter(entries, query, { fields: fields }) : app.matchItems(entries, query, fields);
-        return found.slice(0, MAX_HITS);
+        return XN.search.filter(entries, query, { fields: fields, limit: MAX_HITS });
     };
 
     /* open the section of a setting; the view marks it once drawn (app.markSetting) */
@@ -180,7 +176,7 @@
         let at = 0;
         let input = null;
         function marked(text, query) {
-            const ranges = XN.search.ranges ? XN.search.ranges(query, text) : [];
+            const ranges = XN.search.ranges(query, text);
             return ranges.length ? XN.search.markNodes(text, ranges) : text;
         }
         function paint() {

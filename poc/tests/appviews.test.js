@@ -42,10 +42,19 @@ check("groups: pinned, then the last opened, then the others; a pin override win
     assert.strictEqual(ids(app.groupBases(list)), "pinned:a recent:bc others:d");
     assert.strictEqual(ids(app.groupBases(list, { a: false, d: true })), "pinned:d recent:bc others:a");
 });
-check("matching without XN.search: every word, accents folded, order kept", function () {
-    const fields = [{ key: "title", get: function (x) { return x; } }];
-    assert.deepStrictEqual(app.matchItems(["Étude du port", "Port", "Vault"], "port etude", fields), ["Étude du port"]);
-    assert.strictEqual(app.matchItems(["a", "b"], "  ", fields).length, 2);
+check("palette actions of the app: ranked by XN.search over the title and the keywords", function () {
+    const env = fresh();
+    /* the actions are rows of the open palette only; their title is set as HTML, so the test reads their meta line */
+    const has = function (q, key) {
+        env.XN.palette.open(q);
+        env.flush();
+        const found = env.one("#pal-results").textContent.indexOf(env.XN.t(key)) >= 0;
+        env.XN.palette.close();
+        return found;
+    };
+    assert.ok(has("verrou", "app.palette.lock_meta"), "keyword");
+    assert.ok(has("instal wizard", "app.palette.install_meta"), "every word, in any keyword");
+    assert.ok(!has("zzqx", "app.palette.lock_meta"), "nothing alike");
 });
 
 /* ---------- picker ---------- */
@@ -174,10 +183,14 @@ check("settings: author and content preferences use the shared state keys", func
     const st = env.XN.state;
     env.go("#/app/settings/author");
     assert.strictEqual(st.get("author.default"), "Anonymous");
-    const input = env.one("[data-focus-key=author.default]") || env.all("input").filter(function (i) { return i.getAttribute("data-focus-key") === "author.default"; })[0];
-    env.type(input, "Marlowe");
+    const input = env.one("[data-focus-key=author]");
+    const leave = function (value, type) { input.value = value; input.dispatchEvent({ type: type, target: input }); };
+    leave("Marlowe", "change");
     assert.strictEqual(st.get("author.default"), "Marlowe");
-    env.type(input, "   ");
+    assert.strictEqual(env.XN.app.authorDefault(), env.XN.author.get(), "thin alias");
+    leave("Noor Okafor", "blur"); // taken from the completion list: no change event
+    assert.strictEqual(st.get("author.default"), "Noor Okafor");
+    leave("   ", "change");
     assert.strictEqual(st.get("author.default"), "Anonymous");
     env.go("#/app/settings/content");
     assert.strictEqual(env.XN.app.contentPrefs().langs.join(","), "en,fr");
