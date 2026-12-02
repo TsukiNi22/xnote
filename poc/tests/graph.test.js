@@ -417,4 +417,83 @@ check("the toolbar is one row: less used buttons under More, the options a drawe
     assert.ok(one.one(".gv-options").hidden);
 });
 
+check("the options drawer and the canvas never share room: one width for the drawer and the margin of the canvas", function () {
+    const css = require("fs").readFileSync(require("path").join(__dirname, "../css/profiler-extra.css"), "utf8");
+    const rules = css.match(/[^{}]+\{[^{}]*\}/g);
+    const of = function (re) { return rules.filter(function (r) { return re.test(r.split("{")[0]); }).map(function (r) { return r.split("{")[1]; }).join(" "); };
+    assert.ok(/--gv-drawer: min\(290px, 50%\)/.test(of(/\.gv-body/)));
+    assert.ok(/\.gv-body\.gv-open \.gv-stage \{ margin-left: var\(--gv-drawer\); \}/.test(css));
+    const drawer = of(/\.gv-options(?![\w-])(?! \.)/);
+    assert.deepStrictEqual(drawer.match(/(^|[ ;])width: [^;]+/g).map(function (w) { return w.replace(/^[ ;]/, ""); }), ["width: var(--gv-drawer)"], "no other width of the drawer");
+    assert.ok(/left: 0/.test(drawer));
+    /* the state class must not be one that a component of the app already styles (".drawer" is the side sheet, 420px wide) */
+    const dir = require("path").join(__dirname, "../css");
+    require("fs").readdirSync(dir).forEach(function (f) {
+        assert.ok(!/(^|[},\s])\.gv-open\s*[{,]/.test(require("fs").readFileSync(dir + "/" + f, "utf8")), f + " styles the state class on its own");
+    });
+    const view = gv.create({ nodes: few, edges: edges, controls: { panel: true } });
+    assert.strictEqual(view.el.querySelector(".gv-body").className.trim(), "gv-body gv-open");
+});
+check("opening the drawer narrows the canvas at the same height and fits again, in fullscreen too", function () {
+    [[810, 583, 290], [354, 460, 177]].forEach(function (room) {
+        const wide = room[0];
+        const high = room[1];
+        const one = boot({ lang: "en" });
+        one.window.innerWidth = wide < 600 ? 390 : 1440;
+        one.go("#/notebook/graph");
+        one.flush();
+        const body = one.one(".gv-body");
+        const svg = one.one(".gv-svg");
+        const width = function () { return body.classList.contains("gv-open") ? wide - room[2] : wide; };
+        one.one(".gv-stage").getBoundingClientRect = function () { return { width: width(), height: high }; };
+        svg.getBoundingClientRect = function () { return { width: width(), height: high, left: 0, top: 0 }; };
+        const box = function () { return svg.getAttribute("viewBox").split(" ").map(Number); };
+        const closed = box();
+        const inside = function (what) {
+            const v = box();
+            drawn(one).forEach(function (c) { assert.ok(Math.abs(c.x) <= v[2] / 2 && Math.abs(c.y) <= v[3] / 2, what + ": " + c.id + " out"); });
+        };
+        one.one("[data-act=panel]").click();
+        one.flush();
+        assert.ok(body.classList.contains("gv-open") && !one.one(".gv-options").hidden);
+        assert.strictEqual(svg.style.height, high + "px", "the same height");
+        assert.ok(Math.abs(box()[2] / box()[3] - (wide - room[2]) / high) < 0.01, "the shape of the room left: " + box().join(" "));
+        inside("drawer");
+        one.one("[data-kind=tag]").click();
+        one.flush();
+        assert.ok(one.one(".gv-body").classList.contains("gv-open") && one.one(".gv-svg").style.height === high + "px", "kept by a redraw");
+        assert.ok(Number(one.one(".gv-svg").getAttribute("viewBox").split(" ")[2]) < closed[2]);
+        one.go("#/notebook/wiki");
+        one.go("#/notebook/graph");
+        one.flush();
+        const again = one.one(".gv-body");
+        one.one(".gv-stage").getBoundingClientRect = function () { return { width: again.classList.contains("gv-open") ? wide - room[2] : wide, height: high }; };
+        one.one("[data-act=fullscreen]").click();
+        one.flush();
+        const full = one.one(".gv-svg").getAttribute("viewBox").split(" ").map(Number);
+        assert.ok(Math.abs(full[2] / full[3] - (again.classList.contains("gv-open") ? wide - room[2] : wide) / high) < 0.01, "fullscreen: " + full.join(" "));
+        assert.strictEqual(again.classList.contains("gv-open"), wide >= 600);
+        one.one("[data-act=panel]").click();
+        one.flush();
+        assert.strictEqual(again.classList.contains("gv-open"), wide < 600);
+    });
+});
+check("the ? button lists every gesture in a popup, in both languages; Escape closes it", function () {
+    ["en", "fr"].forEach(function (lang) {
+        const one = boot({ lang: lang });
+        one.go("#/notebook/graph");
+        const button = one.one("[data-act=help]");
+        button.click();
+        const pop = one.one(".gv-help");
+        assert.ok(pop && pop.parentNode === one.document.body && button.getAttribute("aria-expanded") === "true");
+        assert.strictEqual(one.all("dt", pop).length, 14);
+        assert.ok(one.all("dt, dd", pop).every(function (el) { return el.textContent && el.textContent.indexOf("gv.") !== 0; }), lang);
+        key(pop, "Escape");
+        assert.ok(!one.one(".gv-help") && button.getAttribute("aria-expanded") === "false");
+        button.click();
+        one.go("#/notebook/wiki");
+        assert.ok(!one.one(".gv-help"), "closed by another page");
+    });
+});
+
 if (failed) { console.log(failed + " failed"); process.exit(1); }

@@ -1,7 +1,8 @@
 /* xnote POC - controls of the graph renderer (option `controls` of XN.graphview.create): a one-row toolbar (turn, tilt, reset,
-   re-arrange and freeze under "More"), a display options drawer over the left of the canvas, which never moves it (layers, names,
-   isolation, search, categories, forces, the caller's filters), the axes and a fullscreen where the options stay beside the graph.
-   Escape closes the menu, then the drawer, then leaves the fullscreen. Reusable by any mode. */
+   re-arrange and freeze under "More"), a display options drawer (layers, names, isolation, search, categories, forces, the
+   caller's filters) beside the canvas, which takes the width left at the same height and fits again, the axes, a "?" list of the
+   gestures and a fullscreen where the options stay open when there is room.
+   Escape closes the menu or the help, then the drawer, then leaves the fullscreen. Reusable by any mode. */
 (function () {
     "use strict";
 
@@ -93,10 +94,42 @@
             check("gv.cluster", p.cluster, function (on) { view.setPhysics({ cluster: on }); })]);
     }
 
+    /* ---------- "?": every gesture and key, in a popup on the top layer (above the fullscreen too) ---------- */
+    const HELP = ["turn", "pan", "node", "zoom", "arrows", "updown", "centre", "reset", "fit", "tab", "open", "move", "back", "esc"];
+    let help = null;
+    function closeHelp(focus) {
+        if (!help) { return; }
+        const was = help;
+        help = null;
+        was.pop.remove();
+        document.removeEventListener("mousedown", was.outside, true);
+        was.button.setAttribute("aria-expanded", "false");
+        if (focus && was.button.focus) { was.button.focus(); }
+    }
+    function openHelp(button) {
+        closeHelp();
+        const pop = h("div.menu.gv-help", { role: "dialog", "aria-label": t("gv.help"), tabindex: "0" }, h("h3", t("gv.help")),
+            h("dl", HELP.map(function (id) { return [h("dt", t("gv.help." + id + ".key")), h("dd", t("gv.help." + id))]; })));
+        const outside = function (ev) { if (!pop.contains(ev.target) && !button.contains(ev.target)) { closeHelp(); } };
+        help = { pop: pop, button: button, outside: outside };
+        pop.addEventListener("keydown", function (ev) {
+            if (ev.key !== "Escape" && ev.key !== "Tab") { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeHelp(true);
+        });
+        document.body.appendChild(pop);
+        button.setAttribute("aria-expanded", "true");
+        if (XN.ui.placeMenu && window.innerHeight) { XN.ui.placeMenu(pop, button); }
+        document.addEventListener("mousedown", outside, true);
+        pop.focus();
+    }
+    if (XN.bus) { XN.bus.on("route", function () { closeHelp(); }); }
+
     gv.controls = function (view, opts) {
         const state = opts.controls;
         const svg = view.svg;
-        /* the drawer covers part of the canvas: closed until asked; the fullscreen has room for it beside the graph */
+        /* the drawer takes room from the canvas: closed until asked, open in a fullscreen wide enough */
         if (state.panel === undefined) { state.panel = false; }
         if (state.fullPanel === undefined) { state.fullPanel = (window.innerWidth || 1000) >= 600; }
         const home = { width: opts.width || 1000, height: opts.height || 640 };
@@ -136,11 +169,13 @@
         function panelOpen() { return state.full ? state.fullPanel : state.panel; }
         function paintPanel() {
             panel.hidden = !panelOpen();
+            body.classList.toggle("gv-open", panelOpen());
             panelButton.setAttribute("aria-expanded", panelOpen() ? "true" : "false");
         }
         function showPanel(on) {
             if (state.full) { state.fullPanel = on; } else { state.panel = on; }
             paintPanel();
+            reshape();
         }
         const fullLabel = wide(t("gv.fullscreen"));
         const fullButton = h("button.btn.sm", { type: "button", "data-act": "fullscreen", "aria-pressed": "false", title: t("gv.fullscreen"), "aria-label": t("gv.fullscreen"),
@@ -154,17 +189,21 @@
             h("button.btn.sm", { type: "button", "data-act": "rearrange", onclick: function () { showMore(false); view.rearrange(); } }, XN.icon("refresh"), t("gv.rearrange")),
             freeze);
         more.hidden = true;
-        const moreButton = h("button.btn.sm", { type: "button", "data-act": "more", "aria-expanded": "false", onclick: function () { showMore(more.hidden); } }, XN.icon("menu"), t("gv.more"));
+        const moreButton = h("button.btn.sm", { type: "button", "data-act": "more", title: t("gv.more"), "aria-label": t("gv.more"), "aria-expanded": "false", onclick: function () { showMore(more.hidden); } }, XN.icon("menu"), wide(t("gv.more")));
         function showMore(on) {
             more.hidden = !on;
             moreButton.setAttribute("aria-expanded", on ? "true" : "false");
         }
 
+        const helpButton = h("button.btn.sm.gv-helpbtn", { type: "button", "data-act": "help", title: t("gv.help"), "aria-label": t("gv.help"), "aria-haspopup": "dialog", "aria-expanded": "false",
+            onclick: function () { if (help && help.button === helpButton) { closeHelp(true); } else { openHelp(helpButton); } } }, "?");
+
         const bar = h("div.gv-bar", { role: "group", "aria-label": t("gv.toolbar") }, modeBox,
             zoom("gv-zoom"),
             h("button.btn.sm", { type: "button", "data-act": "fit", title: t("gv.fit_key"), onclick: function () { view.fit(); } }, t("gv.fit")),
-            moreButton, h("span.grow"), panelButton, fullButton, gizmo(view), more);
-        const frame = h("div.gv-frame", bar, h("div.gv-body", panel, stage));
+            moreButton, h("span.grow"), panelButton, fullButton, helpButton, gizmo(view), more);
+        const body = h("div.gv-body", panel, stage);
+        const frame = h("div.gv-frame", bar, body);
         paintPanel();
         stage.addEventListener("pointerdown", function () { showMore(false); });
         bar.addEventListener("focusout", function (ev) {
@@ -178,16 +217,48 @@
             if (!frame.isConnected && frame.isConnected !== undefined) { document.removeEventListener("fullscreenchange", leftNative); return; }
             if (native && !document.fullscreenElement && state.full) { native = false; view.setFullscreen(false); }
         }
-        /* the canvas takes the shape of its room, so nothing is lost around it */
+        function viewBox(size) { return (-size.width / 2) + " " + (-size.height / 2) + " " + size.width + " " + size.height; }
+        /* the canvas takes the shape of its room, so nothing is lost around it: the whole frame in fullscreen, else its usual
+           shape, or the width left beside the drawer at the height it has without it (nothing below moves) */
         function shape() {
-            const box = stage.getBoundingClientRect();
-            if (state.full && box.width > 0 && box.height > 0) {
-                const k = box.width < 600 ? 1 : Math.max(1, box.width / 1400);
-                state.size = { width: Math.round(box.width / k), height: Math.round(box.height / k) };
+            let size = home;
+            let height = "";
+            let measured = true;
+            svg.style.height = "";
+            if (state.full) {
+                const box = stage.getBoundingClientRect();
+                if (box.width > 0 && box.height > 0) {
+                    const k = box.width < 600 ? 1 : Math.max(1, box.width / 1400);
+                    size = { width: Math.round(box.width / k), height: Math.round(box.height / k) };
+                } else {
+                    measured = false;
+                }
+            } else if (panelOpen()) {
+                const was = svg.getAttribute("viewBox");
+                body.classList.remove("gv-open");
+                svg.setAttribute("viewBox", viewBox(home));
+                const closed = svg.getBoundingClientRect();
+                body.classList.add("gv-open");
+                svg.setAttribute("viewBox", was);
+                const room = stage.getBoundingClientRect();
+                if (closed.width > 0 && closed.height > 0 && room.width > 0) {
+                    const k = Math.min(closed.width / home.width, closed.height / home.height);
+                    size = { width: Math.round(room.width / k), height: Math.round(closed.height / k) };
+                    height = closed.height + "px";
+                } else {
+                    measured = false;
+                }
             }
-            const size = state.full && state.size ? state.size : home;
+            /* not laid out: the shape it had */
+            if (!measured) { size = state.size || home; height = state.height || ""; }
+            svg.style.height = height;
+            state.size = size === home ? null : size;
+            state.height = height;
             view.resize(size.width, size.height);
         }
+        function later(fn) { if (window.requestAnimationFrame) { window.requestAnimationFrame(fn); } else { fn(); } }
+        /* after the layout: shape the canvas and frame the graph in it */
+        function reshape() { later(function () { shape(); view.fit(); }); }
         function paint(on) {
             frame.classList.toggle("full", on);
             if (on) { frame.setAttribute("role", "dialog"); frame.setAttribute("aria-modal", "true"); frame.setAttribute("aria-label", opts.ariaLabel || t("gv.toolbar")); }
@@ -196,6 +267,7 @@
             fullButton.setAttribute("title", fullLabel.textContent);
             fullButton.setAttribute("aria-label", fullLabel.textContent);
             showMore(false);
+            closeHelp();
             paintPanel();
             fullButton.setAttribute("aria-pressed", on ? "true" : "false");
         }
@@ -213,14 +285,14 @@
                 svg.focus();
             } else {
                 if (native) { native = false; if (document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen(); } }
-                state.size = null;
                 fullButton.focus();
             }
-            if (window.requestAnimationFrame) { window.requestAnimationFrame(shape); } else { shape(); }
+            reshape();
         };
         frame.addEventListener("keydown", function (ev) {
             if (ev.key !== "Escape") { return; }
-            if (!more.hidden) { showMore(false); moreButton.focus(); }
+            if (help && help.button === helpButton) { closeHelp(true); }
+            else if (!more.hidden) { showMore(false); moreButton.focus(); }
             else if (!state.full && state.panel && panel.contains(ev.target)) { showPanel(false); panelButton.focus(); }
             else if (state.full) { view.setFullscreen(false); }
             else { return; }
@@ -228,10 +300,18 @@
             ev.stopPropagation();
         });
         view.el = frame;
-        /* a redraw of the caller keeps the fullscreen */
-        if (state.full) {
-            paint(true);
-            if (window.requestAnimationFrame) { window.requestAnimationFrame(shape); }
+        /* a redraw of the caller keeps the fullscreen and the room beside the drawer */
+        if (state.full) { paint(true); }
+        else if (state.panel && state.height) { svg.style.height = state.height; }
+        if ((state.full || state.panel) && window.requestAnimationFrame) { window.requestAnimationFrame(shape); }
+        /* a new width of the page: the canvas is shaped again */
+        if (window.ResizeObserver) {
+            let width = 0;
+            new window.ResizeObserver(function () {
+                const now = body.getBoundingClientRect().width;
+                if (width && now && now !== width && (state.full || state.panel)) { reshape(); }
+                width = now || width;
+            }).observe(body);
         }
         return frame;
     };

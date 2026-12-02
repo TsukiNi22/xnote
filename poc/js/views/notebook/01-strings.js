@@ -16,7 +16,7 @@
             "nb.graph.layer": "Layer",
             "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags and media",
             "nb.graph.legend": "Kinds of nodes shown", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Orphan page", "nb.graph.legend.missing": "Missing page", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Media",
-            "nb.graph.gesture": "Drag = turn (Shift or right button: move), drag a node = move it, wheel = zoom. Arrows and W A S D move the view, Q / E go down / up, F centres on the selection, R resets, + - zoom, 0 fits, Tab goes through the nodes, Enter opens, Ctrl+arrows move a node, Backspace closes a category, Escape leaves fullscreen.",
+            "nb.graph.gesture": "Drag = turn, wheel or pinch = zoom, drag a node = move it. Every gesture and key: the ? button.",
             "nb.graph.selection": "Selection", "nb.graph.kind": "Kind", "nb.graph.pick": "Nothing selected", "nb.graph.links_k": "Links", "nb.graph.count": "{n} nodes, {e} links",
 
             "nb.tpl.lead": "Start a page from a template: the variables are filled in for you.", "nb.tpl.use": "Use the template \"{name}\"", "nb.tpl.use_btn": "Use", "nb.tpl.page_title": "Title of the new page",
@@ -72,7 +72,7 @@
             "nb.graph.layer": "Couche",
             "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags et médias",
             "nb.graph.legend": "Types de nœuds affichés", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Page orpheline", "nb.graph.legend.missing": "Page manquante", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Média",
-            "nb.graph.gesture": "Glisser = tourner (Maj ou clic droit : déplacer), glisser un nœud = le déplacer, molette = zoom. Flèches et Z Q S D déplacent la vue, A / E descendent / montent, F centre sur la sélection, R réinitialise, + - zooment, 0 cadre, Tab parcourt les nœuds, Entrée ouvre, Ctrl+flèches déplacent un nœud, Retour arrière referme une catégorie, Échap quitte le plein écran.",
+            "nb.graph.gesture": "Glisser = tourner, molette ou pincer = zoomer, glisser un nœud = le déplacer. Tous les gestes et touches : le bouton ?.",
             "nb.graph.selection": "Sélection", "nb.graph.kind": "Type", "nb.graph.pick": "Rien de sélectionné", "nb.graph.links_k": "Liens", "nb.graph.count": "{n} nœuds, {e} liens",
 
             "nb.tpl.lead": "Démarrez une page depuis un modèle : les variables sont remplies pour vous.", "nb.tpl.use": "Utiliser le modèle « {name} »", "nb.tpl.use_btn": "Utiliser", "nb.tpl.page_title": "Titre de la nouvelle page",

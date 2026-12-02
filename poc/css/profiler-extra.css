@@ -181,11 +181,12 @@
 .gv-more[hidden] { display: none; }
 .gv-more-turns { display: flex; justify-content: center; gap: 6px; }
 .gv-more-zoom { display: none; justify-content: center; gap: 6px; }
-.gv-body { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.gv-body { --gv-drawer: min(290px, 50%); position: relative; display: flex; flex-direction: column; min-width: 0; }
 .gv-stage { min-width: 0; }
+.gv-body.gv-open .gv-stage { margin-left: var(--gv-drawer); }
 .gv-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); font-size: var(--fs-s); }
-/* a drawer over the left of the canvas: opening it moves nothing */
-.gv-options { position: absolute; z-index: 4; top: 0; bottom: 0; left: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: min(290px, 92%); overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+/* a drawer beside the canvas, which keeps the width left (the same var): it scrolls in the canvas height, nothing moves below */
+.gv-options { position: absolute; top: 0; bottom: 0; left: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: var(--gv-drawer); overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--border); background: var(--surface); }
 .gv-section { flex: none; }
 .gv-options[hidden], .gv-chips[hidden] { display: none; }
 .gv-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 4px 10px 8px; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -196,6 +197,12 @@
 .gv-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 240px; }
 .gv-search { width: 100%; max-width: 220px; }
 .gv-options .pr-glegend { max-width: 300px; padding: 0; border: 0; }
+.gv-helpbtn { min-width: 30px; justify-content: center; font-weight: 700; }
+.gv-help { width: max-content; padding: 8px 12px; font-size: var(--fs-s); }
+.gv-help h3 { margin: 0 0 6px; font-size: var(--fs-s); }
+.gv-help dl { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; }
+.gv-help dt { font-weight: 700; }
+.gv-help dd { margin: 0; }
 .gv-axes { flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); cursor: pointer; }
 .gv-axes-svg { display: block; width: 100%; height: 100%; }
 .gv-axis { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
@@ -204,8 +211,7 @@
 .gv-axis.z { stroke: var(--accent); }
 .gv-axis-name { fill: var(--text); font-size: 9px; font-weight: 700; }
 .gv-frame.full { position: fixed; inset: 0; z-index: 90; background: var(--bg); }
-.gv-frame.full .gv-body { flex: 1 1 auto; flex-direction: row; min-height: 0; }
-.gv-frame.full .gv-options { position: static; flex: 0 0 280px; width: auto; box-shadow: none; }
+.gv-frame.full .gv-body { flex: 1 1 auto; min-height: 0; }
 .gv-frame.full .gv-axes { width: 52px; height: 52px; }
 .gv-frame.full .gv-stage, .gv-frame.full .gv { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .gv-frame.full .gv-svg { width: 100%; height: 100%; max-height: none; min-height: 0; }
@@ -234,12 +240,14 @@
 @media (max-width: 600px) {
     .gv-svg { max-height: none; min-height: 0; }
     .gv-label { font-size: 14px; }
-    .gv-frame.full .gv-body { flex-direction: column; }
-    .gv-frame.full .gv-options { flex: 0 1 auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--border); }
 }
 @container (max-width: 640px) {
     .gv-bar { gap: 4px; padding: 6px 8px; }
     .gv-bar .gv-wide { display: none; }
+    .gv-options { gap: 6px; padding: 6px; }
+    .gv-section { padding: 2px 6px 6px; }
+    .gv-range { grid-template-columns: minmax(0, 1fr) auto; }
+    .gv-range > :first-child { grid-column: 1 / -1; }
 }
 @container (max-width: 420px) {
     .gv-bar .gv-zoom { display: none; }
