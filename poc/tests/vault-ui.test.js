@@ -177,3 +177,47 @@ check("the note form signs with the shared author field and the history says who
     assert.strictEqual(vault().entry("note-router").updatedBy, "noa");
     assert.ok(env.all(".edited-by", env.root).some(function (n) { return env.text(n).indexOf("noa") >= 0; }), "history");
 });
+
+/* ---------- generator tools: SSH key, hash, token (the stub has no crypto.subtle: everything cryptographic is simulated) ---------- */
+const settle = async function () { for (let i = 0; i < 20; i += 1) { await null; env.flush(); } };
+const later = async function (name, fn) {
+    try { await fn(); console.log("ok   " + name); } catch (e) { console.error("FAIL " + name + ": " + e.message); process.exitCode = 1; }
+};
+(async function () {
+    await later("the generator has the SSH, hash and token tabs", async function () {
+        env.go("#/vault/generator");
+        assert.strictEqual(env.all(".tabs button", env.root).length, 7);
+        assert.ok(env.one(".vault-rand", env.root), "randomness panel");
+    });
+    await later("an SSH key is made, tagged simulated here, and saved as an entry with a hidden private key", async function () {
+        env.go("#/vault/generator/ssh");
+        await settle();
+        assert.ok(env.text().indexOf("ssh-ed25519 AAAA") >= 0, "public line");
+        assert.ok(env.text().indexOf("SHA256:") >= 0, "fingerprint");
+        assert.ok(env.text().indexOf("Simulated") >= 0);
+        assert.ok(env.text().indexOf("BEGIN OPENSSH") < 0, "private key masked");
+        const before = vault().data().entries.length;
+        env.all("button", env.root).filter(function (b) { return env.text(b).indexOf("Save as") >= 0; })[0].click();
+        env.flush();
+        assert.strictEqual(vault().data().entries.length, before + 1);
+        const e = vault().data().entries[before];
+        const secret = vault().field(e, "private");
+        assert.strictEqual(e.type, "ssh");
+        assert.ok(secret.secret && secret.value === null && secret.sealed, "sealed");
+        assert.ok(vault().field(e, "public").value.indexOf("ssh-ed25519 ") === 0);
+    });
+    await later("a token has the asked number of bytes", async function () {
+        env.go("#/vault/generator/token");
+        await settle();
+        assert.strictEqual(env.text(env.one(".vault-out", env.root)).length, 64);
+    });
+    await later("the chain tells what it does not give, and Argon2id is left to the real app", async function () {
+        env.go("#/vault/generator/hash");
+        await settle();
+        const box = env.one(".vault-gen-options input[type=\"checkbox\"]", env.root);
+        box.checked = true;
+        box.dispatchEvent({ type: "change", target: box });
+        assert.ok(env.text().indexOf("Kerckhoffs") >= 0);
+        assert.strictEqual(env.all(".vault-steps li", env.root).length, 3);
+    });
+}());

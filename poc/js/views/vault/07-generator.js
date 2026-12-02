@@ -1,7 +1,8 @@
 /* xnote POC - Vault > Generator: password (length 4 to 128, character sets and a custom one, excluded characters, minimum per
    class, no repeats), passphrase, pronounceable and PIN modes, presets, entropy / crack time and a history. The value and the
    history live in Uint8Arrays, zeroed when replaced or when the vault locks (and, on a sensitive base, when the page is left).
-   Options change in place, so the keyboard focus stays on the control. Route: #/vault/generator. View id: vault.generator */
+   Options change in place, so the keyboard focus stays on the control. The other tabs (SSH key, hash, token) are the tools of
+   07b / 07c. Route: #/vault/generator[/<tab>]. View id: vault.generator */
 (function () {
     "use strict";
 
@@ -12,22 +13,44 @@
 
     const HISTORY_MAX = 10;
     const LABELS = ["very_weak", "weak", "fair", "strong", "excellent"];
-    const MODE_ICONS = { password: "key", passphrase: "text", pronounceable: "volume", pin: "hash" };
+    const MODE_ICONS = { password: "key", passphrase: "text", pronounceable: "volume", pin: "hash", ssh: "terminal", hash: "fingerprint", token: "bolt" };
+    const TOOLS = ["ssh", "hash", "token"];
+    const POOL = 8192; // mixed bytes prepared for one password: far more than 128 characters draw
 
     let holder = null; // the state of the open generator page: {bytes, history}
     function wipeValue(st) {
-        if (st && st.bytes) { vault.zero(st.bytes); st.bytes = null; }
+        if (!st) { return; }
+        st.turn = (st.turn || 0) + 1; // a mixed draw still on its way is dropped
+        if (st.bytes) { vault.zero(st.bytes); st.bytes = null; }
     }
+    function wipeTools(st, reason) { vault.genWipers.forEach(function (fn) { fn(st, reason); }); }
     function wipeHistory(st) {
         if (st && st.history) { st.history.forEach(function (item) { vault.zero(item.bytes); }); st.history = []; }
     }
     XN.bus.on("route", function () {
         if (!holder || XN.router.current.viewId === "vault.generator") { return; }
         wipeValue(holder);
+        wipeTools(holder, "leave");
+        vault.genKit.forget();
         if (XN.state.flags().sensitive) { wipeHistory(holder); }
     });
-    XN.bus.on("vault:lock", function () { wipeValue(holder); wipeHistory(holder); });
+    XN.bus.on("vault:lock", function () {
+        if (!holder) { return; }
+        wipeValue(holder);
+        wipeHistory(holder);
+        wipeTools(holder, "lock");
+        vault.genKit.forget();
+    });
 
+    /* seven tabs scroll sideways on a narrow screen: bring the chosen one into the bar, without moving the page */
+    function showTab(page) {
+        Promise.resolve().then(function () { // once the shell has attached the page
+            const on = page.querySelector(".tabs button.on");
+            const bar = on ? on.parentNode : null;
+            if (bar && on.offsetLeft - bar.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth) { bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 16; }
+        });
+        return page;
+    }
     function scoreOf(bits) { return bits < 28 ? 0 : bits < 40 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4; }
     function crackText(bits, rate) {
         const crack = L.crackTime(bits, rate);
@@ -47,6 +70,9 @@
             const t = XN.t;
             const st = ctx.local;
             holder = st;
+            const asked = ctx.params[0] || null;
+            if (asked !== st.asked && (L.GEN_MODES.indexOf(asked) >= 0 || TOOLS.indexOf(asked) >= 0)) { st.mode = asked; }
+            st.asked = asked;
             st.mode = st.mode || "password";
             st.history = st.history || [];
             st.options = st.options || {
@@ -54,21 +80,49 @@
                 pronounceable: L.normalizePronounceableOptions(), pin: L.normalizePinOptions(),
             };
             const opts = function () { return st.options[st.mode]; };
+            function refocus(focus) {
+                ctx.refresh();
+                const el = focus ? document.querySelector(".vault-gen-options " + focus) || document.querySelector(focus) : null;
+                if (el && el.focus) { el.focus(); }
+            }
+            const tabs = { options: L.GEN_MODES.concat(TOOLS).map(function (m) { return { value: m, label: t("vault.gen.mode." + m), icon: MODE_ICONS[m] }; }), value: st.mode,
+                onChange: function (v) { st.mode = v; wipeValue(st); wipeTools(st, "tab"); vault.genKit.forget(); refocus(".tabs button.on"); } };
+            if (TOOLS.indexOf(st.mode) >= 0) {
+                return vault.genTools[st.mode](ctx, { page: function (def) {
+                    const kids = Array.prototype.slice.call(arguments, 1);
+                    return showTab(vault.page.apply(null, [Object.assign({ title: t("vault.nav.generator"), tabs: tabs }, def)].concat(kids)));
+                } });
+            }
 
             const value = h("code.vault-gen-value", { "aria-live": "polite", tabindex: "0" });
             const meter = h("div.vault-gen-meter");
             const warnings = h("div.stack", { role: "status" });
             const historyBox = h("div");
+            const rand = vault.genKit.randomPanel(st, { onToggle: function () { changed(); } });
 
             function generate() {
                 wipeValue(st);
-                st.bytes = L.toBytes(L.generate(st.mode, opts()));
+                const mixing = vault.genKit.draw(st, POOL);
+                if (!mixing) { st.bytes = L.toBytes(L.generate(st.mode, opts())); return; }
+                const turn = st.turn;
+                const mode = st.mode;
+                const chosen = opts();
+                mixing.then(function (r) {
+                    if (turn === st.turn) {
+                        st.mixed = r.mixed;
+                        st.bytes = L.toBytes(L.generate(mode, chosen, XN.vaultKeys.poolInt(r.bytes, L.secureInt)));
+                        st.show();
+                    }
+                    vault.zero(r.bytes);
+                });
             }
             function show() {
+                if (!st.bytes) { value.textContent = "..."; rand.paint(L.generatorEntropy(st.mode, opts()), st.mixed); return; } // a mixed draw on its way
                 const text = vault.decode(st.bytes);
                 const bits = text ? L.generatorEntropy(st.mode, opts()) : 0;
                 const score = scoreOf(bits);
                 value.textContent = text || "-";
+                rand.paint(bits, st.mixed);
                 XN.clear(meter);
                 meter.appendChild(vault.meter({ score: score, label: LABELS[score], bits: bits }));
                 meter.appendChild(h("div.small.muted", t("vault.gen.length_is", { n: text.length })));
@@ -177,14 +231,9 @@
                         opts().noRepeat = ev.target.checked;
                         st.options.pin = L.normalizePinOptions(opts());
                         changed();
-                        redraw("input[type=checkbox]"); // the upper bound of the length moves
+                        refocus("input[type=checkbox]"); // the upper bound of the length moves
                     } }), h("span", t("vault.gen.norepeat"))), check(t("vault.gen.notrivial"), "noTrivial", "111, 123, 321")),
                     h("p.small.muted", t("vault.gen.pin_note"))];
-            }
-            function redraw(focus) {
-                ctx.refresh();
-                const el = focus ? document.querySelector(".vault-gen-options " + focus) || document.querySelector(focus) : null;
-                if (el && el.focus) { el.focus(); }
             }
             function preset(p) {
                 const base = { password: L.normalizePasswordOptions, passphrase: L.normalizePassphraseOptions, pronounceable: L.normalizePronounceableOptions, pin: L.normalizePinOptions }[p.mode];
@@ -192,18 +241,18 @@
                 st.mode = p.mode;
                 st.options[p.mode] = base(JSON.parse(JSON.stringify(p.options)));
                 wipeValue(st);
-                redraw("#vaultPreset-" + p.id);
+                refocus("#vaultPreset-" + p.id);
             }
 
+            st.show = show; // a mixed draw lands on the screen drawn last
             if (!st.bytes) { generate(); }
             show();
             showHistory();
 
-            return vault.page({ title: t("vault.nav.generator"), lead: t("vault.gen.lead"),
+            return showTab(vault.page({ title: t("vault.nav.generator"), lead: t("vault.gen.lead"),
                 primary: { label: t("ui.copy"), icon: "copy", onClick: copy },
                 secondary: [{ label: t("vault.gen.regenerate"), icon: "refresh", onClick: regenerate }, { label: t("vault.gen.save"), icon: "plus", ghost: true, onClick: save }],
-                tabs: { options: L.GEN_MODES.map(function (m) { return { value: m, label: t("vault.gen.mode." + m), icon: MODE_ICONS[m] }; }), value: st.mode,
-                    onChange: function (v) { st.mode = v; wipeValue(st); redraw(".tabs button.on"); } } },
+                tabs: tabs },
                 h("div.cluster.vault-gen-presets", { role: "group", "aria-label": t("vault.gen.presets") }, h("span.xs.muted", t("vault.gen.presets")), L.PRESETS.map(function (p) {
                     const chip = XN.ui.chip(t("vault.gen.preset." + p.id), { onClick: function () { preset(p); } });
                     chip.id = "vaultPreset-" + p.id;
@@ -212,8 +261,8 @@
                 h("div.cols-2.vault-gen", h("div.stack-l", XN.ui.panel({ title: t("vault.gen.result"), icon: "wand", actions: [
                     { label: t("ui.copy"), icon: "copy", sm: true, onClick: copy }, { label: t("vault.gen.regenerate"), icon: "refresh", sm: true, onClick: regenerate }] },
                     h("div.stack-l", value, warnings, meter)), historyBox),
-                    XN.ui.panel({ title: t("vault.gen.options"), icon: "settings", class: "vault-gen-options" }, h("div.stack-l", controls()))),
-                h("div.callout.small", t("vault.gen.note")));
+                    h("div.stack-l", XN.ui.panel({ title: t("vault.gen.options"), icon: "settings", class: "vault-gen-options" }, h("div.stack-l", controls())), rand.el)),
+                h("div.callout.small", t("vault.gen.note"))));
         },
     });
 })();
