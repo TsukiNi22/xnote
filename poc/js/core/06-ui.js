@@ -43,7 +43,7 @@
     /* capture phase, registered at load: the modal on top closes before a drawer under it hears Esc; the palette and the completion
        popup (above the modal) close first */
     document.addEventListener("keydown", function (ev) {
-        if (ev.key !== "Escape" || !modalStack.length || XN.paletteOpen || document.querySelector(".xs-pop, .menu")) { return; }
+        if (ev.key !== "Escape" || !modalStack.length || XN.paletteOpen || document.querySelector(".xs-pop, .xl-card, .menu")) { return; }
         modalStack[modalStack.length - 1].close();
         ev.preventDefault();
         ev.stopImmediatePropagation();
