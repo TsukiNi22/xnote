@@ -19,6 +19,23 @@
     /* ---------- Candidates ---------- */
     function asItem(v) { return typeof v === "string" ? { label: v } : v; }
     function textOf(node) { return node ? node.textContent.replace(/\s+/g, " ").trim() : ""; }
+    /* the title alone out of a cell that also holds tags or badges: the first run of text (matched characters in <mark> are part of it) */
+    function titleOf(node) {
+        if (!node) { return ""; }
+        const kids = Array.prototype.slice.call(node.childNodes);
+        function inline(c) { return c.nodeType === 3 || String(c.tagName).toLowerCase() === "mark"; }
+        if (kids.some(function (c) { return inline(c) && c.textContent.trim(); })) {
+            const from = kids.findIndex(function (c) { return inline(c) && c.textContent.trim(); });
+            let to = from;
+            while (to < kids.length && inline(kids[to])) { to += 1; }
+            return kids.slice(from, to).map(function (c) { return c.textContent; }).join("").replace(/\s+/g, " ").trim();
+        }
+        for (let i = 0; i < kids.length; i += 1) {
+            const found = kids[i].nodeType === 1 && String(kids[i].tagName).toLowerCase() !== "svg" ? titleOf(kids[i]) : "";
+            if (found) { return found; }
+        }
+        return "";
+    }
     /* the rows of the nearest block that holds a list or a table: the items the field filters */
     function rowsAround(input) {
         for (let n = input.parentNode; n && n.querySelectorAll; n = n.parentNode) {
@@ -26,12 +43,13 @@
             n.querySelectorAll("[data-search-label]").forEach(function (el) { out.push({ label: el.getAttribute("data-search-label") }); });
             n.querySelectorAll(".list .row").forEach(function (row) {
                 const title = row.querySelector(".title");
-                out.push({ label: textOf(title), sub: textOf(row.querySelector(".sub")), icon: row.querySelector("svg") });
+                if (row.getAttribute("data-search-label")) { return; }
+                out.push({ label: titleOf(title), sub: textOf(row.querySelector(".sub")), icon: row.querySelector("svg") });
             });
             n.querySelectorAll(".dt tbody tr").forEach(function (tr) {
-                if (/(^| )grp( |$)/.test(tr.className || "")) { return; }
+                if (/(^| )grp( |$)/.test(tr.className || "") || tr.getAttribute("data-search-label")) { return; }
                 const cells = Array.prototype.filter.call(tr.querySelectorAll("td"), textOf);
-                if (cells.length) { out.push({ label: textOf(cells[0]), sub: textOf(cells[1]), icon: cells[0].querySelector("svg") }); }
+                if (cells.length) { out.push({ label: tr.getAttribute("data-label") || titleOf(cells[0]), sub: textOf(cells[1]), icon: cells[0].querySelector("svg") }); }
             });
             if (out.length) { return out.filter(function (x) { return x.label; }); }
             if (/(^| )(content-inner|modal|drawer)( |$)/.test(n.className || "")) { break; }
