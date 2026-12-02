@@ -7,7 +7,8 @@
        pins: {} (kept by the caller: nodes can be dragged, a moved one stays there; empty it to re-arrange), onMove(id, {x, z}),
        maxLabels (labels at the fitted view besides the focused node and its neighbours, by degree; more appear on zoom),
        edgeFade: true (light edges, except those of the focused node) })
-   Plane names and labels always stay inside the canvas.
+   Plane names and labels always stay inside the canvas, plane names clear of the nodes. With maxLabels the focused node and
+   its neighbours always have a label: shortened or moved away (with a leader line) when they collide.
    -> {el, select(id, centre), fit(), setMode("flat" | "layers"), rotate(dYaw, dTilt), zoom(factor), setLayer(i, visible), moveNode(id, dx, dy), points()}
    Pointer: drag turns the planes (pans in flat mode, or with Shift / right button), wheel and pinch zoom.
    Keys on a node: Tab and arrows move between nodes, Enter opens; Ctrl+arrows move it (with `pins`); Shift+arrows pan, + / - zoom, 0 fits, q / e turn, w / s tilt.
@@ -33,6 +34,21 @@
         return s("circle", { class: "gv-shape", r: r });
     }
     function clipped(text, max) { return text.length > max ? text.slice(0, max - 1) + "…" : text; }
+    /* where the name of a plane may go, as box centres: its left, right, top then bottom corner, else above or below them */
+    function nameSpots(corners, w) {
+        const byX = corners.slice().sort(function (a, b) { return a.x - b.x; });
+        const byY = corners.slice().sort(function (a, b) { return a.y - b.y; });
+        const left = byX[0];
+        const right = byX[byX.length - 1];
+        const sides = [[left.x + 8 + w / 2, left.y], [right.x - 8 - w / 2, right.y]];
+        const out = [];
+        sides.forEach(function (c) { out.push([c[0], c[1] - 10], [c[0], c[1] + 10]); });
+        [byY[0], byY[byY.length - 1]].forEach(function (c) { out.push([c.x, c.y - 10], [c.x, c.y + 10]); });
+        for (let k = 2; k <= 16; k += 1) {
+            sides.forEach(function (c) { out.push([c[0], c[1] - k * 9], [c[0], c[1] + k * 9]); });
+        }
+        return out;
+    }
 
     gv.create = function (opts) {
         const W = opts.width || 1000;
@@ -158,13 +174,11 @@
                 if (!show) { return; }
                 const q = corners.map(function (c) { return gv.project(c, pl.layer, cam, gap); });
                 pl.poly.setAttribute("points", q.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" "));
-                const left = q.slice().sort(function (a, b) { return a.x - b.x; })[0];
                 const width = String(pl.text.textContent || "").length * CHAR_W * 1.3;
-                const x = Math.max(limits.x0, Math.min(limits.x1 - width, left.x + 8));
-                const y = Math.max(limits.y0 + 11, Math.min(limits.y1 - 3, left.y - 6));
-                pl.text.setAttribute("x", x.toFixed(1));
-                pl.text.setAttribute("y", y.toFixed(1));
-                names.push({ id: "plane:" + pl.layer, x0: x, y0: y - 11, x1: x + width, y1: y + 3 });
+                const box = gv.freeSpot(nameSpots(q, width), width, 14, circles.concat(names), limits);
+                pl.text.setAttribute("x", box.x0.toFixed(1));
+                pl.text.setAttribute("y", (box.y0 + 11).toFixed(1));
+                names.push({ id: "plane:" + pl.layer, text: true, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
             });
             drawLabels(focus, circles, names);
         }
@@ -175,12 +189,17 @@
             const lineH = small ? 17 : 14;
             const items = circles.map(function (c) {
                 const n = byId[c.id];
-                const text = clipped(n.label, c.id === focus ? (small ? 30 : 40) : 22);
+                const max = c.id === focus ? (small ? 30 : 40) : 22;
+                const text = clipped(n.label, max);
                 const degree = Object.keys(near[c.id]).length;
                 const close = c.id === focus || (!!focus && near[focus][c.id]);
                 /* a dense graph ranks by degree, else the upper layers come first */
                 const rank = c.id === focus ? 10000 : close ? 5000 + degree : opts.maxLabels ? degree * 3 + 2 - n.layer : (2 - n.layer) * 50 + degree;
-                return { id: c.id, text: text, x: c.x, y: c.y, r: c.r, w: text.length * charW + 6, h: lineH, priority: rank, close: close, dim: !!focus && !close };
+                /* the guaranteed labels, with the shorter texts they may fall back to */
+                const keep = !!opts.maxLabels && !!close;
+                const texts = keep ? [max, 15, 11, 8].map(function (m) { return clipped(n.label, Math.min(m, max)); }) : [text];
+                const widths = texts.map(function (v) { return v.length * charW + 6; });
+                return { id: c.id, text: text, texts: texts, widths: widths, keep: keep, x: c.x, y: c.y, r: c.r, w: widths[0], h: lineH, priority: rank, close: close, dim: !!focus && !close };
             });
             if (focus && points[focus]) {
                 edges.forEach(function (e, i) {
@@ -200,10 +219,19 @@
                     .slice(Math.round(opts.maxLabels * ratio * ratio)).forEach(function (it) { delete placed[it.id]; });
             }
             XN.clear(labelLayer);
+            /* a label moved away is tied to the border of its node, under every text */
+            items.forEach(function (it) {
+                const at = placed[it.id];
+                if (!at || !at.away) { return; }
+                const x = Math.max(at.box.x0, Math.min(at.box.x1, it.x));
+                const y = Math.max(at.box.y0, Math.min(at.box.y1, it.y));
+                const from = Math.min(1, it.r / (Math.hypot(x - it.x, y - it.y) || 1));
+                labelLayer.appendChild(s("line", { class: "gv-leader", x1: (it.x + (x - it.x) * from).toFixed(1), y1: (it.y + (y - it.y) * from).toFixed(1), x2: x.toFixed(1), y2: y.toFixed(1) }));
+            });
             items.forEach(function (it) {
                 const at = placed[it.id];
                 if (!at) { return; }
-                labelLayer.appendChild(s("text", { class: "gv-label" + (it.edge ? " edge" : "") + (it.dim ? " dim" : "") + (it.id === focus ? " focus" : ""), x: at.x.toFixed(1), y: (at.y + 4).toFixed(1), "text-anchor": "middle" }, it.text));
+                labelLayer.appendChild(s("text", { class: "gv-label" + (it.edge ? " edge" : "") + (it.dim ? " dim" : "") + (it.id === focus ? " focus" : ""), x: at.x.toFixed(1), y: (at.y + 4).toFixed(1), "text-anchor": "middle" }, it.texts ? it.texts[at.cut] : it.text));
             });
         }
 

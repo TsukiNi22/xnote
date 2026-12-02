@@ -144,5 +144,33 @@ check("maxLabels keeps the best labels at the fitted view and adds the others on
     assert.ok(view.el.querySelectorAll(".gv-label").length > 1);
     assert.ok(view.el.querySelectorAll(".gv-faded").length === 1);
 });
+check("a kept label is never left out: shorter, further, else over the least", function () {
+    const circles = [{ id: "k", x: 0, y: 0, r: 10 }];
+    [[0, 24], [0, -24], [44, 0], [-44, 0]].forEach(function (c, i) { circles.push({ id: "w" + i, x: c[0], y: c[1], r: 11 }); });
+    const item = { id: "k", x: 0, y: 0, r: 10, w: 120, h: 14, priority: 1 };
+    assert.ok(!gv.placeLabels([item], circles).k, "the case does not collide");
+    const kept = gv.placeLabels([Object.assign({ keep: true, widths: [120, 60, 30] }, item)], circles).k;
+    assert.ok(kept, "left out");
+    circles.forEach(function (c) { assert.ok(!(kept.box.x0 < c.x + c.r && kept.box.x1 > c.x - c.r && kept.box.y0 < c.y + c.r && kept.box.y1 > c.y - c.r), "over " + c.id); });
+    assert.ok(gv.placeLabels([Object.assign({ keep: true, widths: [120, 30] }, item)], [{ x0: -900, y0: -900, x1: 900, y1: 900 }]).k, "no room at all");
+});
+check("on a phone every neighbour of a notebook page has a label, and no plane name is under a node", function () {
+    const phone = boot({ lang: "en" });
+    phone.window.innerWidth = 390;
+    ["buoy-hardware", "sensor-calibration", "lanternfish-project", "home"].forEach(function (id) {
+        phone.go("#/notebook/graph/" + id);
+        phone.flush();
+        const shown = phone.all(".gv-node").filter(function (n) { return n.getAttribute("display") !== "none"; });
+        const labels = phone.all(".gv-label").filter(function (l) { return !l.classList.contains("edge"); });
+        assert.ok(shown.length > 5 && labels.length === shown.length, id + ": " + labels.length + " labels for " + shown.length + " nodes");
+        const nodes = shown.map(function (n) { const v = n.getAttribute("transform").match(/-?[\d.]+/g).map(Number); return { x: v[0], y: v[1], r: 11 * v[2] }; });
+        phone.all(".gv-plane-name").filter(function (p) { return p.getAttribute("display") !== "none"; }).forEach(function (p) {
+            const x = Number(p.getAttribute("x"));
+            const y = Number(p.getAttribute("y")) - 11;
+            const w = p.textContent.length * 6.3 * 1.3;
+            nodes.forEach(function (c) { assert.ok(!(x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + 14 > c.y - c.r), id + ": " + p.textContent + " under a node"); });
+        });
+    });
+});
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }

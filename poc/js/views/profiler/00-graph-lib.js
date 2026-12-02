@@ -114,36 +114,78 @@
     };
 
     function hits(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
-    /* labels that never overlap: items [{id, x, y, r, w, h, priority}] (r = 0: a label of an edge, centred only).
+    function boxAt(x, y, w, hh, limits) {
+        const cx = limits ? Math.max(limits.x0 + w / 2, Math.min(limits.x1 - w / 2, x)) : x;
+        const cy = limits ? Math.max(limits.y0 + hh / 2, Math.min(limits.y1 - hh / 2, y)) : y;
+        return { x0: cx - w / 2, y0: cy - hh / 2, x1: cx + w / 2, y1: cy + hh / 2 };
+    }
+    /* the area of `box` over the obstacles; covering another text counts more than covering a node */
+    function covered(box, taken) {
+        return taken.reduce(function (sum, t) {
+            if (!hits(box, t)) { return sum; }
+            return sum + (Math.min(box.x1, t.x1) - Math.max(box.x0, t.x0)) * (Math.min(box.y1, t.y1) - Math.max(box.y0, t.y0)) * (t.text ? 4 : 1);
+        }, 0);
+    }
+    /* an obstacle is a node {id, x, y, r} or a box {x0, y0, x1, y1} */
+    function boxes(circles) {
+        return (circles || []).map(function (c) { return c.x0 !== undefined ? c : { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
+    }
+    /* the first of the centres `spots` where a w x hh box covers nothing, else the one covering the least. -> {x0, y0, x1, y1} */
+    gv.freeSpot = function (spots, w, hh, obstacles, limits) {
+        const taken = boxes(obstacles);
+        let best = null;
+        let least = Infinity;
+        for (let i = 0; i < spots.length && least > 0; i += 1) {
+            const box = boxAt(spots[i][0], spots[i][1], w, hh, limits);
+            const area = covered(box, taken);
+            if (area < least) { best = box; least = area; }
+        }
+        return best;
+    };
+    /* centres of a label of width w: below / above / right / left of its node, then, for a kept label, further away */
+    function near(it, w) {
+        const dy = it.r + it.h / 2 + 2;
+        const dx = it.r + w / 2 + 3;
+        return it.r ? [[it.x, it.y + dy], [it.x, it.y - dy], [it.x + dx, it.y], [it.x - dx, it.y]] : [[it.x, it.y]];
+    }
+    function further(it, w) {
+        const out = [];
+        for (let k = 0; k <= 4; k += 1) {
+            const dy = it.r + it.h / 2 + 2 + k * (it.h + 1);
+            [0, -w / 2, w / 2].forEach(function (dx) { out.push([it.x + dx, it.y + dy], [it.x + dx, it.y - dy]); });
+            const side = it.r + w / 2 + 3 + k * 8;
+            [-1, 1].forEach(function (up) { out.push([it.x + side, it.y + up * (k + 1) * it.h * 0.7], [it.x - side, it.y + up * (k + 1) * it.h * 0.7]); });
+        }
+        return out;
+    }
+    /* labels that never overlap: items [{id, x, y, r, w, h, priority, keep, widths}] (r = 0: a label of an edge, centred only).
        Highest priority first, below / above / right / left of its node; a label that fits nowhere is left out.
-       `circles` are the nodes, no label covers one. With `limits` {x0, y0, x1, y1} every label stays inside: below / above its node
-       it slides sideways, and a node outside the limits has none. -> {id: {x, y, box}} */
+       `circles` are the nodes, no label covers one. With `limits` {x0, y0, x1, y1} every label stays inside, and a node outside
+       the limits has none. A `keep` label is never left out: it takes a shorter width of `widths`, then moves away, then goes
+       where it covers the least. -> {id: {x, y, box, cut: index in widths, away: moved from its node}} */
     gv.placeLabels = function (items, circles, limits) {
-        /* an obstacle is a node {id, x, y, r} or a box {x0, y0, x1, y1} */
-        const taken = (circles || []).map(function (c) { return c.x0 !== undefined ? c : { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
+        const taken = boxes(circles);
         const out = {};
         items.slice().sort(function (a, b) { return b.priority - a.priority; }).forEach(function (it) {
-            const w = it.w / 2;
-            const spots = it.r ? [[it.x, it.y + it.r + it.h / 2 + 2], [it.x, it.y - it.r - it.h / 2 - 2], [it.x + it.r + w + 3, it.y], [it.x - it.r - w - 3, it.y]] : [[it.x, it.y]];
             if (limits && (it.x < limits.x0 || it.x > limits.x1 || it.y < limits.y0 || it.y > limits.y1)) { return; }
-            for (let i = 0; i < spots.length; i += 1) {
-                let x = spots[i][0];
-                let y = spots[i][1];
-                if (limits) {
-                    const cx = Math.max(limits.x0 + w, Math.min(limits.x1 - w, x));
-                    const cy = Math.max(limits.y0 + it.h / 2, Math.min(limits.y1 - it.h / 2, y));
-                    /* sliding any other way would put the label over its own node */
-                    if (it.r && (cy !== y || (i > 1 && cx !== x))) { continue; }
-                    x = cx;
-                    y = cy;
-                }
-                const box = { x0: x - w, y0: y - it.h / 2, x1: x + w, y1: y + it.h / 2 };
-                if (!taken.some(function (t) { return t.id !== it.id && hits(box, t); })) {
-                    taken.push({ id: "label:" + it.id, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
-                    out[it.id] = { x: x, y: y, box: box };
-                    break;
-                }
-            }
+            const widths = it.keep && it.widths ? it.widths : [it.w];
+            let found = null;
+            let least = Infinity;
+            [near, it.keep ? further : null].forEach(function (spots, away) {
+                widths.forEach(function (w, cut) {
+                    (spots && least > 0 ? spots(it, w) : []).forEach(function (c) {
+                        if (least === 0) { return; }
+                        const box = boxAt(c[0], c[1], w, it.h, limits);
+                        const area = covered(box, taken);
+                        /* only a kept label may cover something, and then the shortest one */
+                        if (area > 0 && (!it.keep || cut < widths.length - 1)) { return; }
+                        if (area < least) { least = area; found = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, box: box, cut: cut, away: !!away }; }
+                    });
+                });
+            });
+            if (!found) { return; }
+            taken.push({ id: "label:" + it.id, text: true, x0: found.box.x0, y0: found.box.y0, x1: found.box.x1, y1: found.box.y1 });
+            out[it.id] = found;
         });
         return out;
     };
