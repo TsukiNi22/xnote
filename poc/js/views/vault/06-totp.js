@@ -52,9 +52,8 @@
             const grid = h("div.grid.vault-totp-grid", { style: { "--min": "290px" } });
             const total = ctx.data.entries.filter(function (e) { return e.totp; }).length;
             function fill() {
-                const q = XN.search.core.fold(st.q || "");
                 XN.clear(grid);
-                const list = ctx.data.entries.filter(function (e) { return e.totp && (!q || XN.search.core.fold(e.title + " " + (e.user || "") + " " + e.totp.issuer).indexOf(q) >= 0); });
+                const list = XN.search.filter(ctx.data.entries.filter(function (e) { return e.totp; }), st.q || "", { fields: ["title", "user", { key: "issuer", get: function (e) { return e.totp.issuer; } }], keepOrder: true });
                 toolbar.setCount(XN.t("vault.entries.count", { n: list.length, m: total }));
                 if (!list.length) {
                     grid.appendChild(total ? ui.state({ kind: "noresults", query: st.q || "", onClear: function () { st.q = ""; ctx.refresh(); } }) : ui.state({ kind: "empty", icon: "clock", title: XN.t("vault.totp.none"), text: XN.t("vault.totp.none_text") }));

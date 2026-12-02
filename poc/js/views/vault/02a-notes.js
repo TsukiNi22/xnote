@@ -11,20 +11,6 @@
 
     const HOLD_MS = 350; // a press shorter than this keeps the note on screen, a longer one hides it on release
 
-    /* ---------- Author of a change: the shared field of the core when it exists ---------- */
-    vault.authorControl = function () {
-        const who = vault.defaultAuthor();
-        let picked = who;
-        if (XN.ui.authorField) {
-            const field = XN.ui.authorField({ value: who, onChange: function (v) { picked = v || who; } });
-            const node = field.el || field;
-            const input = field.input || node.querySelector("input, select");
-            return { node: node, value: function () { return typeof field.value === "function" ? field.value() : (input ? input.value : picked); } };
-        }
-        const input = h("input", { type: "text", value: who, autocomplete: "off", spellcheck: "false", maxlength: 24 });
-        return { node: h("label.field", h("span", XN.t("vault.note.author")), input), value: function () { return input.value; } };
-    };
-
     /* ---------- A hidden note on screen ---------- */
     const shownNotes = [];
     vault.hiders.push(function () { shownNotes.slice().forEach(function (hide) { hide(); }); });
@@ -123,7 +109,7 @@
             const area = h("textarea.vault-note-input", { rows: 6, "aria-label": t("vault.note.body"), spellcheck: "false" });
             area.value = vault.noteText(e);
             const hidden = h("input", { type: "checkbox", checked: !!e.noteHidden });
-            const author = vault.authorControl();
+            const author = XN.ui.authorField();
             function save() {
                 const changed = vault.saveNote(e, { text: area.value, hidden: hidden.checked, author: author.value() });
                 area.value = "";
@@ -137,7 +123,7 @@
                 const edit = head.querySelector("#vaultNoteEdit");
                 if (edit && edit.focus) { edit.focus(); }
             }
-            const box = h("div.stack", area, h("label.vault-check", hidden, h("span", t("vault.note.hidden"), h("span.muted.xs", " " + t("vault.note.hidden_help")))), author.node,
+            const box = h("div.stack", area, h("label.vault-check", hidden, h("span", t("vault.note.hidden"), h("span.muted.xs", " " + t("vault.note.hidden_help")))), author,
                 h("div.cluster", XN.ui.action({ label: t("vault.note.save"), icon: "check", primary: true, sm: true, onClick: save }), XN.ui.action({ label: t("ui.cancel"), sm: true, ghost: true, onClick: cancel }),
                     h("span.xs.muted", t("vault.note.keys"))));
             box.addEventListener("keydown", function (ev) {
@@ -157,9 +143,8 @@
     vault.historyPanel = function (e) {
         const rows = (e.history || []).map(function (row, i) { return Object.assign({ i: i }, row); }).reverse();
         return XN.ui.panel({ title: XN.t("vault.hist.title"), icon: "clock", count: rows.length, flush: true }, XN.ui.table({ rows: rows, rowId: function (r) { return r.i; }, caption: XN.t("vault.hist.title"), cols: [
-            { key: "date", label: XN.t("vault.hist.date"), render: function (r) { return vault.fmtDate(r.date); } },
             { key: "what", label: XN.t("vault.hist.change"), render: function (r) { return XN.t("vault.hist." + r.what); } },
-            { key: "author", label: XN.t("vault.note.author"), mono: true },
+            { key: "author", label: XN.t("vault.note.author"), render: function (r) { return XN.ui.editedBy(r); } },
         ] }));
     };
 

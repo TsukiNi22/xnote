@@ -49,8 +49,6 @@
     };
     /* ---------- Notes: plain by default; a "hidden note" is sealed like a secret ---------- */
     vault.DEFAULT_AUTHOR = "alex"; // author of the seeded fake history
-    /* the app setting "default author" signs what is edited here */
-    vault.defaultAuthor = function () { return String(XN.state.get("author.default") || "").trim() || "Anonymous"; };
     function sealNote(e) {
         const bytes = L.toBytes(JSON.stringify(e.notes));
         e.noteSealed = { salt: 1700 + e.id.length * 13 + bytes.length };
@@ -86,7 +84,7 @@
     };
     /* one change of an entry: updated date, author, history line */
     vault.touchEntry = function (e, what, author) {
-        const who = String(author || "").trim() || vault.defaultAuthor();
+        const who = XN.author.stamp(author).author; // the "default author" setting when none is given
         e.secretUpdated = e.secretUpdated || e.updated;
         e.updated = XN.util.today();
         e.updatedBy = who;
@@ -368,9 +366,8 @@
         }
         const needle = q.replace(/^(copy|copier|login|identifiant|user)\s+(the\s+|le\s+|du\s+|of\s+|de\s+)*(login\s+|identifiant\s+)?(of\s+|de\s+|du\s+)?/, "").trim();
         if (needle.length >= 2) {
-            vault.data().entries.filter(function (e) {
-                return e.user && fold(e.title + " " + e.user + " " + L.hostOf(e.url)).indexOf(needle) >= 0;
-            }).slice(0, 3).forEach(function (e) {
+            const logins = vault.data().entries.filter(function (e) { return e.user; });
+            XN.search.filter(logins, needle, { fields: ["title", "user", { key: "host", get: function (e) { return L.hostOf(e.url); } }], limit: 3 }).forEach(function (e) {
                 out.push({ title: XN.t("vault.pal.copy_login", { title: e.title }), icon: "copy", meta: e.user, run: function () { vault.copyText(e.user, XN.t("vault.pal.login_label"), e.id); } });
             });
         }

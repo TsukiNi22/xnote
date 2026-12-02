@@ -159,3 +159,21 @@ check("edits are signed with the default author of the app settings", function (
     assert.strictEqual(e.updatedBy, "mira");
     XN.state.set({ "author.default": "Anonymous" });
 });
+check("the entry search is the shared matcher: it forgives a typo and keeps the chosen order", function () {
+    const entries = vault().data().entries;
+    const found = XN.search.filter(entries, "routre", { fields: ["title"], keepOrder: true });
+    assert.ok(found.some(function (e) { return e.id === "note-router"; }));
+    env.go("#/vault/totp");
+    assert.ok(env.all(".vault-totp-grid .panel", env.root).length > 1);
+});
+check("the note form signs with the shared author field and the history says who edited", function () {
+    env.go("#/vault/entry/note-router");
+    env.one("#vaultNoteEdit", env.root).click();
+    const input = env.one("[data-focus-key=\"author\"]", env.root);
+    assert.ok(input, "shared author field");
+    input.value = "noa";
+    env.one(".vault-note-input", env.root).value = "Signed in the form.";
+    env.one(".vault-note-input", env.root).parentNode.dispatchEvent({ type: "keydown", key: "Enter", ctrlKey: true, preventDefault: function () {}, stopPropagation: function () {} });
+    assert.strictEqual(vault().entry("note-router").updatedBy, "noa");
+    assert.ok(env.all(".edited-by", env.root).some(function (n) { return env.text(n).indexOf("noa") >= 0; }), "history");
+});
