@@ -142,3 +142,21 @@ check("legal notice and argv (no shell: the seed is one argument)", function () 
     });
     assert.strictEqual(net.argv("wmn", "x"), null);
 });
+
+check("clearLog empties the log for good, reset puts every setting back", function () {
+    net.setRoute("socks"); net.setSensitiveOn(true); net.setSearxng("https://s.example.org/"); net.setEnabled("wmn", false); net.setKey("hibp", "k");
+    net.addRun({ kind: "web", seed: "x", tools: ["searxng"] });
+    assert.ok(net.log().length >= 1);
+    net.clearLog();
+    assert.strictEqual(net.log().length, 0);
+    net.addRun({ kind: "lookup", seed: "y", tools: ["wmn"] });
+    assert.strictEqual(net.log().length, 1, "new runs are logged again");
+    net.reset();
+    assert.strictEqual(net.log().length, 3, "the fake past runs are back");
+    assert.strictEqual(net.route(), net.defaultRoute());
+    assert.strictEqual(net.sensitiveOn(), false);
+    assert.strictEqual(net.searxng(), "https://searx.example/");
+    assert.strictEqual(net.enabled("wmn"), true);
+    assert.strictEqual(net.hasKey("hibp"), false);
+    assert.strictEqual(net.legalSeen(), false);
+});

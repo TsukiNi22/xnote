@@ -172,6 +172,7 @@
         session.duressUsed = null;
         if (app.heartbeatStop) { app.heartbeatStop(); }
         if (app.resetSettings) { app.resetSettings(); }
+        if (XN.net && XN.net.reset) { XN.net.reset(); }
         if (app.closeOverlay) { app.closeOverlay(); }
         document.querySelectorAll(".modal-back").forEach(function (m) { m.remove(); });
         if (app.pocNote) { app.pocNote(null); }

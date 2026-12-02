@@ -130,6 +130,11 @@
             XN.ui.toast(XN.t("app.sc.scan", { path: app.install("marlowe").path }));
             later(function () { app.sensitiveFound(base("blue-heron")); tell("sensitive-found"); }, 600);
         } },
+        { id: "lookup-sensitive", group: "net", icon: "search", run: function () {
+            enter("blue-heron");
+            XN.net.reset();
+            later(function () { XN.router.go(XN.router.href("profiler.lookups")); tell("lookup-sensitive"); });
+        } },
         { id: "mcp-read", group: "ai", icon: "bolt", run: function () {
             aiCall("mcp-read", "harbour-notes", "propose", { tool: "read_page", args: "Sensor calibration" }, logOf);
         } },
@@ -146,7 +151,7 @@
             aiCall("mcp-sensitive", "blue-heron", "full-propose", { tool: "read_page", args: "Entity: Harbour contact" }, logOf);
         } },
     ];
-    app.GROUPS = ["protect", "pass", "main", "ai"];
+    app.GROUPS = ["protect", "pass", "main", "net", "ai"];
     app.hasScenario = function (id) { return app.SCENARIOS.some(function (s) { return s.id === id; }); };
     app.runScenario = function (id) {
         const sc = app.SCENARIOS.filter(function (s) { return s.id === id; })[0];

@@ -86,6 +86,7 @@ catalogue, the policy and the helpers. Views call it at render time (never at lo
 | `searxng()`, `setSearxng(url)`, `isPublicSearx()` | the user's instance (default `https://searx.example/`), public instances get a warning |
 | `hasKey(id)`, `keyMask(id)`, `setKey(id, value)`, `clearKey(id)` | only a masked marker is kept |
 | `log(kind?)`, `addRun({kind, seedType, seed, tools, route, findings})` | run log, newest first, 3 fake past runs; date = `XN.util.today()` |
+| `clearLog()`, `reset()` | empty the run log (settings, after a confirm); every net setting back to its default (the demo "Restore") |
 | `fingerprint(text)`, `argv(toolId, seed)`, `legalSeen()`, `setLegalSeen()` | fake 64-hex SHA-256, argument array of an external tool (no shell), first-use notice |
 
 State keys in `XN.state` (in memory is fine): `netRoute`, `netSensitiveOn`, `netSearxng`, `netEnabled`, `netKeys`, `netRuns`, `netLegal`.

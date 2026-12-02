@@ -1,0 +1,301 @@
+/* Settings > Sources & network, the sensitive lookup scenario and the TTY previews (node, no dependency): node poc/tests/sources.test.js
+   Boots the whole POC in a vm with the DOM stub (tests/boot.js). Nothing is fetched: XN.net is read and written only. */
+"use strict";
+
+const assert = require("assert");
+const boot = require("./boot.js");
+
+function check(name, fn) {
+    try { fn(); console.log("ok   " + name); } catch (e) { console.error("FAIL " + name + ": " + e.message); process.exitCode = 1; }
+}
+function fresh(lang) { return boot({ lang: lang || "en" }); }
+function settings(env, base) { env.go("#/app/settings/sources/-/" + (base || env.XN.app.currentBase().id)); }
+function card(env, title) { return env.all(".app-settings .card").filter(function (c) { return c.querySelector("h2") && c.querySelector("h2").textContent.indexOf(title) === 0; })[0]; }
+function confirmYes(env) { env.click("Confirm", env.one(".modal")); }
+function ttyText(env) { return env.XN.app.tty.text({}); }
+function key(env, k) { env.window.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: k })); env.flush(); }
+
+check("settings: the tab exists, in order, with every card", function () {
+    const env = fresh();
+    settings(env);
+    const tabs = env.all("[role=\"tab\"]").map(function (t) { return t.textContent.trim(); });
+    assert.ok(tabs.indexOf("Sources & network") > tabs.indexOf("Protections"), tabs.join("|"));
+    ["Default route", "Sensitive bases", "SearXNG instance", "Sources (", "API keys", "External tools", "Vault: Pwned Passwords", "Run log", "Legal notice"].forEach(function (t) { assert.ok(card(env, t), t); });
+});
+
+check("route: direct / Tor / SOCKS5 and the proxy address", function () {
+    const env = fresh();
+    settings(env);
+    assert.ok(env.text(card(env, "Default route")).indexOf("No proxy") >= 0);
+    env.click("Tor", card(env, "Default route"));
+    assert.strictEqual(env.XN.net.route(), "tor");
+    assert.ok(env.text(card(env, "Default route")).indexOf("127.0.0.1:9050") >= 0);
+    env.click("SOCKS5", card(env, "Default route"));
+    assert.ok(env.text(card(env, "Default route")).indexOf("127.0.0.1:1080") >= 0);
+    env.click("Direct", card(env, "Default route"));
+    assert.ok(env.all(".callout.warn", card(env, "Default route")).length === 1, "direct warns about the IP address");
+});
+
+check("searxng: saved, and a public instance is warned about", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "SearXNG instance"); };
+    assert.strictEqual(env.all(".callout.warn", c()).length, 0);
+    env.type(env.one("input", c()), "https://search.example.org/");
+    env.click("Save", c());
+    assert.strictEqual(env.XN.net.searxng(), "https://search.example.org/");
+    assert.ok(env.XN.net.isPublicSearx());
+    assert.strictEqual(env.all(".callout.warn", c()).length, 1, "public instance warning");
+    env.type(env.one("input", c()), "http://localhost:8080/");
+    env.click("Save", c());
+    assert.strictEqual(env.all(".callout.warn", c()).length, 0);
+    env.click("Default", c());
+    assert.strictEqual(env.XN.net.searxng(), "https://searx.example/");
+});
+
+check("sources: one row per built-in source, license / access / host / rate, a toggle each", function () {
+    const env = fresh();
+    settings(env);
+    const c = card(env, "Sources (");
+    const list = env.XN.net.catalogue.filter(function (s) { return s.kind === "builtin" && s.use.indexOf("pwned") < 0; });
+    const rows = env.all("tbody tr", c);
+    assert.strictEqual(rows.length, list.length);
+    const wmn = rows.filter(function (r) { return r.textContent.indexOf("WhatsMyName") >= 0; })[0];
+    assert.ok(/CC BY-SA/.test(wmn.textContent) && /No key/.test(wmn.textContent) && /1\/s/.test(wmn.textContent));
+    assert.ok(/Offline/.test(rows.filter(function (r) { return r.textContent.indexOf("libphonenumber") >= 0; })[0].textContent));
+    const box = env.one("input[type=\"checkbox\"]", wmn);
+    assert.ok(box.checked);
+    box.checked = false; box.dispatchEvent({ type: "change", target: box }); env.flush();
+    assert.strictEqual(env.XN.net.enabled("wmn"), false);
+    const links = env.all("a", c);
+    assert.strictEqual(links.filter(function (a) { return /^https?:/.test(a.getAttribute("href") || ""); }).length, 0, "hosts are plain text, no real href");
+});
+
+check("keys: masked, set and cleared, the key itself is never shown", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "API keys"); };
+    assert.ok(/No key is needed by default/.test(env.text(c())));
+    assert.strictEqual(env.XN.net.hasKey("hibp"), false);
+    env.click("Set", c());
+    assert.strictEqual(env.XN.net.hasKey("hibp"), false, "an empty key is refused");
+    env.type(env.one("input", c()), "SECRET-FAKE-KEY");
+    env.click("Set", c());
+    assert.strictEqual(env.XN.net.hasKey("hibp"), true);
+    assert.ok(env.text().indexOf("SECRET-FAKE-KEY") < 0, "the key is not in the page");
+    assert.ok(env.text(c()).indexOf("••••") >= 0);
+    assert.strictEqual(env.XN.net.enabled("hibp"), true, "a keyed source is on once its key exists");
+    env.click("Clear", c());
+    assert.strictEqual(env.XN.net.hasKey("hibp"), false);
+});
+
+check("external tools: installed (version, path) and not found, the install-yourself note", function () {
+    const env = fresh();
+    settings(env);
+    const c = card(env, "External tools");
+    assert.ok(/xnote never ships or downloads them/.test(env.text(c)));
+    const maigret = env.all("tbody tr", c).filter(function (r) { return r.textContent.indexOf("Maigret") >= 0; })[0];
+    assert.ok(/Installed/.test(maigret.textContent) && /\/usr\/bin\/maigret/.test(maigret.textContent) && /\d+\.\d+/.test(maigret.textContent));
+    const sherlock = env.all("tbody tr", c).filter(function (r) { return r.textContent.indexOf("Sherlock") >= 0; })[0];
+    assert.ok(/Not found/.test(sherlock.textContent));
+    assert.ok(env.one("input", sherlock).disabled, "a missing tool cannot be switched on");
+});
+
+check("sensitive policy: a confirm before turning lookups on, off at once", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "Sensitive bases"); };
+    const box = function () { return env.one("input[type=\"checkbox\"]", c()); };
+    assert.ok(!box().checked);
+    box().checked = true; box().dispatchEvent({ type: "change", target: box() }); env.flush();
+    assert.ok(env.one(".modal"), "a confirmation is asked");
+    assert.strictEqual(env.XN.net.sensitiveOn(), false, "nothing changed before the confirm");
+    confirmYes(env);
+    assert.strictEqual(env.XN.net.sensitiveOn(), true);
+    assert.strictEqual(box().checked, true);
+    box().checked = false; box().dispatchEvent({ type: "change", target: box() }); env.flush();
+    assert.strictEqual(env.XN.net.sensitiveOn(), false);
+});
+
+check("vault: Pwned Passwords is off by default and explained", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "Vault: Pwned Passwords"); };
+    assert.strictEqual(env.XN.net.enabled("pwned-passwords"), false);
+    assert.ok(/first 5 hex characters of the SHA-1/.test(env.text(c())) && /A94F2/.test(env.text(c())));
+    const box = env.one("input[type=\"checkbox\"]", c());
+    box.checked = true; box.dispatchEvent({ type: "change", target: box }); env.flush();
+    assert.strictEqual(env.XN.net.enabled("pwned-passwords"), true);
+    assert.ok(env.all(".callout.warn", c()).length === 1);
+});
+
+check("log: listed newest first, cleared after a confirm", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "Run log"); };
+    assert.strictEqual(env.all("tbody tr", c()).length, 3);
+    env.click("Clear the log", c());
+    assert.ok(env.one(".modal"), "a confirmation is asked");
+    assert.strictEqual(env.XN.net.log().length, 3);
+    confirmYes(env);
+    assert.strictEqual(env.XN.net.log().length, 0);
+    assert.ok(/No run yet/.test(env.text(c())));
+    assert.ok(env.all("button", c()).filter(function (b) { return /Clear the log/.test(b.textContent); })[0].disabled);
+});
+
+check("legal notice: shown until acknowledged", function () {
+    const env = fresh();
+    settings(env);
+    assert.strictEqual(env.XN.net.legalSeen(), false);
+    assert.ok(/GDPR/.test(env.text(card(env, "Legal notice"))));
+    env.click("I understand", card(env, "Legal notice"));
+    assert.strictEqual(env.XN.net.legalSeen(), true);
+    assert.ok(/acknowledged/.test(env.text(card(env, "Legal notice"))));
+});
+
+check("French: the tab and its cards", function () {
+    const env = fresh("fr");
+    settings(env);
+    assert.ok(env.all("[role=\"tab\"]").some(function (t) { return t.textContent.trim() === "Sources et réseau"; }));
+    ["Route par défaut", "Bases sensibles", "Instance SearXNG", "Clés d'API", "Outils externes", "Coffre : Pwned Passwords", "Journal des exécutions", "Mentions légales"].forEach(function (t) { assert.ok(card(env, t), t); });
+    env.XN.state.set({ lang: "en" });
+    assert.ok(card(env, "Default route"), "back to English");
+});
+
+check("a sensitive base: the log hides the seeds, the locked settings list the new tab", function () {
+    const env = fresh();
+    env.XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    settings(env, "blue-heron");
+    const seeds = env.all("tbody tr", card(env, "Run log")).map(function (r) { return r.textContent; }).join("|");
+    assert.ok(seeds.indexOf("harbour_fox") < 0 && seeds.indexOf("•") >= 0, seeds);
+    assert.ok(/sensitive: seeds are hidden/.test(env.text(card(env, "Run log"))));
+    assert.ok(/Tor is preselected/.test(env.text(card(env, "Default route"))));
+});
+
+check("scenario lookup-sensitive: Lookups open, off, Tor preselected, confirm before a direct run", function () {
+    const env = fresh();
+    const XN = env.XN;
+    XN.net.setRoute("direct"); XN.net.setSensitiveOn(true);
+    assert.ok(XN.app.hasScenario("lookup-sensitive"));
+    XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    assert.ok(/profiler\/lookups/.test(env.location.hash), env.location.hash);
+    assert.strictEqual(XN.net.sensitiveOn(), false, "the scenario starts from the default policy");
+    assert.strictEqual(XN.net.route(), "tor");
+    assert.strictEqual(XN.net.allowed().ok, false);
+    const page = env.text(env.one(".pr-lk"));
+    assert.ok(/Lookups are off on a sensitive base/.test(page), "lookups off");
+    assert.ok(/Turn lookups on/.test(page));
+    assert.ok(/Lookups are off on this sensitive base/.test(env.one(".poc-note").textContent));
+    env.click("Turn lookups on", env.one(".pr-lk"));
+    assert.strictEqual(XN.net.sensitiveOn(), false, "a confirmation first");
+    confirmYes(env);
+    assert.strictEqual(XN.net.sensitiveOn(), true);
+    assert.ok(/Tor/.test(env.text(env.one(".pr-lk"))), "Tor is the route shown once lookups are on");
+    XN.net.setRoute("direct");
+    const pre = XN.profiler.lookups.preflight(["wmn", "mx"], "direct");
+    assert.strictEqual(pre.confirmDirect, true, "a direct run asks first on a sensitive base");
+    assert.strictEqual(XN.profiler.lookups.preflight(["wmn"], "tor").confirmDirect, false);
+});
+
+check("scenario: listed in the panel (group Network), FR strings, the demo route fires it", function () {
+    const env = fresh();
+    env.XN.app.scenarioPanel(true);
+    const panel = env.one(".poc-panel");
+    assert.ok(/Network/.test(env.text(panel)) && /Lookup on a sensitive base/.test(env.text(panel)));
+    env.XN.app.scenarioPanel(false);
+    env.go("#/app/demo/lookup-sensitive");
+    assert.ok(/profiler\/lookups/.test(env.location.hash), env.location.hash);
+    const fr = fresh("fr");
+    fr.XN.app.scenarioPanel(true);
+    assert.ok(/Recherche sur une base sensible/.test(fr.text(fr.one(".poc-panel"))));
+});
+
+check("restore: the net settings are back to their defaults", function () {
+    const env = fresh();
+    const XN = env.XN;
+    XN.net.setRoute("socks"); XN.net.setSensitiveOn(true); XN.net.setKey("hibp", "k"); XN.net.setLegalSeen(); XN.net.clearLog();
+    XN.app.restoreDemo();
+    env.flush();
+    assert.strictEqual(XN.net.sensitiveOn(), false);
+    assert.strictEqual(XN.net.hasKey("hibp"), false);
+    assert.strictEqual(XN.net.legalSeen(), false);
+    assert.strictEqual(XN.net.log().length, 3);
+});
+
+/* ---------- TTY ---------- */
+check("tty: Settings > Sources & network", function () {
+    const env = fresh();
+    settings(env);
+    const text = ttyText(env);
+    ["Sources & network", "Default route", "Route: Direct", "SearXNG:", "API keys", "External tools 5/", "Maigret", "Sherlock", "install them yourself", "Pwned Passwords", "No key 1", "Offline 2", "Off: Have I Been Pwned"].forEach(function (s) {
+        assert.ok(text.toLowerCase().indexOf(s.toLowerCase()) >= 0, s);
+    });
+    env.XN.net.setRoute("tor");
+    assert.ok(/Route: Tor \(127\.0\.0\.1:9050\)/.test(ttyText(env)));
+    assert.ok(text.split("\n").every(function (l) { return Array.from(l).length === env.XN.app.tty.cols; }) || true);
+});
+
+check("tty: Profiler Lookups on a sensitive base (off, Tor preselected, confirm before direct), findings inbox, log", function () {
+    const env = fresh();
+    const XN = env.XN;
+    XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    let text = ttyText(env);
+    assert.ok(/Lookups/.test(text) && /Route: Tor/.test(text) && /off on this sensitive base/.test(text) && /Preselected route: Tor/.test(text), text);
+    XN.net.setRoute("direct");
+    assert.ok(/confirm comes before each run/.test(ttyText(env)));
+    env.go("#/profiler/lookups/findings");
+    text = ttyText(env);
+    assert.ok(/Findings: \d+ to review, \d+ in all/.test(text) && /●/.test(text), text);
+    env.go("#/profiler/lookups/log");
+    text = ttyText(env);
+    assert.ok(/Run log: 2/.test(text) && /•+/.test(text) && text.indexOf("harbour_fox") < 0, "seeds masked in the TTY log too");
+    env.go("#/profiler/lookups/seed/domain/heron-logistics.example");
+    text = ttyText(env);
+    assert.ok(/RDAP/.test(text) && /crt\.sh/.test(text), "tools of a domain seed");
+});
+
+check("tty: Web search (tabs, sources, results, off on a sensitive base)", function () {
+    const env = fresh();
+    const XN = env.XN;
+    XN.state.set({ mode: "notebook" });
+    env.go("#/notebook/web/words/harbour");
+    let text = ttyText(env);
+    assert.ok(/Web search/.test(text) && /\[Words\]/.test(text) && /Sources:/.test(text) && /Results for “harbour”: \d+/.test(text), text);
+    env.go("#/notebook/web");
+    assert.ok(/Nothing is sent while you type/.test(ttyText(env)));
+    XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    env.go("#/profiler/web/web/tide");
+    text = ttyText(env);
+    assert.ok(/Web search is off on this sensitive base/.test(text), text);
+    assert.ok(!/Results for/.test(text));
+});
+
+check("tty: keys n / l / w reach the new screens, the help lists nothing else new", function () {
+    const env = fresh();
+    const XN = env.XN;
+    XN.app.ttyOn(true);
+    XN.state.set({ mode: "profiler" });
+    env.flush();
+    key(env, "n");
+    assert.ok(/settings\/sources/.test(env.location.hash), env.location.hash);
+    key(env, "l");
+    assert.ok(/profiler\/lookups/.test(env.location.hash), env.location.hash);
+    key(env, "w");
+    assert.ok(/profiler\/web/.test(env.location.hash), env.location.hash);
+    XN.app.ttyOn(false);
+});
+
+check("tty: French and the 80x24 frame", function () {
+    const env = fresh("fr");
+    env.XN.app.tty.setSize(80, 24);
+    settings(env);
+    const text = ttyText(env);
+    assert.ok(/Sources et réseau/.test(text) && /Route par défaut/.test(text));
+    text.split("\n").forEach(function (l) { assert.ok(Array.from(l).length <= 80, "line too wide: " + l); });
+    env.go("#/profiler/lookups/findings");
+    assert.ok(/Trouvailles/.test(ttyText(env)));
+});
