@@ -1,0 +1,89 @@
+/* xnote POC - design tokens.
+   Default = the html-style tokens of the user (skill html-style, templates/style.css). The other two styles
+   (dense, clean) only override tokens in their own files (style-dense.css / style-clean.css), never components.
+   JS always writes data-theme on <html>; the media block is the no-JS fallback required by html-style. */
+:root {
+    color-scheme: light;
+    accent-color: var(--accent);
+    --bg: #efede8;
+    --surface: #f7f5f0;
+    --text: #1d1f23;
+    --muted: #5d636e;
+    --border: #dad6cd;
+    --accent: #2f5bd3;
+    --accent-soft: #e6ecfb;
+    --warn: #a8540a;
+    --warn-soft: #fbefe3;
+    --ok: #1f7a4a;
+    --ok-soft: #e3f4ea;
+    --code-bg: #e9e6df;
+    --node: #f7f5f0;
+    --node-alt: #eef1f8;
+    --line: #868c97;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #15171b;
+        --surface: #1d2025;
+        --text: #e6e7ea;
+        --muted: #9aa0ab;
+        --border: #30343b;
+        --accent: #7d9cf0;
+        --accent-soft: #232c45;
+        --warn: #f0a868;
+        --warn-soft: #3a2a1b;
+        --ok: #6fcf97;
+        --ok-soft: #1b3326;
+        --code-bg: #24272d;
+        --node: #23262c;
+        --node-alt: #283043;
+        --line: #747a85;
+    }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #15171b;
+    --surface: #1d2025;
+    --text: #e6e7ea;
+    --muted: #9aa0ab;
+    --border: #30343b;
+    --accent: #7d9cf0;
+    --accent-soft: #232c45;
+    --warn: #f0a868;
+    --warn-soft: #3a2a1b;
+    --ok: #6fcf97;
+    --ok-soft: #1b3326;
+    --code-bg: #24272d;
+    --node: #23262c;
+    --node-alt: #283043;
+    --line: #747a85;
+}
+
+/* Layout / density tokens: the contract every view relies on (values per style in style-*.css). Defaults = html-style. */
+:root {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --fs: 16px;
+    --fs-s: 14px;
+    --fs-xs: 12px;
+    --lh: 1.6;
+    --h1: 34px;
+    --h2: 22px;
+    --h3: 17px;
+    --radius: 6px;
+    --radius-l: 10px;
+    --gap: 16px;
+    --gap-s: 8px;
+    --pad: 14px;
+    --card-pad: 28px 32px;
+    --card-bg: var(--surface);
+    --card-border: 1px solid var(--border);
+    --card-gap: 24px;
+    --row-pad: 8px 12px;
+    --ctl-h: 34px;
+    --topbar-h: 56px;
+    --sidebar-w: 250px;
+    --content-max: 1180px;
+    --content-pad: 32px 24px 96px;
+}
