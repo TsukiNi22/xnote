@@ -98,7 +98,7 @@
             st.selFor = st.type;
         }
         const n = list.filter(function (t) { return st.sel[t.tool.id] && t.enabled && t.state === "ready"; }).length;
-        return ui.panel({ title: XN.t("pr.lk.tools"), icon: "list", flush: true, actions: [ui.tag(String(n) + " / " + list.length)], footer: XN.t("pr.lk.tools_hint") },
+        return ui.panel({ title: XN.t("pr.lk.tools"), icon: "list", flush: true, count: n + " / " + list.length, footer: XN.t("pr.lk.tools_hint") },
             ui.table({ caption: XN.t("pr.lk.tools"), rows: list, rowId: function (t) { return t.tool.id; }, empty: ui.state({ kind: "empty", icon: "search", title: XN.t("pr.lk.none") }),
                 cols: [
                     { key: "use", label: XN.t("pr.lk.col.use"), width: "44px", render: function (t) {
@@ -282,10 +282,10 @@
     function confTag(f) { const c = lk.confidence(f); return ui.tag(XN.t("pr.lk.conf." + c), c === "high" ? "ok" : c === "medium" ? "accent" : "warn"); }
 
     /* one tool = one group = one table of findings (value, kind, date, fingerprint, confidence, status) */
-    function findingTable(ctx, st, rows) {
+    function findingTable(ctx, st, groups) {
         const d = ctx.data;
-        return ui.panel({ flush: true }, ui.table({
-            caption: XN.t("pr.lk.tab.findings"), rows: rows, rowId: function (f) { return f.id; },
+        return ui.panel({ flush: true, class: "pr-lk-finds" }, ui.table({
+            caption: XN.t("pr.lk.tab.findings"), groups: groups, rowId: function (f) { return f.id; }, rowClass: function (f) { return f.status === "rejected" ? "is-dim" : ""; },
             cols: [
                 { key: "check", label: "", width: "40px", render: function (f) {
                     return f.status === "new" ? h("input", { type: "checkbox", checked: !!st.checked[f.id], "aria-label": valueText(f), onchange: function (ev) { st.checked[f.id] = ev.target.checked; ctx.refresh(); } }) : "";
@@ -334,7 +334,7 @@
         const groups = [];
         list.forEach(function (f) { let g = groups.filter(function (x) { return x.tool === f.tool; })[0]; if (!g) { g = { tool: f.tool, rows: [] }; groups.push(g); } g.rows.push(f); });
         return h("div", h("p.muted.small", { style: { margin: "0 0 10px" } }, XN.t("pr.lk.f.lead")), bar,
-            list.length ? h("div.pr-lk-finds", groups.map(function (g) { return ui.section(toolName(g.tool) + " · " + g.rows.length, null, findingTable(ctx, st, g.rows)); }))
+            list.length ? findingTable(ctx, st, groups.map(function (g) { return { title: toolName(g.tool), rows: g.rows }; }))
                 : ui.state({ kind: "empty", icon: "inbox", title: XN.t("pr.lk.f.none"), text: XN.t("pr.lk.f.none_text") }));
     }
 
@@ -379,15 +379,15 @@
             st.checked = st.checked || {};
             const pending = lk.pending(ctx.data);
             const tabs = { options: [{ value: "seed", label: XN.t("pr.lk.tab.seed"), icon: "search" }, { value: "findings", label: XN.t("pr.lk.tab.findings") + " " + pending, icon: "inbox" }, { value: "log", label: XN.t("pr.lk.tab.log"), icon: "clock" }], value: st.tab, onChange: function (v) { st.tab = v; ctx.refresh(); } };
-            const secondary = [];
+            let primary = null;
             st.runBtn = null;
             if (st.tab === "seed" && XN.net.allowed().ok) {
                 st.runBtn = h("button.btn.primary.pr-lk-run", { type: "button", onclick: function () { begin(ctx, st); } });
-                secondary.push(st.runBtn);
+                primary = st.runBtn;
             }
             const body = st.tab === "findings" ? findingsTab(ctx, st) : st.tab === "log" ? logTab() : seedTab(ctx, st);
             syncRun(ctx, st);
-            return h("div.pr-lk", pr.page({ title: XN.t("pr.nav.lookups"), lead: XN.t("pr.lk.lead"), tabs: tabs, secondary: secondary }, body));
+            return h("div.pr-lk", pr.page({ title: XN.t("pr.nav.lookups"), lead: XN.t("pr.lk.lead"), tabs: tabs, primary: primary }, body));
         },
     });
 

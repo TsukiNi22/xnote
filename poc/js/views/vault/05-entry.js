@@ -157,7 +157,7 @@
         },
         note: function (e) {
             const body = e.notes ? vault.secret({ label: XN.t("vault.note.body"), entry: e.id, block: true, read: function () { return L.toBytes(XN.i18n.pick(e.notes)); },
-                render: function (text, box) { box.appendChild(h("div.vault-note", text)); }, mask: function () { return h("span.vault-mask", ["••••••••••••••••••••••", h("br"), "•••••••••••••••", h("br"), "••••••••••••••••••"]); } }) : null;
+                render: function (text, box) { box.appendChild(h("div.vault-note", text)); }, mask: function () { return h("span.secret-mask", ["••••••••••••••••••••••", h("br"), "•••••••••••••••", h("br"), "••••••••••••••••••"]); } }) : null;
             return [siteRow(e), fieldRows(e, []), strengthBlock(e), body];
         },
     };
@@ -171,8 +171,7 @@
     XN.bus.on("vault:lock", function () { if (lastLocal) { closeDoc(lastLocal); } });
 
     function favoriteButton(e, ctx) {
-        return h("button.btn.ghost.sm" + (e.favorite ? ".on" : ""), { type: "button", "aria-pressed": e.favorite ? "true" : "false", title: XN.t("vault.entry.favorite"),
-            onclick: function () { e.favorite = !e.favorite; ctx.refresh(); } }, XN.icon("star"), h("span", XN.t("vault.entry.favorite")));
+        return { label: XN.t("vault.entry.favorite"), icon: "star", ghost: true, sm: true, pressed: !!e.favorite, title: XN.t("vault.entry.favorite"), onClick: function () { e.favorite = !e.favorite; ctx.refresh(); } };
     }
     /* the delete is always confirmed, in red; opts.onDeleted() runs after (leave the page, clear the selection) */
     function askDelete(e, ctx, opts) {
@@ -194,7 +193,7 @@
         const audit = vault.audit();
         const flags = vault.flagsOf(e, audit);
         const today = XN.util.today();
-        const body = h("div.vault-fields", opts.split && flags.length ? h("div.cluster.vault-flags-row", flags.map(vault.flagBadge)) : null, (renderers[e.type] || renderers.note)(e, ctx));
+        const body = h("dl.props", opts.split && flags.length ? h("div.cluster.vault-flags-row", flags.map(vault.flagBadge)) : null, (renderers[e.type] || renderers.note)(e, ctx));
         const detail = ui.panel({ title: opts.split ? e.title : XN.t("vault.entry.details"), icon: vault.typeIcon(e.type),
             actions: opts.split ? [favoriteButton(e, ctx), { label: XN.t("ui.edit"), icon: "edit", ghost: true, sm: true, href: XN.router.href("vault.form", e.id) },
                 { label: XN.t("vault.entry.open_page"), icon: "external", ghost: true, sm: true, href: vault.href(e.id) }] : [] }, body);

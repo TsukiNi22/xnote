@@ -112,7 +112,7 @@
             const today = XN.util.today();
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.journal"), lead: t("nb.journal.lead"), wide: true,
                 primary: entries[today] ? { label: t("nb.home.open_journal"), icon: "journal", href: XN.router.href("notebook.journal", today) } : { label: t("nb.home.write_journal"), icon: "edit", href: XN.router.href("notebook.journal", today) } },
-                ui.split({ sideWidth: "300px", side: h("div.nb-side", miniCalendar(ctx, date, entries), timelinePanel(date, timeline)), main: entryView(ctx, date, entries) }));
+                ui.split({ sideWidth: "300px", sideBox: false, side: h("div.nb-side", miniCalendar(ctx, date, entries), timelinePanel(date, timeline)), main: entryView(ctx, date, entries) }));
         },
     });
 })();

@@ -33,8 +33,8 @@
                 const key = XN.search.core.fold(st.q || "");
                 const list = ctx.data.templates.filter(function (tpl) { return !key || XN.search.core.fold(XN.i18n.pick(tpl.name) + " " + XN.i18n.pick(tpl.desc)).indexOf(key) >= 0; });
                 XN.clear(out);
-                bar.querySelector(".tb-count").textContent = t("nb.tpl.count", { n: list.length });
-                if (!list.length) { out.appendChild(ui.state({ kind: "empty", title: t("ui.no_results"), text: t("ui.no_results_text") })); return; }
+                bar.setCount(t("nb.tpl.count", { n: list.length }));
+                if (!list.length) { out.appendChild(ui.state({ kind: "noresults", query: st.q, onClear: function () { st.q = ""; ctx.refresh(); } })); return; }
                 out.appendChild(h("div.grid.nb-tpl-grid", { style: { "--min": "280px" } }, list.map(function (tpl) {
                     return ui.panel({ title: XN.i18n.pick(tpl.name), icon: tpl.icon, actions: [{ label: t("nb.tpl.use_btn"), icon: "plus", primary: true, sm: true, onClick: function () { useTemplate(tpl); } }] },
                         h("p.muted.small.nb-tpl-desc", XN.i18n.pick(tpl.desc)), preview(tpl));

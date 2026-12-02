@@ -55,7 +55,7 @@
                 count.textContent = t("nb.bm.count", { n: rows.length });
                 listBox.appendChild(ui.list(rows.map(function (b) {
                     return { icon: "bookmark", title: b.title, sub: b.site + " - " + XN.i18n.date(b.saved), badge: b.archived ? ui.tag(t("nb.bm.archived_short"), "ok") : null, selected: b.id === bm.id, href: XN.router.href("notebook.bookmarks", b.id) };
-                }), { dense: true, empty: ui.state({ kind: "empty", icon: "search", title: t("ui.no_results"), text: t("ui.no_results_text") }) }));
+                }), { dense: true, query: st.q || "", onClear: function () { st.q = ""; ctx.refresh(); } }));
             }
             fillList();
             const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.bm.search"), onInput: function (v) { st.q = v; fillList(); } }), count), listBox);

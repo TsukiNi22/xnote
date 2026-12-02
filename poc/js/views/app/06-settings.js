@@ -68,15 +68,15 @@
     function listingPanel(ctx, base) {
         const alias = h("input", { type: "text", value: base.alias || "", maxlength: "40", autocomplete: "off" });
         const disp = h("input", { type: "text", value: base.display || "", placeholder: XN.t("app.install.name.display_ph"), maxlength: "60", autocomplete: "off" });
-        const aliasField = app.liveField(XN.t("app.install.name.alias"), alias, { help: XN.t("app.set.help.alias"), required: true });
-        const dispField = app.liveField(XN.t("app.install.name.display") + " (" + XN.t("app.set.optional") + ")", disp, { help: XN.t("app.set.help.display") });
+        const aliasField = XN.ui.field(XN.t("app.install.name.alias"), alias, { help: XN.t("app.set.help.alias"), required: true });
+        const dispField = XN.ui.field(XN.t("app.install.name.display") + " (" + XN.t("app.set.optional") + ")", disp, { help: XN.t("app.set.help.display") });
         const save = h("button.btn.primary", { type: "button" }, XN.icon("check"), XN.t("ui.save"));
         function aliasError() { const v = alias.value.trim(); return v.length < 3 ? XN.t("app.set.err.alias_short") : v.length > 24 ? XN.t("app.set.err.alias_long") : ""; }
         function dispError() { return disp.value.trim().length > 40 ? XN.t("app.set.err.display_long") : ""; }
         function draw() {
             const ea = aliasError(), ed = dispError();
-            aliasField.set(ea);
-            dispField.set(ed);
+            aliasField.setError(ea);
+            dispField.setError(ed);
             save.disabled = !!(ea || ed);
         }
         alias.addEventListener("input", draw);
@@ -150,11 +150,10 @@
             const sub = ctx.params[1] && ctx.params[1] !== "-" ? ctx.params[1] : "";
             const pending = app.pendingProposals(base);
             /* the categories, in a sidebar: one row each, the current one marked */
-            const nav = XN.ui.list(ORDER.map(function (s) {
-                return { id: s, icon: TAB_ICON[s], title: XN.t("app.set.tab." + s), selected: s === id, href: XN.router.href("app.settings", s, "-", base.id),
+            const nav = XN.ui.nav({ label: XN.t("app.set.title"), sections: [{ items: ORDER.map(function (s) {
+                return { icon: TAB_ICON[s], label: XN.t("app.set.tab." + s), active: s === id, href: XN.router.href("app.settings", s, "-", base.id),
                     badge: s === "mcp" && pending ? XN.ui.tag(String(pending), "warn") : null };
-            }), { dense: true });
-            nav.setAttribute("aria-label", XN.t("app.set.title"));
+            }) }] });
             const flags = app.baseFlags(base);
             return h("div.app-settings", frame({ sub: base.name, lead: XN.t("app.set.lead"),
                 actions: [XN.ui.levelBadge(base.level), flags.sensitive ? h("span.badge.warn", XN.icon("fingerprint"), XN.t("level.sensitive_badge")) : null].filter(Boolean) },

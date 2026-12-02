@@ -197,10 +197,7 @@
         const stages = ["source", "plan", "dry", "go"];
         const done = [true, !plan.blocked, !!st.dry, false];
         const at = done.indexOf(false);
-        return h("ol.app-steps", { "aria-label": XN.t("app.mig.steps") }, stages.map(function (k, i) {
-            const cls = i === at ? "now" : done[i] ? "done" : "";
-            return h("li", { class: cls, "aria-current": i === at ? "step" : null }, h("span.app-step", h("span.n", done[i] ? XN.icon("check") : String(i + 1)), h("span.t", XN.t("app.mig.step." + k))));
-        }));
+        return XN.ui.stepper(stages.map(function (k, i) { return { label: XN.t("app.mig.step." + k), done: done[i] }; }), at, { label: XN.t("app.mig.steps") });
     }
 
     XN.views.register("app.migration", {

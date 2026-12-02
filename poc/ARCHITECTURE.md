@@ -111,6 +111,7 @@ history, masked values) when `sensitive` is set; the POC only simulates this.
 - Responsive: usable from ~900 px (sidebar + content) down to a phone (sidebar becomes a drawer at <= 860 px, rail mode and split view stack,
   property rows stack at <= 600 px). `:focus-visible` ring everywhere, 44 px targets on `pointer: coarse`, no hover-only action
   (row actions are always visible on touch).
+- No view CSS for a layout a primitive already gives (side on the right, borderless side, wrapping chips, stepper, secret rows, panel tones): use the option.
 - Deep link: `index.html?theme=dark&lang=fr&view=notebook.wiki` (or a `#/mode/view/params` hash); `?tty=1` / `?tty=demo` open the TTY preview.
 
 ## Layout and ergonomics guide
@@ -120,22 +121,24 @@ The older helpers (`ui.card`, `ui.field(label, control)`, `ui.modal`, `ui.toast`
 
 | Need | Primitive | Signature |
 |---|---|---|
-| A screen (title, lead, main action, tabs) | `ui.page` | `ui.page({title, lead, eyebrow, primary, secondary[], tabs:{options,value,onChange}, wide}, ...children)` |
-| A framed block with a head strip | `ui.panel` | `ui.panel({title, icon, actions[], footer, flush, tone:"warn"\|"danger"}, ...body)` |
+| A screen (title, lead, main action, tabs) | `ui.page` | `ui.page({title, lead, eyebrow, primary (spec or Node), secondary[], tabs:{options,value,onChange}, wide}, ...children)` |
+| A framed block with a head strip | `ui.panel` | `ui.panel({title, icon, count, actions[], footer, flush, tone:"ok"\|"warn"\|"danger", class}, ...body)` |
 | A group without a frame | `ui.section` | `ui.section(title, actions, ...children)` |
-| Label / value pairs (with copy) | `ui.props` | `ui.props([{k, v, copy, mono, tone}])` |
-| A button from a spec | `ui.action` | `ui.action({label, icon, onClick\|href, primary, danger, ghost, sm, title, disabled})` |
-| Copy a value | `ui.copyButton` | `ui.copyButton(text, what)` |
-| Search + filters + view switch + count | `ui.toolbar`, `ui.searchField` | `ui.toolbar({search, filters[], seg, view:{value,onChange}, count, actions[]})` |
-| List left, detail right | `ui.split` | `ui.split({side, main, empty, sideWidth})` |
-| Dense list of items | `ui.list` | `ui.list([{id, title, sub, meta, icon, badge, selected, href, onClick}], {dense, empty})` |
-| Data table | `ui.table` | `ui.table({cols:[{key,label,align:"num"\|"end",sortable,render,mono,width}], rows, sort, onSort, selected, onRow, rowId, actions(row), empty, caption})` |
+| Label / value pairs (with copy, secrets) | `ui.props`, `ui.propRow` | `ui.props([{k, v, copy: true\|string\|fn, mono, tone}])`; secret row `{k, secret: true, reveal: () => text, onHide, render(text, box), mask, block, copy}` (hold to reveal, `ui.hideSecrets()` hides all) |
+| A button from a spec | `ui.action` | `ui.action({label, icon, onClick\|href, primary, danger, ghost, sm, pressed, title, disabled})` (`pressed` = a toggle, aria-pressed) |
+| Copy a value | `ui.copyButton` | `ui.copyButton(text \| () => text, what, onCopy?)` |
+| Search + filters + view switch + count | `ui.toolbar`, `ui.searchField` | `ui.toolbar({search, filters[], selects:[{label,options:[{value,label}],value,onChange}], seg, chips, view:{value,onChange}, count (text or Node), actions[]})` -> node with `setCount(textOrNode)` |
+| List left, detail right | `ui.split` | `ui.split({side, main, empty, sideWidth, sidePosition:"right", sideBox:false})` |
+| Side navigation with headings | `ui.nav` | `ui.nav({label, sections:[{title, items:[{label, icon, href\|onClick, badge, active}]}]})` |
+| Dense list of items | `ui.list` | `ui.list([{id, title, sub, meta, icon, badge, selected, href, onClick, actions[]}], {dense, empty, query, onClear, actionsVisible:"always"})` |
+| Data table | `ui.table` | `ui.table({cols:[{key,label,align:"num"\|"end",sortable,render,mono,width}], rows, sort, onSort, selected, onRow, rowId, rowClass(row), actions(row), actionsVisible:"always", groups:[{title,count,rows}], sortLocal, empty, query, onClear, caption})` (`ui.sortRows(rows, sort, cols)` sorts yourself) |
 | Status / category marks | `ui.dot`, `ui.tag` | `ui.dot("ok"\|"warn"\|"danger"\|"accent", text)`, `ui.tag(text, kind)` |
 | A number to watch | `ui.kpi` | `ui.kpi({label, value, sub, delta, tone, icon, href, onClick, spark})` |
 | The home of a mode | `ui.dash` | `ui.dash({kpis[], quick[], recent, alerts, activity, extra})` |
-| Empty / loading / error | `ui.state` | `ui.state({kind:"empty"\|"loading"\|"error", title, text, icon, action, secondary, onRetry})` |
+| Empty / loading / error / empty search | `ui.state` | `ui.state({kind:"empty"\|"loading"\|"error"\|"noresults", title, text, icon, action, secondary, onRetry, query, onClear})` |
 | Detail or form beside the list | `ui.drawer` | `ui.drawer({title, body, actions[], width, onClose})` -> `{close()}` |
-| Form field with help and validation | `ui.field` | `ui.field(label, control, {help, error, required})` |
+| Form field with help and live validation | `ui.field` | `ui.field(label, control, {help, error, required})` -> the node is the handle: `.input`, `.setError(text\|"")`, `.setHelp(text)` (no rebuild, the focus stays while typing) |
+| Steps of a wizard | `ui.stepper` | `ui.stepper([label \| {label, onClick, disabled, done}], at, {vertical, label})` |
 | Confirm a destructive action | `ui.confirmDanger` | `ui.confirmDanger(title, text, onYes, label)` |
 
 ### Placement rules
@@ -146,6 +149,9 @@ The older helpers (`ui.card`, `ui.field(label, control)`, `ui.modal`, `ui.toast`
 - Destructive actions (delete, wipe, revoke) are separated: a `danger` button at the END of a panel footer or in a `tone:"danger"` panel,
   never next to the primary one, and ALWAYS confirmed with `ui.confirmDanger` (the dialog names the object and the consequence).
 - Nesting depth: page > panel > (table | props | list). No panel in a panel, no more than 2 levels of tabs.
+- A search or a filter that leaves nothing: `ui.state({kind:"noresults", query, onClear})` (or `query` / `onClear` on `ui.list` / `ui.table`), never a bare "empty" state.
+- A count that changes while the user types: `toolbar.setCount(...)`, never a querySelector. A toggle (favorite, pin): `pressed` on the action. Row actions that must always show (inline forms, fixes): `actionsVisible: "always"`.
+- Rows to dim or mark: `rowClass` (`is-dim`, `is-mark`); rows of several groups in ONE table: `groups`.
 - Every list or table has its three states: `ui.state` empty (with the action that fills it), loading, error (with retry).
 
 ### Density and text

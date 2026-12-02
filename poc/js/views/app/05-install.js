@@ -284,10 +284,7 @@
             const id = ids.indexOf(route) >= 0 ? route : ids[0];
             const at = ids.indexOf(id);
             function go(stepId) { XN.router.go(XN.router.href("app.install", stepId)); }
-            const stepper = h("ol.app-steps", { "aria-label": XN.t("app.install.steps") }, ids.map(function (sid, i) {
-                const cls = i === at ? "now" : i < at ? "done" : "";
-                return h("li", { class: cls, "aria-current": i === at ? "step" : null }, h("button", { type: "button", disabled: i > at, onclick: function () { go(sid); } }, h("span.n", i < at ? XN.icon("check") : String(i + 1)), h("span.t", XN.t("app.install.step." + sid))));
-            }));
+            const stepper = XN.ui.stepper(ids.map(function (sid, i) { return { label: XN.t("app.install.step." + sid), disabled: i > at, onClick: function () { go(sid); } }; }), at, { label: XN.t("app.install.steps") });
             const foot = h("div.app-wiz-foot");
             function drawFoot() {
                 const bad = problem(st, id);

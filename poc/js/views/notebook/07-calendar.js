@@ -69,7 +69,7 @@
             const title = new Intl.DateTimeFormat(XN.i18n.locale(), { month: "long", year: "numeric" }).format(new Date(y, m0, 1));
             const legend = h("div.cluster.xs.muted", h("span.cal-chip.event-meeting", t("nb.event.kind.meeting")), h("span.cal-chip.event-deadline", t("nb.event.kind.deadline")), h("span.cal-chip.event-personal", t("nb.event.kind.personal")), h("span.cal-chip.event-travel", t("nb.event.kind.travel")), h("span.cal-chip.task", t("nb.nav.tasks")), h("span.cal-chip.journal", t("nb.nav.journal")));
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.calendar"), lead: t("nb.cal.lead"), wide: true, primary: { label: t("ui.today"), icon: "calendar", onClick: function () { st.month = today.slice(0, 7); st.sel = today; ctx.refresh(); } } },
-                ui.split({ sideWidth: "340px", side: side, main: ui.panel({ title: title, icon: "calendar", footer: legend, actions: [
+                ui.split({ sideWidth: "340px", sideBox: false, side: side, main: ui.panel({ title: title, icon: "calendar", footer: legend, actions: [
                     { icon: "left", title: t("nb.cal.prev"), ghost: true, sm: true, onClick: function () { move(-1); } },
                     { icon: "right", title: t("nb.cal.next"), ghost: true, sm: true, onClick: function () { move(1); } }] }, grid) }));
         },

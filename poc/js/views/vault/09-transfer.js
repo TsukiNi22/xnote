@@ -43,7 +43,7 @@
         st.imp = st.imp || { step: 1, format: "csv", file: null, pass: false, mapping: L.csvGuess(CSV_HEADERS), dup: "skip", done: null };
         const w = st.imp;
         const steps = ["format", "file", "preview", "confirm"];
-        const stepper = h("ol.vault-steps", steps.map(function (s, i) { return h("li" + (w.step === i + 1 ? ".on" : (w.step > i + 1 ? ".done" : "")), h("span.n", String(i + 1)), h("span", t("vault.imp.step_" + s))); }));
+        const stepper = ui.stepper(steps.map(function (s) { return { label: t("vault.imp.step_" + s) }; }), w.step - 1);
         function go(n) { w.step = n; ctx.refresh(); }
         function reset() { st.imp = null; ctx.refresh(); }
         const back = function (n) { return { label: t("vault.imp.back"), icon: "left", onClick: function () { go(n); } }; };

@@ -72,10 +72,10 @@
         let hostField = null;
         if (srv.mode === "other") {
             const input = h("input", { type: "text", value: srv.host || "198.51.100.9", autocomplete: "off", spellcheck: "false" });
-            hostField = app.liveField(XN.t("app.srv.host"), input, { help: XN.t("app.srv.host_help"), required: true });
+            hostField = XN.ui.field(XN.t("app.srv.host"), input, { help: XN.t("app.srv.host_help"), required: true });
             input.addEventListener("input", function () {
                 const ok = validHost(input.value.trim());
-                hostField.set(ok ? "" : XN.t("app.srv.host_bad"));
+                hostField.setError(ok ? "" : XN.t("app.srv.host_bad"));
                 if (ok) { srv.host = input.value.trim(); }
             });
         }

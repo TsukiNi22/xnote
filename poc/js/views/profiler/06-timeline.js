@@ -38,7 +38,7 @@
     /* one table per bucket: date, event (kind + title), people / things involved, age of the current person, reliability and source */
     function bucketTable(d, rows, person, selected) {
         return ui.table({
-            caption: XN.t("pr.nav.timeline"), rows: rows, selected: selected, rowId: function (r) { return r.event ? r.event.id : "mile-" + r.mile; },
+            caption: XN.t("pr.nav.timeline"), rows: rows, selected: selected, rowClass: function (r) { return r.mile ? "is-mark" : ""; }, rowId: function (r) { return r.event ? r.event.id : "mile-" + r.mile; },
             cols: [
                 { key: "date", label: XN.t("pr.sheet.date"), width: "9.5em", render: function (r) {
                     const mine = r.event && r.event.entities.indexOf(person.id) >= 0;
@@ -113,7 +113,7 @@
             const overview = ui.panel({ title: XN.t("pr.tl.overview"), icon: "clock", footer: h("span", h("span.muted.xs", XN.t("pr.tl.examples") + " "), examples.map(function (x) { return h("button.chip", { type: "button", onclick: function () { input.value = x; go(x); } }, x); }), msg) }, h("div.stack-l", born, strip));
 
             const list = groups.length ? groups.map(function (g) {
-                return ui.panel({ title: bucketLabel(g.b) + (g.b.level === "month" ? " " + g.b.y : ""), icon: "list", flush: true, actions: [ui.tag(String(g.rows.length))] }, bucketTable(d, g.rows, person, tl.selected));
+                return ui.panel({ title: bucketLabel(g.b) + (g.b.level === "month" ? " " + g.b.y : ""), icon: "list", flush: true, count: g.rows.length }, bucketTable(d, g.rows, person, tl.selected));
             }) : ui.state({ kind: "empty", icon: "clock", title: XN.t("pr.tl.none"), action: st.only ? { label: XN.t("ui.reset"), icon: "refresh", onClick: function () { st.only = false; ctx.refresh(); } } : null });
 
             const root = pr.page({ title: XN.t("pr.nav.timeline"), lead: XN.t("pr.tl.lead") }, bar, overview, list);

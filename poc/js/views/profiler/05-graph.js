@@ -309,7 +309,7 @@
                     return h("button.chip.pr-kind-" + GROUP[t] + (st.hidden[t] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[t] ? "false" : "true", onclick: function () { st.hidden[t] = !st.hidden[t]; st.laidOutKey = ""; ctx.refresh(); } },
                         XN.icon(pr.typeIcon(t)), pr.typeLabel(t) + " " + counts[t]);
                 }));
-            const tools = ui.toolbar({ filters: [h("div.pr-chips", filters)], actions: [
+            const tools = ui.toolbar({ chips: filters, chipsLabel: XN.t("pr.graph.legend"), actions: [
                 { title: XN.t("viewer.zoom_out"), icon: "zoomout", ghost: true, onClick: function () { zoomAt(1 / 1.25, vbW / 2, vbH / 2); } },
                 { title: XN.t("viewer.zoom_in"), icon: "zoomin", ghost: true, onClick: function () { zoomAt(1.25, vbW / 2, vbH / 2); } },
                 { title: XN.t("viewer.fit"), icon: "fullscreen", ghost: true, onClick: function () { st.view = framing(nodes, pos, vbW, vbH, 0.3, 1.5); applyView(); } },
@@ -319,8 +319,8 @@
             const legend = h("div.legend.pr-legend", leg("circle", XN.t("profiler.type.person")), leg("square", XN.t("profiler.type.org")), leg("diamond", XN.t("profiler.type.place")),
                 leg("hex", XN.t("pr.graph.digital"), XN.t("profiler.type.account") + ", " + XN.t("profiler.type.email") + ", " + XN.t("profiler.type.phone") + ", " + XN.t("profiler.type.domain") + ", " + XN.t("profiler.type.ip")), leg("me", XN.t("pr.graph.current")));
             return pr.page({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead"), wide: true }, tools,
-                h("div.pr-gsplit", ui.panel({ flush: true, title: XN.t("pr.nav.graph"), icon: "graph", footer: XN.t("pr.graph.gesture") }, svg),
-                    h("div.pr-gside", ui.panel({ title: XN.t("pr.graph.selection"), icon: "user" }, info), ui.panel({ title: XN.t("pr.graph.legend"), icon: "info" }, legend))));
+                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "340px", main: ui.panel({ flush: true, title: XN.t("pr.nav.graph"), icon: "graph", footer: XN.t("pr.graph.gesture") }, svg),
+                    side: [ui.panel({ title: XN.t("pr.graph.selection"), icon: "user" }, info), ui.panel({ title: XN.t("pr.graph.legend"), icon: "info" }, legend)] }));
         },
     });
 })();

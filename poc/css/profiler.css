@@ -41,7 +41,6 @@
 .pr-kindtag { display: inline-flex; vertical-align: middle; }
 .pr-ref-line { overflow-wrap: anywhere; }
 .pr-hash { overflow-wrap: anywhere; word-break: break-all; }
-.tb .pr-chips { flex: 1 1 280px; min-width: 0; }
 .pr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pr-pane[hidden] { display: none; }
 .pr-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
@@ -65,9 +64,6 @@
 .pr-dir svg { width: 14px; height: 14px; }
 
 /* ===== Graph ===== */
-.pr-gsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: var(--gap); align-items: start; }
-.pr-gside { position: sticky; top: calc(var(--topbar-h) + 12px); min-width: 0; }
-.pr-gside > .panel:last-child { margin-bottom: 0; }
 .pr-gr { display: block; width: 100%; height: auto; max-height: calc(100vh - 260px); min-height: 320px; background: var(--bg); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .pr-gr:active { cursor: grabbing; }
 .pr-gsel { display: flex; flex-direction: column; gap: 10px; }
@@ -164,7 +160,6 @@
 .pr-lk-val { overflow-wrap: anywhere; }
 .pr-lk-raw summary { cursor: pointer; color: var(--muted); }
 .pr-lk-raw .pr-pre { margin-top: 6px; max-height: 220px; border: 1px solid var(--border); border-radius: var(--radius); }
-.pr-lk-finds .sec { margin-bottom: 14px; }
 .pr-lk-finds .ra .btn { flex: none; white-space: nowrap; }
 
 /* ===== Focus ===== */
@@ -172,12 +167,10 @@
 
 /* ===== Responsive ===== */
 @media (max-width: 1100px) {
-    .pr-gsplit { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); }
     .pr-lk-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
-    .pr-gsplit, .pr-cols { grid-template-columns: minmax(0, 1fr); }
-    .pr-gside { position: static; }
+    .pr-cols { grid-template-columns: minmax(0, 1fr); }
     .pr-lk-seed { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); }
     .pr-lk-seed > :last-child { grid-column: 1 / -1; }
     .pr-switch { width: 100%; }

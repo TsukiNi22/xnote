@@ -55,10 +55,9 @@
                 const q = XN.search.core.fold(st.q || "");
                 XN.clear(grid);
                 const list = ctx.data.entries.filter(function (e) { return e.totp && (!q || XN.search.core.fold(e.title + " " + (e.user || "") + " " + e.totp.issuer).indexOf(q) >= 0); });
-                const count = toolbar.querySelector(".tb-count");
-                if (count) { count.textContent = XN.t("vault.entries.count", { n: list.length, m: total }); }
+                toolbar.setCount(XN.t("vault.entries.count", { n: list.length, m: total }));
                 if (!list.length) {
-                    grid.appendChild(ui.state({ kind: "empty", icon: "clock", title: total ? XN.t("ui.no_results") : XN.t("vault.totp.none"), text: total ? XN.t("ui.no_results_text") : XN.t("vault.totp.none_text") }));
+                    grid.appendChild(total ? ui.state({ kind: "noresults", query: st.q || "", onClear: function () { st.q = ""; ctx.refresh(); } }) : ui.state({ kind: "empty", icon: "clock", title: XN.t("vault.totp.none"), text: XN.t("vault.totp.none_text") }));
                     return;
                 }
                 list.forEach(function (e) {

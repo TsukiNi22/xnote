@@ -90,15 +90,14 @@
             }
             titleIn.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { add(); } });
 
-            const sortSel = h("select", { "aria-label": t("nb.task.sort"), onchange: function (ev) { st.sort = ev.target.value; fill(); } },
-                ["due", "priority", "title"].map(function (s) { return h("option", { value: s, selected: st.sort === s }, t("nb.task.sort") + ": " + t("nb.task.sort_" + s)); }));
             const filters = ["open", "today", "overdue", "week", "done", "all"].map(function (f) { return { value: f, label: t("nb.task.filter." + f) }; });
             const bar = ui.toolbar({
                 search: { value: st.q || "", placeholder: t("nb.task.search"), onInput: function (v) { st.q = v; fill(); } },
                 seg: ui.seg(filters, st.filter, function (v) { st.filter = v; ctx.refresh(); }, t("nb.task.filter")),
-                filters: sortSel, count: "",
+                selects: [{ label: t("nb.task.sort"), value: st.sort, onChange: function (v) { st.sort = v; fill(); },
+                    options: ["due", "priority", "title"].map(function (s) { return { value: s, label: t("nb.task.sort_" + s) }; }) }],
+                count: count,
             });
-            bar.querySelector(".tb-count").appendChild(count);
 
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.tasks"), lead: t("nb.task.lead"), primary: { label: t("nb.task.new"), icon: "plus", onClick: function () { titleIn.focus(); } } },
                 ui.panel({ title: t("nb.task.new"), icon: "plus" }, h("div.toolbar.nb-quickadd", titleIn, dueIn, prioIn, h("button.btn.primary", { type: "button", onclick: add }, XN.icon("plus"), t("ui.add")))),
