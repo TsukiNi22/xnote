@@ -36,3 +36,15 @@
 .xl-v { overflow-wrap: anywhere; word-break: break-all; font: var(--fs-xs) var(--mono); }
 .xl-card .btn { justify-self: start; }
 .xl-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+
+/* ---------- Content languages (XN.ui.content, langTag, langEditor) and author ---------- */
+.tag.lang-tag { margin-left: 6px; border-style: dashed; background: none; font-weight: 400; vertical-align: middle; }
+.ml-editor { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ml-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.ml-label { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.ml-head .tabs.ml-tabs { margin: 0; flex-wrap: wrap; }
+.ml-tabs button.ml-missing { font-style: italic; color: var(--muted); border-bottom-style: dashed; }
+.ml-universal { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: var(--fs-xs); color: var(--muted); }
+.ml-editor input[type=text], .ml-editor textarea { width: 100%; }
+.ml-line { display: flex; align-items: flex-start; gap: 10px; }
+.edited-by { white-space: nowrap; }

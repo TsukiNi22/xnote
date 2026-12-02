@@ -17,6 +17,8 @@
         /* ?palette=<query> opens the palette (demo and screenshots) */
         const asked = /[?&]palette=([^&#]*)/.exec(location.search || "");
         if (asked) { XN.palette.open(decodeURIComponent(asked[1])); }
+        /* ?demo=content opens the content-languages and author demo */
+        if (/[?&]demo=content(&|$|#)/.test(location.search || "")) { XN.content.demo(); }
     }
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
 })();
