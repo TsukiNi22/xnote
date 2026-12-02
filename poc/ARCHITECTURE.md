@@ -99,6 +99,48 @@ State keys in `XN.state` (in memory is fine): `netRoute`, `netSensitiveOn`, `net
 only, Vault is restricted or custom, Profiler may be all three. Views read the flags and must degrade (no preview load, no
 history, masked values) when `sensitive` is set; the POC only simulates this.
 
+## Shared APIs (round 3)
+
+All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead of a view-local version.
+
+### Search (`10a-match.js`, `10b-search-ui.js`, c2dmp in `09a-c2dmp.js`)
+- `XN.search.match(query, text)` -> `{score, tier, ranges}` or null. Tiers: exact > prefix > word > substring > c2dmp fuzzy; words are ANDed.
+- `XN.search.rank(items, query, {fields: ["k" | {key, weight, get(item)}], threshold, limit, keepOrder})` -> `[{item, score, tier, field, ranges, index}]`; `XN.search.filter(...)` -> items. Never filter with `indexOf`.
+- `XN.search.ranges / markNodes / markHtml / similarity / normalize / THRESHOLD`.
+- `XN.ui.searchField({..., items, source, onPick(item), complete: false})`: completion popup (Up / Down, Ctrl+N / P, Tab / Enter, Esc). `XN.ui.completion(input, opts)` puts it on any input.
+- `XN.ui.list(items, {filter | query})`, `XN.ui.table({..., filter | query, searchFields})`: `filter` filters and highlights, `query` only highlights.
+
+### Palette and "/" (`11-palette.js`)
+- `XN.palette.open(initial), close(), isOpen()`, `search(query, mode)`, `scopeOf`, `returnFocus`.
+- `addSource(fn)` -> `[{id, section, title, meta, icon, route | run, tags, keywords}]`; `addAction(mode, fn(query, scope))`; `addPrefix(list, enabled)`.
+- `claimSlash(viewId, fn)`: the view takes "/" (return false to open the palette). Ctrl+K always opens it. Deep link `?palette=<query>`.
+
+### Top-bar slot (`12-shell.js`)
+- `XN.shell.setTopbarSlot(node | null)`, `XN.shell.topbarSlot()`: the control of the current view; emptied when the view changes.
+
+### Keyboard (`10c-keyboard.js`)
+- Automatic: roving focus in `.menu`, tabs, `.seg`, `ul.list`, `table.dt`, side navigations; menu and dialog focus; skip link; focus kept across redraws.
+- `XN.ui.roving(container, {items, axis: "v" | "h" | "both", typeahead, page, wrap})`, `XN.ui.keepFocus(fn)`; attributes `data-label` (type-ahead), `data-focus-key`.
+
+### Scroll (`11a-scroll.js`)
+- Automatic on redraw, reload and Back. `XN.scroll.around(viewId, draw)`, `XN.scroll.keep(selector, fn)`, `XN.scroll.snapshot()`; attributes `data-scroll-key` (inner scroll box), `data-scroll-top` (links that start at the top).
+
+### Link (`11b-link.js`, simulated)
+- `XN.ui.link(url, {label, title, tag: false, quietOk, onReplace(archiveUrl)})`: no `href`, status tag (ok, redirect, slow, gone, dead, archived), preview card on hover / focus (Tab or ArrowDown enter it).
+- `XN.links.check(url)`, `XN.links.best(url)` (archive address for a dead link with a snapshot), `XN.links.fixture(url, {state, snapshot, title, finalUrl, ms})`.
+
+### Content languages (`11c-content.js`)
+- Value: `{en, fr, ...}`, or `{universal: x}`, or anything else (universal). State: `content.defaultLang`, `content.langs`, `content.fallback`, `content.untranslatedTags`.
+- `XN.content.pick(value, lang?)` -> `{value, lang, wanted, translated, universal}`; `XN.content.text(value, lang?)` -> the value only.
+- `XN.content.set(value, lang, text)`, `universal(value, on)`, `status(value)`, `isMulti`, `isUniversalKind(type)`, `defaultLang()`, `langs()`, `name(id)`, `LANGS`.
+- `XN.ui.content(value, {lang, class})`, `XN.ui.langTag(pick)`, `XN.ui.langEditor({value, label, multiline, rows, universal, onChange})` -> node with `.value()`, `.input`, `.lang()`.
+- Demo: palette "Content languages and author", or `?demo=content`.
+
+### Author (`11d-author.js`)
+- State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.
+- `XN.ui.authorField({value, label, help, names, onChange})` -> node with `.input`, `.value()`: in every edit form.
+- `XN.ui.editedBy({author, date} | name, date?)`: in histories.
+
 ## CSS rules (Graphite only)
 
 - The POC has ONE look, `Graphite` (the xdesk Qt theme: 40 px head strips, 32 px controls, 3 px accent bar on the active row). There is no
