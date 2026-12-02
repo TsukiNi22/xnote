@@ -181,6 +181,9 @@
         return panel;
     };
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && panel) { closePanel(); } });
+    /* the shell only redraws its chrome, the view and the toolbar: an open panel is redrawn in the new language */
+    /* "pref:lang" fires before the shell applies the language (shell.applyPrefs listens to "pref"): set it first so the panel reads the new one */
+    XN.bus.on("pref:lang", function () { if (panel) { XN.i18n.set(XN.state.get("lang")); app.scenarioPanel(true); } });
 
     XN.pocbar.add({
         id: "scenarios", order: 62,

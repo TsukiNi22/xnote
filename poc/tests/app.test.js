@@ -567,3 +567,18 @@ check("tty: the TTY switch draws the screen, takes the keys (passphrase, search,
     const url = boot({ lang: "en", search: "?tty=1" });
     assert.ok(url.XN.app.ttyActive(), "?tty=1");
 });
+check("scenarios: an open panel is redrawn in the new language and stays open", function () {
+    const env = fresh("en");
+    env.XN.app.scenarioPanel(true);
+    assert.strictEqual(env.one(".poc-panel").getAttribute("aria-label"), "Scenarios");
+    env.XN.state.set({ lang: "fr" });
+    const panel = env.one(".poc-panel");
+    assert.ok(panel, "still open");
+    assert.strictEqual(env.all(".poc-panel").length, 1);
+    assert.strictEqual(panel.getAttribute("aria-label"), "Scénarios");
+    assert.ok(env.text(panel).indexOf("Restaurer la démo") >= 0);
+    env.XN.state.set({ lang: "en" });
+    env.XN.app.scenarioPanel(false);
+    env.XN.state.set({ lang: "fr" });
+    assert.strictEqual(env.one(".poc-panel"), null, "a closed panel stays closed");
+});
