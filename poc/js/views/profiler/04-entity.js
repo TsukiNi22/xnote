@@ -101,6 +101,7 @@
                 h("div.cluster",
                     e.type === "person" ? h("button.btn" + (isCurrent ? ".on" : ""), { type: "button", disabled: isCurrent, onclick: function () { pr.switchTo(e.id); } }, XN.icon("user"), isCurrent ? XN.t("pr.sheet.is_current") : XN.t("pr.sheet.set_current")) : null,
                     h("a.btn", { href: XN.router.href("profiler.graph", e.id) }, XN.icon("graph"), XN.t("pr.nav.graph")),
+                    pr.lookups.seedOf(e) ? h("a.btn", { href: XN.router.href("profiler.lookups", "entity", e.id) }, XN.icon("search"), XN.t("pr.lk.entity_btn")) : null,
                     h("a.btn", { href: XN.router.href("profiler.answer") }, XN.icon("bolt"), XN.t("pr.nav.answer")),
                     h("a.btn", { href: XN.router.href("profiler.export", "markdown") }, XN.icon("download"), XN.t("pr.sheet.export")))));
 
