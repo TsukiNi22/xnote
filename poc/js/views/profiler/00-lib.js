@@ -425,7 +425,7 @@
         sc.relations.forEach(function (r) { lines.push("R " + r.from + " " + r.type + " " + r.to + " " + r.since + (r.until ? ".." + r.until : "") + " " + r.source + " " + lib.reliabilityOfSource(d, r.source) + (r.note ? " \"" + clean(r.note) + "\"" : "")); });
         sc.events.forEach(function (t) { lines.push("T " + t.date + (t.time ? " " + t.time : "") + " " + t.kind + " " + clean(pick(t.title, lang)) + " | " + t.entities.join(",") + " | " + t.source); });
         if (o.sources !== false) {
-            scopeSources(d, sc).forEach(function (s) { lines.push("S " + s.id + " " + s.reliability + " " + s.kind + " " + s.date + " " + clean(s.title) + (s.url ? " " + s.url : s.file ? " file:" + s.file : "") + (s.sha256 ? " sha256:" + s.sha256.slice(0, 16) : "")); });
+            scopeSources(d, sc).forEach(function (s) { lines.push("S " + s.id + " " + s.reliability + " " + s.kind + " " + s.date + " " + clean(s.title) + (s.url ? " " + s.url : s.file ? " file:" + s.file : "") + (s.sha256 ? " sha256:" + s.sha256.slice(0, 16) + "…" : "")); });
         }
         return lines.join("\n") + "\n";
     };
