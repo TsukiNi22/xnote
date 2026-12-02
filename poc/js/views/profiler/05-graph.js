@@ -108,7 +108,11 @@
             /* phone: a canvas of about the screen size (so 1 unit ~ 1 px) opened on the selected node and its neighbours; else the whole graph */
             const narrow = window.innerWidth < 600;
             const vbW = narrow ? Math.max(280, Math.min(window.innerWidth - 28, 560)) : W;
-            let vbH = narrow ? (st.vbH || Math.round(Math.min(window.innerHeight * 0.7, 560))) : H;
+            /* desktop two-column layout: the canvas takes the free height of the viewport (about 250px of chrome around it) */
+            const split = window.innerWidth > 860;
+            const roomW = window.innerWidth - (window.innerWidth > 1100 ? 196 + 340 + 56 : 196 + 280 + 56);
+            const roomH = window.innerHeight - 250;
+            let vbH = narrow ? (st.vbH || Math.round(Math.min(window.innerHeight * 0.7, 560))) : (split && roomW > 300 ? Math.round(XN.util.clamp(W * roomH / roomW, 480, 900)) : H);
             function phoneView() {
                 if (!narrow) { return framing(nodes, pos, vbW, vbH, 0.5, 1.5); }
                 const near = nodes.filter(function (n) { return near0[n.id]; });
@@ -184,7 +188,7 @@
                 info.appendChild(h("div.cluster", XN.icon(pr.typeIcon(e.type)), h("h3", { style: { margin: 0 } }, e.name)));
                 info.appendChild(h("div.cluster", pr.entRel(e), h("span.chip", pr.typeLabel(e.type)), h("span.badge", pr.plural("pr.graph.links", rels.length))));
                 info.appendChild(h("p.small.muted", { style: { margin: 0 } }, pr.pick(e.summary)));
-                info.appendChild(h("ul.list.pr-neigh", rels.slice(0, 8).map(function (x) {
+                info.appendChild(h("ul.list.pr-neigh", rels.map(function (x) {
                     return h("li", h("button.row", { type: "button", onclick: function () { select(x.other.id, true); } }, XN.icon(x.dir === "out" ? "right" : "left"), h("span.text", h("div.title", x.other.name), h("div.sub", pr.relLabel(x.rel.type)))));
                 })));
                 info.appendChild(h("div.cluster", h("a.btn.primary", { href: XN.router.href("profiler.entity", e.id) }, XN.icon("user"), XN.t("pr.graph.open")),
