@@ -16,6 +16,7 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 ## Product decisions
 | Topic | Decision |
 |---|---|
+| Network route | decided 2026-12-02 (user): Tor by default on every base and source; direct needs a warning, plus a validated confirmation on a sensitive or an encrypted base; a change applies at "Validate / Reload"; scripts in viewed pages off by default (JS toggle) |
 | Binaries | one per OS at the install root: `xnote` (ELF) + `xnote.exe`; the installer asks Linux / Windows / both (default both). Static, no `.so` to ship (Linux: only the system glibc) |
 | UI | web UI embedded in the binary, served by it. Window, first available: system webview (WebView2 / WebKitGTK) -> Chromium / Edge `--app` with a temporary profile in RAM, wiped on close -> default browser (never for a sensitive base) -> `--tty` / server only. Same UI on LAN / Tailscale / phone |
 | Launch kinds | GUI (default), `--tty` (forced, limited but as complete as possible), `serve` (no window: localhost / LAN / Tailscale / other, discouraged) |
@@ -59,7 +60,8 @@ grouped by section with facets.
 ## Links
 Cleaned reader through xnote: xnote fetches the page itself, strips scripts, pixels, ads and trackers (filter lists), shows a
 reader view in a sandboxed frame and can archive it (date + fingerprint = evidence in the Profiler). Preview off by default on
-a sensitive base (the site sees the IP); optional proxy (Tor / SOCKS).
+a sensitive base (the site sees the IP); proxy Tor by default (SOCKS optional), scripts always stripped unless the JS toggle of
+Settings > Sources & network is on (off by default).
 
 ## OSINT lookups (Profiler)
 Decided 2026-12-02 (user request): from a seed typed in the app or from an entity (name, username, e-mail, phone, domain,
@@ -79,8 +81,14 @@ IP, place, company, image file), xnote runs open-source tools or free public API
 Security rules:
 - **Nothing automatic**: every run is a click, after a preview of what is sent, to which service, by which route; a tool
   that works offline is badged "nothing sent". No lookup is ever started by the MCP (the AI only reads the findings).
-- **Route** per run: direct / Tor / SOCKS5. On a sensitive base the lookups are off by default; once enabled, Tor is
-  preselected and a direct run asks for a confirmation. App User-Agent (`xnote`, nothing about the user), rate limits and
+- **Route**: Tor by default on every base (Open, Restricted, Custom), also for every source; SOCKS5 stays an option. On a
+  sensitive base the lookups are off by default until enabled (a confirm). Switching to **Direct** always warns first (the
+  site sees the IP address and what is sent); on a sensitive or an encrypted base the switch also needs an explicit
+  confirmation in a dialog (Cancel by default, button "Validate"), and a direct run there still asks again. Back to Tor
+  needs no warning. A change is shown as "route changed, reload to apply" and takes effect at the **Validate / Reload**
+  button (the page is loaded again with the new route; no run starts before). Next to it, a **JS** toggle for viewed pages
+  (the cleaned reader and the web page view), like the security level of Tor Browser: scripts **off by default**, a short
+  warning before turning them on, a "JS off / JS on" badge in the page view. App User-Agent (`xnote`, nothing about the user), rate limits and
   the usage policy of each service respected.
 - **External tools** run as a child process: argument array (no shell), only the seed in, JSON out, timeout, output size
   cap, temporary folder in RAM wiped after the run; their output is parsed, never executed. Each one shows its version,
@@ -106,7 +114,9 @@ A search bar built into the app for words, topics, images and places, with resul
 
 - Opened by a search page (`Notebook > Web search`, `Profiler > Web search`) and by the `Ctrl+K` palette: `?` or `web:` in
   front of the query adds a web scope under the local results. Nothing is sent while typing: only on Enter / click.
-- Same routes as the OSINT lookups (direct / Tor / SOCKS5) and same policy on a sensitive base (off by default).
+- Same route as the OSINT lookups: Tor by default on every base, SOCKS5 as an option, a guarded switch to Direct (warning,
+  plus a validated confirmation on a sensitive or an encrypted base), the Validate / Reload button and the JS on / off toggle
+  (off by default); same policy on a sensitive base (off by default until enabled).
 - Vault: no web search. Only an optional Pwned Passwords check (k-anonymity: 5 characters of a hash sent), off by default.
 - Settings > **Sources & network**: route, SearXNG URL, each source and tool on / off with its license, API keys, external
   tools found on the system, rate limits, run log.

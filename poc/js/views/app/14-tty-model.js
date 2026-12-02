@@ -261,13 +261,14 @@
     function routeLine() {
         const r = XN.net.route();
         const p = XN.net.proxy(r);
-        return "  " + t("tty.net.route") + ": " + t("app.src.route." + r) + (p ? " (" + p.host + ":" + p.port + ")" : " · " + t("tty.net.direct_ip"));
+        return "  " + t("tty.net.route") + ": " + t("app.src.route." + r) + (p ? " (" + p.host + ":" + p.port + ")" : " · " + t("tty.net.direct_ip")) + " · " + t("tty.net.js", { state: t(XN.net.scriptsOn() ? "app.net.state.on" : "app.net.state.off") });
     }
     /* the sensitive-base policy as lines: off by default, Tor preselected, a confirm before a direct run */
     function policyLines() {
         const flags = XN.state.flags();
-        if (!flags.sensitive) { return ["  " + t("tty.net.open_base")]; }
         const out = [];
+        if (XN.net.pending()) { out.push("  !! " + t("tty.net.pending")); }
+        if (!flags.sensitive) { out.push("  " + t("tty.net.open_base")); return out; }
         if (XN.net.allowed().ok) { out.push("  [x] " + t("tty.net.on")); } else { out.push("  [ ] " + t("tty.net.off")); out.push("  !! " + t("tty.net.off_text")); }
         out.push("  " + t("tty.net.tor_pre", { route: t("app.src.route." + XN.net.defaultRoute()) }));
         if (XN.net.route() === "direct") { out.push("  !! " + t("tty.net.direct_confirm")); }

@@ -36,17 +36,77 @@
     /* a seed in the log: hidden on a sensitive base (the same rule as the Lookups run log) */
     function seedText(seed, sensitive) { return sensitive ? "•".repeat(Math.max(4, Math.min(12, String(seed).length))) : seed; }
 
+    /* ---------- Shared route / scripts controls (settings, Lookups, Web search): the guard logic lives here and in XN.net.guard ---------- */
+    /* a dialog whose Cancel button has the focus, and the view redrawn when it closes (cancelled or not) */
+    function ask(ctx, title, body, yes, onYes) {
+        const api = XN.ui.modal({ title: title, width: 480, body: body, onClose: function () { ctx.refresh(); },
+            actions: [{ label: XN.t("ui.cancel") }, { label: yes, primary: true, onClick: onYes }] });
+        const cancel = api.el && api.el.querySelector ? api.el.querySelector(".modal-foot button") : null;
+        if (cancel && cancel.focus) { cancel.focus(); }
+        return api;
+    }
+    function askDirect(ctx) {
+        const flags = XN.state.flags();
+        const g = net().guard("direct");
+        const kind = flags.sensitive && flags.encrypted ? "both" : flags.sensitive ? "sensitive" : "encrypted";
+        const body = h("div.stack-l",
+            h("div.callout.warn", XN.icon("alert"), h("div", h("b", XN.t("app.net.warn.head")), h("p", { style: { margin: 0 } }, XN.t("app.net.warn.text")))),
+            h("ul.app-src-rules", [XN.t("app.net.warn.ip"), XN.t("app.net.warn.sent"), XN.t("app.net.warn.back")].map(function (line) { return h("li", line); })),
+            g.confirm ? h("div.callout.warn", XN.icon("fingerprint"), h("div", h("b", XN.t("app.net.warn.base_" + kind)), h("p", { style: { margin: 0 } }, XN.t("app.net.warn.base_text")))) : null);
+        ask(ctx, XN.t("app.net.warn.title"), body, XN.t(g.confirm ? "app.net.validate" : "app.net.warn.go"), function () { net().setRoute("direct", { defer: true }); });
+    }
+    /* the route as a seg: leaving Tor for a direct connection is guarded, the other changes are not; either way the new route waits for "Validate / Reload" */
+    app.netRouteSeg = function (ctx, label) {
+        return XN.ui.seg(net().ROUTES.map(function (r) { return { value: r, label: routeName(r), icon: ROUTE_ICON[r] }; }), net().route(), function (v) {
+            if (v === net().route()) { return; }
+            if (net().guard(v).warn) { askDirect(ctx); return; }
+            net().setRoute(v, { defer: true });
+            ctx.refresh();
+        }, label || XN.t("app.src.route.title"));
+    };
+    /* scripts in viewed pages: off unless turned on (a short warning first) */
+    function scriptsSwitch(ctx) {
+        return sw(net().scriptsOn(), XN.t("app.net.js.toggle"), XN.t("app.net.js.text"), function (ev) {
+            if (!ev.target.checked) { net().setScriptsOn(false, { defer: true }); ctx.refresh(); return; }
+            ev.target.checked = false;
+            ask(ctx, XN.t("app.net.js.warn_title"), h("div.callout.warn", XN.icon("alert"), h("p", { style: { margin: 0 } }, XN.t("app.net.js.warn"))), XN.t("app.net.js.turn_on"), function () { net().setScriptsOn(true, { defer: true }); });
+        });
+    }
+    function pendingBanner(ctx) {
+        if (!net().pending()) { return null; }
+        return h("div.callout.warn.app-net-pending", XN.icon("refresh"),
+            h("div", h("b", XN.t("app.net.pending.title")), h("p", { style: { margin: 0 } }, XN.t("app.net.pending.text", { route: routeName(net().route()), js: XN.t(net().scriptsOn() ? "app.net.state.on" : "app.net.state.off") }))),
+            h("button.btn.primary", { type: "button", onclick: function () {
+                net().apply();
+                XN.ui.toast(XN.t("app.net.applied", { route: routeName(net().route()), js: XN.t(net().scriptsOn() ? "app.net.state.on" : "app.net.state.off") }));
+                ctx.refresh();
+            } }, XN.icon("refresh"), XN.t("app.net.apply")));
+    }
+    /* the scripts switch and the "Validate / Reload" banner, to put under the route seg */
+    app.netExtras = function (ctx) { return h("div.stack-l.app-net", scriptsSwitch(ctx), pendingBanner(ctx)); };
+    /* the state in force, as badges (a page view shows them) */
+    app.netJsBadge = function () { return XN.ui.badge(XN.t(net().appliedScripts() ? "app.net.js.on" : "app.net.js.off"), net().appliedScripts() ? "warn" : "ok"); };
+    app.netBadges = function () { return h("span.cluster", XN.ui.badge(XN.t("app.net.badge.route", { route: routeName(net().appliedRoute()) }), net().appliedRoute() === "direct" ? "warn" : "ok"), app.netJsBadge()); };
+    /* a run waits while a change is not validated */
+    app.netBlocked = function () {
+        if (!net().pending()) { return false; }
+        XN.ui.toast(XN.t("app.net.blocked"), "warn");
+        return true;
+    };
+
     /* ---------- cards ---------- */
     function routeCard(ctx, base, flags) {
         const route = net().route();
         const proxy = net().proxy(route);
         return XN.ui.card(XN.t("app.src.route.title"), h("div.stack-l",
             h("p.muted.small", XN.t("app.src.route.lead")),
-            XN.ui.seg(net().ROUTES.map(function (r) { return { value: r, label: routeName(r), icon: ROUTE_ICON[r] }; }), route, function (v) { net().setRoute(v); ctx.refresh(); }, XN.t("app.src.route.title")),
+            app.netRouteSeg(ctx, XN.t("app.src.route.title")),
             h("p.app-src-proxy", XN.icon(ROUTE_ICON[route]), " ",
                 proxy ? XN.t("app.src.route.proxy", { label: proxy.label, addr: proxy.host + ":" + proxy.port }) : XN.t("app.src.route.noproxy")),
             route === "direct" ? h("div.callout.warn", XN.icon("alert"), " ", XN.t("app.src.route.direct_note")) : null,
-            flags.sensitive ? h("p.muted.small", XN.icon("fingerprint"), " ", XN.t("app.src.route.sensitive_note")) : null));
+            flags.sensitive || flags.encrypted ? h("p.muted.small", XN.icon("fingerprint"), " ", XN.t("app.src.route.sensitive_note")) : null,
+            app.netExtras(ctx),
+            h("div.cluster", h("span.muted.small", XN.t("app.net.in_force")), app.netBadges())));
     }
 
     function searxCard(ctx) {

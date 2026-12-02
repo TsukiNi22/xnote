@@ -69,15 +69,14 @@ check("enabled / setEnabled / keys: HIBP needs the user's own key", function () 
     assert.strictEqual(net.hasKey("hibp"), false);
     assert.ok(events.length >= 5 && events.every(function (e) { return e === "net"; }), "every change emits net");
 });
-check("route: Tor by default on a sensitive base, direct otherwise, proxies fixed", function () {
-    prefs.level = "open";
+check("route: Tor by default on every base, proxies fixed", function () {
     delete prefs.netRoute;
-    assert.strictEqual(net.defaultRoute(), "direct");
-    assert.strictEqual(net.route(), "direct");
-    assert.strictEqual(net.proxy(), null);
-    prefs.level = "restricted";
-    assert.strictEqual(net.defaultRoute(), "tor");
-    assert.strictEqual(net.route(), "tor");
+    ["open", "restricted"].forEach(function (level) {
+        prefs.level = level;
+        assert.strictEqual(net.defaultRoute(), "tor", level);
+        assert.strictEqual(net.route(), "tor", level);
+    });
+    prefs.level = "open";
     assert.deepStrictEqual(Object.assign({}, net.proxy()), { type: "tor", label: "Tor", host: "127.0.0.1", port: 9050 });
     net.setRoute("socks");
     assert.strictEqual(net.route(), "socks");
@@ -86,7 +85,64 @@ check("route: Tor by default on a sensitive base, direct otherwise, proxies fixe
     assert.strictEqual(net.route(), "socks");
     net.setRoute("direct");
     assert.strictEqual(net.route(), "direct");
+    assert.strictEqual(net.proxy(), null);
     delete prefs.netRoute;
+});
+check("guard: direct always warns, sensitive or encrypted bases also need a validation, Tor and SOCKS5 need nothing", function () {
+    delete prefs.netRoute;
+    prefs.level = "open";
+    assert.deepStrictEqual(Object.assign({}, net.guard("direct")), { warn: true, confirm: false }, "open base: the warning is enough");
+    assert.deepStrictEqual(Object.assign({}, net.guard("tor")), { warn: false, confirm: false });
+    assert.deepStrictEqual(Object.assign({}, net.guard("socks")), { warn: false, confirm: false });
+    prefs.level = "restricted";
+    assert.deepStrictEqual(Object.assign({}, net.guard("direct")), { warn: true, confirm: true }, "sensitive and encrypted base");
+    prefs.level = "custom"; prefs.custom = { encrypted: true, sensitive: false };
+    assert.strictEqual(net.guard("direct").confirm, true, "encrypted only");
+    prefs.custom = { encrypted: false, sensitive: true };
+    assert.strictEqual(net.guard("direct").confirm, true, "sensitive only");
+    prefs.custom = { encrypted: false, sensitive: false };
+    assert.strictEqual(net.guard("direct").confirm, false, "neither");
+    net.setRoute("direct");
+    assert.strictEqual(net.guard("direct").warn, false, "already direct");
+    assert.strictEqual(net.guard("tor").warn, false, "back to Tor: no warning");
+    delete prefs.netRoute; prefs.level = "open"; prefs.custom = { encrypted: false, sensitive: false };
+});
+check("deferred change: pending until apply(), an immediate setRoute applies at once", function () {
+    net.reset();
+    assert.strictEqual(net.pending(), false);
+    net.setRoute("direct");
+    assert.strictEqual(net.pending(), false, "setRoute without defer is applied");
+    net.setRoute("tor");
+    net.setRoute("direct", { defer: true });
+    assert.strictEqual(net.route(), "direct");
+    assert.strictEqual(net.appliedRoute(), "tor");
+    assert.strictEqual(net.pending(), true);
+    net.apply();
+    assert.strictEqual(net.appliedRoute(), "direct");
+    assert.strictEqual(net.pending(), false);
+    net.setRoute("tor", { defer: true });
+    net.setRoute("direct", { defer: true });
+    assert.strictEqual(net.pending(), false, "back to what is in force: nothing to reload");
+    net.reset();
+});
+check("scripts in viewed pages: off by default, deferred like the route, reset puts them off", function () {
+    net.reset();
+    assert.strictEqual(net.scriptsOn(), false);
+    assert.strictEqual(net.appliedScripts(), false);
+    net.setScriptsOn(true, { defer: true });
+    assert.strictEqual(net.scriptsOn(), true);
+    assert.strictEqual(net.appliedScripts(), false);
+    assert.strictEqual(net.pending(), true);
+    net.apply();
+    assert.strictEqual(net.appliedScripts(), true);
+    assert.strictEqual(net.pending(), false);
+    net.setScriptsOn(false);
+    assert.strictEqual(net.appliedScripts(), false, "an immediate change is applied at once");
+    net.setScriptsOn(true); net.setRoute("direct", { defer: true });
+    net.reset();
+    assert.strictEqual(net.scriptsOn(), false);
+    assert.strictEqual(net.pending(), false);
+    assert.strictEqual(net.route(), "tor");
 });
 check("policy: lookups and web search are off on a sensitive base until turned on", function () {
     prefs.level = "open";

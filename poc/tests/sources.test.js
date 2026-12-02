@@ -23,17 +23,127 @@ check("settings: the tab exists, in order, with every card", function () {
     ["Default route", "Sensitive bases", "SearXNG instance", "Sources (", "API keys", "External tools", "Vault: Pwned Passwords", "Run log", "Legal notice"].forEach(function (t) { assert.ok(card(env, t), t); });
 });
 
-check("route: direct / Tor / SOCKS5 and the proxy address", function () {
+check("route: Tor by default everywhere, SOCKS5 and Direct as options, the proxy address", function () {
     const env = fresh();
     settings(env);
-    assert.ok(env.text(card(env, "Default route")).indexOf("No proxy") >= 0);
-    env.click("Tor", card(env, "Default route"));
+    const c = function () { return card(env, "Default route"); };
+    assert.strictEqual(env.XN.net.route(), "tor", "Tor on an open base too");
+    assert.ok(env.text(c()).indexOf("127.0.0.1:9050") >= 0);
+    env.click("SOCKS5", c());
+    assert.strictEqual(env.XN.net.route(), "socks");
+    assert.strictEqual(env.XN.net.pending(), true, "a change waits for Validate / Reload");
+    assert.ok(env.text(c()).indexOf("127.0.0.1:1080") >= 0);
+    env.click("Validate / Reload", c());
+    assert.strictEqual(env.XN.net.pending(), false);
+    assert.strictEqual(env.XN.net.appliedRoute(), "socks");
+});
+
+check("direct switch on an open base: a warning dialog, Cancel keeps Tor, then Validate / Reload applies it", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "Default route"); };
+    env.click("Direct", c());
+    const modal = env.one(".modal");
+    assert.ok(modal, "the warning comes first");
+    assert.ok(/IP address/.test(modal.textContent) && /seed or the query/.test(modal.textContent));
+    assert.strictEqual(env.all(".callout.warn", modal).length, 1, "no extra validation block on an open base");
+    assert.ok(/Switch to direct/.test(env.text(modal)));
+    assert.strictEqual(env.XN.net.route(), "tor", "nothing changed yet");
+    env.click("Cancel", modal);
     assert.strictEqual(env.XN.net.route(), "tor");
-    assert.ok(env.text(card(env, "Default route")).indexOf("127.0.0.1:9050") >= 0);
-    env.click("SOCKS5", card(env, "Default route"));
-    assert.ok(env.text(card(env, "Default route")).indexOf("127.0.0.1:1080") >= 0);
-    env.click("Direct", card(env, "Default route"));
-    assert.ok(env.all(".callout.warn", card(env, "Default route")).length === 1, "direct warns about the IP address");
+    assert.strictEqual(env.one(".modal"), null);
+    env.click("Direct", c());
+    env.click("Switch to direct", env.one(".modal"));
+    assert.strictEqual(env.XN.net.route(), "direct");
+    assert.ok(/Route changed, reload to apply/.test(env.text(c())), "pending state");
+    assert.strictEqual(env.XN.net.appliedRoute(), "tor", "still Tor until validated");
+    assert.ok(env.all(".callout.warn", c()).length >= 2, "direct note + pending banner");
+    env.click("Validate / Reload", c());
+    assert.strictEqual(env.XN.net.appliedRoute(), "direct");
+    assert.ok(!/Route changed, reload to apply/.test(env.text(c())));
+    env.click("Tor", c());
+    assert.strictEqual(env.one(".modal"), null, "back to Tor: no warning");
+    assert.strictEqual(env.XN.net.route(), "tor");
+});
+
+check("direct switch on a sensitive or an encrypted base: the dialog needs an explicit Validate, Cancel is focused", function () {
+    const env = fresh();
+    env.XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    settings(env, "blue-heron");
+    const c = function () { return card(env, "Default route"); };
+    env.click("Direct", c());
+    const modal = env.one(".modal");
+    assert.ok(/This base is sensitive and encrypted/.test(modal.textContent), "the base is named");
+    assert.ok(env.all("button", modal).some(function (b) { return b.textContent.trim() === "Validate"; }));
+    assert.ok(!/Switch to direct/.test(modal.textContent));
+    assert.strictEqual(env.document.activeElement.textContent.trim(), "Cancel", "Cancel by default");
+    env.click("Cancel", modal);
+    assert.strictEqual(env.XN.net.route(), "tor");
+    env.click("Direct", c());
+    env.click("Validate", env.one(".modal"));
+    assert.strictEqual(env.XN.net.route(), "direct");
+    assert.strictEqual(env.XN.net.appliedRoute(), "tor");
+    env.click("Validate / Reload", c());
+    assert.strictEqual(env.XN.net.appliedRoute(), "direct");
+});
+
+check("scripts in viewed pages: off by default, a warning before turning on, the badge follows Validate / Reload", function () {
+    const env = fresh();
+    settings(env);
+    const c = function () { return card(env, "Default route"); };
+    assert.strictEqual(env.XN.net.scriptsOn(), false);
+    assert.ok(/JS off/.test(env.text(c())));
+    const box = function () { return env.one("input[type=\"checkbox\"]", c()); };
+    box().checked = true; box().dispatchEvent({ type: "change", target: box() }); env.flush();
+    assert.ok(/Turn scripts on\?/.test(env.one(".modal").textContent), "a short warning first");
+    assert.strictEqual(env.XN.net.scriptsOn(), false);
+    env.click("Cancel", env.one(".modal"));
+    assert.strictEqual(env.XN.net.scriptsOn(), false);
+    box().checked = true; box().dispatchEvent({ type: "change", target: box() }); env.flush();
+    env.click("Turn scripts on", env.one(".modal"));
+    assert.strictEqual(env.XN.net.scriptsOn(), true);
+    assert.ok(/JS off/.test(env.text(c())), "the badge shows what is in force");
+    assert.ok(/Route changed, reload to apply/.test(env.text(c())));
+    env.click("Validate / Reload", c());
+    assert.ok(/JS on/.test(env.text(c())));
+    box().checked = false; box().dispatchEvent({ type: "change", target: box() }); env.flush();
+    assert.strictEqual(env.XN.net.scriptsOn(), false, "turning off needs no warning");
+    assert.strictEqual(env.one(".modal"), null);
+});
+
+check("Lookups and Web search: the same guarded route and scripts controls, runs wait for Validate / Reload", function () {
+    const env = fresh();
+    const XN = env.XN;
+    env.go("#/notebook/web");
+    assert.ok(/Route: Tor/.test(env.text(env.one(".web-card"))) && /JS off/.test(env.text(env.one(".web-card"))));
+    env.click("Direct", env.one(".web-card"));
+    assert.ok(env.one(".modal"), "the same warning in the web search view");
+    env.click("Switch to direct", env.one(".modal"));
+    const q = env.one("input.web-input");
+    env.type(q, "tide gauge");
+    const runs = XN.net.log("web").length;
+    q.dispatchEvent({ type: "keydown", key: "Enter", preventDefault: function () {}, target: q }); env.flush();
+    assert.strictEqual(XN.net.log("web").length, runs, "nothing is sent while the change is not validated");
+    env.click("Validate / Reload", env.one(".web-card"));
+    XN.state.set({ mode: "profiler" });
+    env.go("#/profiler/lookups");
+    const page = env.one(".pr-lk");
+    assert.ok(env.all("button", page).some(function (b) { return /^Tor$/.test(b.textContent.trim()); }) || /Tor/.test(env.text(page)));
+    assert.ok(/JS off/.test(env.text(page)));
+});
+
+check("web page view: the reader shows the JS badge", function () {
+    const env = fresh();
+    env.go("#/notebook/web/web/tide");
+    env.XN.web.run("tide gauge", "web", function () {});
+    env.flush();
+    env.go("#/notebook/web/web/tide%20gauge/go");
+    env.flush();
+    const open = env.all("button").filter(function (b) { return /reader|Reader|Copy past/i.test(b.textContent); })[0];
+    assert.ok(open, "a reader button");
+    open.click(); env.flush();
+    assert.ok(/JS off/.test(env.one(".modal").textContent));
 });
 
 check("searxng: saved, and a public instance is warned about", function () {
@@ -170,7 +280,7 @@ check("a sensitive base: the log hides the seeds, the locked settings list the n
     const seeds = env.all("tbody tr", card(env, "Run log")).map(function (r) { return r.textContent; }).join("|");
     assert.ok(seeds.indexOf("harbour_fox") < 0 && seeds.indexOf("•") >= 0, seeds);
     assert.ok(/sensitive: seeds are hidden/.test(env.text(card(env, "Run log"))));
-    assert.ok(/Tor is preselected/.test(env.text(card(env, "Default route"))));
+    assert.ok(/sensitive or encrypted: switching to Direct/.test(env.text(card(env, "Default route"))));
 });
 
 check("scenario lookup-sensitive: Lookups open, off, Tor preselected, confirm before a direct run", function () {
@@ -229,11 +339,13 @@ check("tty: Settings > Sources & network", function () {
     const env = fresh();
     settings(env);
     const text = ttyText(env);
-    ["Sources & network", "Default route", "Route: Direct", "SearXNG:", "API keys", "External tools 5/", "Maigret", "Sherlock", "install them yourself", "Pwned Passwords", "No key 1", "Offline 2", "Off: Have I Been Pwned"].forEach(function (s) {
+    ["Sources & network", "Default route", "Route: Tor", "Scripts: off", "SearXNG:", "API keys", "External tools 5/", "Maigret", "Sherlock", "install them yourself", "Pwned Passwords", "No key 1", "Offline 2", "Off: Have I Been Pwned"].forEach(function (s) {
         assert.ok(text.toLowerCase().indexOf(s.toLowerCase()) >= 0, s);
     });
-    env.XN.net.setRoute("tor");
-    assert.ok(/Route: Tor \(127\.0\.0\.1:9050\)/.test(ttyText(env)));
+    assert.ok(/Route: Tor \(127\.0\.0\.1:9050\) · Scripts: off/.test(ttyText(env)));
+    env.XN.net.setRoute("direct", { defer: true });
+    env.XN.net.setScriptsOn(true, { defer: true });
+    assert.ok(/Route: Direct/.test(ttyText(env)) && /Scripts: on/.test(ttyText(env)) && /reload to apply/.test(ttyText(env)), "pending state in the TTY");
     assert.ok(text.split("\n").every(function (l) { return Array.from(l).length === env.XN.app.tty.cols; }) || true);
 });
 
