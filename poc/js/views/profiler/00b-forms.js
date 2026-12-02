@@ -8,28 +8,15 @@
     const h = XN.h;
     const ui = XN.ui;
     const pr = XN.profiler;
-    let lastAuthor = "Analyst A. Moreau";
 
-    function authors() {
-        const seen = {};
-        pr.data().entities.forEach(function (e) { e.attrs.forEach(function (a) { seen[a.author] = true; }); });
-        seen[lastAuthor] = true;
-        return Object.keys(seen).sort();
-    }
-    pr.stamp = function (author) { if (author) { lastAuthor = author; } return { author: lastAuthor, date: pr.today() }; };
-
-    /* the shared author field when the shell has it, else a text input with the known authors: {node, value()} */
-    pr.authorField = function () {
-        if (ui.authorField) {
-            const node = ui.authorField({ value: lastAuthor, onChange: function (v) { lastAuthor = v || lastAuthor; } });
-            const input = node.input || (node.querySelector && node.querySelector("input, select")) || node;
-            return { node: node, value: function () { return input.value || lastAuthor; } };
-        }
-        const listId = XN.util.uid("authors");
-        const input = h("input", { type: "text", value: lastAuthor, list: listId, autocomplete: "off" });
-        return { node: h("div", ui.field(XN.t("pr.form.author"), input, { help: XN.t("pr.form.author_help") }), h("datalist", { id: listId }, authors().map(function (a) { return h("option", { value: a }); }))),
-            value: function () { return input.value.trim() || lastAuthor; } };
-    };
+    /* the authors of the case values are proposed by the shared author field */
+    XN.author.addSource(function () {
+        const d = XN.data.get("profiler");
+        const out = [];
+        ((d && d.entities) || []).forEach(function (e) { e.attrs.forEach(function (a) { if (out.indexOf(a.author) < 0) { out.push(a.author); } }); });
+        return out.sort();
+    });
+    pr.stamp = function (name) { return XN.author.stamp(name); };
 
     function control(f, value) {
         if (f.type === "select") { return h("select", f.options.map(function (o) { return h("option", { value: o.value, selected: o.value === value }, o.label); })); }
@@ -57,9 +44,9 @@
             if (f.type === "check") { return { f: f, input: input, node: h("label.pr-check", input, h("span", f.label)) }; }
             return { f: f, input: input, node: ui.field(f.label, input, { help: f.help || "", required: f.required }) };
         });
-        const who = opts.author === false ? null : pr.authorField();
+        const who = opts.author === false ? null : ui.authorField({});
         const form = h("form.stack-l.pr-form", { novalidate: true, onsubmit: function (ev) { ev.preventDefault(); save(); } },
-            nodes.map(function (n) { return n.node; }), who ? who.node : null, h("button", { type: "submit", hidden: true, tabindex: "-1" }));
+            nodes.map(function (n) { return n.node; }), who, h("button", { type: "submit", hidden: true, tabindex: "-1" }));
         let drawer = null;
         function save() {
             const out = {};
