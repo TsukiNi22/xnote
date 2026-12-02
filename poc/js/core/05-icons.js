@@ -98,7 +98,7 @@
         wrap.innerHTML = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + body + "</svg>";
         const svg = wrap.firstChild;
         if (svg) { svg.setAttribute("data-icon", P[name] !== undefined ? name : "info"); } // the CSS hook (a gold star is filled)
-        if (size) { svg.setAttribute("width", size); svg.setAttribute("height", size); }
+        if (size && svg) { svg.setAttribute("width", size); svg.setAttribute("height", size); }
         return svg;
     };
 })();

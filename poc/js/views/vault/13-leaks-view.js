@@ -150,7 +150,7 @@
     });
 
     /* ---------- Add / edit form ---------- */
-    function saveEntry(entry, values, password) {
+    function saveEntry(entry, values, password, note) {
         const data = vault.data();
         const today = XN.util.today();
         let e = entry;
@@ -161,16 +161,28 @@
                 fields: [{ key: "password", label: { en: "Password", fr: "Mot de passe" }, value: password, secret: true }] };
             data.entries.push(e);
         } else {
+            const edited = e.title !== values.title || (e.user || "") !== values.user || (e.url || "") !== values.url;
             e.title = values.title;
             e.user = values.user;
             e.url = values.url;
             if (password) {
                 const f = vault.field(e, "password");
                 if (f) { f.value = password; f.sealed = null; } else { e.fields.push({ key: "password", label: { en: "Password", fr: "Mot de passe" }, value: password, secret: true }); }
-                e.updated = today;
+                vault.touchEntry(e, "password", note.author);
+                e.secretUpdated = e.updated;
+            } else if (edited) {
+                vault.touchEntry(e, "edited", note.author);
             }
         }
         vault.seal(data);
+        if (!entry) { e.history[0].author = String(note.author || "").trim() || vault.DEFAULT_AUTHOR; }
+        if (note.text !== undefined || note.hidden !== undefined) {
+            if (entry) { vault.saveNote(e, note); } else {
+                e.notes = String(note.text || "").trim() || null;
+                e.noteHidden = !!note.hidden;
+                vault.seal(data);
+            }
+        }
         XN.search.invalidate("vault");
         XN.bus.emit("data", { mode: "vault" });
         return e;
@@ -209,9 +221,27 @@
                 show.lastChild.textContent = t(reveal ? "vault.lk.form.hide" : "vault.lk.form.show");
             } }, XN.icon("eye"), h("span", t("vault.lk.form.show")));
             const gen = h("button.btn", { type: "button", onclick: function () { pw.value = L.generatePassword({ length: 20 }); check.reset(); } }, XN.icon("wand"), t("vault.lk.form.generate"));
+            /* a value handed over by the generator ("Save as entry") */
+            if (isNew && vault.pendingPassword) { pw.value = vault.decode(vault.pendingPassword); vault.zero(vault.pendingPassword); vault.pendingPassword = null; }
+            /* the note: plain unless "hidden note" is ticked; a stored hidden note is only loaded on request */
+            const noteArea = h("textarea.vault-note-input", { rows: 4, spellcheck: "false", "aria-label": t("vault.note.body") });
+            const noteHidden = h("input", { type: "checkbox", checked: !!(entry && entry.noteHidden) });
+            let noteLoaded = !(entry && entry.noteHidden);
+            if (noteLoaded && entry) { noteArea.value = vault.noteText(entry); }
+            const loadNote = noteLoaded ? null : ui.action({ label: t("vault.note.reveal"), icon: "eye", sm: true, onClick: function () {
+                noteArea.value = vault.noteText(entry);
+                noteArea.disabled = false;
+                noteArea.removeAttribute("disabled");
+                noteLoaded = true;
+                loadNote.hidden = true;
+                noteArea.focus();
+            } });
+            if (!noteLoaded) { noteArea.disabled = true; noteArea.setAttribute("disabled", ""); noteArea.setAttribute("placeholder", "••••••••••••"); }
+            const author = vault.authorControl();
             function finish(password) {
-                const e = saveEntry(entry, v, password);
+                const e = saveEntry(entry, v, password, { text: noteLoaded ? noteArea.value : undefined, hidden: noteHidden.checked, author: author.value() });
                 pw.value = "";
+                noteArea.value = "";
                 st.formFor = null;
                 ui.toast(t(isNew ? "vault.lk.form.saved_new" : "vault.lk.form.saved_edit", { title: e.title }));
                 XN.router.go(vault.href(e.id));
@@ -233,7 +263,9 @@
                 primary: { label: t("vault.lk.form.save"), icon: "check", onClick: save }, secondary: [{ label: t("vault.lk.form.cancel"), ghost: true, href: back }] },
                 h("form.cols-2", { autocomplete: "off", novalidate: true, onsubmit: function (ev) { ev.preventDefault(); save(); } },
                     ui.panel({ title: t("vault.entry.details"), icon: "key" }, h("div.stack-l", text("title", t("vault.lk.form.title"), "text", true), text("user", t("vault.lk.form.login")), text("url", t("vault.lk.form.site"), "url"))),
-                    ui.panel({ title: t("vault.lk.form.password"), icon: "lock" }, h("div.stack-l", ui.field(t("vault.lk.form.password"), h("div.toolbar", pw, show, gen)), check))));
+                    ui.panel({ title: t("vault.lk.form.password"), icon: "lock" }, h("div.stack-l", ui.field(t("vault.lk.form.password"), h("div.toolbar", pw, show, gen)), check)),
+                    ui.panel({ title: t("vault.entry.notes"), icon: "text" }, h("div.stack-l", loadNote, noteArea,
+                        h("label.vault-check", noteHidden, h("span", t("vault.note.hidden"), h("span.muted.xs", " " + t("vault.note.hidden_help")))), author.node))));
         },
     });
 })();

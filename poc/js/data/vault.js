@@ -4,7 +4,8 @@
 
    Shape: {base, entries[], folders[], typeIcon}
      entry {id, type, title, folder, tags[], favorite?, created, updated, expires?, strength?, user?, url?,
-            fields:[{key, label:{en,fr}, value, secret?}], totp?:{secret, digits, period, algo, issuer}, notes?:{en,fr}}
+            fields:[{key, label:{en,fr}, value, secret?}], totp?:{secret, digits, period, algo, issuer}, notes?:{en,fr}, noteHidden?,
+            attachments?:[{name, size}]}
      type: account | totp | apikey | document | ssh | gpg | seed | card | wifi | note
      apikey extras: service, rotateEvery (days), lastUse (iso date)
    Routes for the Vault screens: #/vault/entry/<id>, #/vault/generator, #/vault/audit, ... */
@@ -23,7 +24,7 @@
 
     const entries = [
         /* ----- accounts ----- */
-        { id: "acc-mail", type: "account", title: "Mailbox (main)", folder: "accounts", tags: ["mail", "important"], favorite: true, created: "2019-02-11", updated: "2026-09-14", strength: 4, user: "alex.demo@example.org", url: "https://mail.example.org",
+        { id: "acc-mail", attachments: [{ name: "recovery-codes.pdf", size: 48213 }, { name: "security-questions.txt", size: 1180 }], type: "account", title: "Mailbox (main)", folder: "accounts", tags: ["mail", "important"], favorite: true, created: "2019-02-11", updated: "2026-09-14", strength: 4, user: "alex.demo@example.org", url: "https://mail.example.org",
             fields: [f("password", "Password", "Mot de passe", "Demo-Only-9f3K!x2Qm7", true), f("recovery", "Recovery email", "E-mail de secours", "recovery.demo@example.net"), f("recovery_codes", "Recovery codes", "Codes de secours", "mail-1111 mail-2222 mail-3333 mail-4444 mail-5555 mail-6666", true)], totp: { secret: "JBSWY3DPEHPK3PXP", digits: 6, period: 30, algo: "SHA1", issuer: "Example Mail" },
             notes: L("Main mailbox. The recovery address is checked every quarter.", "Boîte principale. L'adresse de secours est vérifiée chaque trimestre.") },
         { id: "acc-bank", type: "account", title: "Online bank", folder: "finance", tags: ["bank", "important"], favorite: true, created: "2018-05-02", updated: "2026-10-01", strength: 5, user: "client-4471-demo", url: "https://bank.example.com",
@@ -79,12 +80,12 @@
             fields: [f("keyid", "Key ID", "Identifiant", "0xDEMO0000EXAMPLE"), f("uid", "User ID", "Identité", "Alex Demo <alex.demo@example.org>"), f("private", "Private key", "Clé privée", "-----BEGIN PGP PRIVATE KEY BLOCK----- (placeholder) -----END PGP PRIVATE KEY BLOCK-----", true), f("revocation", "Revocation certificate", "Certificat de révocation", "-----BEGIN PGP PUBLIC KEY BLOCK----- (placeholder) -----END PGP PUBLIC KEY BLOCK-----", true)] },
 
         /* ----- documents, cards, wifi, seed, notes ----- */
-        { id: "doc-passport", type: "document", title: "Passport (scan)", folder: "identity", tags: ["identity", "travel"], created: "2022-07-01", updated: "2022-07-01", expires: "2032-07-01",
+        { id: "doc-passport", attachments: [{ name: "passport-demo.pdf", size: 1258291 }], type: "document", title: "Passport (scan)", folder: "identity", tags: ["identity", "travel"], created: "2022-07-01", updated: "2022-07-01", expires: "2032-07-01",
             fields: [f("number", "Number", "Numéro", "DEMO-P-0000000", true), f("file", "File", "Fichier", "passport-demo.pdf (3 pages, 1.2 MB)")],
             notes: L("Fictional document: nothing here is real.", "Document fictif : rien ici n'est réel.") },
-        { id: "doc-lease", type: "document", title: "Flat lease (PDF)", folder: "home", tags: ["housing", "contract"], created: "2023-09-01", updated: "2023-09-01",
+        { id: "doc-lease", attachments: [{ name: "lease-demo.pdf", size: 3565158 }, { name: "inventory-demo.jpg", size: 842113 }], type: "document", title: "Flat lease (PDF)", folder: "home", tags: ["housing", "contract"], created: "2023-09-01", updated: "2023-09-01",
             fields: [f("file", "File", "Fichier", "lease-demo.pdf (12 pages, 3.4 MB)"), f("landlord", "Landlord", "Propriétaire", "Demo Estates Ltd")] },
-        { id: "doc-tax", type: "document", title: "Tax notice 2025", folder: "finance", tags: ["tax", "important"], created: "2026-08-10", updated: "2026-08-10",
+        { id: "doc-tax", attachments: [{ name: "tax-2025-demo.pdf", size: 629145 }], type: "document", title: "Tax notice 2025", folder: "finance", tags: ["tax", "important"], created: "2026-08-10", updated: "2026-08-10",
             fields: [f("file", "File", "Fichier", "tax-2025-demo.pdf (2 pages, 0.6 MB)"), f("reference", "Reference", "Référence", "TX-2025-DEMO-0042", true)] },
         { id: "card-visa", type: "card", title: "Visa card (test)", folder: "finance", tags: ["card", "payment"], created: "2024-01-15", updated: "2026-01-15", expires: "2028-01-31",
             fields: [f("holder", "Holder", "Titulaire", "ALEX DEMO"), f("number", "Number", "Numéro", "4111 1111 1111 1111", true), f("cvv", "Security code", "Cryptogramme", "123", true), f("expiry", "Expiry", "Expiration", "01/28")],
@@ -96,12 +97,12 @@
         { id: "seed-test", type: "seed", title: "Crypto wallet (test mnemonic)", folder: "crypto", tags: ["crypto", "wallet"], created: "2022-11-11", updated: "2022-11-11", strength: 5,
             fields: [f("words", "Recovery phrase (12 words)", "Phrase de récupération (12 mots)", "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about", true), f("path", "Derivation path", "Chemin de dérivation", "m/44'/60'/0'/0")],
             notes: L("The public test phrase: it holds nothing. Kept to demonstrate masking.", "La phrase de test publique : elle ne protège rien. Gardée pour montrer le masquage.") },
-        { id: "note-recovery", type: "note", title: "Recovery plan", folder: "identity", tags: ["plan", "important"], favorite: true, created: "2024-03-01", updated: "2026-09-30",
+        { id: "note-recovery", noteHidden: true, type: "note", title: "Recovery plan", folder: "identity", tags: ["plan", "important"], favorite: true, created: "2024-03-01", updated: "2026-09-30",
             fields: [f("contact", "Trusted contact", "Contact de confiance", "A. Example (sister)"), f("safe", "Paper copy", "Copie papier", "Home safe, second shelf")],
             notes: L("1. Open the paper copy. 2. Call the trusted contact. 3. Recover the mailbox first, then the bank.", "1. Ouvrir la copie papier. 2. Appeler le contact de confiance. 3. Récupérer d'abord la boîte mail, puis la banque.") },
         { id: "note-licence", type: "note", title: "Software licences", folder: "dev", tags: ["licence", "software"], created: "2023-06-06", updated: "2026-06-06", expires: "2027-01-05",
             fields: [f("editor", "Editor licence", "Licence de l'éditeur", "DEMO-LIC-0000-1111-2222", true), f("renewal", "Renewal", "Renouvellement", "5 January 2027")] },
-        { id: "note-router", type: "note", title: "Router admin", folder: "home", tags: ["network", "home"], created: "2023-05-05", updated: "2026-04-04", strength: 2, url: "http://192.168.1.1",
+        { id: "note-router", attachments: [{ name: "router-config-demo.bin", size: 16384 }], type: "note", title: "Router admin", folder: "home", tags: ["network", "home"], created: "2023-05-05", updated: "2026-04-04", strength: 2, url: "http://192.168.1.1",
             fields: [f("user", "User", "Utilisateur", "admin"), f("password", "Password", "Mot de passe", "admin", true)],
             notes: L("Default credentials: to change.", "Identifiants par défaut : à changer.") },
     ];

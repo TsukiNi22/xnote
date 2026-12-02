@@ -4,8 +4,14 @@
 /* ---------- Small icon button, focus of the radios / checks ---------- */
 .icon-btn.sm { width: calc(var(--ctl-h) - 8px); height: calc(var(--ctl-h) - 8px); }
 .icon-btn.sm svg { width: 14px; height: 14px; }
-.vault-note { white-space: pre-wrap; font-family: var(--font); }
-.vault-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.vault-note { white-space: pre-wrap; font-family: var(--font); overflow-wrap: anywhere; line-height: 1.55; }
+.vault-note.revealed { padding: 6px 10px; border-radius: var(--radius); background: var(--warn-soft); outline: 1px solid var(--warn); outline-offset: -1px; }
+.vault-notes { min-width: 0; }
+.vault-note-box { min-height: 3em; }
+.vault-note-input { width: 100%; min-width: 0; font-size: var(--fs-s); }
+/* the reveal button of a block secret stays at the top: it must not move under the pointer while the secret is shown */
+.prop.block dd { align-items: flex-start; }
+.vault-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr)); gap: 6px; }
 .vault-codes code { text-align: center; }
 .vault-codes.masked code { color: var(--muted); }
 .vault-words { margin: 0; padding: 0; list-style: none; counter-reset: w; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
@@ -48,10 +54,15 @@
 .vault-totp-user { margin: -4px 0 var(--gap-s); }
 .vault-sha { margin-top: 6px; overflow-wrap: anywhere; }
 
-/* ---------- Entry page ---------- */
-.vault-entry { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--gap); align-items: start; }
+/* ---------- Entry page: content on the left, the facts around it on the right ---------- */
+.vault-entry { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: var(--gap); align-items: start; }
 .vault-entry-main, .vault-entry-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .vault-entry-main > *, .vault-entry-side > * { margin-top: 0; margin-bottom: 0; }
+.vault-lk-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.vault-lk-details > * { min-width: 0; }
+/* narrow columns: shorter labels leave the room to the values, a mask never wraps */
+.vault-entry .prop { grid-template-columns: minmax(80px, 128px) minmax(0, 1fr); column-gap: 12px; }
+.vault-entry .secret-mask { white-space: nowrap; }
 .vault-health { display: flex; flex-direction: column; gap: var(--gap-s); }
 .vault-expired { margin: 0; }
 .vault-rotate { margin-top: var(--gap-s); }
@@ -114,6 +125,7 @@
     .vault-entry { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
+    .vault-entry .prop { grid-template-columns: minmax(0, 1fr); }
     .vault-slider { grid-template-columns: minmax(0, 1fr) 70px; }
     .vault-slider > span { grid-column: 1 / -1; }
     .vault-lock-box { padding: 20px; }
@@ -128,6 +140,7 @@
 .vault-lk-head .vault-score .num { width: 72px; height: 72px; font-size: 20px; }
 .vault-lk-scroll { overflow-x: auto; }
 .vault-lk-matches code { overflow-wrap: anywhere; }
+.vault-lk-out:empty { display: none; }
 
 /* ---------- Shared archive export dialog (js/core/06c-archive.js, any mode) ---------- */
 .arc, .arc-result { display: flex; flex-direction: column; gap: var(--gap); }
@@ -158,4 +171,3 @@
     .arc-item { min-height: 44px; }
     .arc-format { height: 44px; }
 }
-.vault-lk-out:empty { display: none; }
