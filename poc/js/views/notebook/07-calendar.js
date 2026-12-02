@@ -15,6 +15,7 @@
     const SHOW = ["events", "tasks", "journal"];
     const MAX_CHIPS = 3; // items drawn in a month cell before "n more"
     const AGENDA_DAYS = 45;
+    const KEYS_HELP = { week: "nb.cal.keys_week", day: "nb.cal.keys_day", agenda: "nb.cal.keys_agenda" }; // month: nb.cal.keys
     const FIRST_HOUR = 7;
     const LAST_HOUR = 20;
     const ICON = { event: null, task: "tasks", journal: "journal" };
@@ -218,7 +219,7 @@
         const hours = [null];
         for (let n = FIRST_HOUR; n <= LAST_HOUR; n += 1) { hours.push(n); }
         const current = { day: days.indexOf(sel) >= 0 ? sel : days[0], row: 0 };
-        const grid = h("div.nb-hours", { role: "grid", "aria-label": t("nb.cal.grid", { title: XN.i18n.date(days[0]) }), style: { "--nb-days": String(days.length) } });
+        const grid = h("div.nb-hours" + (days.length === 1 ? ".single" : ""), { role: "grid", "aria-label": t("nb.cal.grid", { title: XN.i18n.date(days[0]) }), style: { "--nb-days": String(days.length) } });
         const fk = function (iso, hour) { return hour === null ? "day:" + iso : "hour:" + iso + ":" + hour; };
         function keys(ev, iso, hour) {
             const row = hours.indexOf(hour);
@@ -334,7 +335,7 @@
 
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.calendar"), lead: t("nb.cal.lead"), wide: true,
                 primary: { label: t("nb.cal.new_event"), icon: "plus", onClick: function () { eventForm(ctx, document.activeElement, null, { date: ctx.local.sel }); } } },
-                h("div.nb-cal", h("div.nb-cal-main", bar, body, h("p.nb-keys", t("nb.cal.keys"))), side));
+                h("div.nb-cal", h("div.nb-cal-main", bar, body, h("p.nb-keys", t(KEYS_HELP[mode] || "nb.cal.keys"))), side));
         },
     });
 })();
