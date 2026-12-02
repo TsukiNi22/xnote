@@ -175,7 +175,7 @@
             }
         }
         vault.seal(data);
-        if (!entry) { e.history[0].author = String(note.author || "").trim() || vault.DEFAULT_AUTHOR; }
+        if (!entry) { e.history[0].author = String(note.author || "").trim() || vault.defaultAuthor(); }
         if (note.text !== undefined || note.hidden !== undefined) {
             if (entry) { vault.saveNote(e, note); } else {
                 e.notes = String(note.text || "").trim() || null;

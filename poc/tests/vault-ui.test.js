@@ -152,3 +152,10 @@ check("export: a clear format in an archive without password asks twice", functi
     assert.ok(env.text(env.document.body).indexOf("Export in clear text?") >= 0, "first confirmation");
     assert.ok(env.text(dialog).indexOf("SHA-256") < 0, "not exported yet");
 });
+check("edits are signed with the default author of the app settings", function () {
+    XN.state.set({ "author.default": "mira" });
+    const e = vault().entry("note-router");
+    assert.ok(vault().saveNote(e, { text: "Signed by the setting.", hidden: false, author: "" }));
+    assert.strictEqual(e.updatedBy, "mira");
+    XN.state.set({ "author.default": "Anonymous" });
+});

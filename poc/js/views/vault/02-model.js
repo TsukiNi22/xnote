@@ -48,7 +48,9 @@
         try { return fn(bytes); } finally { vault.zero(bytes); }
     };
     /* ---------- Notes: plain by default; a "hidden note" is sealed like a secret ---------- */
-    vault.DEFAULT_AUTHOR = "alex";
+    vault.DEFAULT_AUTHOR = "alex"; // author of the seeded fake history
+    /* the app setting "default author" signs what is edited here */
+    vault.defaultAuthor = function () { return String(XN.state.get("author.default") || "").trim() || "Anonymous"; };
     function sealNote(e) {
         const bytes = L.toBytes(JSON.stringify(e.notes));
         e.noteSealed = { salt: 1700 + e.id.length * 13 + bytes.length };
@@ -84,7 +86,7 @@
     };
     /* one change of an entry: updated date, author, history line */
     vault.touchEntry = function (e, what, author) {
-        const who = String(author || "").trim() || vault.DEFAULT_AUTHOR;
+        const who = String(author || "").trim() || vault.defaultAuthor();
         e.secretUpdated = e.secretUpdated || e.updated;
         e.updated = XN.util.today();
         e.updatedBy = who;
