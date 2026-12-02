@@ -83,17 +83,6 @@
     .cal-chip { font-size: 0; padding: 0; height: 6px; border-left-width: 0; border-radius: 3px; }
 }
 
-/* ===== Wiki page list: compact rows in the dense style (title, folder and tags on one line) ===== */
-:root[data-style="ops"] .nb-pagegrid { display: block; border: var(--card-border); border-radius: var(--radius); background: var(--card-bg); }
-:root[data-style="ops"] .nb-pagetile { flex-direction: row; align-items: center; gap: 8px; padding: 3px 8px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; min-width: 0; }
-:root[data-style="ops"] .nb-pagetile:last-child { border-bottom: 0; }
-:root[data-style="ops"] .nb-pagetile:hover { background: var(--accent-soft); }
-:root[data-style="ops"] .nb-pagetile .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-style="ops"] .nb-pagetile .muted { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
-:root[data-style="ops"] .nb-pagetile .cluster { flex: none; flex-wrap: nowrap; gap: 4px; }
-@media (max-width: 600px) {
-    :root[data-style="ops"] .nb-pagetile .cluster { display: none; }
-}
 
 /* ===== Home stat tiles: 2 columns on phones, 3 up to 1100px, then auto-fill ===== */
 @media (max-width: 600px) {

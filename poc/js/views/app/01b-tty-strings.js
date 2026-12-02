@@ -1,0 +1,57 @@
+/* xnote POC - application screens: strings of the rich --tty preview (rounded canvas style): stat boxes, demo blocks (images, animation,
+   3D model, graphs, bars), the showcase screen. English and French have the same keys. */
+(function () {
+    "use strict";
+
+    const XN = window.XN;
+    XN.i18n.register({
+        en: {
+            "tty.col.base": "Base", "tty.col.state": "State", "tty.col.level": "Level", "tty.col.info": "Details", "tty.col.entity": "Entity", "tty.col.field": "Field", "tty.col.value": "Value", "tty.col.date": "Date",
+            "tty.col.title": "Title", "tty.col.folder": "Folder", "tty.col.updated": "Updated", "tty.col.user": "User", "tty.col.secret": "Secret", "tty.col.strength": "Strength", "tty.col.status": "Status", "tty.col.tool": "Tool", "tty.col.from": "From", "tty.col.link": "Link", "tty.col.to": "To",
+            "tty.alert": "Warning", "tty.note": "Note", "tty.k.demo": "demo", "tty.k.next": "next", "tty.k.copy_code": "copy",
+            "tty.stat.entities": "Entities", "tty.stat.relations": "Relations", "tty.stat.events": "Events", "tty.stat.sources": "Sources",
+            "tty.stat.pages": "Pages", "tty.stat.tasks": "Open tasks", "tty.stat.media": "Media", "tty.stat.bookmarks": "Bookmarks",
+            "tty.stat.entries": "Entries", "tty.stat.weak": "Weak", "tty.stat.reused": "Reused", "tty.stat.totp": "TOTP",
+            "tty.home.by_kind": "By kind", "tty.home.activity": "Activity", "tty.home.avatar": "Portrait", "tty.home.strength": "Password strength",
+            "tty.home.nothing": "Nothing due today.", "tty.home.clip_bar": "Clipboard cleared in", "tty.home.totp_bar": "Code valid for",
+            "tty.demo.title": "TTY demo", "tty.demo.sub": "Every kind of block the --tty screens can draw",
+            "tty.demo.h.text": "Text and tables", "tty.demo.h.bars": "Bars and progress", "tty.demo.h.images": "Images (half-block pixels)",
+            "tty.demo.h.anim": "Animation", "tty.demo.h.model": "3D models", "tty.demo.h.graphs": "Graphs",
+            "tty.demo.p": "Everything here is drawn on a grid of character cells: bold, italic, code, boxes with the label in the border, tables, bars, pictures made of half blocks and braille dots.",
+            "tty.demo.note.t": "The same grid is what xnote --tty will fill in C++; the canvas below is only its picture.",
+            "tty.demo.warn.t": "Animations stop when the terminal is off screen, the tab is hidden or reduced motion is on.",
+            "tty.demo.kv": "Properties", "tty.demo.table.src": "Source", "tty.demo.table.type": "Type", "tty.demo.table.value": "Value",
+            "tty.img.logo": "Logo", "tty.img.scene": "Scene", "tty.img.avatar": "Portrait (fake)", "tty.gif.plasma": "Animated picture", "tty.gif.spin": "Spinners",
+            "tty.gif.caption": "{n} frames - 12 fps - loop", "tty.model.cube": "Cube", "tty.model.ico": "Icosahedron", "tty.model.graph": "Link graph",
+            "tty.chart.spark": "Sparklines", "tty.chart.line": "Latency (p50 / p95)", "tty.chart.hist": "Histogram", "tty.chart.bars": "Activity", "tty.chart.heat": "Heat map",
+            "tty.chart.req": "requests", "tty.chart.lat": "latency", "tty.chart.err": "errors", "tty.chart.mem": "memory",
+            "tty.chart.less": "less", "tty.chart.more": "more", "tty.s.index": "Indexing", "tty.s.sync": "Syncing", "tty.s.audit": "Auditing", "tty.s.export": "Exporting",
+            "tty.bar.index": "Index", "tty.bar.import": "Import", "tty.bar.audit": "Audit", "tty.bar.sync": "Sync", "tty.bar.export": "Export",
+            "tty.limited.model": "Link graph (3D wire model)", "tty.limited.table": "The same links, as a table",
+        },
+        fr: {
+            "tty.col.base": "Base", "tty.col.state": "État", "tty.col.level": "Niveau", "tty.col.info": "Détails", "tty.col.entity": "Entité", "tty.col.field": "Champ", "tty.col.value": "Valeur", "tty.col.date": "Date",
+            "tty.col.title": "Titre", "tty.col.folder": "Dossier", "tty.col.updated": "Modifié", "tty.col.user": "Identifiant", "tty.col.secret": "Secret", "tty.col.strength": "Solidité", "tty.col.status": "Statut", "tty.col.tool": "Outil", "tty.col.from": "De", "tty.col.link": "Lien", "tty.col.to": "Vers",
+            "tty.alert": "Attention", "tty.note": "Note", "tty.k.demo": "démo", "tty.k.next": "suivant", "tty.k.copy_code": "copier",
+            "tty.stat.entities": "Entités", "tty.stat.relations": "Relations", "tty.stat.events": "Événements", "tty.stat.sources": "Sources",
+            "tty.stat.pages": "Pages", "tty.stat.tasks": "Tâches ouvertes", "tty.stat.media": "Médias", "tty.stat.bookmarks": "Favoris",
+            "tty.stat.entries": "Entrées", "tty.stat.weak": "Faibles", "tty.stat.reused": "Réutilisés", "tty.stat.totp": "TOTP",
+            "tty.home.by_kind": "Par type", "tty.home.activity": "Activité", "tty.home.avatar": "Portrait", "tty.home.strength": "Solidité des mots de passe",
+            "tty.home.nothing": "Rien à faire aujourd'hui.", "tty.home.clip_bar": "Presse-papiers vidé dans", "tty.home.totp_bar": "Code valable encore",
+            "tty.demo.title": "Démo TTY", "tty.demo.sub": "Tous les types de blocs que les écrans --tty savent dessiner",
+            "tty.demo.h.text": "Texte et tableaux", "tty.demo.h.bars": "Barres et progression", "tty.demo.h.images": "Images (pixels en demi-blocs)",
+            "tty.demo.h.anim": "Animation", "tty.demo.h.model": "Modèles 3D", "tty.demo.h.graphs": "Graphiques",
+            "tty.demo.p": "Tout est dessiné sur une grille de cellules de caractères : gras, italique, code, cadres avec l'étiquette dans la bordure, tableaux, barres, images en demi-blocs et points braille.",
+            "tty.demo.note.t": "La même grille sera remplie en C++ par xnote --tty ; le canvas ci-dessous n'en est que l'image.",
+            "tty.demo.warn.t": "Les animations s'arrêtent quand le terminal est hors écran, l'onglet masqué ou les animations réduites.",
+            "tty.demo.kv": "Propriétés", "tty.demo.table.src": "Source", "tty.demo.table.type": "Type", "tty.demo.table.value": "Valeur",
+            "tty.img.logo": "Logo", "tty.img.scene": "Scène", "tty.img.avatar": "Portrait (fictif)", "tty.gif.plasma": "Image animée", "tty.gif.spin": "Indicateurs",
+            "tty.gif.caption": "{n} images - 12 i/s - boucle", "tty.model.cube": "Cube", "tty.model.ico": "Icosaèdre", "tty.model.graph": "Graphe de liens",
+            "tty.chart.spark": "Courbes", "tty.chart.line": "Latence (p50 / p95)", "tty.chart.hist": "Histogramme", "tty.chart.bars": "Activité", "tty.chart.heat": "Carte de chaleur",
+            "tty.chart.req": "requêtes", "tty.chart.lat": "latence", "tty.chart.err": "erreurs", "tty.chart.mem": "mémoire",
+            "tty.chart.less": "moins", "tty.chart.more": "plus", "tty.s.index": "Indexation", "tty.s.sync": "Synchro", "tty.s.audit": "Audit", "tty.s.export": "Export",
+            "tty.bar.index": "Index", "tty.bar.import": "Import", "tty.bar.audit": "Audit", "tty.bar.sync": "Synchro", "tty.bar.export": "Export",
+            "tty.limited.model": "Graphe de liens (modèle 3D fil de fer)", "tty.limited.table": "Les mêmes liens, en tableau",
+        },
+    });
+})();

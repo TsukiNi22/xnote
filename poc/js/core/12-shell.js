@@ -1,5 +1,6 @@
-/* xnote POC - app shell: top bar, sidebar (per mode, built from the view registry), content area, status bar
-   (ops style), POC toolbar (demo switches). Views are rendered into .content-inner with a context object
+/* xnote POC - app shell (Graphite, the look of xdesk / xmouse): sidebar (per mode, built from the view registry: collapsible sections,
+   counts, icon-only rail), top bar (breadcrumb, global search, level badges), content area, status bar (the QStatusBar of the Qt apps),
+   POC toolbar (demo switches). Views are rendered into .content-inner with a context object
    (see ARCHITECTURE.md): {route, params, mode, data, el, local, refresh(), go(href)}. */
 (function () {
     "use strict";
@@ -22,7 +23,6 @@
     shell.applyPrefs = function () {
         const el = document.documentElement;
         el.setAttribute("data-theme", XN.state.get("theme"));
-        el.setAttribute("data-style", XN.state.get("style"));
         el.setAttribute("lang", XN.state.get("lang"));
         XN.i18n.set(XN.state.get("lang"));
     };
@@ -47,16 +47,29 @@
     }
     /* the screens of the main app (launch, install, picker, settings, migration) are not "inside" the base the toolbar points to */
     function onAppScreen() { const r = XN.router.current; return !!r && r.mode === "app"; }
+    /* the breadcrumb: mode > section > view (the title of the current page is the h1 of the page itself) */
+    shell.crumbs = function (route) {
+        const modeDef = XN.modes.get(route.mode);
+        const view = XN.views.get(route.viewId);
+        const out = [];
+        if (modeDef) { out.push(XN.t(modeDef.titleKey)); }
+        if (view && view.section && view.section !== "main" && XN.i18n.has("section." + view.section)) { out.push(XN.t("section." + view.section)); }
+        if (view && view.titleKey) { out.push(XN.t(view.titleKey)); }
+        return out;
+    };
     function buildTopbar() {
         const mode = XN.state.get("mode");
-        const modeDef = XN.modes.get(mode);
+        const route = XN.router.current || { mode: mode, viewId: "" };
+        const crumbs = shell.crumbs(route);
         /* a short label never gets cut; the base searched is named in the tooltip (never on the screens of the main app) */
         const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), title: onAppScreen() ? null : XN.t("search.placeholder", { base: shell.baseName(mode) }), onclick: function () { XN.palette.open(); } },
             XN.icon("search"), h("span", XN.t("search.short")), h("kbd", "Ctrl K"));
         return h("header.topbar",
-            h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
+            h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), "aria-expanded": "false", onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
             brand(), baseBlock(),
-            h("span.mode-chip", modeDef ? XN.icon(modeDef.icon) : null, h("span", modeDef ? XN.t(modeDef.titleKey) : "")),
+            h("nav.crumbs", { "aria-label": XN.t("ui.breadcrumb") }, crumbs.map(function (c, i) {
+                return [i ? h("span.crumb-sep", { "aria-hidden": "true" }, XN.icon("right")) : null, h("span.crumb" + (i === crumbs.length - 1 ? ".cur" : ""), i === crumbs.length - 1 ? { "aria-current": "page" } : null, c)];
+            })),
             h("span.spacer"), search);
     }
 
@@ -64,43 +77,54 @@
     function navItem(v, route, ctx) {
         const active = route.viewId === v.id;
         const count = v.count ? v.count(ctx) : null;
-        const a = h("a.nav-item" + (active ? ".active" : ""), { href: XN.router.href(v.id), "aria-current": active ? "page" : null, onclick: function () { refs.sidebar.classList.remove("open"); } },
+        const a = h("a.nav-item" + (active ? ".active" : ""), { href: XN.router.href(v.id), title: XN.t(v.titleKey), "aria-current": active ? "page" : null, onclick: function () { refs.sidebar.classList.remove("open"); } },
             XN.icon(v.icon || "text"), h("span.grow", XN.t(v.titleKey)), count !== null && count !== undefined ? h("span.count", count) : null);
         return a;
+    }
+    function navGroup(g, title, route, ctx) {
+        const collapsed = (XN.state.get("navCollapsed") || []).indexOf(g.section) >= 0;
+        const open = !collapsed || g.views.some(function (v) { return v.id === route.viewId; });
+        const head = h("button.nav-title", { type: "button", "aria-expanded": open ? "true" : "false", title: title,
+            onclick: function () {
+                const set = (XN.state.get("navCollapsed") || []).filter(function (x) { return x !== g.section; });
+                if (open) { set.push(g.section); }
+                XN.state.set({ navCollapsed: set });
+            } }, h("span", title), XN.icon("down"));
+        return h("div.nav-group" + (open ? "" : ".closed"), head, h("div.nav-items", g.views.map(function (v) { return navItem(v, route, ctx); })));
     }
     function buildSidebar() {
         const mode = XN.state.get("mode");
         const route = XN.router.current || { viewId: "" };
         const ctx = { mode: mode, data: XN.data.get(mode) };
+        const rail = !!XN.state.get("sideRail");
         const side = h("aside.sidebar", { id: "sidebar", "aria-label": XN.t("ui.navigation") });
         const head = h("div.sidebar-head", brand(), h("div.base-row", shell.baseSwitch(shell.baseName(mode), "base-link"), XN.ui.levelBadge(XN.state.get("level"))));
         side.appendChild(head);
-        let groups = XN.views.sections(mode);
-        if (!groups.length) { side.appendChild(h("p.muted.small", { style: { padding: "0 10px" } }, XN.t("coming.sidebar"))); }
-        groups.forEach(function (g) {
-            side.appendChild(h("div.nav-title", XN.i18n.has("section." + g.section) ? XN.t("section." + g.section) : g.section));
-            g.views.forEach(function (v) { side.appendChild(navItem(v, route, ctx)); });
-        });
-        XN.views.sections("app").forEach(function (g) {
-            side.appendChild(h("div.nav-title", XN.t("section.app")));
-            g.views.forEach(function (v) { side.appendChild(navItem(v, route, ctx)); });
-        });
+        const scroll = h("div.sidebar-scroll");
+        const groups = XN.views.sections(mode);
+        if (!groups.length) { scroll.appendChild(h("p.muted.small", { style: { padding: "0 16px" } }, XN.t("coming.sidebar"))); }
+        groups.forEach(function (g) { scroll.appendChild(navGroup(g, XN.i18n.has("section." + g.section) ? XN.t("section." + g.section) : g.section, route, ctx)); });
+        XN.views.sections("app").forEach(function (g) { scroll.appendChild(navGroup({ section: "app:" + g.section, views: g.views }, XN.t("section.app"), route, ctx)); });
+        side.appendChild(scroll);
+        side.appendChild(h("button.nav-rail-toggle", { type: "button", title: XN.t(rail ? "ui.side_expand" : "ui.side_collapse"), "aria-label": XN.t(rail ? "ui.side_expand" : "ui.side_collapse"), "aria-pressed": rail ? "true" : "false",
+            onclick: function () { XN.state.set({ sideRail: !rail }); } }, XN.icon(rail ? "right" : "left"), h("span", XN.t("ui.side_collapse"))));
         return side;
     }
 
-    /* ---------- Status bar (shown by the console and ops styles) ---------- */
+    /* ---------- Status bar (the QStatusBar of the Qt apps: surface, muted text, a hairline above) ---------- */
     function buildStatus() {
         const mode = XN.state.get("mode");
         const flags = XN.state.flags();
+        const dot = function (on, text) { return h("span.st-item", h("i.dot" + (on ? ".ok" : ".warn")), text); };
         if (onAppScreen()) {
-            return h("footer.statusbar", h("span", h("b", XN.t("app.status.main"))), h("span", (XN.router.current || {}).hash || ""), h("span.grow"),
-                h("span", XN.t("status.demo_date", { date: XN.util.today() })));
+            return h("footer.statusbar", h("span.st-item", h("b", XN.t("app.status.main"))), h("span.st-item.mono", (XN.router.current || {}).hash || ""), h("span.grow"),
+                h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
         }
         const eng = XN.search.engine(mode);
-        return h("footer.statusbar", h("span", h("b", XN.t("mode." + mode))), h("span", (XN.router.current || {}).hash || ""),
-            h("span", XN.t("status.index", { docs: eng.size, terms: eng.vocabSize })), h("span.grow"),
-            h("span", flags.encrypted ? XN.t("status.encrypted") : XN.t("status.clear")), h("span", flags.sensitive ? XN.t("status.ram_only") : XN.t("status.disk")),
-            h("span", XN.t("status.demo_date", { date: XN.util.today() })));
+        return h("footer.statusbar", h("span.st-item", h("b", XN.t("mode." + mode))), h("span.st-item.mono", (XN.router.current || {}).hash || ""),
+            h("span.st-item", XN.t("status.index", { docs: eng.size, terms: eng.vocabSize })), h("span.grow"),
+            dot(flags.encrypted, flags.encrypted ? XN.t("status.encrypted") : XN.t("status.clear")), dot(flags.sensitive, flags.sensitive ? XN.t("status.ram_only") : XN.t("status.disk")),
+            h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
     }
 
     /* ---------- POC toolbar ---------- */
@@ -112,9 +136,6 @@
         const allowed = modeDef ? modeDef.levels : ["open", "restricted", "custom"];
         const bar = h("div.pocbar" + (prefs.pocCollapsed ? ".collapsed" : ""), { role: "toolbar", "aria-label": XN.t("poc.title") });
         bar.appendChild(h("button.poc-tag", { type: "button", title: XN.t("poc.toggle"), "aria-expanded": prefs.pocCollapsed ? "false" : "true", onclick: function () { XN.state.set({ pocCollapsed: !prefs.pocCollapsed }); } }, "POC"));
-        bar.appendChild(pocGroup(XN.t("poc.style"), XN.ui.seg([
-            { value: "graphite", label: XN.t("style.graphite") }, { value: "console", label: XN.t("style.console") }, { value: "cluster", label: XN.t("style.cluster") }, { value: "ops", label: XN.t("style.ops") },
-        ], prefs.style, function (v) { XN.state.set({ style: v }); }, XN.t("poc.style"))));
         bar.appendChild(h("a.btn.sm.poc-styles", { href: "styles.html", title: XN.t("poc.styles_title") }, XN.icon("wand"), h("span.poc-btn-label", XN.t("poc.styles"))));
         const theme = h("button.theme-switch", { type: "button", role: "switch", "aria-checked": prefs.theme === "dark" ? "true" : "false", "aria-label": XN.t("poc.theme"), title: XN.t("poc.theme"),
             onclick: function () { XN.state.set({ theme: XN.state.get("theme") === "dark" ? "light" : "dark" }); } });
@@ -179,6 +200,7 @@
         const flags = XN.state.flags();
         root.setAttribute("data-sensitive", flags.sensitive ? "1" : "0");
         root.setAttribute("data-encrypted", flags.encrypted ? "1" : "0");
+        root.setAttribute("data-rail", XN.state.get("sideRail") ? "1" : "0");
         const top = buildTopbar();
         const side = buildSidebar();
         const status = buildStatus();
@@ -223,6 +245,7 @@
             const c = ev.changed;
             shell.applyPrefs();
             if (c.indexOf("lang") >= 0) { XN.search.invalidate(); shell.renderChrome(); shell.renderView(); }
+            else if (c.indexOf("sideRail") >= 0 || c.indexOf("navCollapsed") >= 0) { shell.renderChrome(); }
             else if (c.indexOf("mode") >= 0 || c.indexOf("level") >= 0 || c.indexOf("custom") >= 0) { shell.renderChrome(); XN.bus.emit("levelchange"); }
             else { shell.renderPocbar(); }
         });

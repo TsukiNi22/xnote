@@ -1,7 +1,8 @@
 /* xnote POC - design tokens.
-   Default = the "Graphite" tokens of the xsuite (palette of the Qt theme of xdesk / xmouse: graphite + signal green, see
-   xdesk/src/xdesk/ui/gui/Theme.cpp and xdesk/web/style.css). The other styles (console, cluster, ops) only override tokens
-   (and a few shell rules) in their own files css/style-*.css. Hard rule: the look comes ONLY from the xsuite apps.
+   The POC has ONE look, "Graphite": the palette and the metrics of the Qt theme of xdesk / xmouse (graphite + signal green, flat surfaces,
+   hairlines, 3-4 px radii; see xdesk/src/xdesk/ui/gui/Theme.cpp and xdesk/web/style.css). The other styles (console, cluster, ops) exist only
+   on styles.html (styles/styles.css). Hard rule: the look comes ONLY from the xsuite apps.
+   A few light values are a touch darker than the Qt ones so that every text pair reaches WCAG AA (4.5:1), checked by tests/layout.test.js.
    JS always writes data-theme on <html>; the media block is the no-JS fallback. */
 :root {
     color-scheme: light;
@@ -11,24 +12,25 @@
     --surface: #fbfaf7;
     --surface-head: #f6f5f1;
     --text: #1b1e20;
-    --muted: #62676b;
+    --muted: #565b5f;
     --border: #d3cec4;
     --border-hover: #b3aea4;
-    --accent: #0a7c55;
-    --accent-hover: #086646;
+    --accent: #08704c;
+    --accent-hover: #065a3d;
     --accent-soft: #e0eee7;
     --accent-text: #ffffff;
-    --warn: #9a5d00;
+    --warn: #85500a;
     --warn-soft: #f6ecdc;
-    --ok: #0f7a4f;
+    --ok: #0b6a43;
     --ok-soft: #e0eee7;
-    --danger: #c2342f;
+    --danger: #b02b27;
     --danger-soft: #f8e4e2;
     --code-bg: #ebe8e1;
     --row-hover: #f1efea;
     --node: #fbfaf7;
     --node-alt: #ebe8e1;
     --line: #8a8e91;
+    --shadow: 0 8px 24px rgba(27, 30, 32, .14);
 }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -56,6 +58,7 @@
         --node: #161a1d;
         --node-alt: #1d2226;
         --line: #5e676e;
+        --shadow: 0 8px 24px rgba(0, 0, 0, .45);
     }
 }
 :root[data-theme="dark"] {
@@ -83,10 +86,12 @@
     --node: #161a1d;
     --node-alt: #1d2226;
     --line: #5e676e;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 
-/* Layout / density tokens: the contract every view relies on (values per style in style-*.css). Defaults = Graphite
-   (flat surfaces separated by hairlines, square corners, 3-4 px at most, 14 px text, a full sidebar on its own colour). */
+/* Layout / density tokens: the contract every view relies on. Graphite metrics from Theme.cpp: buttons 6x14 padding, 3 px radius, inputs 5x8,
+   cards 4 px radius with a 40 px head strip, table cells 6x10 and heads 8x10 / 11 px, sidebar items 9x12 with a 3 px bar, tabs 7x16, title 22 px,
+   subtitle 11 px bold with 1 px letter spacing, status bar on the surface colour. */
 :root {
     --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -111,5 +116,8 @@
     --topbar-h: 48px;
     --sidebar-w: 232px;
     --content-max: 1180px;
-    --content-pad: 24px 24px 96px;
+    --content-pad: 24px 28px 40px;
+    --status-h: 26px;
+    --head-h: 40px;
+    --focus: 0 0 0 2px var(--accent);
 }

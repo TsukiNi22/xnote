@@ -8,11 +8,11 @@ Every script is a classic `<script>` IIFE with `"use strict"` sharing ONE global
 ```text
 poc/
   index.html              script / link lists, one marked block per mode (the only shared file)
-  css/                    tokens.css base.css components.css  style-{graphite,console,cluster,ops}.css  <mode>.css
+  css/                    tokens.css base.css (Graphite shell) components.css layout.css (primitives)  <mode>.css
   js/core/                00-ns .. 13-strings, 14-app (boot, always last) - do not edit without need
   js/data/<mode>.js       fake data + search provider of a mode
   js/views/<mode>/        00-model.js? 01-strings.js, 02-*.js ... one file per screen
-  tests/                  search.test.js (engine), check.js (syntax, EN = FR strings, index.html)
+  tests/                  search.test.js (engine), layout.test.js (primitives, shell, tty), check.js (syntax, EN = FR strings, index.html)
 ```
 
 Parallel sessions only ADD files plus ONE line per file in their own block of `index.html`.
@@ -44,7 +44,7 @@ View options: `titleKey` (required), `icon`, `section` (sidebar group, `main` by
 the full width), `layout: "full"` (no sidebar), `nav: false` (routable, not listed), `count(ctx)` (number in the sidebar).
 `render(ctx)` returns a Node, an HTML string or null. `ctx` = `{route, params[], mode, data, el, local, refresh(), go(href)}`;
 `ctx.local` is a per-view object that survives `refresh()` (filters, selection); `ctx.data` is the dataset of the mode.
-A view must not keep its own copy of the language, style or theme: `refresh()` is called when they change.
+A view must not keep its own copy of the language or theme: `refresh()` is called when they change.
 
 ## APIs
 
@@ -52,7 +52,7 @@ A view must not keep its own copy of the language, style or theme: `refresh()` i
 |---|---|
 | `XN.h("div.cls#id", attrs, ...kids)`, `XN.s(...)` | DOM / SVG builder (`onclick`, `class`, `style: {}`, `html`); arrays and null are fine as kids |
 | `XN.bus.on/off/emit` | events: `pref`, `pref:<name>`, `route`, `data`, `pocbar`, `levelchange` |
-| `XN.state.get/set/all/flags` | prefs (style, theme, lang, mode, level, custom) saved in localStorage `xnote-poc-prefs`; `flags()` -> `{encrypted, sensitive}` of the current level |
+| `XN.state.get/set/all/flags` | prefs (theme, lang, mode, level, custom) saved in localStorage `xnote-poc-prefs`; `flags()` -> `{encrypted, sensitive}` of the current level |
 | `XN.router.href/go/replace` | `href("notebook.wiki", id)` -> `#/notebook/wiki/id` |
 | `XN.views.register(id, def)` | see above; `XN.modes.register({id, titleKey, icon, defaultView, levels, defaultLevel})` for a mode |
 | `XN.data.register(mode, set)` / `XN.data.get(mode)` | fake dataset of a mode (`set.base.name` is the name shown in the top bar) |
@@ -99,17 +99,92 @@ State keys in `XN.state` (in memory is fine): `netRoute`, `netSensitiveOn`, `net
 only, Vault is restricted or custom, Profiler may be all three. Views read the flags and must degrade (no preview load, no
 history, masked values) when `sensitive` is set; the POC only simulates this.
 
-## CSS rules per style
+## CSS rules (Graphite only)
 
-- The 4 styles (`graphite` default, `console`, `cluster`, `ops`) are really different layouts, selected by `<html data-style>`
-  (`data-theme` = light | dark, `lang` = en | fr; JS always sets all three).
-- Components only use tokens: colors (`--bg --surface --text --muted --border --accent --accent-soft --warn --ok --code-bg
-  --node --line`, never a raw color) and density tokens (`--fs --fs-s --fs-xs --radius --gap --pad --card-pad --ctl-h
-  --topbar-h --sidebar-w --content-max --row-pad`). A style file overrides tokens and layout under `:root[data-style="..."]`.
-- A mode CSS file (`css/<mode>.css`) uses the tokens only, so it follows all 4 styles and both themes for free. A rule that
-  must differ per style goes under `:root[data-style="ops"] ...` in the same file.
-- Tokens of a theme exist in 3 blocks (`:root`, the `prefers-color-scheme` fallback, `:root[data-theme="dark"]`).
-- Responsive (480 / 600 / 860 / 1100 / 1340 px), `:focus-visible`, 44 px targets on `pointer: coarse`, no hover-only action.
+- The POC has ONE look, `Graphite` (the xdesk Qt theme: 40 px head strips, 32 px controls, 3 px accent bar on the active row). There is no
+  style switch, no `data-style` and no `[data-style=...]` rule; `<html>` only carries `data-theme` = light | dark and `lang` = en | fr.
+  The other styles (console, cluster, ops) and the 5 TTY styles live ONLY in `styles.html` / `styles/` (link "Styles" in the POC bar).
+- Components only use tokens (`tokens.css`): colors (`--bg --surface --surface-head --text --muted --border --accent --accent-soft --warn --ok
+  --danger --code-bg`, never a raw color) and metrics (`--fs --fs-s --fs-xs --radius --gap --card-gap --ctl-h --head-h --status-h --topbar-h
+  --sidebar-w --content-max`). Light tokens are darkened to WCAG AA (`tests/layout.test.js` checks the contrast of both themes).
+- A mode CSS file (`css/<mode>.css`) uses tokens and the primitives of `layout.css` only, so it follows both themes for free.
+- Responsive: usable from ~900 px (sidebar + content) down to a phone (sidebar becomes a drawer at <= 860 px, rail mode and split view stack,
+  property rows stack at <= 600 px). `:focus-visible` ring everywhere, 44 px targets on `pointer: coarse`, no hover-only action
+  (row actions are always visible on touch).
+- Deep link: `index.html?theme=dark&lang=fr&view=notebook.wiki` (or a `#/mode/view/params` hash); `?tty=1` / `?tty=demo` open the TTY preview.
+
+## Layout and ergonomics guide
+
+Build every screen from these primitives (`js/core/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
+The older helpers (`ui.card`, `ui.field(label, control)`, `ui.modal`, `ui.toast`...) keep working.
+
+| Need | Primitive | Signature |
+|---|---|---|
+| A screen (title, lead, main action, tabs) | `ui.page` | `ui.page({title, lead, eyebrow, primary, secondary[], tabs:{options,value,onChange}, wide}, ...children)` |
+| A framed block with a head strip | `ui.panel` | `ui.panel({title, icon, actions[], footer, flush, tone:"warn"\|"danger"}, ...body)` |
+| A group without a frame | `ui.section` | `ui.section(title, actions, ...children)` |
+| Label / value pairs (with copy) | `ui.props` | `ui.props([{k, v, copy, mono, tone}])` |
+| A button from a spec | `ui.action` | `ui.action({label, icon, onClick\|href, primary, danger, ghost, sm, title, disabled})` |
+| Copy a value | `ui.copyButton` | `ui.copyButton(text, what)` |
+| Search + filters + view switch + count | `ui.toolbar`, `ui.searchField` | `ui.toolbar({search, filters[], seg, view:{value,onChange}, count, actions[]})` |
+| List left, detail right | `ui.split` | `ui.split({side, main, empty, sideWidth})` |
+| Dense list of items | `ui.list` | `ui.list([{id, title, sub, meta, icon, badge, selected, href, onClick}], {dense, empty})` |
+| Data table | `ui.table` | `ui.table({cols:[{key,label,align:"num"\|"end",sortable,render,mono,width}], rows, sort, onSort, selected, onRow, rowId, actions(row), empty, caption})` |
+| Status / category marks | `ui.dot`, `ui.tag` | `ui.dot("ok"\|"warn"\|"danger"\|"accent", text)`, `ui.tag(text, kind)` |
+| A number to watch | `ui.kpi` | `ui.kpi({label, value, sub, delta, tone, icon, href, onClick, spark})` |
+| The home of a mode | `ui.dash` | `ui.dash({kpis[], quick[], recent, alerts, activity, extra})` |
+| Empty / loading / error | `ui.state` | `ui.state({kind:"empty"\|"loading"\|"error", title, text, icon, action, secondary, onRetry})` |
+| Detail or form beside the list | `ui.drawer` | `ui.drawer({title, body, actions[], width, onClose})` -> `{close()}` |
+| Form field with help and validation | `ui.field` | `ui.field(label, control, {help, error, required})` |
+| Confirm a destructive action | `ui.confirmDanger` | `ui.confirmDanger(title, text, onYes, label)` |
+
+### Placement rules
+
+- ONE primary button per screen, top right of the page header (`primary`); secondary actions next to it, never more than 3 visible (the rest in a menu).
+- Filters and search sit in a toolbar ABOVE the list or table, never inside it; the result count sits at the end of the toolbar.
+- Master / detail: the list on the left (`ui.split`), the detail on the right; on a phone they stack. A form that edits one item opens in a `ui.drawer`.
+- Destructive actions (delete, wipe, revoke) are separated: a `danger` button at the END of a panel footer or in a `tone:"danger"` panel,
+  never next to the primary one, and ALWAYS confirmed with `ui.confirmDanger` (the dialog names the object and the consequence).
+- Nesting depth: page > panel > (table | props | list). No panel in a panel, no more than 2 levels of tabs.
+- Every list or table has its three states: `ui.state` empty (with the action that fills it), loading, error (with retry).
+
+### Density and text
+
+- Text sizes: page title 20 px, panel head 11 px uppercase (letter-spaced), body 13 px (`--fs-s`), meta / labels 11-12 px (`--fs-xs`), KPI value 26 px.
+- Rows are 40 px (32 px with `dense`), table cells 6x10 px, controls 32 px (44 px on touch). Numbers are right-aligned and tabular (`align: "num"`).
+- Anything the user may paste elsewhere (id, hash, address, secret, path) gets a copy button (`copy: true` in `ui.props`, `ui.copyButton`).
+  Secrets stay masked until revealed.
+- Text is short: a button is a verb (2 words max), a title a noun, a help text one sentence. Color is never the only signal (dot + text, tag + text).
+
+### A mode home (dashboard grid)
+
+A mode home is `ui.dash` and always contains, in this order: a row of KPI tiles (3-5 numbers that link to the filtered list), the quick actions
+(2-4 buttons: create / import / search / open the last item), then two columns: recent items (main) and alerts + activity (side).
+Alerts have a tone and a target; an empty column shows a `ui.state` empty, never a blank area.
+
+### Snippets
+
+```js
+const ui = XN.ui, t = XN.t;
+return ui.page({ title: t("x.title"), lead: t("x.lead"), primary: { label: t("x.new"), icon: "plus", onClick: create } },
+    ui.toolbar({ search: { value: q, onInput: setQ }, count: t("x.count", { n: rows.length }) }),
+    ui.split({ side: ui.list(items, { dense: true }), main: ui.panel({ title: t("x.detail"), actions: [{ label: t("x.edit"), onClick: edit }] },
+        ui.props([{ k: t("x.id"), v: id, copy: true, mono: true }])) }));
+// table with sort and row actions
+ui.table({ cols: [{ key: "n", label: t("x.name"), sortable: true }, { key: "size", label: t("x.size"), align: "num" }], rows, sort, onSort,
+    actions: function (row) { return [{ label: t("x.open"), onClick: open }]; }, empty: { title: t("x.none") } });
+// home, states, destructive action
+ui.dash({ kpis: [{ label: t("x.k1"), value: 12, href: "#/m/list" }], quick: [{ label: t("x.new"), primary: true }], recent: panelNode, alerts: panelNode });
+ui.state({ kind: "error", title: t("x.err"), onRetry: reload });
+ui.confirmDanger(t("x.del"), t("x.del.text"), doDelete, t("x.del.go"));
+```
+
+### TTY (rounded canvas, `--tty`)
+
+- Every `--tty` screen is a list of blocks (`tty.blocksOf(screen)` in `14-tty-model.js`, drawn by `15a-tty-blocks.js`, rendered on a canvas by `15-tty.js`): rounded boxes
+  with the label in the border, tinted callouts, tables, bars (live wave / countdown), sparklines, images (half blocks), animation, 3D wire model, tree, key hints.
+  A screen without `blocks` is converted from its text `body` lines, so the text frame (`tty.frame`) and its tests never change.
+- `?tty=demo` (or key `d`) shows every kind of block. Animations stop off screen, in a hidden tab and with reduced motion. Without a canvas the text mirror is shown.
 
 ## Conventions
 

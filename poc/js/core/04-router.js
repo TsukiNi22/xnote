@@ -36,7 +36,17 @@
         }
         XN.bus.emit("route", { route: route, modeChanged: modeChanged });
     };
+    /* ?view=notebook.wiki/page-id (no hash yet): the screenshots and the demos open a view without typing the hash */
+    function deepLink() {
+        try {
+            const v = new URLSearchParams(location.search).get("view");
+            if (!v || location.hash) { return; }
+            const parts = v.split("/");
+            history.replaceState(null, "", router.href.apply(null, [parts[0]].concat(parts.slice(1))));
+        } catch (e) { /* no URLSearchParams: ignore */ }
+    }
     router.start = function () {
+        deepLink();
         window.addEventListener("hashchange", router.apply);
         router.apply();
     };
