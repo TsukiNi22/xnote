@@ -6,12 +6,13 @@
    XN.ui.archiveExport({
        title, lead,                         translated strings (both optional)
        fileName: "name",                    without extension
-       formats: [{id, label,                the DATA formats ("Data format" choice); label, detail, warn = translated strings
+       formats: [{id, label,                the DATA formats; label, detail, warn = translated strings
                   ext,                      file extension without dot
                   detail, warn,             one line under the choice / a warning shown while the format is chosen
                   real,                     true = the plain file is really written; else tagged "Simulated"
                   encrypted}],              true = the format protects itself (tag, softer no-password notice)
-       dataFormat: id,                      initial data format (default: the first)
+       dataFormat: id,                      the format the user ALREADY chose: the dialog is locked to it (one read-only line).
+                                            Without it (and with several formats) the dialog offers the list
        containers: ["zip", "7z", "tar.gz", "tar.zst", "file"],   "file" = plain file, no archive
        format: "zip", level: 5,             initial container and compression level
        items: [...] | (dataFormatId) => [{id, label, detail, size,   the include list; size in bytes (from data when missing)
@@ -23,8 +24,8 @@
        onDone(result), onClose(),
    }) -> {el, close(), result()}
 
-   A formats list of STRINGS is the container list (older callers). A plain file takes the extension of the single checked item;
-   with several items checked the container falls back to zip, with a note.
+   A formats list of STRINGS is the container list (older callers). A plain file takes the extension of the single checked item:
+   it is offered only while at most one item is checked; chosen before more were ticked, it gives way to zip, with a note.
 
    result = {name, fileName, dataFormat, container, format (= container), fallback, level, encrypted, cipher: "AES-256" | null,
              readable (readable items and no password), items: [{id, label, path, size}], count, size, outSize, sha256 (fake),
@@ -37,9 +38,9 @@
 
     XN.i18n.register({
         en: {
-            "arc.title": "Export as an archive", "arc.file_name": "File name", "arc.format": "Format", "arc.data_format": "Data format", "arc.container": "Container",
+            "arc.title": "Export as an archive", "arc.file_name": "File name", "arc.format": "Format", "arc.data_format": "Data format", "arc.locked": "Format:", "arc.container": "Container",
             "arc.plain_file": "Plain file (no archive)", "arc.simulated": "Simulated", "arc.encrypted_tag": "Encrypted",
-            "arc.fallback": "Several items are checked: they go into a .zip.", "arc.total_file": "{n} item, {size} · written as it is",
+            "arc.fallback": "A plain file holds one item: the checked items go into a .zip.", "arc.total_file": "{n} item, {size} · written as it is",
             "arc.warn_plain_file": "No password: the file is not encrypted. Anyone who gets it can read it.",
             "arc.warn_own": "No password added: the data keeps the encryption of its own format.",
             "arc.done_file": "File ready (simulated).", "arc.done_file_real": "File ready.",
@@ -61,9 +62,9 @@
             "arc.sim_note": "POC: this format is not written to disk. The sizes and the fingerprint are made up.", "arc.back": "Change options",
         },
         fr: {
-            "arc.title": "Exporter en archive", "arc.file_name": "Nom du fichier", "arc.format": "Format", "arc.data_format": "Format des données", "arc.container": "Conteneur",
+            "arc.title": "Exporter en archive", "arc.file_name": "Nom du fichier", "arc.format": "Format", "arc.data_format": "Format des données", "arc.locked": "Format :", "arc.container": "Conteneur",
             "arc.plain_file": "Fichier seul (sans archive)", "arc.simulated": "Simulé", "arc.encrypted_tag": "Chiffré",
-            "arc.fallback": "Plusieurs éléments sont cochés : ils vont dans un .zip.", "arc.total_file": "{n} élément, {size} · écrit tel quel",
+            "arc.fallback": "Un fichier seul ne tient qu'un élément : les éléments cochés vont dans un .zip.", "arc.total_file": "{n} élément, {size} · écrit tel quel",
             "arc.warn_plain_file": "Sans mot de passe : le fichier n'est pas chiffré. Quiconque l'obtient peut le lire.",
             "arc.warn_own": "Aucun mot de passe ajouté : les données gardent le chiffrement de leur propre format.",
             "arc.done_file": "Fichier prêt (simulé).", "arc.done_file_real": "Fichier prêt.",
@@ -230,15 +231,20 @@
         /* --- form --- */
         const nameInput = h("input", { type: "text", value: opts.fileName || "export", autocomplete: "off", spellcheck: "false", oninput: refresh });
         const nameHint = h("span.xs.muted.mono.arc-name");
-        const radios = h("div.arc-formats", { role: "radiogroup", "aria-label": t(st.kind ? "arc.container" : "arc.format") }, containers.map(function (id) {
-            return h("label.arc-format", h("input", { type: "radio", name: "arc-format", value: id, checked: id === st.format, onchange: function () { st.format = id; refresh(); } }),
-                id === A.PLAIN.id ? h("span", t("arc.plain_file")) : h("span.mono", "." + A.format(id).ext));
-        }));
+        const containerOptions = containers.map(function (id) {
+            const input = h("input", { type: "radio", name: "arc-format", value: id, checked: id === st.format, onchange: function () { st.format = id; refresh(); } });
+            return { id: id, input: input, label: h("label.arc-format", input, id === A.PLAIN.id ? h("span", t("arc.plain_file")) : h("span.mono", "." + A.format(id).ext)) };
+        });
+        const radios = h("div.arc-formats", { role: "radiogroup", "aria-label": t(st.kind ? "arc.container" : "arc.format") }, containerOptions.map(function (o) { return o.label; }));
         const fallback = h("p.xs.muted.arc-fallback", { role: "status" }, t("arc.fallback"));
-        const kindRadios = st.kind ? h("div.arc-kinds", { role: "radiogroup", "aria-label": t("arc.data_format") }, kinds.map(function (k) {
+        const tagsOf = function (k) { return [k.encrypted ? ui.tag(t("arc.encrypted_tag"), "ok") : null, k.warn ? ui.tag(t("arc.clear_item"), "warn") : null, k.real === true ? null : ui.tag(t("arc.simulated"))]; };
+        /* a format already chosen by the caller (or the only one) is not asked twice: one read-only line instead of the list */
+        const locked = !!st.kind && (st.kind.id === opts.dataFormat || kinds.length === 1);
+        const kindRadios = st.kind && !locked ? h("div.arc-kinds", { role: "radiogroup", "aria-label": t("arc.data_format") }, kinds.map(function (k) {
             return h("label.arc-format.arc-kind", h("input", { type: "radio", name: "arc-data", value: k.id, checked: k === st.kind, onchange: function () { st.kind = k; loadItems(); drawList(); refresh(); } }),
-                h("span", k.label), k.encrypted ? ui.tag(t("arc.encrypted_tag"), "ok") : null, k.warn ? ui.tag(t("arc.clear_item"), "warn") : null, k.real === true ? null : ui.tag(t("arc.simulated")));
+                h("span", k.label), tagsOf(k));
         })) : null;
+        const kindLine = locked ? h("p.arc-locked", { "data-format": st.kind.id }, h("span.muted", t("arc.locked")), h("b", st.kind.label), tagsOf(st.kind)) : null;
         const kindDetail = h("p.xs.muted.arc-kind-detail", { "aria-live": "polite" });
         const kindWarn = h("div.callout.warn.small.arc-kind-warn", { role: "note" });
         const levelText = h("span.xs.muted");
@@ -279,7 +285,7 @@
         const notice = h("div.callout.small.arc-notice", { role: "status" });
         const form = h("form.arc", { autocomplete: "off", novalidate: true, onsubmit: function (ev) { ev.preventDefault(); run(); } },
             opts.lead ? h("p.small.muted", opts.lead) : null,
-            st.kind ? h("div.field.arc-data", h("span", t("arc.data_format")), kindRadios, kindDetail, kindWarn) : null,
+            st.kind ? h("div.field.arc-data", kindRadios ? h("span", t("arc.data_format")) : null, kindRadios, kindLine, kindDetail, kindWarn) : null,
             h("label.field", h("span", t("arc.file_name")), nameInput, nameHint),
             h("div.arc-row", h("div.field", h("span", t(st.kind ? "arc.container" : "arc.format")), radios, fallback), levelField),
             h("fieldset.arc-include", h("legend", t("arc.include")),
@@ -324,6 +330,11 @@
                 kindWarn.textContent = st.kind.warn || "";
                 kindWarn.hidden = !st.kind.warn;
             }
+            /* a plain file is not offered while it would do nothing (several items checked) */
+            containerOptions.forEach(function (o) {
+                o.label.hidden = o.id === A.PLAIN.id && sel.length > 1;
+                o.input.checked = o.id === where;
+            });
             fallback.hidden = where === st.format;
             levelField.hidden = plain;
             nameHint.textContent = outName();

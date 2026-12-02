@@ -280,7 +280,7 @@
             "vault.exp.continue": "Je comprends, continuer", "vault.exp.confirm1_title": "Exporter en clair ?", "vault.exp.confirm1_text": "{n} entrées seraient écrites lisibles ({format}). C'est irréversible une fois le fichier copié.",
             "vault.exp.confirm2_title": "Dernière confirmation", "vault.exp.confirm2_text": "Tapez {word} pour confirmer l'export en clair.", "vault.exp.type_word": "EXPORTER", "vault.exp.type_label": "Tapez {word}", "vault.exp.type_error": "Tapez exactement {word}.",
             "vault.exp.done_title": "Export simulé.", "vault.exp.done_text": "{name} contiendrait {n} entrées.", "vault.exp.done_clear": "En clair : supprimez-le juste après usage.", "vault.exp.done_enc": "Chiffré : rien de lisible n'est écrit.",
-            "vault.fmt.1pux": "1Password (.1pux)", "vault.fmt.proton": "Proton Pass (JSON)", "vault.fmt.xnote": "Format xnote (.xnote)",
+            "vault.fmt.1pux": "1Password (.1pux)", "vault.fmt.proton": "Proton Pass (JSON)", "vault.fmt.xnote": "xnote natif (.xnote)",
             "vault.exp.desc_kdbx": "Base chiffrée pour KeePass et KeePassXC.", "vault.exp.desc_bitwarden-enc": "Fichier d'import Bitwarden, protégé par une phrase secrète.",
             "vault.exp.desc_bitwarden-json": "Fichier d'import Bitwarden, tous les secrets lisibles.", "vault.exp.desc_1pux": "Archive 1Password. Le format lui-même n'est pas chiffré.",
             "vault.exp.desc_proton": "Structure Proton Pass (approchée ici), lisible.", "vault.exp.desc_csv": "Un tableau que tous les gestionnaires lisent, en clair.",

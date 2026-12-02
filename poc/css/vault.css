@@ -164,6 +164,8 @@
 .arc-format { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .arc-kinds { display: flex; flex-direction: column; gap: 6px; }
 .arc-kind { height: auto; min-height: var(--ctl-h); flex-wrap: wrap; padding: 3px 10px; }
+.arc-locked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.arc-data > .arc-locked > span.muted { text-transform: none; letter-spacing: 0; }
 .arc-data > .arc-kind-detail, .arc-data > .arc-kind-warn { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .arc-fallback { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .arc-include { margin: 0; padding: var(--gap-s) 10px 10px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; display: flex; flex-direction: column; gap: var(--gap-s); }

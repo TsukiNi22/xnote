@@ -148,10 +148,10 @@ dialog on it ("Export as ...").
   rename**) and a summary. Simulated: only the name and first bytes are read, nothing is unpacked.
 
 ### Archive export (shared dialog)
-One dialog for every export: the **data format** when the exporter has several (a format the POC cannot write is tagged
-**Simulated**, a format that encrypts itself says so), an include list (sizes, required items), the container **plain file,
-zip, 7z, tar.gz or tar.zst** (plain file = no archive, the single checked item under its own extension; several items fall
-back to zip with a note), a level, and an optional password, **with or without** for every container (an encrypted tar or
+One dialog for every export: the **data format** (already chosen on the page = one read-only line, never asked twice; a
+list only when nothing was chosen; a format the POC cannot write is tagged **Simulated**, one that encrypts itself says so), an include list (sizes, required items), the container **plain file,
+zip, 7z, tar.gz or tar.zst** (plain file = no archive, the single checked item under its own extension; offered only while
+one item is checked, else zip with a note), a level, and an optional password, **with or without** for every container (an encrypted tar or
 plain file, which has no encryption of its own, gets `.enc` added to its name). With a password the archive is **AES-256**, with a warning that a lost password cannot be
 recovered and a hint when it is weak. Without a password the archive is **plain**, with a warning that anyone holding the
 file can read it. A sensitive base refuses an export without password when the selection holds readable data; a readable format

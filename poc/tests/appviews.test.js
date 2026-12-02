@@ -198,13 +198,17 @@ check("export formats: every kind offers its data formats, the first item alone 
 check("export view: each kind lists its formats; a row opens the dialog on its format; a locked base is unlocked first", function () {
     const env = fresh();
     const modals = function () { return env.all(".modal"); };
-    const chosen = function () { return env.all("input", env.one(".modal")).filter(function (x) { return x.getAttribute("name") === "arc-data" && x.checked; })[0]; };
+    const radios = function () { return env.all("input", env.one(".modal")).filter(function (x) { return x.getAttribute("name") === "arc-data"; }); };
+    const locked = function () { assert.strictEqual(radios().length, 0, "no second format choice"); return env.one(".arc-locked", env.one(".modal")).getAttribute("data-format"); };
     env.go("#/app/transfer");
     assert.strictEqual(env.all(".app-tx-formats li").length, 3);
     env.click("Notebook", env.one(".app-tx-kinds"));
     assert.strictEqual(env.all(".app-tx-formats li").length, 5);
     env.one("button", env.one("[data-format=html]")).click();
-    assert.strictEqual(chosen().value, "html");
+    assert.strictEqual(locked(), "html");
+    env.click("Cancel", env.one(".modal"));
+    env.click("Choose what to export");
+    assert.strictEqual(radios().length, 5, "nothing chosen yet: the dialog offers the list");
     env.click("Cancel", env.one(".modal"));
     env.click("Vault", env.one(".app-tx-kinds"));
     assert.strictEqual(env.all(".app-tx-formats li").length, 7);
@@ -215,7 +219,7 @@ check("export view: each kind lists its formats; a row opens the dialog on its f
     env.click("Unlock", env.one(".modal"));
     env.flush();
     assert.ok(env.one(".arc"), "then the dialog");
-    assert.strictEqual(chosen().value, "csv");
+    assert.strictEqual(locked(), "csv");
     assert.ok(modals().length === 1);
 });
 check("export vault: a readable format without password keeps the two confirmations", function () {
