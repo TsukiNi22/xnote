@@ -200,3 +200,212 @@ check("clear-text mark: custom display name is flagged", function () {
     assert.strictEqual(app.hasClearLabel({ alias: "Fern", display: "Shopping lists" }), true);
     assert.strictEqual(app.hasClearLabel(null), false);
 });
+
+/* ---------- scenarios (the whole POC loaded in a node vm with a tiny DOM: tests/boot.js) ---------- */
+const boot = require("./boot.js");
+function fresh(lang) { return boot({ lang: lang || "en" }); }
+function run(env, id) { assert.ok(env.XN.app.runScenario(id), "unknown scenario " + id); env.flush(); }
+function noteText(env) { const n = env.one(".poc-note"); return n ? n.textContent : ""; }
+
+check("scenarios: every scenario of the catalog has its strings, runs, and the demo route fires it", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    assert.ok(app.SCENARIOS.length >= 18);
+    ["usb", "server-lost", "sensitive-found", "duress", "self-destruct", "mcp-read", "mcp-propose", "mcp-full", "panic", "lock"].forEach(function (id) { assert.ok(app.hasScenario(id), id); });
+    app.SCENARIOS.forEach(function (sc) {
+        ["title", "text"].forEach(function (k) { assert.ok(env.XN.i18n.has("app.sc." + sc.id + "." + k), sc.id + "." + k); });
+        assert.ok(env.XN.i18n.has("app.sc." + sc.id + ".end") || env.XN.i18n.has("app.sc." + sc.id + ".start"), sc.id + " has an ending note");
+        app.restoreDemo();
+        env.go("#/app/demo/" + sc.id);
+        assert.strictEqual(app.lastScenario, sc.id, sc.id + " fired by #/app/demo/" + sc.id);
+    });
+});
+check("scenarios: USB unplugged on an encrypted base wipes (RAM, page, clipboard) and tells the vault", function () {
+    const env = fresh();
+    const reasons = [];
+    env.XN.bus.on("vault:lock", function (ev) { reasons.push(ev.reason); });
+    run(env, "usb");
+    assert.ok(env.one(".app-wipe"), "wipe screen");
+    const t = env.text(env.one(".app-wipe"));
+    assert.ok(/USB key unplugged/.test(t) && /Clipboard cleared/.test(t) && /overwritten with zeros/.test(t), t);
+    assert.strictEqual(env.XN.app.session.unlockedId, null);
+    assert.deepStrictEqual(reasons, ["usb"]);
+    assert.ok(/Final state/.test(noteText(env)));
+});
+check("scenarios: USB unplugged on an Open base is a plain notice, no wipe", function () {
+    const env = fresh();
+    run(env, "usb-open");
+    assert.strictEqual(env.one(".app-wipe"), null);
+    assert.ok(/base closed/i.test(env.text(env.one(".modal"))), "notice");
+});
+check("scenarios: server lost counts 3 missed heartbeats in a banner, then wipes", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    app.openBase(app.findBase("blue-heron"), true);
+    app.settingsOf(app.findBase("blue-heron")).prot.serverLost = true;
+    const hb = app.serverLost();
+    assert.ok(env.one(".app-hb"), "banner");
+    assert.strictEqual(hb.misses, 0);
+    assert.ok(/0 of 3/.test(env.text(env.one(".app-hb"))));
+    env.step(1);
+    assert.strictEqual(hb.misses, 1);
+    assert.ok(/1 of 3/.test(env.text(env.one(".app-hb"))) && /wipe in 4 s/.test(env.text(env.one(".app-hb"))));
+    env.flush();
+    assert.strictEqual(app.heartbeat(), null);
+    assert.strictEqual(env.one(".app-hb"), null);
+    assert.ok(/Server lost/.test(env.text(env.one(".app-wipe"))));
+});
+check("scenarios: server back before the end resumes without a wipe", function () {
+    const env = fresh();
+    run(env, "server-back");
+    assert.strictEqual(env.one(".app-wipe"), null);
+    assert.strictEqual(env.XN.app.heartbeat(), null);
+    assert.strictEqual(env.one(".app-hb"), null);
+    assert.notStrictEqual(env.XN.app.session.unlockedId, null, "the base stays unlocked");
+});
+check("scenarios: sensitive base found by the main app: refused, listed under its alias, open bases offered", function () {
+    const env = fresh();
+    run(env, "sensitive-found");
+    assert.strictEqual(env.XN.router.current.viewId, "app.picker");
+    const t = env.text(env.one(".modal"));
+    assert.ok(/Sensitive base refused/.test(t) && /Otter/.test(t) && /Harbour Notes/.test(t), t);
+    assert.ok(t.indexOf("Case Blue Heron") < 0, "the real name is never shown");
+    assert.ok(env.text(env.one(".app-bases")).indexOf("Case Blue Heron") < 0);
+});
+check("scenarios: duress passphrase opens the decoy looking exactly like a normal open; only the POC note says so", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    run(env, "duress");
+    assert.ok(env.one(".modal input"), "passphrase prompt");
+    env.type(env.one(".modal input"), "decoy-demo");
+    env.click("Unlock", env.one(".modal"));
+    assert.strictEqual(app.session.decoy, "blue-heron");
+    assert.strictEqual(env.one(".toast"), null, "no toast");
+    assert.strictEqual(env.one(".app-wipe"), null);
+    assert.strictEqual(env.XN.router.current.mode, "profiler", "the base is open");
+    assert.ok(/Decoy opened/.test(noteText(env)));
+    /* a normal open leaves the same screen (same route), without any POC note */
+    const route = env.XN.router.current.hash;
+    app.restoreDemo();
+    app.requestOpen(app.findBase("blue-heron"));
+    env.type(env.one(".modal input"), "demo-pass");
+    env.click("Unlock", env.one(".modal"));
+    assert.strictEqual(env.XN.router.current.hash, route);
+    assert.strictEqual(noteText(env), "");
+});
+check("scenarios: duress passphrase set to wipe wipes the real base", function () {
+    const env = fresh();
+    run(env, "duress-wipe");
+    env.type(env.one(".modal input"), "decoy-demo");
+    env.click("Unlock", env.one(".modal"));
+    assert.ok(/Duress passphrase/.test(env.text(env.one(".app-wipe"))));
+    assert.ok(/real base was wiped/.test(noteText(env)));
+});
+check("scenarios: N failures: 3/5, 4/5 with the last warning, 5/5 self-destruct, base gone until Restore demo", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    run(env, "self-destruct");
+    const wrong = function () { env.type(env.one(".modal input"), "nope"); env.click("Unlock", env.one(".modal")); };
+    wrong();
+    assert.strictEqual(app.session.failures["grey-lantern"], 3);
+    assert.ok(/2 attempts left/.test(env.text(env.one(".modal"))));
+    assert.strictEqual(env.one(".app-pass-msg.danger"), null);
+    wrong();
+    assert.strictEqual(app.session.failures["grey-lantern"], 4);
+    assert.ok(env.one(".app-pass-msg.danger"), "last warning");
+    wrong();
+    assert.ok(app.session.destroyed["grey-lantern"]);
+    assert.ok(/Self-destruct/.test(env.text(env.one(".app-wipe"))));
+    env.click("Back to the picker", env.one(".app-wipe"));
+    assert.strictEqual(env.XN.router.current.viewId, "app.picker");
+    assert.ok(env.text(env.one(".app-bases")).indexOf("Otter (2)") < 0, "gone from the picker");
+    assert.ok(env.one(".app-gone"));
+    env.click("Restore", env.one(".app-gone"));
+    assert.ok(!app.session.destroyed["grey-lantern"]);
+    assert.ok(env.text(env.one(".app-bases")).indexOf("Otter (2)") >= 0, "back after the restore");
+});
+check("scenarios: the fast button starts at 4/5, the automatic one runs to the destruction", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    run(env, "self-destruct-fast");
+    assert.strictEqual(app.session.failures["grey-lantern"], 4);
+    env.type(env.one(".modal input"), "nope");
+    env.click("Unlock", env.one(".modal"));
+    assert.ok(app.session.destroyed["grey-lantern"]);
+    run(env, "countdown");
+    assert.ok(app.session.destroyed["grey-lantern"]);
+    assert.ok(env.one(".app-wipe"));
+});
+check("scenarios: incoming MCP calls follow the mode of the base", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    const harbour = app.findBase("harbour-notes");
+    run(env, "mcp-read");
+    let e = app.settingsOf(harbour).mcp.log[0];
+    assert.strictEqual(e.result, "refused");
+    assert.ok(/no such endpoint/.test(e.note), e.note);
+    assert.strictEqual(env.XN.router.current.viewId, "app.settings");
+    const pending = app.pendingProposals(harbour);
+    run(env, "mcp-propose");
+    assert.strictEqual(app.pendingProposals(harbour), pending + 1);
+    assert.strictEqual(app.settingsOf(harbour).mcp.log[0].result, "inbox");
+    assert.strictEqual(env.XN.router.current.params[1], "inbox");
+    run(env, "mcp-full");
+    e = app.settingsOf(harbour).mcp.log[0];
+    assert.strictEqual(e.result, "ok");
+    assert.ok(/Tsukini · ai/.test(e.note), e.note);
+    assert.strictEqual(app.settingsOf(harbour).mcp.history[0].author, "Tsukini · ai");
+    run(env, "mcp-append");
+    assert.ok(/appended/.test(app.settingsOf(harbour).mcp.log[0].note));
+    run(env, "mcp-sensitive");
+    const heron = app.settingsOf(app.findBase("blue-heron")).mcp;
+    assert.strictEqual(heron.log[0].notice, true);
+    assert.ok(/notice sent to the AI/.test(heron.log[0].note));
+    assert.strictEqual(app.settingsOf(harbour).mcp.log[0].notice, false, "no notice on a base that is not sensitive");
+});
+check("scenarios: panic key (Esc x3) ends on the neutral page, lock and idle wipe then ask the passphrase again", function () {
+    const env = fresh();
+    run(env, "panic");
+    assert.ok(env.one(".app-neutral"), "neutral page");
+    assert.ok(env.text(env.one(".app-neutral")).toLowerCase().indexOf("xnote") < 0, "no sign of xnote on the neutral page");
+    ["lock", "idle"].forEach(function (id) {
+        run(env, id);
+        assert.ok(env.one(".app-wipe"), id);
+        env.click("Type the passphrase again", env.one(".app-wipe"));
+        assert.strictEqual(env.one(".app-wipe"), null);
+        assert.ok(env.one(".modal input"), id + ": the passphrase is asked again");
+    });
+});
+check("scenarios: restoreDemo puts everything back", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    run(env, "self-destruct-fast");
+    env.type(env.one(".modal input"), "nope");
+    env.click("Unlock", env.one(".modal"));
+    run(env, "mcp-full");
+    run(env, "duress");
+    app.restoreDemo();
+    assert.strictEqual(Object.keys(app.session.destroyed).length, 0);
+    assert.strictEqual(Object.keys(app.session.failures).length, 0);
+    assert.strictEqual(app.session.decoy, null);
+    assert.strictEqual(env.one(".app-wipe"), null);
+    assert.strictEqual(env.one(".modal"), null);
+    assert.strictEqual(env.one(".poc-note"), null);
+    assert.strictEqual(app.settingsOf(app.findBase("harbour-notes")).mcp.enabled, false);
+    assert.strictEqual(app.settingsOf(app.findBase("blue-heron")).prot.duress, false);
+    assert.strictEqual(app.settingsOf(app.findBase("harbour-notes")).mcp.history.length, 0);
+    env.go("#/app/picker");
+    assert.strictEqual(env.all(".app-base").length, 6);
+});
+check("scenarios: the panel lists every scenario, runs one and restores", function () {
+    const env = fresh("fr");
+    const app = env.XN.app;
+    app.scenarioPanel(true);
+    const panel = env.one(".poc-panel");
+    assert.ok(panel);
+    assert.strictEqual(env.all(".sc-item", panel).length, app.SCENARIOS.length);
+    assert.ok(env.text(panel).indexOf("Restaurer la démo") >= 0, "French strings");
+    env.click("Clé USB débranchée", panel);
+    assert.strictEqual(env.one(".poc-panel"), null, "the panel closes");
+    assert.ok(env.one(".app-wipe"));
+});

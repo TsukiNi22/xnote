@@ -68,13 +68,15 @@
     };
 
     /* ---------- Opening a base (state of the demo = mode + level of the base) ---------- */
-    app.openBase = function (base) {
+    /* quiet: only switch the demo to this base (scenarios), without going to its home */
+    app.openBase = function (base, quiet) {
         const inst = app.installOf(base);
         if (inst) { session.installId = inst.id; }
         session.baseId = base.id;
         session.unlockedId = app.isEncrypted(base) ? base.id : null;
+        XN.bus.emit("vault:unlock", {});
         XN.state.set({ mode: base.mode, level: base.level, custom: app.normalizeCustom(base.mode, base.custom) });
-        XN.router.go(XN.router.href(base.mode + "." + XN.modes.get(base.mode).defaultView));
+        if (!quiet) { XN.router.go(XN.router.href(base.mode + "." + XN.modes.get(base.mode).defaultView)); }
     };
     /* the passphrase is asked for an encrypted base, nothing for an open one */
     app.requestOpen = function (base) {
@@ -121,7 +123,7 @@
             if (session.failures[base.id] >= max) { api.close(); app.selfDestruct(base); return; }
             const left = max - session.failures[base.id];
             msg.textContent = app.tn("app.pass.wrong", left);
-            msg.className = "app-pass-msg warn";
+            msg.className = "app-pass-msg " + (left <= 1 ? "danger" : "warn");
             draw();
             input.focus();
         }
@@ -141,19 +143,37 @@
         return api;
     };
 
-    /* duress passphrase: opens a credible decoy, or wipes the real base (SPEC) */
+    /* duress passphrase: opens a credible decoy, or wipes the real base (SPEC). Opening the decoy looks exactly like a normal
+       open (no toast, no badge): only the POC panel is told (app.pocNote). */
     app.duress = function (base) {
         const set = app.settingsOf(base);
-        if (set.prot.duressAction === "wipe") { app.wipe("duress", base); return; }
-        XN.ui.toast(XN.t("app.duress.decoy"), "warn");
+        session.duressUsed = base.id;
+        if (set.prot.duressAction === "wipe") { app.wipe("duress", base); if (app.pocNote) { app.pocNote(XN.t("app.sc.note.duress_wipe")); } return; }
+        session.decoy = base.id;
         app.openBase(base);
+        if (app.pocNote) { app.pocNote(XN.t("app.sc.note.duress_decoy")); }
     };
     app.selfDestruct = function (base) {
         session.destroyed[base.id] = true;
         app.wipe("destruct", base);
     };
+    /* everything the scenarios changed goes back to the initial demo */
     app.restoreDemo = function () {
         session.destroyed = {};
         session.failures = {};
+        session.decoy = null;
+        session.duressUsed = null;
+        if (app.heartbeatStop) { app.heartbeatStop(); }
+        if (app.resetSettings) { app.resetSettings(); }
+        if (app.closeOverlay) { app.closeOverlay(); }
+        document.querySelectorAll(".modal-back").forEach(function (m) { m.remove(); });
+        if (app.pocNote) { app.pocNote(null); }
+        session.installId = "marlowe";
+        session.baseId = null;
+        const base = app.currentBase();
+        session.baseId = base.id;
+        session.unlockedId = app.isEncrypted(base) ? base.id : null;
+        /* draw the current screen again (a destroyed base comes back in the picker) */
+        if (XN.router && XN.router.apply) { XN.router.apply(); }
     };
 })();
