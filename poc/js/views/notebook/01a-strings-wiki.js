@@ -39,8 +39,8 @@
             "nb.edit.mode.write": "Write", "nb.edit.mode.split": "Side by side", "nb.edit.mode.preview": "Preview",
             "nb.edit.tags": "Tags", "nb.edit.tags_help": "Separated by spaces.", "nb.edit.folder": "Section",
             "nb.edit.saved": "Page saved (in memory)", "nb.edit.hint": "[[ page  -  # tag  -  @ person  -  / blocks  -  Ctrl+S save",
-            "nb.edit.toolbar": "Insert", "nb.edit.suggestions": "Suggestions", "nb.edit.no_match": "No match", "nb.edit.create_page": "New page \"{title}\"", "nb.edit.create_tag": "New tag #{tag}",
-            "nb.edit.person": "Person", "nb.edit.suggest_keys": "Up / Down choose, Enter or Tab insert, Esc close", "nb.edit.pick_media": "Pick a {kind}", "nb.edit.pick_table": "Pick a table", "nb.edit.caption": "Caption", "nb.edit.insert": "Insert",
+            "nb.edit.toolbar": "Insert", "nb.edit.suggestions": "Suggestions", "nb.edit.create_page": "New page \"{title}\"", "nb.edit.create_tag": "New tag #{tag}",
+            "nb.edit.person": "Person", "nb.edit.pick_media": "Pick a {kind}", "nb.edit.pick_table": "Pick a table", "nb.edit.caption": "Caption", "nb.edit.insert": "Insert",
             "nb.edit.unsaved_title": "Leave without saving?", "nb.edit.unsaved_text": "The changes of this page are lost.", "nb.edit.leave": "Leave", "nb.edit.source_lang": "Original: {lang}",
             "nb.edit.translation_hint": "Empty body = not translated. Media are shared by every language.", "nb.edit.copy_original": "Start from the original",
 
@@ -84,8 +84,8 @@
             "nb.edit.mode.write": "Écrire", "nb.edit.mode.split": "Côte à côte", "nb.edit.mode.preview": "Aperçu",
             "nb.edit.tags": "Étiquettes", "nb.edit.tags_help": "Séparées par des espaces.", "nb.edit.folder": "Section",
             "nb.edit.saved": "Page enregistrée (en mémoire)", "nb.edit.hint": "[[ page  -  # étiquette  -  @ personne  -  / blocs  -  Ctrl+S enregistrer",
-            "nb.edit.toolbar": "Insérer", "nb.edit.suggestions": "Suggestions", "nb.edit.no_match": "Aucun résultat", "nb.edit.create_page": "Nouvelle page « {title} »", "nb.edit.create_tag": "Nouvelle étiquette #{tag}",
-            "nb.edit.person": "Personne", "nb.edit.suggest_keys": "Haut / Bas choisir, Entrée ou Tab insérer, Échap fermer", "nb.edit.pick_media": "Choisir un média ({kind})", "nb.edit.pick_table": "Choisir un tableau", "nb.edit.caption": "Légende", "nb.edit.insert": "Insérer",
+            "nb.edit.toolbar": "Insérer", "nb.edit.suggestions": "Suggestions", "nb.edit.create_page": "Nouvelle page « {title} »", "nb.edit.create_tag": "Nouvelle étiquette #{tag}",
+            "nb.edit.person": "Personne", "nb.edit.pick_media": "Choisir un média ({kind})", "nb.edit.pick_table": "Choisir un tableau", "nb.edit.caption": "Légende", "nb.edit.insert": "Insérer",
             "nb.edit.unsaved_title": "Quitter sans enregistrer ?", "nb.edit.unsaved_text": "Les modifications de cette page seront perdues.", "nb.edit.leave": "Quitter", "nb.edit.source_lang": "Original : {lang}",
             "nb.edit.translation_hint": "Corps vide = non traduit. Les médias sont communs à toutes les langues.", "nb.edit.copy_original": "Partir de l'original",
 

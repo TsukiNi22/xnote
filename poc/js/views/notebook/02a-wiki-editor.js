@@ -46,9 +46,9 @@
         });
     };
 
-    /* pixel position of the caret inside a textarea, measured on a hidden copy */
+    /* pixel position of the caret line inside a textarea, measured on a hidden copy: {left, top (bottom of the line), line} */
     function caretPos(area, at) {
-        if (!window.getComputedStyle || !area.offsetWidth) { return { left: 0, top: 24 }; }
+        if (!window.getComputedStyle || !area.offsetWidth) { return { left: 0, top: 24, line: 20 }; }
         const style = window.getComputedStyle(area);
         const mirror = h("div.nb-mirror", { "aria-hidden": "true" });
         ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderLeftWidth", "boxSizing", "tabSize"]
@@ -58,31 +58,47 @@
         const mark = h("span", "|");
         mirror.appendChild(mark);
         area.parentNode.appendChild(mirror);
-        const out = { left: mark.offsetLeft - area.scrollLeft, top: mark.offsetTop - area.scrollTop + (parseFloat(style.lineHeight) || 20) };
+        const line = parseFloat(style.lineHeight) || 20;
+        const out = { left: mark.offsetLeft - area.scrollLeft, top: mark.offsetTop - area.scrollTop + line, line: line };
         mirror.remove();
         return out;
     }
 
-    /* the completion popup of a textarea: Up / Down, Enter or Tab insert, Esc closes, Ctrl+Space opens it again */
+    let openPopup = null; // close() of the popup on screen: a redraw or another view must not leave it in <body>
+    function closePopup() { if (openPopup) { openPopup(); } }
+    XN.bus.on("route", closePopup);
+    if (window.addEventListener) { window.addEventListener("resize", closePopup); }
+
+    /* The completion popup of a textarea. It looks and behaves like the shared one (XN.ui.completion, which only completes a
+       whole single-line field): same classes, a child of <body> placed at the caret, Up / Down or Ctrl+P / Ctrl+N move,
+       PageUp / PageDown jump, Tab or Enter accept, Esc closes (Ctrl+Space opens it again). */
     function completion(area, page, onChange) {
         const listId = XN.util.uid("sg");
-        const list = h("ul.nb-suggest-list", { role: "listbox", id: listId, "aria-label": t("nb.edit.suggestions") });
-        const box = h("div.nb-suggest", { hidden: true }, list, h("div.nb-suggest-keys", t("nb.edit.suggest_keys")));
+        let pop = null;
         let state = null;
         let dismissed = -1;
-        area.setAttribute("aria-controls", listId);
         area.setAttribute("aria-autocomplete", "list");
 
-        function close() { state = null; box.hidden = true; area.setAttribute("aria-expanded", "false"); area.removeAttribute("aria-activedescendant"); }
-        function select(i) {
-            state.at = (i + state.items.length) % state.items.length;
-            Array.prototype.slice.call(list.children).forEach(function (li, n) {
-                li.classList.toggle("kb-active", n === state.at);
-                li.setAttribute("aria-selected", String(n === state.at));
-            });
-            const active = list.children[state.at];
-            if (active) { area.setAttribute("aria-activedescendant", active.id); if (active.scrollIntoView) { active.scrollIntoView({ block: "nearest" }); } }
+        function close() {
+            state = null;
+            if (pop) { pop.remove(); pop = null; }
+            if (openPopup === close) { openPopup = null; }
+            area.setAttribute("aria-expanded", "false");
+            area.removeAttribute("aria-activedescendant");
+            area.removeAttribute("aria-controls");
         }
+        function select(i) {
+            state.at = Math.max(0, Math.min(state.items.length - 1, i));
+            Array.prototype.slice.call(pop.querySelectorAll(".xs-item")).forEach(function (el, n) {
+                el.classList.toggle("kb-active", n === state.at);
+                el.setAttribute("aria-selected", String(n === state.at));
+                if (n === state.at && el.scrollIntoView) { el.scrollIntoView({ block: "nearest" }); }
+            });
+            area.setAttribute("aria-activedescendant", listId + "-" + state.at);
+            const count = pop.querySelector(".xs-count");
+            if (count) { count.textContent = XN.t("search.count", { i: state.at + 1, n: state.items.length, total: state.items.length }); }
+        }
+        function step(by) { select((state.at + by + state.items.length) % state.items.length); }
         function put(result) {
             area.value = result.text;
             area.focus();
@@ -102,41 +118,65 @@
             put(lib.apply(area.value, caret, trigger, item.insert));
             if (item.command && item.command.id === "link") { update(); }
         }
+        function marked(text, query) {
+            const ranges = query ? XN.search.ranges(query, text) : [];
+            return ranges.length ? XN.search.markNodes(text, ranges) : text;
+        }
+        function row(item, i) {
+            return h("div.xs-item", { id: listId + "-" + i, role: "option", "aria-selected": "false",
+                onclick: function () { accept(i); }, onmousemove: function () { if (state && state.at !== i) { select(i); } } },
+                XN.icon(item.icon), h("span.xs-text", h("span.xs-label", marked(item.label, state.trigger.query))), item.hint ? h("span.xs-source", item.hint) : null);
+        }
+        /* under the caret line, or above it when there is no room */
+        function place() {
+            if (!pop || !window.innerHeight || !area.getBoundingClientRect) { return; }
+            const box = area.getBoundingClientRect();
+            const pos = caretPos(area, state.trigger.start);
+            const left = box.left + pos.left;
+            const bottom = box.top + pos.top;
+            pop.style.maxHeight = "";
+            ui.placeMenu(pop, { getBoundingClientRect: function () { return { left: left, right: left, top: bottom - pos.line, bottom: bottom, width: 0, height: pos.line }; } });
+            pop.style.maxHeight = "min(340px, " + pop.style.maxHeight + ")";
+        }
         function update() {
             const caret = area.selectionStart;
             const trigger = caret === undefined || caret === null ? null : lib.trigger(area.value, caret);
             if (!trigger || trigger.start === dismissed) { close(); return; }
             dismissed = -1;
             const items = nb.suggestions(trigger, page, area.value);
+            if (!items.length) { close(); return; }
             state = { trigger: trigger, items: items, caret: caret, at: 0 };
-            XN.clear(list);
-            items.forEach(function (item, i) {
-                list.appendChild(h("li.nb-suggest-item", { role: "option", id: listId + "-" + i,
-                    onmousedown: function (ev) { ev.preventDefault(); accept(i); } },
-                    XN.icon(item.icon), h("span.nb-suggest-label", item.label), item.hint ? h("span.nb-suggest-hint", item.hint) : null));
-            });
-            if (!items.length) { list.appendChild(h("li.nb-suggest-empty", t("nb.edit.no_match"))); }
-            box.hidden = false;
+            if (!pop) {
+                pop = h("div.xs-pop.nb-suggest", { id: listId, role: "listbox", "aria-label": t("nb.edit.suggestions"), onmousedown: function (ev) { ev.preventDefault(); } });
+                document.body.appendChild(pop);
+                openPopup = close;
+            }
+            XN.clear(pop);
+            pop.appendChild(h("div.xs-list", items.map(row)));
+            pop.appendChild(h("div.xs-foot", h("span.xs-count", { "aria-live": "polite" }), h("span", h("kbd", "Tab"), " ", XN.t("search.hint.accept"))));
             area.setAttribute("aria-expanded", "true");
-            const pos = caretPos(area, trigger.start);
-            box.style.left = Math.max(0, Math.min(pos.left, (area.offsetWidth || 400) - 300)) + "px";
-            box.style.top = Math.max(0, Math.min(pos.top + 4, area.offsetHeight || pos.top + 4)) + "px";
-            if (items.length) { select(0); }
+            area.setAttribute("aria-controls", listId);
+            select(0);
+            place();
         }
         area.addEventListener("keydown", function (ev) {
-            if ((ev.ctrlKey || ev.metaKey) && ev.key === " ") { ev.preventDefault(); dismissed = -1; update(); return; }
+            const ctrl = ev.ctrlKey && !ev.altKey && !ev.metaKey;
+            if (ctrl && ev.key === " ") { ev.preventDefault(); dismissed = -1; update(); return; }
             if (!state) { return; }
-            if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); dismissed = state.trigger.start; close(); return; }
-            if (!state.items.length) { return; }
-            if (ev.key === "ArrowDown" || (ev.ctrlKey && ev.key === "n")) { ev.preventDefault(); select(state.at + 1); }
-            else if (ev.key === "ArrowUp" || (ev.ctrlKey && ev.key === "p")) { ev.preventDefault(); select(state.at - 1); }
-            else if (ev.key === "PageDown") { ev.preventDefault(); select(state.items.length - 1); }
-            else if (ev.key === "PageUp") { ev.preventDefault(); select(0); }
-            else if (ev.key === "Enter" || (ev.key === "Tab" && !ev.shiftKey)) { ev.preventDefault(); accept(state.at); }
+            if (ev.key === "ArrowDown" || (ctrl && (ev.key === "n" || ev.key === "N"))) { step(1); }
+            else if (ev.key === "ArrowUp" || (ctrl && (ev.key === "p" || ev.key === "P"))) { step(-1); }
+            else if (ev.key === "PageDown") { select(state.at + 8); }
+            else if (ev.key === "PageUp") { select(state.at - 8); }
+            else if (ev.key === "Enter" || (ev.key === "Tab" && !ev.shiftKey)) { accept(state.at); }
+            else if (ev.key === "Escape") { dismissed = state.trigger.start; close(); }
+            else { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
         });
         area.addEventListener("input", update);
         area.addEventListener("click", update);
         area.addEventListener("keyup", function (ev) { if (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "Home" || ev.key === "End") { update(); } });
+        area.addEventListener("scroll", place);
         area.addEventListener("blur", close);
         /* a toolbar button: type the trigger at the caret and open the popup */
         function type(text) {
@@ -150,7 +190,7 @@
             onChange();
             update();
         }
-        return { node: box, type: type, update: update, close: close };
+        return { type: type, update: update, close: close };
     }
 
     function pickMedia(command, caret, insert) {
@@ -202,6 +242,7 @@
     };
 
     nb.wikiEditor = function (ctx, page) {
+        closePopup();
         const draft = draftOf(ctx, page);
         const source = lib.sourceLang(page);
         const text = draft.texts[draft.lang];
@@ -248,7 +289,7 @@
             h("div.nb-edit-tools", { role: "toolbar", "aria-label": t("nb.edit.toolbar") },
                 tool("wiki", t("nb.slash.link"), "[["), tool("tag", t("nb.wiki.tags"), "#"), tool("user", t("nb.edit.person"), "@"), tool("plus", t("nb.edit.insert"), "/"),
                 translating && !text.body.trim() ? ui.action({ label: t("nb.edit.copy_original"), icon: "copy", sm: true, onClick: function () { text.body = draft.texts[source].body; text.title = text.title || page.title; draft.dirty = true; nb.kit.redraw(ctx.refresh, "source"); } }) : null),
-            h("div.nb-area", area, popup.node),
+            h("div.nb-area", area),
             h("div.nb-edit-hint", t("nb.edit.hint")));
         const previewPane = h("div.nb-pane", h("div.nb-pane-head", XN.icon("eye"), t("nb.edit.preview")), preview);
         if (mode !== "write") { drawPreview(); }

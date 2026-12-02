@@ -27,14 +27,14 @@
         });
     }
 
-    function groupTable(ctx, group, list, focusId) {
+    function groupTable(ctx, group, list, focusId, query) {
         const table = ui.table({
             cols: [
                 { key: "done", label: t("nb.task.col_done"), width: "40px", render: function (tk) {
                     return h("input", { type: "checkbox", checked: tk.done, "aria-label": tk.title, onchange: function (ev) { tk.done = ev.target.checked; nb.touch(); ctx.refresh(); } });
                 } },
                 { key: "title", label: t("nb.task.col_title"), render: function (tk) {
-                    return h("span", h("span.title" + (tk.done ? ".done" : ""), tk.title),
+                    return h("span", h("span.title" + (tk.done ? ".done" : ""), nb.kit.mark(tk.title, query)),
                         tk.page ? h("a.tag.accent.nb-task-page", { href: nb.resolve(tk.page).href }, tk.page) : null,
                         tk.tags.length ? h("span.muted.xs.nb-task-page", tk.tags.map(function (x) { return "#" + x; }).join(" ")) : null);
                 } },
@@ -59,21 +59,22 @@
             const listBox = h("div");
             const count = h("span");
             function fill() {
-                const key = XN.search.core.fold(st.q || "");
-                const list = all.filter(function (tk) {
+                const q = String(st.q || "").trim();
+                let list = all.filter(function (tk) {
                     const s = nb.taskState(tk);
-                    const okFilter = { all: true, open: !tk.done, today: s === "today", overdue: s === "overdue", week: s === "week" || s === "today" || s === "overdue", done: tk.done }[st.filter];
-                    return okFilter && (!key || XN.search.core.fold(tk.title + " " + tk.tags.join(" ")).indexOf(key) >= 0);
+                    return { all: true, open: !tk.done, today: s === "today", overdue: s === "overdue", week: s === "week" || s === "today" || s === "overdue", done: tk.done }[st.filter];
                 });
-                list.sort(function (a, b) {
+                /* with a query the best match comes first; without one, the chosen sort */
+                if (q) { list = XN.search.filter(list, q, { fields: [{ key: "title" }, { key: "tags", weight: 0.8, get: function (tk) { return tk.tags.join(" "); } }] }); }
+                else { list.sort(function (a, b) {
                     if (st.sort === "priority") { return a.priority - b.priority || (a.due || "9").localeCompare(b.due || "9"); }
                     if (st.sort === "title") { return a.title.localeCompare(b.title); }
                     return (a.due || "9999").localeCompare(b.due || "9999") || a.priority - b.priority;
-                });
+                }); }
                 const groups = XN.util.groupBy(list, nb.taskState);
                 XN.clear(listBox);
                 count.textContent = t("nb.task.count", { n: list.length });
-                const body = GROUP_ORDER.filter(function (g) { return groups[g]; }).map(function (g) { return groupTable(ctx, g, groups[g], focusId); });
+                const body = GROUP_ORDER.filter(function (g) { return groups[g]; }).map(function (g) { return groupTable(ctx, g, groups[g], focusId, q); });
                 listBox.appendChild(body.length ? h("div", body)
                     : ui.state({ kind: "empty", icon: "tasks", title: t("nb.task.empty"), text: t("nb.task.empty_text"), action: st.q || st.filter !== "all" ? { label: t("nb.task.show_all"), icon: "list", onClick: function () { st.q = ""; st.filter = "all"; ctx.refresh(); } } : null }));
             }
@@ -92,7 +93,7 @@
 
             const filters = ["open", "today", "overdue", "week", "done", "all"].map(function (f) { return { value: f, label: t("nb.task.filter." + f) }; });
             const bar = ui.toolbar({
-                search: { value: st.q || "", placeholder: t("nb.task.search"), onInput: function (v) { st.q = v; fill(); } },
+                search: { value: st.q || "", placeholder: t("nb.task.search"), onInput: function (v) { st.q = v; fill(); }, items: function () { return all.map(function (tk) { return { label: tk.title, sub: tk.tags.map(function (x) { return "#" + x; }).join(" "), icon: "tasks" }; }); } },
                 seg: ui.seg(filters, st.filter, function (v) { st.filter = v; ctx.refresh(); }, t("nb.task.filter")),
                 selects: [{ label: t("nb.task.sort"), value: st.sort, onChange: function (v) { st.sort = v; fill(); },
                     options: ["due", "priority", "title"].map(function (s) { return { value: s, label: t("nb.task.sort_" + s) }; }) }],

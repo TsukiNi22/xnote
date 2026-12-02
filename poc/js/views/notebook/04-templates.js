@@ -28,16 +28,22 @@
         render: function (ctx) {
             const st = ctx.local;
             const out = h("div");
-            const bar = ui.toolbar({ search: { value: st.q || "", placeholder: t("nb.tpl.search"), onInput: function (v) { st.q = v; fill(); } }, count: "" });
+            const bar = ui.toolbar({ search: { value: st.q || "", placeholder: t("nb.tpl.search"), onInput: function (v) { st.q = v; fill(); }, items: function () { return ctx.data.templates.map(function (tpl) { return { label: XN.i18n.pick(tpl.name), sub: XN.i18n.pick(tpl.desc), icon: tpl.icon }; }); } }, count: "" });
             function fill() {
-                const key = XN.search.core.fold(st.q || "");
-                const list = ctx.data.templates.filter(function (tpl) { return !key || XN.search.core.fold(XN.i18n.pick(tpl.name) + " " + XN.i18n.pick(tpl.desc)).indexOf(key) >= 0; });
+                const q = String(st.q || "").trim();
+                const list = !q ? ctx.data.templates : XN.search.filter(ctx.data.templates, q, { fields: [
+                    { key: "name", get: function (tpl) { return XN.i18n.pick(tpl.name); } },
+                    { key: "desc", weight: 0.8, get: function (tpl) { return XN.i18n.pick(tpl.desc); } }] });
                 XN.clear(out);
                 bar.setCount(t("nb.tpl.count", { n: list.length }));
                 if (!list.length) { out.appendChild(ui.state({ kind: "noresults", query: st.q, onClear: function () { st.q = ""; ctx.refresh(); } })); return; }
                 out.appendChild(h("div.grid.nb-tpl-grid", { style: { "--min": "280px" } }, list.map(function (tpl) {
-                    return ui.panel({ title: XN.i18n.pick(tpl.name), icon: tpl.icon, actions: [{ label: t("nb.tpl.use_btn"), icon: "plus", primary: true, sm: true, onClick: function () { useTemplate(tpl); } }] },
-                        h("p.muted.small.nb-tpl-desc", XN.i18n.pick(tpl.desc)), preview(tpl));
+                    const name = XN.i18n.pick(tpl.name);
+                    const card = ui.panel({ title: name, icon: tpl.icon, actions: [{ label: t("nb.tpl.use_btn"), icon: "plus", primary: true, sm: true, onClick: function () { useTemplate(tpl); } }] },
+                        h("p.muted.small.nb-tpl-desc", nb.kit.mark(XN.i18n.pick(tpl.desc), q)), preview(tpl));
+                    const head = card.querySelector(".panel-head h2");
+                    if (head && q) { XN.clear(head); [].concat(nb.kit.mark(name, q)).forEach(function (n) { head.appendChild(typeof n === "string" ? document.createTextNode(n) : n); }); }
+                    return card;
                 })));
             }
             fill();

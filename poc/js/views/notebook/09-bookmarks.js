@@ -45,20 +45,22 @@
             st.sel = bm.id;
             st.tab = st.tab || "reader";
             const sensitive = XN.state.flags().sensitive;
-            const key = XN.search.core.fold(st.q || "");
-            const shown = all.filter(function (b) { return !key || XN.search.core.fold(b.title + " " + b.site + " " + b.tags.join(" ")).indexOf(key) >= 0; });
             const listBox = h("div");
-            const count = h("span.muted.xs", t("nb.bm.count", { n: shown.length }));
+            const count = h("span.muted.xs");
+            function matches() {
+                const q = String(st.q || "").trim();
+                return !q ? all : XN.search.filter(all, q, { fields: [{ key: "title" }, { key: "site", weight: 0.85 }, { key: "tags", weight: 0.8, get: function (b) { return b.tags.join(" "); } }] });
+            }
             function fillList() {
                 XN.clear(listBox);
-                const rows = all.filter(function (b) { const k = XN.search.core.fold(st.q || ""); return !k || XN.search.core.fold(b.title + " " + b.site + " " + b.tags.join(" ")).indexOf(k) >= 0; });
+                const rows = matches();
                 count.textContent = t("nb.bm.count", { n: rows.length });
                 listBox.appendChild(ui.list(rows.map(function (b) {
                     return { icon: "bookmark", title: b.title, sub: b.site + " - " + XN.i18n.date(b.saved), badge: b.archived ? ui.tag(t("nb.bm.archived_short"), "ok") : null, selected: b.id === bm.id, href: XN.router.href("notebook.bookmarks", b.id) };
                 }), { dense: true, query: st.q || "", onClear: function () { st.q = ""; ctx.refresh(); } }));
             }
             fillList();
-            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.bm.search"), onInput: function (v) { st.q = v; fillList(); } }), count), listBox);
+            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.bm.search"), onInput: function (v) { st.q = v; fillList(); }, items: function () { return all.map(function (b) { return { label: b.title, sub: b.site, keywords: b.tags.join(" "), icon: "bookmark" }; }); } }), count), listBox);
 
             let body;
             if (st.tab === "reader") {
