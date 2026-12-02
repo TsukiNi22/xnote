@@ -1,7 +1,7 @@
 /* xnote POC - controls of the graph renderer (option `controls` of XN.graphview.create): a one-row toolbar (turn, tilt, reset,
    re-arrange and freeze under "More"), a display options drawer (layers, names, isolation, search, categories, forces, the
-   caller's filters) beside the canvas, which takes the width left at the same height and fits again, the axes, a "?" list of the
-   gestures and a fullscreen where the options stay open when there is room.
+   caller's filters) beside the canvas, which takes the width left at the same height and fits again (below 600px: under the canvas,
+   a bottom sheet in fullscreen), the axes, a "?" list of the gestures and a fullscreen where the options stay open when wide.
    Escape closes the menu or the help, then the drawer, then leaves the fullscreen. Reusable by any mode. */
 (function () {
     "use strict";
@@ -219,7 +219,8 @@
         }
         function viewBox(size) { return (-size.width / 2) + " " + (-size.height / 2) + " " + size.width + " " + size.height; }
         /* the canvas takes the shape of its room, so nothing is lost around it: the whole frame in fullscreen, else its usual
-           shape, or the width left beside the drawer at the height it has without it (nothing below moves) */
+           shape, or the width left beside the drawer at the height it has without it (nothing below moves). A drawer under the
+           canvas takes no width from it: the usual shape */
         function shape() {
             let size = home;
             let height = "";
@@ -241,7 +242,9 @@
                 body.classList.add("gv-open");
                 svg.setAttribute("viewBox", was);
                 const room = stage.getBoundingClientRect();
-                if (closed.width > 0 && closed.height > 0 && room.width > 0) {
+                if (closed.width > 0 && room.width >= closed.width - 1) {
+                    size = home;
+                } else if (closed.width > 0 && closed.height > 0 && room.width > 0) {
                     const k = Math.min(closed.width / home.width, closed.height / home.height);
                     size = { width: Math.round(room.width / k), height: Math.round(closed.height / k) };
                     height = closed.height + "px";

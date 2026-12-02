@@ -249,6 +249,13 @@
     .gv-range { grid-template-columns: minmax(0, 1fr) auto; }
     .gv-range > :first-child { grid-column: 1 / -1; }
 }
+/* a narrow graph (a phone): the drawer goes under the canvas, which keeps its width and height, and the page grows;
+   in fullscreen it is a bottom sheet and the canvas shrinks above it */
+@container (max-width: 599.98px) {
+    .gv-body.gv-open .gv-stage { margin-left: 0; }
+    .gv-options { position: static; order: 1; width: auto; overflow-y: visible; border-right: 0; border-top: 1px solid var(--border); }
+    .gv-frame.full .gv-options { flex: 0 0 auto; max-height: 45%; overflow-y: auto; }
+}
 @container (max-width: 420px) {
     .gv-bar .gv-zoom { display: none; }
     .gv-more-zoom { display: flex; }
