@@ -83,6 +83,8 @@
         checkbox: "<rect x='4' y='4' width='16' height='16' rx='3'/><path d='m8 12 3 3 5-6'/>",
         usb: "<path d='M12 3v14M12 17a2.5 2.5 0 1 0 0 .01M12 9l5-2v3M12 12l-5-2V8'/>",
         terminal: "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='m7 9 3 3-3 3M12 15h5'/>",
+        mail: "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='m3 7 9 6 9-6'/>",
+        phone: "<path d='M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z'/>",
         panic: "<path d='M12 3 3 8v8l9 5 9-5V8z'/><path d='M12 8v5M12 16h.01'/>",
     };
 
