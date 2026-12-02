@@ -1,0 +1,9 @@
+/* xnote POC - styles of the shared core widgets (search popup, palette extras, links, content languages). Tokens only. */
+
+/* ---------- Top-bar slot (XN.shell.setTopbarSlot) ---------- */
+.topbar-slot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.topbar-slot select { max-width: 28ch; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 600px) { .topbar-slot select { max-width: 14ch; } }
+
+/* ---------- Matched characters ---------- */
+.xs-pop mark, .pal-item mark, .list mark, .dt mark { background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

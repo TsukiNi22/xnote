@@ -14,6 +14,26 @@
 
     const shell = (XN.shell = {});
 
+    /* ---------- Top-bar slot: ONE control of the current view in the top bar (ex: the person selector) ----------
+       XN.shell.setTopbarSlot(node | null), called by the view in its render(); the shell empties it when the view changes. */
+    let slotNode = null;
+    function fillSlot() {
+        if (!refs.slot) { return; }
+        XN.clear(refs.slot);
+        if (slotNode) { refs.slot.appendChild(slotNode); }
+        refs.slot.hidden = !slotNode;
+    }
+    shell.setTopbarSlot = function (node) {
+        const had = !!(refs.slot && document.activeElement && refs.slot.contains(document.activeElement));
+        slotNode = node || null;
+        fillSlot();
+        if (had && slotNode) { // the control was rebuilt under the keyboard: keep the focus on it
+            const first = slotNode.matches && slotNode.matches("select, input, button, a[href]") ? slotNode : slotNode.querySelector("select, input, button, a[href]");
+            if (first && first.focus) { first.focus(); }
+        }
+    };
+    shell.topbarSlot = function () { return slotNode; };
+
     shell.baseName = function (mode) {
         const data = XN.data.get(mode);
         return data && data.base ? data.base.name : XN.t("mode." + mode);
@@ -64,13 +84,14 @@
         /* a short label never gets cut; the base searched is named in the tooltip (never on the screens of the main app) */
         const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), title: onAppScreen() ? null : XN.t("search.placeholder", { base: shell.baseName(mode) }), onclick: function () { XN.palette.open(); } },
             XN.icon("search"), h("span", XN.t("search.short")), h("kbd", "Ctrl K"));
+        refs.slot = h("div.topbar-slot", { hidden: true });
         return h("header.topbar",
             h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), "aria-expanded": "false", onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
             brand(), baseBlock(),
             h("nav.crumbs", { "aria-label": XN.t("ui.breadcrumb") }, crumbs.map(function (c, i) {
                 return [i ? h("span.crumb-sep", { "aria-hidden": "true" }, XN.icon("right")) : null, h("span.crumb" + (i === crumbs.length - 1 ? ".cur" : ""), i === crumbs.length - 1 ? { "aria-current": "page" } : null, c)];
             })),
-            h("span.spacer"), search);
+            h("span.spacer"), refs.slot, search);
     }
 
     /* ---------- Sidebar ---------- */
@@ -178,6 +199,7 @@
         const view = XN.views.get(route.viewId);
         const inner = refs.inner;
         const scroll = refs.content.scrollTop;
+        if (lastViewId !== route.viewId) { shell.setTopbarSlot(null); }
         XN.clear(inner);
         root.setAttribute("data-layout", view && view.layout === "full" ? "full" : "normal");
         inner.classList.toggle("wide", !!(view && view.wide));
@@ -208,6 +230,7 @@
         refs.sidebar.replaceWith(side);
         refs.status.replaceWith(status);
         refs.topbar = top;
+        fillSlot();
         refs.sidebar = side;
         refs.status = status;
         shell.renderPocbar();
