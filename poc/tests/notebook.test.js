@@ -166,6 +166,16 @@ check("graph: pages, sections, tags and media in three layers, neighbour focus, 
     const untagged = nb.graphModel({ tag: true });
     assert.ok(untagged.nodes.every(function (n) { return n.kind !== "tag"; }) && untagged.edges.length < m.edges.length);
     assert.strictEqual(env.all(".gv-node").length, m.nodes.length);
+    assert.ok(env.all(".gv-label").length <= 10, "a few labels on the whole graph");
+    assert.ok(env.one(".gv-svg").classList.contains("gv-faded"));
+    const home = function () { return env.all(".gv-node").filter(function (el) { return el.getAttribute("data-id") === "home"; })[0]; };
+    const start = home().getAttribute("transform");
+    home().focus();
+    key(home(), "ArrowRight", { ctrlKey: true });
+    assert.notStrictEqual(home().getAttribute("transform"), start, "Ctrl+arrows move a node");
+    env.all("button").filter(function (el) { return el.getAttribute("aria-label") === "Re-arrange"; })[0].click();
+    env.flush();
+    assert.strictEqual(home().getAttribute("transform"), start, "re-arrange puts it back");
 
     env.go("#/notebook/graph/buoy-hardware");
     noError(env, "graph around a page");
