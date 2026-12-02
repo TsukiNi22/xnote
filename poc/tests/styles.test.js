@@ -246,6 +246,7 @@ const SHOWN = {
     author: [".field input", ".edited-by", ".xs-pop .xs-item"],
     archive: [".modal-back .arc", ".arc-items li", ".arc-notice.warn", ".modal-foot .btn.primary"],
     rating: [".rating button.star.on", ".rating[role=img] span.star", "button[aria-pressed=true]", ".is-gold"],
+    graph: [".gv-svg .gv-node", ".gv-node.sel", ".gv-plane[display=inline]", ".gv-plane[display=none]", ".gv-badge", ".gv-label", "svg.gv-model .gv-wire"],
 };
 
 ["en", "fr"].forEach(function (lang) {

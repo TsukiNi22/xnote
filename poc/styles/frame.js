@@ -10,7 +10,7 @@
     const t = function (k, p) { return XN.t(k, p); };
     const D = (XN.cmpDemo = {});
 
-    D.IDS = ["search", "palette", "link", "content", "author", "archive", "rating"];
+    D.IDS = ["search", "palette", "link", "content", "author", "archive", "rating", "graph"];
     const after = []; // run once the demo is in the page: popups need their anchor in the document
 
     function block(title) {
@@ -171,7 +171,41 @@
         ];
     }
 
-    const BUILD = { search: search, palette: palette, link: link, content: content, author: author, archive: archive, rating: rating };
+    /* ---------- layered graph (Profiler, reused by the Notebook) and the simulated 3D model ---------- */
+    function graphData() {
+        const node = function (id, label, layer, kind, shape, icon, badge) { return { id: id, label: label, layer: layer, kind: kind, shape: shape, icon: icon, badge: badge || "", title: label }; };
+        const edge = function (from, to, label, weak) { return { from: from, to: to, label: label, weak: !!weak }; };
+        return {
+            nodes: [
+                node("alex", "Alex Example", 0, "person", "circle", "user"), node("works", "Sample Works", 0, "org", "square", "building"),
+                node("sam", "Sam Sample", 1, "person", "circle", "user"), node("depot", t("cmp.graph.depot"), 1, "place", "diamond", "pin", "3D"),
+                node("mail", "alex@example.org", 1, "digital", "hex", "mail"), node("photo", "photo-042.jpg", 2, "media", "square", "image"),
+                node("dir", "directory.example", 2, "source", "square", "globe"),
+            ],
+            edges: [
+                edge("alex", "works", t("cmp.graph.works_at")), edge("alex", "sam", t("cmp.graph.knows")), edge("alex", "mail", t("cmp.graph.uses")), edge("works", "depot", t("cmp.graph.rents")),
+                edge("sam", "depot", t("cmp.graph.seen_at"), true), edge("depot", "photo", ""), edge("mail", "dir", ""), edge("works", "dir", "", true),
+            ],
+        };
+    }
+    function graphOf(mode, selected) {
+        const data = graphData();
+        return XN.graphview.create({
+            nodes: data.nodes, edges: data.edges, selected: selected, width: 560, height: 420, ariaLabel: t("cmp.graph." + mode),
+            layerNames: [t("cmp.graph.layer_main"), t("cmp.graph.layer_related"), t("cmp.graph.layer_evidence")],
+            camera: { mode: mode, yaw: mode === "flat" ? 0 : -18, tilt: 52, zoom: 1, panX: 0, panY: 0, fitted: false },
+        }).el;
+    }
+    function graph() {
+        const model = XN.graphview.turntable("warehouse", 240);
+        return [
+            h("div.cmp-graphs", block(t("cmp.graph.flat"), graphOf("flat", "alex")), block(t("cmp.graph.layers"), graphOf("layers", ""))),
+            block(t("cmp.graph.model"), model.el, h("div.cmp-row", ui.tag("3D", "accent"), h("span.muted.small", t("cmp.graph.model_note")),
+                ui.action({ label: t("cmp.graph.spin"), icon: "refresh", sm: true, onClick: function () { model.toggle(); } }))),
+        ];
+    }
+
+    const BUILD = { search: search, palette: palette, link: link, content: content, author: author, archive: archive, rating: rating, graph: graph };
 
     D.build = function (id, host) {
         after.length = 0;
