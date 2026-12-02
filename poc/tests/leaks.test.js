@@ -282,6 +282,54 @@ check("screens: the add form runs its inline check and warns, it does not block 
     assert.ok(XN.vault.leaks.results[e.id], "the audit includes it");
     assert.strictEqual(XN.vault.leaks.lastRun.reason, "change");
 });
+check("phase 2: every Vault screen renders in EN and FR, with at most one primary action and no raw key", function () {
+    ["en", "fr"].forEach(function (lang) {
+        ["home", "entries", "entry/acc-travel", "entry/nope", "totp", "generator", "audit", "leaks", "transfer", "security", "form/new", "form/acc-travel"].forEach(function (view) {
+            const env = boot(lang);
+            env.go("#/vault/" + view);
+            const t = env.text(env.root);
+            assert.ok(!/\bvault\.[a-z_]+\.[a-z_.]+/.test(t) && t.indexOf("undefined") < 0 && t.indexOf("[object") < 0, lang + " " + view + ": raw key");
+            assert.ok(env.all(".pg-head .btn.primary", env.root).length <= 1, view + ": one primary action");
+            assert.ok(env.all(".pg-head .btn", env.root).length <= 4, view + ": at most 3 secondary actions");
+            assert.ok(env.one("h1", env.root), view + ": a title");
+        });
+    });
+});
+check("phase 2: the home is a dashboard (KPIs, quick actions, recent entries, alerts) that opens the right screens", function () {
+    const env = boot();
+    env.go("#/vault/home");
+    assert.strictEqual(env.all(".kpi", env.root).length, 5, "five KPIs");
+    assert.ok(env.one(".dash-quick", env.root), "quick actions");
+    assert.ok(env.all(".dash-main .row", env.root).length >= 5, "recent entries");
+    assert.ok(env.all(".dash-side .row", env.root).length >= 1, "alerts or activity");
+    assert.ok(env.all(".kpi", env.root).every(function (k) { return /#\/vault\//.test(k.getAttribute("href") || ""); }), "every KPI opens a screen");
+});
+check("phase 2: the entries are a list beside the detail, the delete is a confirmed danger action", function () {
+    const env = boot();
+    const XN = env.XN;
+    env.go("#/vault/entries");
+    const n = XN.vault.data().entries.length;
+    assert.strictEqual(env.all(".split2-side .row", env.root).length, n, "one row per entry");
+    assert.ok(env.one(".split2-main .panel", env.root), "the first entry is open on the right");
+    assert.ok(env.one(".split2-main .panel.danger", env.root), "the danger zone is a panel of its own");
+    env.click(XN.t("ui.delete"), env.one(".split2-main .panel.danger", env.root));
+    env.flush();
+    assert.strictEqual(XN.vault.data().entries.length, n, "nothing is deleted before the confirmation");
+    env.click(XN.t("vault.entry.delete_go"));
+    env.flush();
+    assert.strictEqual(XN.vault.data().entries.length, n - 1, "deleted after the confirmation");
+    assert.strictEqual(env.all(".split2-side .row", env.root).length, n - 1, "the list follows");
+});
+check("phase 2: the audit groups the issues by severity, each with its fix action", function () {
+    const env = boot();
+    env.go("#/vault/audit");
+    assert.ok(env.one("#audit-critical", env.root), "the critical group is there");
+    assert.ok(env.all(".dash-kpis .kpi", env.root).length === 4, "score and three severities");
+    const rows = env.all("table.dt tbody tr", env.root);
+    assert.ok(rows.length >= 3, "issues listed");
+    rows.forEach(function (tr) { assert.ok(tr.querySelectorAll("a, button").length >= 2, "a fix and an open action on every row"); });
+    assert.ok(env.text(env.root).indexOf("Summer2024!") < 0, "no password in the page");
+});
 check("performance: a full audit stays well under a second", function () {
     const env = boot();
     const t0 = Date.now();

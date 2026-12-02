@@ -115,9 +115,11 @@
         if (rot) { out.push({ kind: "rotation", cls: "warn", days: rot.days }); }
         return out;
     };
+    /* a flag as a tag: leaked / expired are red, the other risks orange, "soon" accent */
     vault.flagBadge = function (flag) {
         const days = flag.days === undefined ? "" : Math.abs(flag.days);
-        return XN.ui.badge(XN.t("vault.flag." + flag.kind, { n: days }), flag.cls);
+        const kind = flag.kind === "leaked" || flag.kind === "expired" ? "danger" : (flag.cls === "warn" ? "warn" : (flag.cls === "accent" ? "accent" : ""));
+        return XN.ui.tag(XN.t("vault.flag." + flag.kind, { n: days }), kind);
     };
     vault.reusedWith = function (entry) {
         const g = vault.audit().groups.filter(function (x) { return x.ids.indexOf(entry.id) >= 0; })[0];
@@ -322,11 +324,6 @@
         if (Date.now() - lastActivity >= vault.settings.lockSeconds * 1000) { vault.lock("idle"); }
     }, 1000);
 
-    /* lock button for page headers */
-    vault.lockButton = function () {
-        return h("button.btn", { type: "button", onclick: function () { vault.lock("manual"); } }, XN.icon("lock"), XN.t("vault.lock_now"));
-    };
-
     /* ---------- Level: in Vault the encrypted switch is forced on ---------- */
     function enforceLevel() {
         if (XN.state.get("mode") !== "vault") { return; }
@@ -400,8 +397,19 @@
         XN.bus.emit("data", { mode: "vault" });
         XN.ui.toast(XN.t("vault.rotated", { title: entry.title }));
     };
-    vault.header = function (title, lead, actions) {
-        return XN.ui.pageHeader({ eyebrow: XN.t("mode.vault"), title: title, lead: lead, actions: [actions || null, vault.lockButton()] });
+    /* a Vault page: the title, the ONE primary action top right, the lock button among the secondary ones (never more than 3 visible) */
+    vault.page = function (opts) {
+        const kids = Array.prototype.slice.call(arguments, 1);
+        const lock = { label: XN.t("vault.lock_now"), icon: "lock", ghost: true, onClick: function () { vault.lock("manual"); } };
+        return XN.ui.page.apply(null, [Object.assign({ eyebrow: XN.t("mode.vault") }, opts, { secondary: (opts.secondary || []).concat([lock]) })].concat(kids));
+    };
+    /* delete an entry (in memory, like the rest of the demo) */
+    vault.deleteEntry = function (entry) {
+        const list = vault.data().entries;
+        list.splice(list.indexOf(entry), 1);
+        delete vault.entryClip[entry.id];
+        XN.search.invalidate("vault");
+        XN.bus.emit("data", { mode: "vault" });
     };
     vault.fmtDate = function (iso) { return iso ? XN.i18n.date(iso, "short") : "-"; };
     /* "in 18 days" / "22 days ago" */

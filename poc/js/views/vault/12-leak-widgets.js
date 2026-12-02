@@ -11,8 +11,8 @@
     const lk = vault.leaks;
     const D = XN.vaultLists;
 
-    const LEVEL_TONE = { critical: "warn", weak: "warn", fair: "accent", strong: "ok" };
-    lk.levelBadge = function (level) { return XN.ui.badge(XN.t("vault.lk.level." + level), LEVEL_TONE[level]); };
+    const LEVEL_TONE = { critical: "danger", weak: "warn", fair: "accent", strong: "ok" };
+    lk.levelBadge = function (level) { return XN.ui.tag(XN.t("vault.lk.level." + level), LEVEL_TONE[level]); };
     function fmtInt(n) { return new Intl.NumberFormat(XN.i18n.locale()).format(n); }
     lk.fmtInt = fmtInt;
 
@@ -57,7 +57,7 @@
         const body = list.length ? h("div.vault-lk-scroll", h("table.tbl.vault-lk-matches", h("thead", h("tr", ["word", "list", "kind", "dist", "tf", "seen"].map(function (k) { return h("th", { scope: "col" }, XN.t("vault.lk.col." + k)); }))),
             h("tbody", list.map(function (m) {
                 const src = D.byId[m.list];
-                return h("tr", h("td", h("code", m.word)), h("td", lk.listName(m.list)), h("td", XN.ui.badge(XN.t("vault.lk.kind." + m.kind), m.kind === "exact" ? "warn" : (m.kind === "normalized" ? "warn" : "accent"))),
+                return h("tr", h("td", h("code", m.word)), h("td", lk.listName(m.list)), h("td", XN.ui.tag(XN.t("vault.lk.kind." + m.kind), m.kind === "exact" ? "danger" : (m.kind === "normalized" ? "warn" : "accent"))),
                     h("td.num", m.dist === null || m.dist === undefined ? "-" : vault.num(m.dist)), h("td", lk.tfText(m.tf)), h("td.num", m.kind === "exact" && src && src.leak ? fmtInt(m.count) : "-"));
             })))) : h("p.small.muted", XN.icon("check"), " ", XN.t("vault.lk.no_match"));
         return h("div.stack", h("h3", XN.t("vault.lk.matches")), body,

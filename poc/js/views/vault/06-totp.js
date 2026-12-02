@@ -48,22 +48,27 @@
         titleKey: "vault.nav.totp", icon: "clock", section: "secrets", order: 20, wide: true, count: function (ctx) { return ctx.data.entries.filter(function (e) { return e.totp; }).length; },
         render: function (ctx) {
             const st = ctx.local;
+            const ui = XN.ui;
             const grid = h("div.grid.vault-totp-grid", { style: { "--min": "290px" } });
+            const total = ctx.data.entries.filter(function (e) { return e.totp; }).length;
             function fill() {
                 const q = XN.search.core.fold(st.q || "");
                 XN.clear(grid);
                 const list = ctx.data.entries.filter(function (e) { return e.totp && (!q || XN.search.core.fold(e.title + " " + (e.user || "") + " " + e.totp.issuer).indexOf(q) >= 0); });
-                if (!list.length) { grid.appendChild(XN.ui.empty(XN.t("vault.entries.none"), "clock")); return; }
+                const count = toolbar.querySelector(".tb-count");
+                if (count) { count.textContent = XN.t("vault.entries.count", { n: list.length, m: total }); }
+                if (!list.length) {
+                    grid.appendChild(ui.state({ kind: "empty", icon: "clock", title: total ? XN.t("ui.no_results") : XN.t("vault.totp.none"), text: total ? XN.t("ui.no_results_text") : XN.t("vault.totp.none_text") }));
+                    return;
+                }
                 list.forEach(function (e) {
-                    grid.appendChild(h("section.card.vault-totp-card", h("div.cluster", XN.icon(vault.typeIcon(e.type)), h("a.title", { href: vault.href(e.id) }, e.title)),
-                        h("div.muted.xs", e.user || ""), vault.totpWidget(e)));
+                    grid.appendChild(ui.panel({ title: e.title, icon: vault.typeIcon(e.type), actions: [{ label: XN.t("ui.open"), icon: "external", ghost: true, sm: true, href: vault.href(e.id) }] },
+                        e.user ? h("div.muted.xs.vault-totp-user", e.user) : null, vault.totpWidget(e)));
                 });
             }
+            const toolbar = ui.toolbar({ search: { value: st.q || "", placeholder: XN.t("vault.entries.search"), onInput: XN.util.debounce(function (v) { st.q = v; fill(); }, 150) }, count: "" });
             fill();
-            return h("div", vault.header(XN.t("vault.nav.totp"), XN.t("vault.totp.lead")),
-                h("div.toolbar", h("input", { type: "search", class: "grow", placeholder: XN.t("vault.entries.search"), "aria-label": XN.t("vault.entries.search"), value: st.q || "",
-                    oninput: XN.util.debounce(function (ev) { st.q = ev.target.value; fill(); }, 150) })),
-                grid, h("div.callout", XN.t("vault.totp.note")));
+            return vault.page({ title: XN.t("vault.nav.totp"), lead: XN.t("vault.totp.lead"), wide: true }, toolbar, grid, h("div.callout.small", XN.t("vault.totp.note")));
         },
     });
 })();
