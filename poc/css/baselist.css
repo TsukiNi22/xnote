@@ -59,3 +59,6 @@
 .app-tx-text { display: flex; flex: 1 1 140px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .app-tx-samples { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
 .app-tx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); width: 100%; }
+.app-tx-tags { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.app-tx-kinds.seg { display: flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
+.app-tx-formats .app-tx-text { flex-basis: 220px; }

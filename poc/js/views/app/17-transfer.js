@@ -1,6 +1,8 @@
-/* xnote POC - application screens: Import / export. Export = the shared dialog XN.ui.archiveExport (06c-archive.js) over the
-   bases of an install, their attachments and history, and the settings. Import = a simulated wizard: archive (format found from
-   its first bytes or its name), password, contents, conflicts (keep, replace, rename), summary. Nothing of the file is unpacked.
+/* xnote POC - application screens: Import / export. Export = the shared dialog XN.ui.archiveExport (06c-archive.js) with the
+   data formats of one kind of content (16a-formats.js): whole base, Vault, Notebook, Profiler or settings, as a plain file or in
+   an archive, encrypted or not. A locked base is unlocked first; a readable vault format keeps the vault's double confirmation.
+   Import = a simulated wizard: file (archive found from its first bytes or its name, or a plain data file), password, contents,
+   conflicts (keep, replace, rename), summary. Nothing of the file is read beyond that.
    Route: #/app/transfer/<export | import>[/<preview | conflicts>]. View: app.transfer. */
 (function () {
     "use strict";
@@ -9,69 +11,111 @@
     const h = XN.h;
     const app = XN.app;
     const CHOICES = ["keep", "replace", "rename"];
-    const SAMPLES = [{ name: "harbour-export.zip", head: [0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0] }, { name: "team-backup.7z", encrypted: true }, { name: "field-notes.tar.zst" }];
-    const UNITS = { B: 1, KB: 1024, MB: 1048576, GB: 1073741824 };
-
-    function bytesOf(size) {
-        const m = /^([\d.]+)\s*([KMG]?B)$/.exec(String(size));
-        return m ? Math.round(Number(m[1]) * UNITS[m[2]]) : 0;
-    }
+    const SAMPLES = [{ name: "harbour-export.zip", head: [0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0] }, { name: "team-backup.7z", encrypted: true }, { name: "field-notes.tar.zst" },
+        { name: "bitwarden-export.json" }, { name: "passwords.csv" }, { name: "team-keepass.kdbx" }, { name: "journal-notes.html" }, { name: "case-graph.graphml" }];
+    /* made-up records of an imported file, per kind: [name, already there] */
+    const RECORDS = {
+        vault: [["Harbour radio account", true], ["Tide gauge portal", true], ["Weather station key", false]],
+        notebook: [["Tide log", true], ["Field checklist", false], ["Pier tasks", false]],
+        profiler: [["Tidewater Chandlery", true], ["Pier 4 warehouse", false], ["Relations of the pier", false]],
+    };
 
     /* ---------- Export ---------- */
-    /* the include list of the dialog. The contents are placeholders: nothing of a base goes into the POC's zip, and a locked
-       base is only ever named by its listing label */
-    app.exportItems = function (inst, only) {
+    function formatOf(kind, id) {
+        const list = app.dataFormats(kind);
+        return XN.util.byId(list, id) || list[0];
+    }
+    /* the vault's two steps before a readable file leaves without password: a warning, then a typed word */
+    function confirmTwice(count, format, proceed) {
         const t = XN.t;
-        const labels = app.baseLabels(inst.bases);
-        const bases = app.listedBases(inst);
-        const open = bases.filter(function (b) { return !app.isEncrypted(b) && (!only || b.id === only); });
-        const total = open.reduce(function (n, b) { return n + bytesOf(b.size); }, 0);
-        const items = bases.map(function (b) {
-            const sealed = app.isEncrypted(b);
-            return { id: "base:" + b.id, label: t("app.tx.item.base", { name: labels[b.id] }), detail: sealed ? t("app.tx.item.sealed") : app.modeName(b.mode) + " · " + app.basePath(b, inst),
-                size: bytesOf(b.size), checked: !only || b.id === only, clear: !sealed, path: "bases/" + b.folder + (sealed ? "/data.enc" : "/data.txt"), data: "xnote POC demo export: placeholder of " + labels[b.id] + ".\n" };
-        });
-        if (open.length) {
-            items.push({ id: "attachments", label: t("app.tx.item.attachments"), detail: t("app.tx.item.attachments_d"), size: Math.round(total * 0.4), clear: true, path: "attachments/index.txt" });
-            items.push({ id: "history", label: t("app.tx.item.history"), detail: t("app.tx.item.history_d"), size: Math.round(total * 0.15), checked: false, clear: true, path: "history/index.txt" });
+        function second() {
+            const word = t("vault.exp.type_word");
+            const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
+            const err = h("p.small.warn-text", { hidden: true, role: "alert" }, t("vault.exp.type_error", { word: word }));
+            XN.ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
+                actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
+                    if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
+                    m.close();
+                    proceed();
+                } }] });
         }
-        items.push({ id: "settings", label: t("app.tx.item.settings"), detail: t("app.tx.item.settings_d"), size: 2048, checked: !only, clear: true, path: "settings/preferences.json",
-            data: function () {
-                const prefs = {};
-                ["author.default", "content.defaultLang", "content.langs", "content.fallback", "theme", "lang"].forEach(function (k) { prefs[k] = XN.state.get(k); });
-                return JSON.stringify(prefs, null, 2) + "\n";
-            } });
-        return items;
-    };
-    /* o: {only: base id preselected, onDone(result), onClose()} */
+        XN.ui.modal({ title: t("vault.exp.confirm1_title"), width: 520, body: h("div.callout.warn", XN.icon("alert"), " ", t("vault.exp.confirm1_text", { n: count, format: format })),
+            actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.continue"), danger: true, onClick: function () { setTimeout(second, 0); } }] });
+    }
+    /* o: {kind: content kind ("base"), format: data format preselected, only: base id of a whole-base export, base: base id of
+       another kind, onDone(result), onClose()}. A locked base is unlocked first: nothing is returned then, the dialog follows */
     app.exportArchive = function (inst, o) {
         o = o || {};
-        return XN.ui.archiveExport({
-            title: XN.t("app.tx.exp.dialog"), lead: XN.t("app.tx.exp.install", { path: inst.path }), fileName: "xnote-export-" + XN.util.today(),
-            items: app.exportItems(inst, o.only),
-            /* an open base that is sensitive: its readable data never leaves without a password */
-            sensitive: app.listedBases(inst).some(function (b) { return !app.isEncrypted(b) && app.baseFlags(b).sensitive; }),
-            onDone: o.onDone, onClose: o.onClose,
-        });
+        const t = XN.t;
+        const kind = app.contentKind(o.kind).id;
+        const mode = app.contentKind(kind).mode;
+        const bases = app.contentBases(inst, kind);
+        const base = mode ? XN.util.byId(bases, o.base) || bases[0] : null;
+        if (mode && !base) { return null; }
+        const name = base ? app.baseLabels(inst.bases)[base.id] : "";
+        /* sensitive: readable data of such a base never leaves without a password */
+        const sensitive = base ? app.baseFlags(base).sensitive : app.listedBases(inst).some(function (b) { return !app.isEncrypted(b) && app.baseFlags(b).sensitive; });
+        function open() {
+            return XN.ui.archiveExport({
+                title: kind === "base" ? t("app.tx.exp.dialog") : t("app.tx.exp.dialog_of", { what: t("app.tx.kind." + kind) }),
+                lead: base ? t("app.tx.exp.from", { name: name, path: inst.path }) : t("app.tx.exp.install", { path: inst.path }),
+                fileName: "xnote-" + (kind === "base" ? "export" : kind) + "-" + XN.util.today(),
+                formats: app.dataFormats(kind), dataFormat: o.format, format: "zip", sensitive: kind === "settings" ? false : sensitive,
+                items: function (id) { return kind === "base" ? app.exportItems(inst, o.only, id) : app.contentItems(kind, base, id, name); },
+                confirm: function (r, proceed) {
+                    const policy = kind === "vault" ? XN.vaultLogic.exportPolicy(r.dataFormat, app.baseFlags(base)) : null;
+                    if (policy && policy.clear && policy.confirmations && !r.encrypted) { confirmTwice(XN.data.get("vault").entries.length, formatOf(kind, r.dataFormat).label, proceed); } else { proceed(); }
+                },
+                onDone: o.onDone, onClose: o.onClose,
+            });
+        }
+        if (base && app.isEncrypted(base)) { app.askPassphrase(base, { onOpen: open }); return null; }
+        return open();
     };
 
     function exportPanel(ctx, inst) {
         const t = XN.t;
-        const last = ctx.local.exported;
-        const go = XN.ui.action({ label: t("app.tx.exp.go"), icon: "archive", primary: true, onClick: function () {
+        const st = ctx.local.exp || (ctx.local.exp = { kind: "base", base: {} });
+        const kind = app.contentKind(st.kind).id;
+        const mode = app.contentKind(kind).mode;
+        const bases = app.contentBases(inst, kind);
+        const labels = app.baseLabels(inst.bases);
+        const chosen = XN.util.byId(bases, st.base[kind]) || (mode ? bases[0] : null);
+        const last = st.done;
+        function open(format, opener) {
             let done = null;
-            app.exportArchive(inst, { onDone: function (r) { done = r; }, onClose: function () {
-                if (done) { ctx.local.exported = { name: done.name, n: done.count }; ctx.refresh(); }
-                const again = document.getElementById("appExportGo");
-                if (again && again.focus) { again.focus(); }
-            } });
-        } });
+            app.exportArchive(inst, { kind: kind, format: format, only: kind === "base" && chosen ? chosen.id : undefined, base: chosen ? chosen.id : undefined,
+                onDone: function (r) { done = r; }, onClose: function () {
+                    if (done) { st.done = { name: done.name, n: done.count }; ctx.refresh(); }
+                    const again = document.getElementById(opener);
+                    if (again && again.focus) { again.focus(); }
+                } });
+        }
+        const select = kind === "settings" ? null : h("select", { "data-focus-key": "tx:base", onchange: function (ev) { st.base[kind] = ev.target.value; ctx.refresh(); } },
+            (mode ? [] : [h("option", { value: "", selected: !chosen }, t("app.tx.exp.all_bases"))]).concat(bases.map(function (b) {
+                return h("option", { value: b.id, selected: !!chosen && b.id === chosen.id }, labels[b.id] + (app.isEncrypted(b) ? " · " + t("app.tx.imp.state.yes") : ""));
+            })));
+        const list = h("ul.app-tx-list.app-tx-formats", app.dataFormats(kind).map(function (f) {
+            const id = "appExport-" + f.id;
+            const button = XN.ui.action({ label: t("app.tx.exp.as"), icon: "archive", sm: true, disabled: !!mode && !chosen, onClick: function () { open(f.id, id); } });
+            button.id = id;
+            button.setAttribute("aria-label", t("app.tx.exp.as_label", { format: f.label }));
+            return h("li", { "data-format": f.id }, h("span.app-tx-text", h("b", f.label), h("span.muted.xs", f.detail)),
+                h("span.app-tx-tags", f.encrypted ? XN.ui.tag(t("arc.encrypted_tag"), "ok") : XN.ui.tag(t("arc.clear_item"), "warn"), f.real ? null : XN.ui.tag(t("arc.simulated")), button));
+        }));
+        const kinds = XN.ui.seg(app.CONTENT_KINDS.map(function (k) { return { value: k.id, label: t("app.tx.kind." + k.id), icon: k.icon }; }), kind,
+            function (v) { st.kind = v; ctx.refresh(); }, t("app.tx.exp.what"));
+        kinds.classList.add("app-tx-kinds");
+        const go = XN.ui.action({ label: t("app.tx.exp.go"), icon: "archive", primary: true, disabled: !!mode && !chosen, onClick: function () { open(undefined, "appExportGo"); } });
         go.id = "appExportGo";
         return XN.ui.panel({ title: t("app.tx.exp.title"), icon: "archive", footer: [go] },
             h("div.stack-l", h("p.muted", t("app.tx.exp.text")),
+                h("div.stack", h("span.muted.small", t("app.tx.exp.what")), kinds),
+                select ? XN.ui.field(t(mode ? "app.tx.exp.from_base" : "app.tx.exp.which_base"), select, { help: chosen && app.isEncrypted(chosen) ? t(mode ? "app.tx.exp.unlock_help" : "app.tx.item.sealed") : null }) : null,
+                h("div.stack", h("span.muted.small", t("app.tx.exp.formats")), list),
                 XN.ui.props([
                     { k: t("app.picker.install"), v: inst.path, mono: true, copy: true },
-                    { k: t("app.tx.exp.formats"), v: XN.archive.FORMATS.map(function (f) { return "." + f.ext; }).join("  "), mono: true },
+                    { k: t("app.tx.exp.containers"), v: XN.archive.FORMATS.map(function (f) { return "." + f.ext; }).join("  ") + "  " + t("arc.plain_file") },
                     { k: t("app.tx.exp.encryption"), v: t("app.tx.exp.encryption_v") },
                     { k: t("app.tx.exp.download"), v: t("app.tx.exp.download_v") },
                 ]),
@@ -79,15 +123,21 @@
     }
 
     /* ---------- Import (simulated) ---------- */
-    /* what the fake archive holds: bases of the install (conflicts), a new one, files and settings */
-    app.importEntries = function (inst) {
+    /* what the fake file holds, per kind. A whole base: bases of the install (conflicts), a new one, files and settings (a plain
+       file holds one base only); the other kinds: made-up records */
+    app.importEntries = function (inst, kind, plain) {
+        if (kind === "settings") { return [{ id: "settings", kind: "settings", name: XN.t("app.tx.item.settings"), size: "2 KB", exists: true, renameable: false }]; }
+        if (RECORDS[kind]) {
+            return RECORDS[kind].map(function (r, i) { return { id: kind + ":" + i, kind: "record", name: r[0], size: XN.t("app.tx.kind." + kind), exists: r[1], renameable: true }; });
+        }
         const labels = app.baseLabels(inst.bases);
         const bases = app.listedBases(inst);
         const open = bases.filter(function (b) { return !app.isEncrypted(b); })[0];
         const sealed = bases.filter(function (b) { return app.isEncrypted(b); })[0];
-        const entries = [open, sealed].filter(Boolean).map(function (b) {
+        const entries = (plain ? [open] : [open, sealed]).filter(Boolean).map(function (b) {
             return { id: "base:" + b.id, kind: "base", source: b, name: labels[b.id], size: b.size, exists: true, renameable: true };
         });
+        if (plain) { return entries; }
         entries.push({ id: "base:new", kind: "base", source: null, name: "Tide tables", size: "0.3 MB", exists: false, renameable: true });
         entries.push({ id: "attachments", kind: "files", name: XN.t("app.tx.item.attachments"), size: "1.4 MB", exists: false, renameable: true });
         entries.push({ id: "settings", kind: "settings", name: XN.t("app.tx.item.settings"), size: "2 KB", exists: true, renameable: false });
@@ -95,18 +145,30 @@
     };
 
     function fresh() { return { step: "file", file: null, picked: {}, choice: {}, rows: null }; }
-    /* known: what a demo archive says of itself, when its first bytes are not enough (a 7z) */
-    function load(w, inst, name, head, known) {
-        w.file = Object.assign({ name: name }, app.detectArchive(name, head));
-        if (known !== undefined) { w.file.encrypted = known; }
+    function entriesOf(w, inst) {
+        return w.file && w.file.data ? app.importEntries(inst, w.file.data.split("/")[0], !w.file.format) : app.importEntries(inst);
+    }
+    function pickAll(w, inst) {
         w.picked = {};
         w.choice = {};
-        app.importEntries(inst).forEach(function (e) { w.picked[e.id] = true; });
+        entriesOf(w, inst).forEach(function (e) { w.picked[e.id] = true; });
     }
+    /* {name, format: archive format or null for a plain file, data: "kind/format" or null when unknown, encrypted}.
+       known: what a demo archive says of itself, when its first bytes are not enough (a 7z) */
+    function load(w, inst, name, head, known) {
+        const data = app.detectData(name);
+        const archive = data ? { format: null, encrypted: false } : app.detectArchive(name, head);
+        w.file = Object.assign({ name: name }, archive, { data: data || (archive.format ? app.archiveHolds(name) : null) });
+        if (known !== undefined) { w.file.encrypted = known; }
+        pickAll(w, inst);
+    }
+    function formatEntry(w) { return app.importFormats().filter(function (f) { return f.value === w.file.data; })[0]; }
+    /* the data format encrypts by itself (kdbx, encrypted backup...) */
+    function sealedData(w) { return !!(w.file && w.file.data && formatEntry(w).encrypted); }
     function conflictsOf(w, entries) { return entries.filter(function (e) { return e.exists && w.picked[e.id]; }); }
     function stepsOf(w, entries) {
         const steps = ["file"];
-        if (w.file && w.file.encrypted !== false) { steps.push("password"); }
+        if (w.file && (w.file.encrypted !== false || sealedData(w))) { steps.push("password"); }
         steps.push("preview");
         if (conflictsOf(w, entries).length) { steps.push("conflicts"); }
         return steps.concat("summary");
@@ -132,7 +194,7 @@
     function importPanel(ctx, inst) {
         const t = XN.t;
         const w = ctx.local.imp;
-        const entries = w.entries || app.importEntries(inst);
+        const entries = w.entries || entriesOf(w, inst);
         const steps = stepsOf(w, entries);
         const at = Math.max(0, steps.indexOf(w.step));
         const foot = h("div.app-tx-foot");
@@ -158,7 +220,7 @@
         let body;
 
         if (w.step === "file") {
-            const input = h("input", { type: "file", accept: ".zip,.7z,.tar,.gz,.tgz,.zst,.tzst,.xz,.bz2,.enc", onchange: function (ev) {
+            const input = h("input", { type: "file", accept: ".zip,.7z,.tar,.gz,.tgz,.zst,.tzst,.xz,.bz2,.enc,.kdbx,.1pux,.json,.csv,.md,.html,.pdf,.graphml,.gexf,.xnote,.xnbak,.txt", onchange: function (ev) {
                 const f = ev.target.files && ev.target.files[0];
                 if (!f) { return; }
                 const use = function (head) { load(w, inst, f.name, head); ctx.refresh(); };
@@ -166,16 +228,26 @@
             } });
             const file = w.file;
             const state = file ? t("app.tx.imp.state." + (file.encrypted === null ? "unknown" : file.encrypted ? "yes" : "no")) : "";
+            let found = null;
+            if (file && file.data) {
+                found = h("div.callout.ok", { role: "status" }, XN.icon("check"), " ", file.format ? t("app.tx.imp.detected", { name: file.name, format: "." + file.format, state: state })
+                    : t("app.tx.imp.plain", { name: file.name, what: formatEntry(w).label }));
+            } else if (file) {
+                found = h("div.callout.warn", { role: "alert" }, XN.icon("alert"), " ", t("app.tx.imp.unknown", { name: file.name }));
+            }
+            /* the detected data format can be corrected: several formats share an extension */
+            const select = !file || !file.data ? null : h("select", { "data-focus-key": "tx:data", onchange: function (ev) { file.data = ev.target.value; pickAll(w, inst); ctx.refresh(); } },
+                app.importFormats().map(function (f) { return h("option", { value: f.value, selected: f.value === file.data }, f.label); }));
             body = [XN.ui.field(t("app.tx.imp.pick"), input, { help: t("app.tx.imp.pick_help") }),
                 h("div.stack", h("span.muted.small", t("app.tx.imp.samples")), h("div.app-tx-samples", SAMPLES.map(function (s) {
-                    return XN.ui.action({ label: s.name, icon: "archive", sm: true, pressed: !!file && file.name === s.name, onClick: function () { load(w, inst, s.name, s.head, s.encrypted); ctx.refresh(); } });
+                    return XN.ui.action({ label: s.name, icon: app.detectData(s.name) ? "text" : "archive", sm: true, pressed: !!file && file.name === s.name, onClick: function () { load(w, inst, s.name, s.head, s.encrypted); ctx.refresh(); } });
                 }))),
-                !file ? null : file.format ? h("div.callout.ok", { role: "status" }, XN.icon("check"), " ", t("app.tx.imp.detected", { name: file.name, format: "." + file.format, state: state }))
-                    : h("div.callout.warn", { role: "alert" }, XN.icon("alert"), " ", t("app.tx.imp.unknown", { name: file.name }))];
+                found,
+                select ? XN.ui.field(t(file.format ? "app.tx.imp.holds" : "app.tx.imp.data_format"), select) : null];
             foot.appendChild(h("span.grow"));
-            button({ label: t("app.tx.imp.next"), icon: "right", primary: true, disabled: !file || !file.format, onClick: forward });
+            button({ label: t("app.tx.imp.next"), icon: "right", primary: true, disabled: !file || !file.data, onClick: forward });
         } else if (w.step === "password") {
-            const required = w.file.encrypted === true;
+            const required = w.file.encrypted === true || sealedData(w);
             const input = h("input", { type: "password", autocomplete: "off", spellcheck: "false" });
             const field = XN.ui.field(t("app.tx.imp.password"), input, { help: t(required ? "app.tx.imp.password_help" : "app.tx.imp.password_optional"), required: required });
             const check = function () {
