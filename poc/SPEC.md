@@ -61,6 +61,56 @@ Cleaned reader through xnote: xnote fetches the page itself, strips scripts, pix
 reader view in a sandboxed frame and can archive it (date + fingerprint = evidence in the Profiler). Preview off by default on
 a sensitive base (the site sees the IP); optional proxy (Tor / SOCKS).
 
+## OSINT lookups (Profiler)
+Decided 2026-12-02 (user request): from a seed typed in the app or from an entity (name, username, e-mail, phone, domain,
+IP, place, company, image file), xnote runs open-source tools or free public APIs and brings the results back to the case.
+
+| Seed | Built in (C++, free / keyless APIs or offline) | Optional external tool (detected on `PATH`) |
+|---|---|---|
+| Username | site check driven by the WhatsMyName data list (CC BY-SA 4.0) | Maigret (MIT), Sherlock (MIT) |
+| E-mail | syntax + MX (DNS), Gravatar profile, HIBP breach list (only with the user's own paid key) | holehe (GPL-3.0) |
+| Phone | libphonenumber rules (Apache-2.0, offline): country, type, carrier range, format | PhoneInfoga (GPL-3.0) |
+| Domain / IP | RDAP (whois), DNS, crt.sh (certificates, sub-domains), Wayback CDX, Shodan InternetDB (free, non-commercial) | theHarvester (GPL-2.0), Amass (Apache-2.0), subfinder (MIT) |
+| Place | Nominatim / Overpass (OpenStreetMap, ODbL, 1 request / s) | - |
+| Company / person | Wikidata / Wikipedia, GLEIF (LEI), FR `recherche-entreprises.api.gouv.fr` | - |
+| Image / file | metadata read offline (EXIF / GPS / dates); reverse image search only as links the user opens | ExifTool (Artistic / GPL) |
+| Many at once | - | SpiderFoot (MIT), recon-ng (GPL-3.0) |
+
+Security rules:
+- **Nothing automatic**: every run is a click, after a preview of what is sent, to which service, by which route; a tool
+  that works offline is badged "nothing sent". No lookup is ever started by the MCP (the AI only reads the findings).
+- **Route** per run: direct / Tor / SOCKS5. On a sensitive base the lookups are off by default; once enabled, Tor is
+  preselected and a direct run asks for a confirmation. App User-Agent (`xnote`, nothing about the user), rate limits and
+  the usage policy of each service respected.
+- **External tools** run as a child process: argument array (no shell), only the seed in, JSON out, timeout, output size
+  cap, temporary folder in RAM wiped after the run; their output is parsed, never executed. Each one shows its version,
+  license and path; none is shipped inside xnote.
+- **Findings inbox** (same pattern as the MCP inbox): nothing goes into the case by itself. Each finding = value + source
+  (service, URL, date, SHA-256 fingerprint of the raw answer) + reliability "to verify"; accept into an existing entity /
+  as a new entity / as a relation, edit, or reject. The raw answer can be kept as evidence (like an archived link).
+- **Run log** (seed, tools, route, date, number of findings) stored in the base, encrypted with it; API keys too, never in
+  a log or a URL.
+- A legal notice on first use: public sources only, the law of the user's country (GDPR) applies to the people looked up.
+
+## Web search (Notebook, Profiler)
+A search bar built into the app for words, topics, images and places, with results turned into notes.
+
+| Tab | Source (free, open) | Actions on a result |
+|---|---|---|
+| Web | the user's SearXNG instance (AGPL-3.0, JSON API; a public instance only with a warning) | open in the cleaned reader, archive, clip to a page with the source |
+| Words | Wiktionary (definition, translations, etymology) | insert the definition in a page |
+| Knowledge | Wikipedia / Wikidata (summary, facts box) | clip the summary, create a page or an entity |
+| Images | Openverse, Wikimedia Commons (open licenses only) | save to the media library with license, author and source URL |
+| Places | Nominatim / OpenStreetMap | add a point on a map of the base (pages, events, Profiler places) |
+| Archive | Wayback Machine | open a past copy in the reader |
+
+- Opened by a search page (`Notebook > Web search`, `Profiler > Web search`) and by the `Ctrl+K` palette: `?` or `web:` in
+  front of the query adds a web scope under the local results. Nothing is sent while typing: only on Enter / click.
+- Same routes as the OSINT lookups (direct / Tor / SOCKS5) and same policy on a sensitive base (off by default).
+- Vault: no web search. Only an optional Pwned Passwords check (k-anonymity: 5 characters of a hash sent), off by default.
+- Settings > **Sources & network**: route, SearXNG URL, each source and tool on / off with its license, API keys, external
+  tools found on the system, rate limits, run log.
+
 ## Server mode (LAN / Tailscale)
 Short session code shown by xnote -> PAKE pairing -> end-to-end encryption inside the page (X25519 + ChaCha20-Poly1305, small
 audited library embedded) whatever the network, no certificate warning. Page wiped when the server stops answering;
@@ -100,6 +150,11 @@ backup first; dry-run report; several validations. Settings of an install change
 4. **Scenarios + TTY**: a panel simulating USB unplugged, server lost, sensitive base found by the main app, duress
    passphrase, N failures, incoming MCP call; a monospace preview of the same screens in `--tty`.
 5. **3 styles** + light / dark + EN / FR.
+6. **OSINT lookups + web search** (added 2026-12-02), all simulated: no network call, fixed fake answers with a short
+   delay. Tool and service names are the real catalogue; every result value is invented and uses reserved ranges only
+   (`*.example`, `example.org`, 192.0.2.0/24, 198.51.100.0/24, 555 numbers), and no link opens a real site. Profiler
+   Lookups view + findings inbox + run log; Web search view (Notebook, Profiler) and the palette web scope; settings
+   "Sources & network"; a scenario "lookup on a sensitive base"; the TTY preview of these screens.
 
 ## After the POC (not now)
 Validation of the POC by the user, then the real C++ (`Notebook` core, embedded HTTP server, SQLite, crypto, search) in
