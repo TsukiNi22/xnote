@@ -1,0 +1,214 @@
+/* xnote POC - app shell: top bar, sidebar (per mode, built from the view registry), content area, status bar
+   (dense style), POC toolbar (demo switches). Views are rendered into .content-inner with a context object
+   (see ARCHITECTURE.md): {route, params, mode, data, el, local, refresh(), go(href)}. */
+(function () {
+    "use strict";
+
+    const XN = window.XN;
+    const h = XN.h;
+    const viewLocal = {}; // per-view scratch state kept in memory between renders (filters, selections...)
+    let root = null;
+    let refs = {};
+    let lastViewId = "";
+
+    const shell = (XN.shell = {});
+
+    shell.baseName = function (mode) {
+        const data = XN.data.get(mode);
+        return data && data.base ? data.base.name : XN.t("mode." + mode);
+    };
+
+    /* ---------- <html> attributes from the prefs ---------- */
+    shell.applyPrefs = function () {
+        const el = document.documentElement;
+        el.setAttribute("data-theme", XN.state.get("theme"));
+        el.setAttribute("data-style", XN.state.get("style"));
+        el.setAttribute("lang", XN.state.get("lang"));
+        XN.i18n.set(XN.state.get("lang"));
+    };
+
+    /* ---------- Top bar ---------- */
+    const LOGO = "<svg viewBox='0 0 32 32' fill='none' aria-hidden='true'><rect x='4' y='4' width='18' height='22' rx='3' fill='currentColor' opacity='.35'/><rect x='9' y='7' width='18' height='22' rx='3' fill='currentColor'/><path d='M13 14h10M13 18h10M13 22h6' stroke='var(--surface)' stroke-width='2' stroke-linecap='round'/></svg>";
+    function brand() {
+        const a = h("a.brand", { href: "#/" + XN.state.get("mode"), "aria-label": "xnote" }, h("span"), "xnote");
+        a.firstChild.outerHTML = LOGO;
+        return a;
+    }
+    function baseBlock() {
+        const mode = XN.state.get("mode");
+        return h("div.base-block", h("span.base-name", { title: shell.baseName(mode) }, shell.baseName(mode)), XN.ui.levelBadge(XN.state.get("level")),
+            h("span.sens-badge", XN.icon("fingerprint"), XN.t("level.sensitive_badge")));
+    }
+    function buildTopbar() {
+        const mode = XN.state.get("mode");
+        const modeDef = XN.modes.get(mode);
+        const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), onclick: function () { XN.palette.open(); } },
+            XN.icon("search"), h("span", XN.t("search.placeholder", { base: shell.baseName(mode) })), h("kbd", "Ctrl K"));
+        return h("header.topbar",
+            h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
+            brand(), baseBlock(),
+            h("span.mode-chip", modeDef ? XN.icon(modeDef.icon) : null, h("span", modeDef ? XN.t(modeDef.titleKey) : "")),
+            h("span.spacer"), search);
+    }
+
+    /* ---------- Sidebar ---------- */
+    function navItem(v, route, ctx) {
+        const active = route.viewId === v.id;
+        const count = v.count ? v.count(ctx) : null;
+        const a = h("a.nav-item" + (active ? ".active" : ""), { href: XN.router.href(v.id), "aria-current": active ? "page" : null, onclick: function () { refs.sidebar.classList.remove("open"); } },
+            XN.icon(v.icon || "text"), h("span.grow", XN.t(v.titleKey)), count !== null && count !== undefined ? h("span.count", count) : null);
+        return a;
+    }
+    function buildSidebar() {
+        const mode = XN.state.get("mode");
+        const route = XN.router.current || { viewId: "" };
+        const ctx = { mode: mode, data: XN.data.get(mode) };
+        const side = h("aside.sidebar", { id: "sidebar", "aria-label": XN.t("ui.navigation") });
+        const head = h("div.sidebar-head", brand(), h("div.base-row", h("span", shell.baseName(mode)), XN.ui.levelBadge(XN.state.get("level"))));
+        side.appendChild(head);
+        let groups = XN.views.sections(mode);
+        if (!groups.length) { side.appendChild(h("p.muted.small", { style: { padding: "0 10px" } }, XN.t("coming.sidebar"))); }
+        groups.forEach(function (g) {
+            side.appendChild(h("div.nav-title", XN.i18n.has("section." + g.section) ? XN.t("section." + g.section) : g.section));
+            g.views.forEach(function (v) { side.appendChild(navItem(v, route, ctx)); });
+        });
+        XN.views.sections("app").forEach(function (g) {
+            side.appendChild(h("div.nav-title", XN.t("section.app")));
+            g.views.forEach(function (v) { side.appendChild(navItem(v, route, ctx)); });
+        });
+        return side;
+    }
+
+    /* ---------- Status bar (shown by the dense style) ---------- */
+    function buildStatus() {
+        const mode = XN.state.get("mode");
+        const flags = XN.state.flags();
+        const eng = XN.search.engine(mode);
+        return h("footer.statusbar", h("span", h("b", XN.t("mode." + mode))), h("span", (XN.router.current || {}).hash || ""),
+            h("span", XN.t("status.index", { docs: eng.size, terms: eng.vocabSize })), h("span.grow"),
+            h("span", flags.encrypted ? XN.t("status.encrypted") : XN.t("status.clear")), h("span", flags.sensitive ? XN.t("status.ram_only") : XN.t("status.disk")),
+            h("span", XN.t("status.demo_date", { date: XN.util.today() })));
+    }
+
+    /* ---------- POC toolbar ---------- */
+    function pocGroup(label, control) { return h("div.poc-group", h("span.poc-label", label), control); }
+    function buildPocbar() {
+        const prefs = XN.state.all();
+        const mode = prefs.mode;
+        const modeDef = XN.modes.get(mode);
+        const allowed = modeDef ? modeDef.levels : ["open", "restricted", "custom"];
+        const bar = h("div.pocbar" + (prefs.pocCollapsed ? ".collapsed" : ""), { role: "toolbar", "aria-label": XN.t("poc.title") });
+        bar.appendChild(h("button.poc-tag", { type: "button", title: XN.t("poc.toggle"), "aria-expanded": prefs.pocCollapsed ? "false" : "true", onclick: function () { XN.state.set({ pocCollapsed: !prefs.pocCollapsed }); } }, "POC"));
+        bar.appendChild(pocGroup(XN.t("poc.style"), XN.ui.seg([
+            { value: "html-style", label: XN.t("style.html-style") }, { value: "dense", label: XN.t("style.dense") }, { value: "clean", label: XN.t("style.clean") },
+        ], prefs.style, function (v) { XN.state.set({ style: v }); }, XN.t("poc.style"))));
+        const theme = h("button.theme-switch", { type: "button", role: "switch", "aria-checked": prefs.theme === "dark" ? "true" : "false", "aria-label": XN.t("poc.theme"), title: XN.t("poc.theme"),
+            onclick: function () { XN.state.set({ theme: XN.state.get("theme") === "dark" ? "light" : "dark" }); } });
+        theme.innerHTML = "<span class='stars' aria-hidden='true'><i></i><i></i><i></i></span><span class='knob' aria-hidden='true'><svg class='sun' viewBox='0 0 24 24' fill='#ffffff'><circle cx='12' cy='12' r='5.2'/><g stroke='#ffffff' stroke-width='2.2' stroke-linecap='round'><path d='M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8'/></g></svg><svg class='moon' viewBox='0 0 24 24'><path d='M15.6 4.2a8 8 0 1 0 4.2 11.6A7 7 0 0 1 15.6 4.2z' fill='#f6c343'/></svg></span>";
+        bar.appendChild(pocGroup(XN.t("poc.theme"), theme));
+        const lang = h("div.lang-switch", { role: "group", "aria-label": XN.t("poc.lang") },
+            ["en", "fr"].map(function (l) { return h("button" + (prefs.lang === l ? ".on" : ""), { type: "button", "aria-pressed": prefs.lang === l ? "true" : "false", onclick: function () { XN.state.set({ lang: l }); } }, l.toUpperCase()); }));
+        bar.appendChild(pocGroup(XN.t("poc.lang"), lang));
+        bar.appendChild(h("span.poc-sep"));
+        bar.appendChild(pocGroup(XN.t("poc.mode"), XN.ui.seg(XN.modes.list().map(function (m) { return { value: m.id, label: XN.t(m.titleKey), icon: m.icon }; }), prefs.mode, function (v) { XN.router.goMode(v); }, XN.t("poc.mode"))));
+        const levelGroup = pocGroup(XN.t("poc.level"), XN.ui.seg(["open", "restricted", "custom"].map(function (l) {
+            return { value: l, label: XN.t("level." + l), disabled: allowed.indexOf(l) < 0, title: allowed.indexOf(l) < 0 ? XN.t("level.not_allowed", { mode: XN.t("mode." + mode) }) : XN.t("level.desc." + l) };
+        }), prefs.level, function (v) { XN.state.set({ level: v }); }, XN.t("poc.level")));
+        bar.appendChild(levelGroup);
+        if (prefs.level === "custom") {
+            const forced = mode === "vault";
+            bar.appendChild(h("span.poc-sub",
+                h("label", h("input", { type: "checkbox", checked: forced || prefs.custom.encrypted, disabled: forced, onchange: function (ev) { XN.state.set({ custom: Object.assign({}, XN.state.get("custom"), { encrypted: ev.target.checked }) }); } }), XN.t("level.encrypted")),
+                h("label", h("input", { type: "checkbox", checked: prefs.custom.sensitive, onchange: function (ev) { XN.state.set({ custom: Object.assign({}, XN.state.get("custom"), { sensitive: ev.target.checked }) }); } }), XN.t("level.sensitive"))));
+        }
+        const extras = XN.pocbar.items();
+        if (extras.length) {
+            bar.appendChild(h("span.poc-sep"));
+            bar.appendChild(h("div.poc-extra", extras.map(function (it) { return it.build(); })));
+        }
+        return bar;
+    }
+
+    /* ---------- View rendering ---------- */
+    function viewContext(view, route) {
+        const mode = route.mode;
+        viewLocal[view.id] = viewLocal[view.id] || {};
+        return {
+            route: route, params: route.params, mode: mode, data: XN.data.get(mode), el: refs.inner, local: viewLocal[view.id],
+            refresh: function () { shell.renderView(); },
+            go: function (hash) { XN.router.go(hash); },
+        };
+    }
+    shell.renderView = function () {
+        const route = XN.router.current;
+        if (!route || !refs.inner) { return; }
+        const view = XN.views.get(route.viewId);
+        const inner = refs.inner;
+        const scroll = refs.content.scrollTop;
+        XN.clear(inner);
+        root.setAttribute("data-layout", view && view.layout === "full" ? "full" : "normal");
+        inner.classList.toggle("wide", !!(view && view.wide));
+        document.title = shell.baseName(route.mode) + " - xnote POC";
+        if (!view) { inner.appendChild(XN.ui.coming(route)); return; }
+        try {
+            const out = view.render(viewContext(view, route));
+            if (typeof out === "string") { inner.innerHTML = out; } else if (out) { inner.appendChild(out); }
+        } catch (e) {
+            console.error(e);
+            inner.appendChild(h("div.callout.warn", h("b", XN.t("ui.view_error", { view: view.id })), h("pre", String(e && e.stack ? e.stack : e))));
+        }
+        if (lastViewId !== route.viewId) { window.scrollTo(0, 0); } else { window.scrollTo(0, scroll); }
+        lastViewId = route.viewId;
+    };
+
+    /* ---------- Chrome (everything but the view) ---------- */
+    shell.renderChrome = function () {
+        if (!root) { return; }
+        const flags = XN.state.flags();
+        root.setAttribute("data-sensitive", flags.sensitive ? "1" : "0");
+        root.setAttribute("data-encrypted", flags.encrypted ? "1" : "0");
+        const top = buildTopbar();
+        const side = buildSidebar();
+        const status = buildStatus();
+        refs.topbar.replaceWith(top);
+        refs.sidebar.replaceWith(side);
+        refs.status.replaceWith(status);
+        refs.topbar = top;
+        refs.sidebar = side;
+        refs.status = status;
+        shell.renderPocbar();
+    };
+    shell.renderPocbar = function () {
+        const bar = buildPocbar();
+        if (refs.pocbar) { refs.pocbar.replaceWith(bar); } else { document.body.appendChild(bar); }
+        refs.pocbar = bar;
+    };
+
+    shell.mount = function (el) {
+        root = el;
+        shell.applyPrefs();
+        XN.clear(root);
+        root.className = "app";
+        refs.topbar = h("header");
+        refs.sidebar = h("aside");
+        refs.status = h("footer");
+        refs.inner = h("div.content-inner");
+        refs.content = h("main.content#main", { tabindex: "-1" }, refs.inner);
+        root.appendChild(refs.topbar);
+        root.appendChild(refs.sidebar);
+        root.appendChild(refs.content);
+        root.appendChild(refs.status);
+        shell.renderChrome();
+
+        XN.bus.on("route", function () { shell.renderChrome(); shell.renderView(); });
+        XN.bus.on("pref", function (ev) {
+            const c = ev.changed;
+            shell.applyPrefs();
+            if (c.indexOf("lang") >= 0) { XN.search.invalidate(); shell.renderChrome(); shell.renderView(); }
+            else if (c.indexOf("mode") >= 0 || c.indexOf("level") >= 0 || c.indexOf("custom") >= 0) { shell.renderChrome(); XN.bus.emit("levelchange"); }
+            else { shell.renderPocbar(); }
+        });
+        XN.bus.on("pocbar", shell.renderPocbar);
+        document.addEventListener("click", function (ev) { if (refs.sidebar.classList.contains("open") && !refs.sidebar.contains(ev.target) && !ev.target.closest(".menu-btn")) { refs.sidebar.classList.remove("open"); } });
+    };
+})();
