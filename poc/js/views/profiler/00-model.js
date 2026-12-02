@@ -52,13 +52,14 @@
     /* ---------- small components ---------- */
     pr.relBadge = function (reliability, withIcon) {
         const icon = { verified: "shield", probable: "info", rumor: "alert" }[reliability] || "info";
-        return h("span.badge.pr-rel." + reliability, { title: XN.t("pr.rel.hint." + reliability) }, withIcon === false ? null : XN.icon(icon), XN.t("profiler.reliability." + reliability));
+        const kind = { verified: "ok", probable: "accent", rumor: "warn" }[reliability] || "";
+        return h("span.tag.pr-rel." + reliability + (kind ? "." + kind : ""), { title: XN.t("pr.rel.hint." + reliability) }, withIcon === false ? null : XN.icon(icon), XN.t("profiler.reliability." + reliability));
     };
     /* reliability of a whole entity: the lowest value, plus a "mixed" mark when its fields disagree */
     pr.entRel = function (e) {
         const d = pr.data();
         const counts = lib.reliabilityCounts(d, e);
-        const mixed = lib.entityMixed(d, e) ? h("span.badge.pr-mixed", { title: XN.t("pr.rel.mixed_hint", counts) }, XN.icon("sort"), XN.t("pr.rel.mixed")) : null;
+        const mixed = lib.entityMixed(d, e) ? h("span.tag.pr-mixed", { title: XN.t("pr.rel.mixed_hint", counts) }, XN.icon("sort"), XN.t("pr.rel.mixed")) : null;
         return h("span.pr-relgroup", pr.relBadge(lib.entityReliability(d, e)), mixed);
     };
     pr.sourceChip = function (id) {
@@ -104,12 +105,12 @@
             select,
             h("button.icon-btn", { type: "button", "aria-label": XN.t("pr.switch.next"), onclick: function () { pr.step(1); } }, XN.icon("right")));
     };
-    /* page header: eyebrow + title + lead on the left, person switch (and optional extra controls) on the right */
-    pr.head = function (opts) {
-        return h("header.page-head.pr-head",
-            h("div.pr-head-main", h("div.eyebrow", opts.eyebrow || XN.t("mode.profiler")), h("h1", opts.title), opts.lead ? h("p.lead", opts.lead) : null,
-                opts.actions ? h("div.actions", opts.actions) : null),
-            opts.noSwitch ? null : h("div.pr-head-tools", pr.personSwitch()));
+    /* a Profiler screen: XN.ui.page with the eyebrow, the quick person switch before the actions and the sensitive banner first.
+       opts = {title, lead, eyebrow, primary, secondary[], tabs, noSwitch, wide}; the children follow. */
+    pr.page = function (opts) {
+        const kids = Array.prototype.slice.call(arguments, 1);
+        const spec = Object.assign({}, opts, { eyebrow: opts.eyebrow || XN.t("mode.profiler"), secondary: (opts.noSwitch ? [] : [pr.personSwitch()]).concat(opts.secondary || []) });
+        return XN.ui.page.apply(null, [spec, pr.sensBanner()].concat(kids));
     };
 
     /* [ and ] jump to the previous / next person from anywhere in the Profiler (not while typing) */

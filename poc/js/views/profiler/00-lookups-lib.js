@@ -354,6 +354,14 @@
         if (patch.url !== undefined) { f.url = patch.url; }
         return true;
     };
+    /* how much a finding can be trusted before a human checks it - by kind, deterministic: structured records (DNS, registrar, breach...)
+       are high, a profile found by name is medium, a guess (nearby place, outgoing link, free text) is low */
+    const CONF_LOW = ["nearby", "link", "description"];
+    const CONF_MEDIUM = ["account", "profile", "email", "subdomain", "snapshot"];
+    lk.confidence = function (f) {
+        const kind = f && f.kind;
+        return CONF_LOW.indexOf(kind) >= 0 ? "low" : CONF_MEDIUM.indexOf(kind) >= 0 ? "medium" : "high";
+    };
     lk.short = function (hex) { return hex ? hex.slice(0, 8) + "…" + hex.slice(-6) : ""; };
     /* the findings as search documents (section "findings"; the labels of the kind and the tool are plain text) */
     lk.docs = function (d, href, lang) {
