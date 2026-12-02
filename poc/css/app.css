@@ -142,3 +142,10 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-warns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .app-warns li { display: flex; align-items: flex-start; gap: 8px; }
 .app-warns svg { flex: none; margin-top: 3px; color: var(--warn); }
+.app-screen select, .app-settings select { max-width: 100%; }
+.app-screen .toolbar .field, .app-screen .toolbar label { min-width: 0; max-width: 100%; }
+@media (max-width: 480px) {
+    .app-steps { gap: 4px; }
+    .app-steps li.now .t { display: none; }
+    .app-steps li.now button { padding-right: 4px; }
+}
