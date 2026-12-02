@@ -112,8 +112,8 @@
     }
 
     function listAll(ctx) {
-        return h("div.grid", { style: { "--min": "240px" } }, ctx.data.pages.map(function (p) {
-            return h("a.tile", { href: XN.router.href("notebook.wiki", p.id) }, h("div.title", p.title), h("div.muted.xs", p.folder), h("div.cluster", p.tags.slice(0, 3).map(function (t) { return XN.ui.chip("#" + t); })));
+        return h("div.grid.nb-pagegrid", { style: { "--min": "240px" } }, ctx.data.pages.map(function (p) {
+            return h("a.tile.nb-pagetile", { href: XN.router.href("notebook.wiki", p.id) }, h("div.title", p.title), h("div.muted.xs", p.folder), h("div.cluster", p.tags.slice(0, 3).map(function (t) { return XN.ui.chip("#" + t); })));
         }));
     }
 

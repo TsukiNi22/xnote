@@ -74,7 +74,7 @@
 
 /* ===== Graph ===== */
 :root[data-style] .pr-gsplit { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
-.pr-gwrap { padding: 0; overflow: hidden; margin-bottom: 0; }
+.pr-gwrap { padding: 0; overflow: hidden; margin-bottom: 0; background: var(--bg); }
 .pr-gr { display: block; width: 100%; height: auto; max-height: 72vh; min-height: 320px; background: var(--bg); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .pr-gr:active { cursor: grabbing; }
 .pr-gnote { padding: 6px var(--pad); font-size: var(--fs-xs); color: var(--muted); border-top: 1px solid var(--border); }
@@ -99,7 +99,9 @@
 .pr-node.me circle, .pr-node.me rect, .pr-node.me polygon, .pr-node.me path { stroke: var(--text); stroke-width: 3.5; }
 .pr-node:focus-visible circle, .pr-node:focus-visible rect, .pr-node:focus-visible polygon, .pr-node:focus-visible path { stroke-width: 5; }
 .pr-neigh .row { padding: 5px 4px; }
-.pr-key { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--accent); background: var(--node-alt); vertical-align: middle; }
+.pr-legend { gap: 6px 14px; }
+.pr-leg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pr-key { display: inline-block; flex: none; width: 12px; height: 12px; border: 2px solid var(--accent); background: var(--node-alt); vertical-align: middle; }
 .pr-key.circle { border-radius: 50%; }
 .pr-key.square { border-radius: 2px; border-color: var(--ok); background: var(--ok-soft); }
 .pr-key.diamond { transform: rotate(45deg) scale(0.85); border-color: var(--warn); background: var(--warn-soft); }
@@ -206,7 +208,9 @@
     .pr-tl-row > .pr-age, .pr-tl-row > .pr-tl-src { grid-column: 1; }
     .pr-tl-ents { margin-left: 0; display: flex; }
     .pr-paper { padding: 20px 16px; }
-    .pr-gr { min-height: 260px; max-height: 60vh; }
+    .pr-gr { min-height: 0; max-height: none; }
+    .pr-node text { font-size: 14px; }
+    .pr-edge-label { font-size: 12px; }
 }
 @media (max-width: 480px) {
     .pr-num { font-size: 22px; }
