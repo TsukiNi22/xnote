@@ -43,15 +43,15 @@ Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below)
 ### Round 3 additions per mode
 - **Profiler**
   - **person selector** in the top bar (avatar, kind, searchable list driven by the keyboard);
-  - **2.5D layered graph**: one layer per kind of entity, photos or 3D models on the nodes, labels never overlap, and the
-    renderer is shared with the Notebook graph;
+  - **2.5D layered graph**: one layer per kind of entity, photos or 3D models on the nodes, on the shared graph renderer
+    (section "Graph renderer");
   - **timeline**: zoomable axis, lanes, clusters, brush selection, filters, grouped list and an event panel;
   - **OSINT tools page**: a catalogue with the command line of each tool, its license, its install per OS (Linux /
     Windows / macOS) and a run, linked from Lookups;
   - **person profile**: life events (multi-language), photos, links with notes, accounts, passwords and API keys masked like
     in the Vault, custom values, way of speaking, and display options for the parts shown;
   - **text style tool**: ordered rule sets (a person's way of speaking among them), an inline diff of the rewrite, and the
-    reason of every hit (which rule matched); the rule sets are kept across reloads;
+    reason of every hit (which rule matched); the rule sets are kept across reloads (rules: section "Text tool rules");
   - **Markdown / PDF export** fixed: autolinks, table alignment, escapes, footnotes, long tokens, light paper in both themes;
   - **archive export** through the shared dialog (below).
 - **Notebook**
@@ -60,17 +60,70 @@ Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below)
     insert embeds in the middle of a page (media, table, ...);
   - journal, calendar (key hints for each view) and tables reworked on DOM-free logic libraries, the shared search in their
     four views;
-  - **link graph** on the shared layered renderer: pages, sections, tags and media.
+  - **link graph** on the same graph renderer as the Profiler (section "Graph renderer"): pages, sections, tags and media.
 - **Vault**
   - **notes**: plain by default, **"hidden"** (masked like a secret) as an option, still editable after they are stored;
   - **generator**: custom character sets, exclusions, minimums per set, PIN and pronounceable modes, presets, estimated
-    crack times, history of the generated values;
+    crack times, history of the generated values; SSH keys, hashes and tokens (section "Vault generator");
   - **entry page** in two columns: fields on one side; security, history and attachments on the other;
   - export through the shared archive dialog.
 - **App**
   - **base picker and launch lists** reworked: selection, details pane, search marks, full keyboard; the install wizard
     uses keyboard selection lists and radio groups;
-  - **settings**: author and content languages, and a **`/` filter** over every setting.
+  - **settings**: author and content languages, and a **`/` filter** over every setting;
+  - **"Copy path"** replaces "Reveal folder" in the base lists (a toast confirms the copy);
+  - **Import / export** view `#/app/transfer` (section "Import / export").
+
+### Graph renderer (shared by Profiler and Notebook)
+- **Layout**: a live force layout (nodes push each other away, links pull, friction) with its settings in the options
+  panel: live layout on / off, strength, link distance, "gather each category", freeze / resume, re-arrange. A dragged node
+  stays where it is put.
+- **Views**: 3D (layers) and 2D (flat); **"categories only"** shows one node per kind with its count and the links between
+  kinds, and a category opens back into its nodes. **Fullscreen** keeps the axes, the toolbar and the options panel next to
+  the graph (`Esc` leaves it). The view **turns freely in 3D**; the axes give back the start angle (click) or the start view
+  (double click).
+- **Interactions** like the `/doc` project graph: dragging the background orbits the view (pans in 2D, or with `Shift` /
+  the right button), dragging a node moves it on its plane, the wheel zooms; the arrows and `W` `A` `S` `D` move the view, `Q`
+  / `E` move it down / up in 3D (`Shift` goes faster); `Ctrl` + arrows move the focused node; `0` fits, `R` resets.
+- **No overlap**: nodes never cover each other on screen; names and plane names stay inside the canvas, clear of the nodes
+  and of each other. Controls sit beside the canvas, never over the nodes.
+- **Known limits**: a link line can cross a label; at 390 px wide only the selected node's name is guaranteed in the
+  Profiler graph (the Notebook test still expects a name on every node shown around a page).
+
+### Text tool rules (Profiler)
+- Rules grouped **by category**, in the order they run: **correct** (spelling, near words, punctuation), **words** (word,
+  regex), **style** (tone formal / casual, words per sentence, emoji none / often), **message** (greeting, paragraphs,
+  hashtags, final, signature); a way of speaking adds expressions and vocabulary.
+- Each rule has an **on / off switch**, a **description**, a **before -> after example** and its settings **folded**.
+- **Near words** (fuzzy, c2dmp-hsm through `XN.search`): a list (**business**, **names** or a **custom** list, `word` or
+  `target => replacement`), an action (**replace** or only **flag**) and a threshold (**38 %** by default); addresses,
+  links, tags and file names are left alone.
+- **Paragraphs** (N sentences each), **hashtags** (added at the end), **final** (no last full stop).
+- **Rule sets** in **groups**, built in: general (`cleanup`, `formal`), letters (`email`, `letter`), social (`instagram`,
+  `linkedin`, `chat`); a set can be created, duplicated, removed and moved to another group.
+
+### Vault generator
+- Tabs: **password** (above), **SSH key**, **hash**, **token**.
+- **SSH key**: Ed25519 (default), RSA 3072 / 4096, ECDSA P-256; the public line, the **OpenSSH private key** (hidden like a
+  password) and the **SHA256 fingerprint**; "Save as entry" creates an SSH key entry; the key material is wiped on leave,
+  tab change and lock.
+- **Hash** of a text or a local file (up to 64 MB): SHA-256 / 384 / 512 (**real**), SHA3, BLAKE2b, BLAKE3 (**simulated**,
+  tagged), hex or base64; Argon2id (m = 64 MiB, t = 3, p = 4, random 16-byte salt) is **real app only**. **Chains** of 2 to
+  4 steps, with honest help: a chain is not harder to reverse than its last step, no better against collisions than its first
+  step, and the shortest digest sets the limit.
+- **Token**: N random bytes in hex, base64 or base32.
+- **Randomness**: always the OS CSPRNG (`crypto.getRandomValues` here, `getrandom(2)` in the real app). Optional **extra
+  entropy** (timings only, never which key) is mixed in with **HKDF-SHA-512** and never replaces it.
+- **Real app must**: ask a passphrase for every private key, apply the extra entropy to key generation too (the page cannot
+  feed the browser's key generator), compute SHA3 / BLAKE2b / BLAKE3 / Argon2id for real.
+
+### Import / export (App)
+View `#/app/transfer` (export or import).
+- **Export** goes through `XN.ui.archiveExport`. The include list holds the bases of the install, their attachments and
+  history (open bases only) and the settings. A locked base stays **sealed**: it goes in as its encrypted file, named only by
+  its listing label.
+- **Import** (simulated): the format is found from the first bytes or the name, then a password when the archive is
+  encrypted, a contents picker, conflicts (**keep / replace / rename**) and a summary. Nothing of the file is unpacked.
 
 ### Archive export (shared dialog)
 One dialog for every export: an include list (sizes, required items), the format **zip / 7z / tar.gz / tar.zst**, a level,
@@ -214,6 +267,8 @@ backup first; dry-run report; several validations. Settings of an install change
   selected state changes colors, background or an inset shadow only, never a border width, padding, size or font weight
   (checked by `tests/layout.test.js`). Popovers are placed at the `body` level and kept inside the window.
 - **Stepper**: the lines join the dots. **Stars**: outlined, filled gold when on (favorite, rating).
+- **Top bar**: nothing overlaps in the top bar, the toolbars and the steppers, and the bar's bottom line (its border and
+  accent line) stays free of any control. `tests/layout.test.js` guards it.
 - **Components tab** of `styles.html`: every shared widget (search field, completion, palette, link, language tag,
   author field, archive dialog, graph, 3D turntable, ...) shown live, one frame per theme.
 
@@ -226,7 +281,8 @@ backup first; dry-run report; several validations. Settings of an install change
 | 3D models on nodes / viewer | a **simulated** turntable | a real glTF / OBJ / STL viewer |
 | Archive export | only a **zip without password** is really written (stored, no compression, demo content); 7z, tar.gz, tar.zst and AES-256 are **never written** | writes every format, AES-256 when a password is given, from the decrypted data in RAM only |
 | Read-only open | a session flag in the page | the server refuses every write of that session |
-| Author / edited by | kept in the page state | stored with each version in the base (history, blame) |
+| Archive import | **simulated** wizard: format detection, password, contents, conflicts, summary; nothing unpacked | unpacks, decrypts and merges with the chosen conflict rule, then a migration check |
+| Vault generator | SHA-2, HKDF-SHA-512, Ed25519, RSA, ECDSA and the OpenSSH formats **real** (WebCrypto); SHA3, BLAKE2b, BLAKE3 **simulated**; no passphrase on private keys; extra entropy not applied to keys | every algorithm real (Argon2id too), a passphrase on every private key, extra entropy mixed into key generation, `getrandom(2)` || Author / edited by | kept in the page state | stored with each version in the base (history, blame) |
 | Content languages | per-language values in the fake data | one column per language in SQLite, universal values stored once |
 | Preferences, text rule sets | `localStorage` of the page | stored in the base (encrypted with it) |
 | Palette recents, scroll positions | `sessionStorage` of the page | kept in RAM by the server for the session only |
