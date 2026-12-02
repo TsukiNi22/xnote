@@ -197,7 +197,7 @@
     /* ---------- table: ui.table({cols, rows | groups, sort, onSort, sortLocal, selected, onRow, rowId, rowClass, actions, actionsVisible, empty, query, onClear, caption}) ----------
        cols [{key, label, align: "num"|"end", sortable, sortValue(row), render(row), mono, width}]; sort {key, dir: "asc"|"desc"};
        actions(row) -> [button specs] shown on hover / focus (always, touch included, with actionsVisible: "always");
-       rowClass(row, i) -> extra classes of a row (dim a rejected row, mark a milestone);
+       rowClass(row, i) -> extra classes of a row (dim a rejected row, mark a milestone); actionsWidth: css width of the actions column of a fixed table; fixed: true = equal column widths from the cols' width (tables stacked in sections);
        groups [{title, count, rows}] = section header rows inside ONE table (instead of rows); sortLocal: true sorts the rows (inside each group) with
        sortValue(row) or row[key] - otherwise sort the rows yourself (ui.sortRows(rows, sort, cols)). */
     ui.sortRows = function (rows, sort, cols) {
@@ -225,7 +225,7 @@
                 th.appendChild(h("button.th-sort", { type: "button", title: t("ui.sort_by", { col: c.label }), onclick: function () { opts.onSort(c.key, on && opts.sort.dir === "asc" ? "desc" : "asc"); } }, h("span", c.label), mark ? XN.icon(mark) : XN.icon("sort")));
             } else { th.appendChild(document.createTextNode(c.label)); }
             return th;
-        }).concat(opts.actions ? [h("th.row-actions-h", { scope: "col" }, h("span.sr", t("ui.more")))] : []));
+        }).concat(opts.actions ? [h("th.row-actions-h", { scope: "col", style: opts.actionsWidth ? { width: opts.actionsWidth } : null }, h("span.sr", t("ui.more")))] : []));
         let n = 0;
         function buildRow(row) {
             const i = n++;
@@ -244,7 +244,7 @@
         const bodies = groups ? groups.map(function (g) {
             return h("tbody.grp-body", h("tr.grp", h("th", { colspan: String(ncols), scope: "colgroup" }, h("span.grp-title", g.title), h("span.tag", String(g.count !== undefined ? g.count : g.rows.length)))), sorted(g.rows).map(buildRow));
         }) : [h("tbody", sorted(opts.rows).map(buildRow))];
-        return h("div.table-wrap.tw", h("table.tbl.dt" + (opts.actionsVisible === "always" ? ".ra-always" : ""), opts.caption ? h("caption.sr", opts.caption) : null, h("thead", head), bodies));
+        return h("div.table-wrap.tw", h("table.tbl.dt" + (opts.actionsVisible === "always" ? ".ra-always" : "") + (opts.fixed ? ".fixed" : ""), opts.caption ? h("caption.sr", opts.caption) : null, h("thead", head), bodies));
     };
 
     /* ---------- status dot, tag ---------- */

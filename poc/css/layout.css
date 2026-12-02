@@ -105,6 +105,9 @@
 .dt { font-variant-numeric: tabular-nums; }
 .dt thead th { position: sticky; top: 0; z-index: 1; }
 .dt th.num, .dt td.num { text-align: right; }
+.dt.fixed { table-layout: fixed; }
+.dt.fixed .row-actions-h { width: 240px; }
+@media (max-width: 860px) { .dt.fixed { table-layout: auto; min-width: 640px; } }
 .dt tbody tr[tabindex] { cursor: pointer; }
 .dt tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .th-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
@@ -178,7 +181,7 @@ a.kpi:hover, button.kpi:hover { border-color: var(--accent); background: var(--r
 
 /* ---------- stepper (ui.stepper): numbered circles on one line (or a column), the current one filled ---------- */
 .stepper { list-style: none; margin: 0 0 var(--gap); padding: 0; display: flex; gap: 0; }
-.stepper li { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
+.stepper li { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
 .stepper li + li::before { content: ""; flex: 1 1 12px; min-width: 12px; height: 2px; margin: 0 8px; background: var(--border); }
 .stepper li.done + li::before, .stepper li.now::before { background: var(--accent); }
 .stepper li:first-child::before { content: none; }
@@ -195,4 +198,10 @@ a.kpi:hover, button.kpi:hover { border-color: var(--accent); background: var(--r
 .stepper.vertical { flex-direction: column; }
 .stepper.vertical li { flex: none; flex-direction: column; align-items: flex-start; }
 .stepper.vertical li + li::before { flex: none; width: 2px; min-width: 0; height: 16px; margin: 4px 0 4px 11px; }
-@media (max-width: 600px) { .stepper:not(.vertical) .t { display: none; } .stepper:not(.vertical) li.now .t { display: inline; } }
+@media (max-width: 600px) {
+    .stepper:not(.vertical) .t { display: none; }
+    .stepper:not(.vertical) li.now .t { display: inline; }
+    .stepper:not(.vertical) li { flex: 1 1 auto; }
+    .stepper:not(.vertical) li.now { flex: 0 0 auto; }
+    .stepper:not(.vertical) li + li::before { flex: 1 1 4px; min-width: 4px; margin: 0 3px; }
+}

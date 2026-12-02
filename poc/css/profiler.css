@@ -29,10 +29,12 @@
 .pr-ent.big { font-size: var(--h3); }
 .pr-sens { display: inline-flex; align-items: center; color: var(--warn); margin-left: 4px; vertical-align: middle; }
 .pr-sens svg { width: 13px; height: 13px; }
-.pr-sensbanner { margin-bottom: var(--gap); }
-.pr-sensbanner svg { flex: none; width: 16px; height: 16px; }
+.pr-sensbanner { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--gap); padding: 8px 12px; font-size: var(--fs-s); }
+.pr-sensbanner svg { flex: none; width: 16px; height: 16px; color: var(--warn); }
 .pr-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pr-name > svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.pr-name-line a { white-space: nowrap; }
+.pr-name-line { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .pr-name .text { display: flex; flex-direction: column; min-width: 0; }
 .pr-by { color: var(--muted); }
 .pr-valcell { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
@@ -144,6 +146,7 @@
 .pr-lk-route-note svg { width: 14px; height: 14px; color: var(--ok); flex: none; }
 .pr-lk-policy { display: flex; gap: 10px; align-items: flex-start; margin-bottom: var(--gap); }
 .pr-lk-policy > svg { flex: none; margin-top: 2px; }
+.pr-lk-policy .stack-l > .btn { align-self: flex-start; }
 .pr-lk-masked { margin-bottom: var(--gap); }
 .pr-lk-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .pr-lk-grid > div { min-width: 0; }

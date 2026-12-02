@@ -38,24 +38,24 @@
     /* one table per bucket: date, event (kind + title), people / things involved, age of the current person, reliability and source */
     function bucketTable(d, rows, person, selected) {
         return ui.table({
-            caption: XN.t("pr.nav.timeline"), rows: rows, selected: selected, rowClass: function (r) { return r.mile ? "is-mark" : ""; }, rowId: function (r) { return r.event ? r.event.id : "mile-" + r.mile; },
+            caption: XN.t("pr.nav.timeline"), rows: rows, selected: selected, fixed: true, rowClass: function (r) { return r.mile ? "is-mark" : ""; }, rowId: function (r) { return r.event ? r.event.id : "mile-" + r.mile; },
             cols: [
-                { key: "date", label: XN.t("pr.sheet.date"), width: "9.5em", render: function (r) {
+                { key: "date", label: XN.t("pr.sheet.date"), width: "130px", render: function (r) {
                     const mine = r.event && r.event.entities.indexOf(person.id) >= 0;
-                    return h("span.nowrap", mine ? ui.dot("accent", "") : null, pr.date(r.date), r.time ? h("span.muted.xs", " " + r.time) : null);
+                    return h("span.nowrap", mine ? ui.dot("accent", "") : null, mine ? " " : null, pr.date(r.date), r.time ? h("span.muted.xs", " " + r.time) : null);
                 } },
                 { key: "event", label: XN.t("pr.tl.col.event"), render: function (r) {
                     if (r.mile) { return h("span", XN.icon(r.mile === "born" ? "star" : "flag"), " ", h("b", XN.t("pr.tl.mile." + r.mile, { name: person.name }))); }
                     return h("span", ui.tag(XN.t("profiler.kind." + r.event.kind)), " ", h("b", pr.pick(r.event.title)));
                 } },
-                { key: "ents", label: XN.t("pr.tl.col.entities"), render: function (r) {
+                { key: "ents", label: XN.t("pr.tl.col.entities"), width: "24%", render: function (r) {
                     return r.event ? h("span.pr-tl-ents", r.event.entities.slice(0, 4).map(function (id) { const e = pr.entity(id); return e ? pr.entityLink(e) : null; })) : "";
                 } },
-                { key: "age", label: XN.t("pr.tl.col.age"), align: "num", render: function (r) {
+                { key: "age", label: XN.t("pr.tl.col.age"), align: "num", width: "72px", render: function (r) {
                     const age = person.born ? lib.ageAt(person.born, r.date) : null;
                     return age !== null ? h("span.pr-age", { title: XN.t("pr.tl.age_of", { name: person.name }) }, XN.t("pr.age", { n: age })) : "";
                 } },
-                { key: "src", label: XN.t("pr.sheet.source"), render: function (r) { return r.event ? h("span.cluster", pr.relBadge(lib.reliabilityOfSource(d, r.event.source), false), pr.sourceChip(r.event.source)) : ""; } },
+                { key: "src", label: XN.t("pr.sheet.source"), width: "224px", render: function (r) { return r.event ? h("span.cluster", pr.relBadge(lib.reliabilityOfSource(d, r.event.source), false), pr.sourceChip(r.event.source)) : ""; } },
             ],
         });
     }

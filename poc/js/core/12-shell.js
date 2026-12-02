@@ -53,7 +53,7 @@
         const view = XN.views.get(route.viewId);
         const out = [];
         if (modeDef) { out.push(XN.t(modeDef.titleKey)); }
-        if (view && view.section && view.section !== "main" && XN.i18n.has("section." + view.section)) { out.push(XN.t("section." + view.section)); }
+        if (view && view.section && view.section !== "main" && XN.i18n.has("section." + view.section) && XN.t("section." + view.section) !== out[0]) { out.push(XN.t("section." + view.section)); }
         if (view && view.titleKey) { out.push(XN.t(view.titleKey)); }
         return out;
     };
