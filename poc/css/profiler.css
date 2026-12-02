@@ -1,14 +1,7 @@
-/* xnote POC - Profiler mode: the parts the shared layout primitives (layout.css) do not cover - person switch, reliability tags, source
+/* xnote POC - Profiler mode: the parts the shared layout primitives (layout.css) do not cover - reliability tags, source
    chips, entity cells, the graph canvas, the timeline strip, the answer box, export preview + print, the Lookups grid.
    Tokens only: the Graphite theme (light and dark) restyles this file through them. Pages, panels, tables, toolbars, props and states
    come from XN.ui (layout.css), not from here. */
-
-/* ===== Person switch (in the page header) ===== */
-.pr-switch { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); max-width: 100%; }
-.pr-switch-ico { display: inline-flex; padding-left: 4px; color: var(--accent); }
-.pr-switch-ico svg { width: 16px; height: 16px; }
-.pr-switch-select { height: calc(var(--ctl-h) - 4px); min-width: 0; max-width: 220px; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-overflow: ellipsis; }
-.pr-switch .icon-btn { width: calc(var(--ctl-h) - 4px); height: calc(var(--ctl-h) - 4px); }
 
 /* ===== Reliability tags, source chips, entity cells, sensitive marks ===== */
 .tag.pr-rel svg { width: 12px; height: 12px; }
@@ -186,8 +179,6 @@
     .pr-cols { grid-template-columns: minmax(0, 1fr); }
     .pr-lk-seed { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); }
     .pr-lk-seed > :last-child { grid-column: 1 / -1; }
-    .pr-switch { width: 100%; }
-    .pr-switch-select { flex: 1 1 auto; max-width: none; }
 }
 @media (max-width: 600px) {
     .pr-paper { padding: 20px 16px; }
@@ -229,7 +220,7 @@
         --card-bg: Canvas; --card-gap: 12px;
         color: CanvasText; background: Canvas; color-scheme: light;
     }
-    .pr-sheet .pg-actions, .pr-sheet .page > .tabs, .pr-sheet .btn, .pr-sheet .icon-btn, .pr-sheet .copy-btn, .pr-sheet .pr-switch, .pr-sheet .pr-dir, .pr-sheet .row-actions, .pr-sheet .row-actions-h { display: none !important; }
+    .pr-sheet .pg-actions, .pr-sheet .page > .tabs, .pr-sheet .btn, .pr-sheet .icon-btn, .pr-sheet .copy-btn, .pr-sheet .pr-dir, .pr-sheet .row-actions, .pr-sheet .row-actions-h { display: none !important; }
     .pr-pane[hidden] { display: block !important; }
     .pr-sheet .panel, .pr-sheet .pr-media, .pr-sheet tr { break-inside: avoid; }
     .pr-sheet .panel { box-shadow: none; }
