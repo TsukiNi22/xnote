@@ -343,6 +343,19 @@ check("docs: every finding is a searchable document in the 'findings' section, a
     });
 });
 
+check("confidence: by kind, deterministic (records high, profiles medium, guesses low)", function () {
+    const c = lk.confidence;
+    assert.strictEqual(c({ kind: "mx" }), "high");
+    assert.strictEqual(c({ kind: "registrar" }), "high");
+    assert.strictEqual(c({ kind: "breach" }), "high");
+    assert.strictEqual(c({ kind: "account" }), "medium");
+    assert.strictEqual(c({ kind: "profile" }), "medium");
+    assert.strictEqual(c({ kind: "nearby" }), "low");
+    assert.strictEqual(c({ kind: "link" }), "low");
+    assert.strictEqual(c({ kind: "mx" }), c({ kind: "mx" }));
+    assert.ok(["high", "medium", "low"].indexOf(c({})) >= 0, "never throws on an empty finding");
+});
+
 /* ---------- the view (the whole POC in a node vm with a tiny DOM: tests/boot.js) ---------- */
 const boot = require("./boot.js");
 function open(lang, extra) { return boot({ lang: lang || "en", search: "?mode=profiler&level=" + (extra || "open") }); }
@@ -361,6 +374,18 @@ check("view: renders the seed, tools and the 'what is sent' preview, the run but
     assert.ok(/WhatsMyName/.test(text) && /harbour_fox/.test(text));
     assert.ok(/not found: install it yourself/.test(text), "a missing external program is named, not installed for you");
     assert.ok(env.all("a").every(function (a) { return !/^https?:/.test(a.getAttribute("href") || a.href || ""); }), "no link to a real site");
+});
+check("view: the providers are a table (tick, access, what is sent), the findings are grouped by tool with a confidence column", function () {
+    const env = open();
+    env.go("#/profiler/lookups");
+    const rows = env.all(".pr-lk-grid tbody tr");
+    assert.ok(rows.length >= 3, "one row per provider");
+    assert.ok(rows.every(function (r) { return r.querySelector("input[type=checkbox]"); }), "a tick each");
+    assert.ok(/The seed goes to|Nothing leaves/.test(env.text(env.one(".pr-lk-grid"))), "what is sent per provider");
+    env.go("#/profiler/lookups/findings");
+    const head = env.all(".pr-lk-finds th").map(function (x) { return x.textContent; }).join("|");
+    assert.ok(/Confidence/.test(head) && /Fingerprint/.test(head) && /Status/.test(head), head);
+    assert.ok(env.all(".pr-lk-finds .sec").length >= 1, "grouped by tool");
 });
 check("view: a run asks the legal notice once, streams per tool, then the findings are in the inbox and the sidebar count follows", function () {
     const env = open();
@@ -401,17 +426,17 @@ check("view: a sensitive base keeps lookups off until the user turns them on (wi
 check("view: accept a finding into an entity and the entity page shows it; reject drops it from the count", function () {
     const env = open();
     env.go("#/profiler/lookups/findings");
-    const rows = env.all(".pr-lk-find").length;
+    const rows = env.all(".pr-lk-finds tbody tr").length;
     assert.ok(rows > 0);
-    assert.ok(env.one(".pr-lk-find .badge.rumor"), "a to-verify badge");
-    assert.ok(env.one(".pr-lk-find .pr-hash").textContent.indexOf("…") > 0, "short fingerprint");
+    assert.ok(env.one(".pr-lk-finds .tag.rumor"), "a to-verify badge");
+    assert.ok(env.one(".pr-lk-finds .pr-hash").textContent.indexOf("…") > 0, "short fingerprint");
     const d = env.XN.data.get("profiler");
     const lk = env.XN.profiler.lookups;
     const n = lk.pending(d);
-    env.click("Reject", env.one(".pr-lk-find"));
+    env.click("Reject", env.one(".pr-lk-finds tbody tr"));
     assert.strictEqual(lk.pending(d), n - 1);
     const f = lk.store(d).filter(function (x) { return x.status === "new"; })[0];
-    env.click("Accept", env.one(".pr-lk-find"));
+    env.click("Accept", env.one(".pr-lk-finds tbody tr"));
     assert.ok(env.one(".modal"), "accept dialog");
     env.click("Accept", env.one(".modal"));
     assert.strictEqual(lk.find(d, f.id).status, "accepted");
@@ -432,6 +457,9 @@ check("view: bulk select then accept / reject", function () {
     env.flush();
     assert.ok(/9 selected|\d+ selected/.test(env.text(env.one(".pr-lk"))), "the selection is counted");
     env.click("Reject selected");
+    assert.ok(env.one(".modal"), "a bulk reject is confirmed");
+    assert.strictEqual(lk.pending(d), n, "nothing rejected before the confirm");
+    env.click("Reject selected", env.one(".modal"));
     assert.strictEqual(lk.pending(d), 0);
 });
 check("view: the entity page leads to the lookup of that entity, the seed is taken from it", function () {

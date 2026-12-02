@@ -1,42 +1,76 @@
-/* xnote POC - Profiler > Home: case summary, counts, reliability of the sources, current person, recent changes and events.
+/* xnote POC - Profiler > Home: the dashboard of the case. KPI tiles that link to the filtered lists, the quick actions, the recently
+   changed profiles (main) beside the alerts and the activity (side), then the current person and the reliability of the sources.
    View id: profiler.home. The person switch of the header keeps this view. */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const h = XN.h;
+    const ui = XN.ui;
     const pr = XN.profiler;
     const lib = pr.lib;
     const TYPES = ["person", "org", "place", "account", "email", "phone", "domain", "ip"];
 
-    function tile(icon, value, label, href) {
-        return h("a.tile", { href: href }, h("div.cluster", XN.icon(icon), h("span.muted.small", label)), h("div.pr-num", String(value)));
-    }
-
-    function reliabilityBar(d) {
+    function reliabilityCounts(d) {
         const counts = { verified: 0, probable: 0, rumor: 0 };
         d.sources.forEach(function (s) { counts[s.reliability] += 1; });
+        return counts;
+    }
+
+    /* the bar of the sources by reliability, with its legend */
+    function reliabilityPanel(d) {
+        const counts = reliabilityCounts(d);
         const bar = h("div.pr-bar", { role: "img", "aria-label": XN.t("pr.home.rel_bar") }, lib.REL_ORDER.map(function (r) {
             return counts[r] ? h("span." + r, { style: { flexGrow: counts[r] }, title: XN.t("profiler.reliability." + r) + ": " + counts[r] }, String(counts[r])) : null;
         }));
-        return h("div.stack", bar, h("div.cluster", lib.REL_ORDER.map(function (r) { return h("span.small", pr.relBadge(r), " " + counts[r]); })));
+        return ui.panel({ title: XN.t("pr.home.reliability"), icon: "shield", actions: [{ label: XN.t("pr.nav.sources"), icon: "archive", ghost: true, sm: true, href: XN.router.href("profiler.sources") }] },
+            h("div.stack-l", bar, h("div.cluster", lib.REL_ORDER.map(function (r) {
+                return h("a.pr-legend-item", { href: XN.router.href("profiler.sources", r) }, pr.relBadge(r), h("span.mono", String(counts[r])));
+            }))));
     }
 
-    function personCard(d, person) {
+    /* the current person: summary, the four facts worth knowing, the type counts as links */
+    function personPanel(d, person) {
         const facts = ["job", "residence", "phone", "email"].map(function (key) {
             const f = lib.fields(d, person).filter(function (x) { return x.key === key; })[0];
-            return f ? [h("dt", pr.keyLabel(key)), h("dd", f.current.value, " ", pr.sourceChip(f.current.source))] : null;
+            return f ? { k: pr.keyLabel(key), v: h("span", f.current.value, " ", pr.sourceChip(f.current.source)), copy: String(f.current.value) } : null;
         });
-        return XN.ui.card(XN.t("pr.home.person"), h("div.stack-l",
-            h("div.cluster", XN.icon("user"), h("a.pr-ent.big", { href: XN.router.href("profiler.entity", person.id) }, h("span", person.name)), pr.entRel(person), pr.sensMark()),
-            h("p.muted.small", { style: { margin: 0 } }, pr.pick(person.summary)),
-            person.born ? h("div.small", XN.t("pr.home.born", { date: pr.date(person.born), age: lib.ageAt(person.born, pr.today()) }), " ", pr.sourceChip(person.bornSource)) : null,
-            h("dl.kv", facts),
-            h("div.cluster",
-                h("a.btn.primary", { href: XN.router.href("profiler.entity", person.id) }, XN.icon("user"), XN.t("pr.home.open_sheet")),
-                h("a.btn", { href: XN.router.href("profiler.graph", person.id) }, XN.icon("graph"), XN.t("pr.nav.graph")),
-                h("a.btn", { href: XN.router.href("profiler.timeline") }, XN.icon("clock"), XN.t("pr.nav.timeline")),
-                h("a.btn", { href: XN.router.href("profiler.answer") }, XN.icon("bolt"), XN.t("pr.nav.answer")))));
+        if (person.born) { facts.unshift({ k: XN.t("pr.key.born"), v: h("span", XN.t("pr.home.born", { date: pr.date(person.born), age: lib.ageAt(person.born, pr.today()) }), " ", pr.sourceChip(person.bornSource)) }); }
+        return ui.panel({ title: XN.t("pr.home.person"), icon: "user", actions: [{ label: XN.t("pr.home.open_sheet"), icon: "user", href: XN.router.href("profiler.entity", person.id), sm: true }] },
+            h("div.stack-l", h("div.cluster", h("a.pr-ent.big", { href: XN.router.href("profiler.entity", person.id) }, h("span", person.name)), pr.entRel(person), pr.sensMark()),
+                h("p.muted.small", { style: { margin: 0 } }, pr.pick(person.summary)), ui.props(facts)));
+    }
+
+    /* the items of the recent profiles list: entities ordered by their last change */
+    function recentItems(d) {
+        return lib.recentChanges(d, 8).map(function (c) {
+            return { title: c.entity.name, sub: pr.keyLabel(c.row.key) + ": " + pr.pick(c.row.value), icon: pr.typeIcon(c.entity.type), href: XN.router.href("profiler.entity", c.entity.id), meta: pr.date(c.row.date), badge: pr.typeLabel(c.entity.type) };
+        });
+    }
+
+    /* alerts: what needs a decision (findings to review, weak sources, a sensitive base with lookups off) */
+    function alertItems(d) {
+        const items = [];
+        const pending = pr.lookups.pending(d);
+        if (pending) { items.push({ title: pr.plural("pr.home.al.findings", pending, { n: pending }), sub: XN.t("pr.home.al.findings_sub"), icon: "inbox", href: XN.router.href("profiler.lookups", "findings"), badge: ui.tag(String(pending), "warn") }); }
+        const rumor = reliabilityCounts(d).rumor;
+        if (rumor) { items.push({ title: pr.plural("pr.home.al.rumor", rumor, { n: rumor }), sub: XN.t("pr.home.al.rumor_sub"), icon: "alert", href: XN.router.href("profiler.sources", "rumor"), badge: ui.tag(String(rumor), "warn") }); }
+        const mixed = d.entities.filter(function (e) { return lib.entityMixed(d, e); }).length;
+        if (mixed) { items.push({ title: pr.plural("pr.home.al.mixed", mixed, { n: mixed }), sub: XN.t("pr.home.al.mixed_sub"), icon: "sort", href: XN.router.href("profiler.entities") }); }
+        if (pr.flags().sensitive && !XN.net.allowed().ok) { items.push({ title: XN.t("pr.home.al.lookups_off"), sub: XN.t("pr.home.al.lookups_off_sub"), icon: "fingerprint", href: XN.router.href("profiler.lookups") }); }
+        return items;
+    }
+
+    /* activity: the last lookups, then the latest events of the case */
+    function activityItems(d) {
+        const out = [];
+        XN.net.log("lookup").slice(0, 3).forEach(function (r) {
+            out.push({ title: XN.t("pr.home.ac.lookup", { seed: pr.flags().sensitive ? pr.lookups.mask(r.seed) : r.seed }), sub: pr.plural("pr.home.ac.lookup_sub", r.findings, { n: r.findings, route: XN.t("pr.lk.route_short." + r.route) }), icon: "search", href: XN.router.href("profiler.lookups", "log"), meta: pr.date(r.date) });
+        });
+        lib.sortEvents(d.timeline).filter(function (t) { return t.date <= pr.today(); }).slice(-3).reverse().forEach(function (t) {
+            out.push({ title: pr.pick(t.title), sub: XN.t("profiler.kind." + t.kind), icon: "clock", href: XN.router.href("profiler.timeline", t.id), meta: pr.date(t.date) });
+        });
+        return out;
     }
 
     XN.views.register("profiler.home", {
@@ -44,39 +78,31 @@
         render: function (ctx) {
             const d = ctx.data;
             const person = pr.person();
-            const types = {};
-            d.entities.forEach(function (e) { types[e.type] = (types[e.type] || 0) + 1; });
-            const changes = lib.recentChanges(d, 8);
-            const events = lib.sortEvents(d.timeline).filter(function (t) { return t.date <= pr.today(); }).slice(-5).reverse();
-
-            const counters = h("div.grid", { style: { "--min": "150px", marginBottom: "var(--card-gap)" } },
-                tile("users", d.entities.length, XN.t("pr.home.entities"), XN.router.href("profiler.entities")),
-                tile("graph", d.relations.length, XN.t("pr.home.relations"), XN.router.href("profiler.graph")),
-                tile("clock", d.timeline.length, XN.t("pr.home.events"), XN.router.href("profiler.timeline")),
-                tile("archive", d.sources.length, XN.t("pr.home.sources"), XN.router.href("profiler.sources")),
-                tile("media", d.media.length, XN.t("pr.home.media"), XN.router.href("profiler.entities")));
-
-            const kindsCard = XN.ui.card(XN.t("pr.home.by_kind"), h("div.cluster", TYPES.filter(function (t) { return types[t]; }).map(function (t) {
-                return h("a.chip", { href: XN.router.href("profiler.entities", t) }, XN.icon(pr.typeIcon(t)), pr.typeLabel(t) + " " + types[t]);
+            const pending = pr.lookups.pending(d);
+            const counts = reliabilityCounts(d);
+            const kpis = [
+                { label: XN.t("pr.home.entities"), value: d.entities.length, icon: "users", sub: XN.t("pr.home.entities_sub", { n: d.entities.filter(function (e) { return e.type === "person"; }).length }), href: XN.router.href("profiler.entities") },
+                { label: XN.t("pr.home.relations"), value: d.relations.length, icon: "graph", href: XN.router.href("profiler.graph") },
+                { label: XN.t("pr.home.events"), value: d.timeline.length, icon: "clock", href: XN.router.href("profiler.timeline") },
+                { label: XN.t("pr.home.sources"), value: d.sources.length, icon: "archive", sub: XN.t("pr.home.sources_sub", { n: counts.verified }), href: XN.router.href("profiler.sources") },
+                { label: XN.t("pr.home.to_review"), value: pending, icon: "inbox", tone: pending ? "warn" : "ok", sub: XN.t("pr.home.to_review_sub"), href: XN.router.href("profiler.lookups", "findings") },
+            ];
+            const quick = [
+                { label: XN.t("pr.home.q.profile", { name: person.name }), icon: "user", href: XN.router.href("profiler.entity", person.id) },
+                { label: XN.t("pr.home.q.answer"), icon: "bolt", href: XN.router.href("profiler.answer") },
+                { label: XN.t("pr.home.q.export"), icon: "download", href: XN.router.href("profiler.export") },
+            ];
+            const kinds = TYPES.map(function (t) { return { t: t, n: d.entities.filter(function (e) { return e.type === t; }).length }; }).filter(function (x) { return x.n; });
+            const recent = { title: XN.t("pr.home.recent_profiles"), items: recentItems(d), actions: [{ label: XN.t("pr.home.all_entities"), ghost: true, sm: true, href: XN.router.href("profiler.entities") }],
+                empty: ui.state({ kind: "empty", title: XN.t("pr.home.no_recent") }) };
+            const alerts = { title: XN.t("pr.home.alerts"), items: alertItems(d), empty: ui.state({ kind: "empty", icon: "shield", title: XN.t("pr.home.all_clear"), text: XN.t("pr.home.all_clear_text") }) };
+            const activity = { title: XN.t("pr.home.activity"), items: activityItems(d), actions: [{ label: XN.t("pr.lk.tab.log"), ghost: true, sm: true, href: XN.router.href("profiler.lookups", "log") }],
+                empty: ui.state({ kind: "empty", title: XN.t("pr.home.no_activity") }) };
+            const kindsPanel = ui.panel({ title: XN.t("pr.home.by_kind"), icon: "list" }, h("div.cluster", kinds.map(function (x) {
+                return h("a.chip", { href: XN.router.href("profiler.entities", x.t) }, XN.icon(pr.typeIcon(x.t)), pr.typeLabel(x.t) + " " + x.n);
             })));
-
-            const changesCard = XN.ui.card(XN.t("pr.home.recent_changes"), h("ul.list", changes.map(function (c) {
-                return h("li", h("a.row", { href: XN.router.href("profiler.entity", c.entity.id) }, XN.icon(pr.typeIcon(c.entity.type)),
-                    h("span.text", h("div.title", c.entity.name), h("div.sub", pr.keyLabel(c.row.key) + ": " + pr.pick(c.row.value))),
-                    h("span.meta", pr.date(c.row.date) + " · " + c.row.author)));
-            })));
-
-            const eventsCard = XN.ui.card(XN.t("pr.home.recent_events"), h("ul.list", events.map(function (t) {
-                return h("li", h("a.row", { href: XN.router.href("profiler.timeline", t.id) }, XN.icon("clock"),
-                    h("span.text", h("div.title", pr.pick(t.title)), h("div.sub", pr.date(t.date) + (t.time ? " " + t.time : "") + " - " + XN.t("profiler.kind." + t.kind))),
-                    pr.relBadge(lib.reliabilityOfSource(d, t.source), false)));
-            })));
-
-            return h("div",
-                pr.head({ title: d.base.name, lead: XN.t("pr.home.lead", { owner: d.base.owner, date: pr.date(d.base.created) }) }),
-                pr.sensBanner(), counters,
-                h("div.cols-2", h("div", personCard(d, person), kindsCard, XN.ui.card(XN.t("pr.home.reliability"), reliabilityBar(d))), h("div", changesCard, eventsCard)),
-                h("div.callout", XN.t("pr.home.tip")));
+            return pr.page({ title: d.base.name, lead: XN.t("pr.home.lead", { owner: d.base.owner, date: pr.date(d.base.created) }), primary: { label: XN.t("pr.home.new_lookup"), icon: "search", href: XN.router.href("profiler.lookups") } },
+                ui.dash({ kpis: kpis, quick: quick, recent: recent, alerts: alerts, activity: activity, extra: [personPanel(d, person), reliabilityPanel(d), kindsPanel] }));
         },
     });
 })();

@@ -7,6 +7,7 @@
 
     const XN = window.XN;
     const h = XN.h;
+    const ui = XN.ui;
     const s = XN.s;
     const pr = XN.profiler;
     const lib = pr.lib;
@@ -183,17 +184,15 @@
             function drawInfo() {
                 XN.clear(info);
                 const e = pr.entity(st.selected);
-                if (!e || !ids[e.id]) { info.appendChild(h("p.muted.small", XN.t("pr.graph.hint"))); return; }
+                if (!e || !ids[e.id]) { info.appendChild(ui.state({ kind: "empty", icon: "graph", title: XN.t("pr.graph.hint") })); return; }
                 const rels = lib.relationsOf(d, e.id);
-                info.appendChild(h("div.cluster", XN.icon(pr.typeIcon(e.type)), h("h3", { style: { margin: 0 } }, e.name)));
-                info.appendChild(h("div.cluster", pr.entRel(e), h("span.chip", pr.typeLabel(e.type)), h("span.badge", pr.plural("pr.graph.links", rels.length))));
-                info.appendChild(h("p.small.muted", { style: { margin: 0 } }, pr.pick(e.summary)));
-                info.appendChild(h("ul.list.pr-neigh", rels.map(function (x) {
-                    return h("li", h("button.row", { type: "button", onclick: function () { select(x.other.id, true); } }, XN.icon(x.dir === "out" ? "right" : "left"), h("span.text", h("div.title", x.other.name), h("div.sub", pr.relLabel(x.rel.type)))));
-                })));
-                info.appendChild(h("div.cluster", h("a.btn.primary", { href: XN.router.href("profiler.entity", e.id) }, XN.icon("user"), XN.t("pr.graph.open")),
-                    e.type === "person" && pr.person().id !== e.id ? h("button.btn", { type: "button", onclick: function () { pr.switchTo(e.id); } }, XN.icon("user"), XN.t("pr.sheet.set_current")) : null,
-                    h("button.btn", { type: "button", onclick: function () { st.focus = !st.focus; st.laidOutKey = ""; ctx.refresh(); } }, XN.icon("filter"), st.focus ? XN.t("pr.graph.show_all") : XN.t("pr.graph.focus"))));
+                info.appendChild(h("div.pr-gsel", h("div.cluster", XN.icon(pr.typeIcon(e.type)), h("h3", { style: { margin: 0 } }, e.name)),
+                    ui.props([{ k: XN.t("pr.sheet.kind"), v: pr.typeLabel(e.type) }, { k: XN.t("pr.sheet.reliability"), v: pr.entRel(e) }, { k: XN.t("pr.graph.links_label"), v: pr.plural("pr.graph.links", rels.length) }]),
+                    h("p.small.muted", { style: { margin: 0 } }, pr.pick(e.summary))));
+                info.appendChild(ui.list(rels.map(function (x) { return { title: x.other.name, sub: pr.relLabel(x.rel.type), icon: x.dir === "out" ? "right" : "left", onClick: function () { select(x.other.id, true); } }; }), { dense: true }));
+                info.appendChild(h("div.pr-gact", ui.action({ label: XN.t("pr.graph.open"), icon: "user", primary: true, href: XN.router.href("profiler.entity", e.id) }),
+                    e.type === "person" && pr.person().id !== e.id ? ui.action({ label: XN.t("pr.sheet.set_current"), icon: "user", onClick: function () { pr.switchTo(e.id); } }) : null,
+                    ui.action({ label: st.focus ? XN.t("pr.graph.show_all") : XN.t("pr.graph.focus"), icon: "filter", onClick: function () { st.focus = !st.focus; st.laidOutKey = ""; ctx.refresh(); } })));
             }
             function select(id, centre) {
                 st.selected = id;
@@ -305,24 +304,23 @@
 
             const counts = {};
             d.entities.forEach(function (e) { counts[e.type] = (counts[e.type] || 0) + 1; });
-            const tools = h("div.toolbar",
-                h("button.chip" + (!Object.keys(st.hidden).some(function (k) { return st.hidden[k]; }) ? ".on" : ""), { type: "button", onclick: function () { st.hidden = {}; st.laidOutKey = ""; ctx.refresh(); } }, XN.t("ui.all")),
+            const filters = [h("button.chip" + (!Object.keys(st.hidden).some(function (k) { return st.hidden[k]; }) ? ".on" : ""), { type: "button", onclick: function () { st.hidden = {}; st.laidOutKey = ""; ctx.refresh(); } }, XN.t("ui.all"))].concat(
                 TYPES.filter(function (t) { return counts[t]; }).map(function (t) {
                     return h("button.chip.pr-kind-" + GROUP[t] + (st.hidden[t] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[t] ? "false" : "true", onclick: function () { st.hidden[t] = !st.hidden[t]; st.laidOutKey = ""; ctx.refresh(); } },
                         XN.icon(pr.typeIcon(t)), pr.typeLabel(t) + " " + counts[t]);
-                }),
-                h("span.grow"),
-                h("button.icon-btn", { type: "button", "aria-label": XN.t("viewer.zoom_out"), onclick: function () { zoomAt(1 / 1.25, vbW / 2, vbH / 2); } }, XN.icon("zoomout")),
-                h("button.icon-btn", { type: "button", "aria-label": XN.t("viewer.zoom_in"), onclick: function () { zoomAt(1.25, vbW / 2, vbH / 2); } }, XN.icon("zoomin")),
-                h("button.btn.sm", { type: "button", onclick: function () { st.view = framing(nodes, pos, vbW, vbH, 0.3, 1.5); applyView(); } }, XN.icon("fullscreen"), XN.t("viewer.fit")),
-                h("button.btn.sm", { type: "button", onclick: function () { st.pos = {}; st.laidOutKey = ""; ctx.refresh(); } }, XN.icon("refresh"), XN.t("pr.graph.relayout")));
+                }));
+            const tools = ui.toolbar({ filters: [h("div.pr-chips", filters)], actions: [
+                { title: XN.t("viewer.zoom_out"), icon: "zoomout", ghost: true, onClick: function () { zoomAt(1 / 1.25, vbW / 2, vbH / 2); } },
+                { title: XN.t("viewer.zoom_in"), icon: "zoomin", ghost: true, onClick: function () { zoomAt(1.25, vbW / 2, vbH / 2); } },
+                { title: XN.t("viewer.fit"), icon: "fullscreen", ghost: true, onClick: function () { st.view = framing(nodes, pos, vbW, vbH, 0.3, 1.5); applyView(); } },
+                { title: XN.t("pr.graph.relayout"), icon: "refresh", ghost: true, onClick: function () { st.pos = {}; st.laidOutKey = ""; ctx.refresh(); } }] });
 
             function leg(shapeClass, label, hint) { return h("span.pr-leg", hint ? { title: hint } : null, h("span.pr-key." + shapeClass), label); }
             const legend = h("div.legend.pr-legend", leg("circle", XN.t("profiler.type.person")), leg("square", XN.t("profiler.type.org")), leg("diamond", XN.t("profiler.type.place")),
                 leg("hex", XN.t("pr.graph.digital"), XN.t("profiler.type.account") + ", " + XN.t("profiler.type.email") + ", " + XN.t("profiler.type.phone") + ", " + XN.t("profiler.type.domain") + ", " + XN.t("profiler.type.ip")), leg("me", XN.t("pr.graph.current")));
-            return h("div", pr.head({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead") }), tools,
-                h("div.split.pr-gsplit", h("div.card.pr-gwrap", svg, h("div.pr-gnote", XN.t("pr.graph.gesture"))),
-                    h("div.card.pr-gside", info, legend)));
+            return pr.page({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead"), wide: true }, tools,
+                h("div.pr-gsplit", ui.panel({ flush: true, title: XN.t("pr.nav.graph"), icon: "graph", footer: XN.t("pr.graph.gesture") }, svg),
+                    h("div.pr-gside", ui.panel({ title: XN.t("pr.graph.selection"), icon: "user" }, info), ui.panel({ title: XN.t("pr.graph.legend"), icon: "info" }, legend))));
         },
     });
 })();
