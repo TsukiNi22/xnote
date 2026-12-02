@@ -18,10 +18,29 @@
         for (let i = 0; i < pages.length; i += 1) { if (fold(pages[i].title) === key || pages[i].id === key) { return pages[i]; } }
         return null;
     };
-    nb.resolve = function (target) {
+    /* the Markdown renderer hands the target HTML-escaped; "Page#Heading" opens the page at that heading */
+    function unescapeText(text) { return String(text).replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); }
+    nb.resolve = function (raw) {
+        const target = unescapeText(raw);
+        const hash = target.indexOf("#");
+        const heading = hash >= 0 ? target.slice(hash + 1).trim() : "";
         const page = nb.pageByTarget(target);
-        if (page) { return { href: XN.router.href("notebook.wiki", page.id), exists: true, label: page.title === target ? null : null }; }
-        return { href: XN.router.href("notebook.wiki", "new", target), exists: false };
+        if (!page) { return { href: XN.router.href("notebook.wiki", "new", target.split("#")[0].trim()), exists: false }; }
+        if (!heading) { return { href: XN.router.href("notebook.wiki", page.id), exists: true }; }
+        return { href: XN.router.href("notebook.wiki", page.id, "at", XN.util.slug(heading)), exists: true, label: XN.util.esc(target.split("#")[0].trim() + " \u203a " + heading) };
+    };
+    /* the line of a page that links to `title`, as plain text, and the heading it points at */
+    nb.context = function (page, title) {
+        const key = fold(title);
+        const lines = String(page.body).split("\n");
+        for (let i = 0; i < lines.length; i += 1) {
+            const m = /\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]+)?\]\]/g;
+            let found;
+            while ((found = m.exec(lines[i]))) {
+                if (fold(found[1].trim()) === key) { return { text: XN.md.strip(lines[i]).slice(0, 140), heading: found[2] ? found[2].slice(1) : "" }; }
+            }
+        }
+        return { text: "", heading: "" };
     };
     nb.outgoing = function (page) {
         const seen = {};
@@ -29,13 +48,18 @@
             .filter(function (p) { const k = p.id || "?" + p.title; if (seen[k]) { return false; } seen[k] = true; return true; });
     };
     nb.backlinks = function (page) {
-        const out = { pages: [], journal: [], tasks: [] };
+        const out = { pages: [], journal: [], tasks: [], rows: [] };
         const key = fold(page.title);
         nb.data().pages.forEach(function (p) {
             if (p.id !== page.id && XN.md.links(p.body).some(function (t) { return fold(t) === key; })) { out.pages.push(p); }
         });
         nb.data().journal.forEach(function (j) { if (XN.md.links(j.body).some(function (t) { return fold(t) === key; })) { out.journal.push(j); } });
         nb.data().tasks.forEach(function (t) { if (t.page && fold(t.page) === key) { out.tasks.push(t); } });
+        nb.data().tables.forEach(function (table) {
+            table.columns.filter(function (c) { return c.type === "relation"; }).forEach(function (c) {
+                table.rows.forEach(function (r) { if ((r.cells[c.id] || []).indexOf(page.id) >= 0) { out.rows.push({ table: table, row: r }); } });
+            });
+        });
         return out;
     };
     nb.slugFor = function (title) {
@@ -49,7 +73,8 @@
     nb.createPage = function (title, templateId) {
         const tpl = XN.util.byId(nb.data().templates, templateId || "blank") || nb.data().templates[0];
         const body = tpl.body.replace(/\{\{title\}\}/g, title).replace(/\{\{date\}\}/g, XN.util.today());
-        const page = { id: nb.slugFor(title), title: title, folder: "Inbox", tags: [], created: XN.util.today(), updated: XN.util.today(), template: tpl.id, body: body };
+        const page = { id: nb.slugFor(title), title: title, folder: "Inbox", tags: [], created: XN.util.today(), updated: XN.util.today(), template: tpl.id, body: body,
+            authors: [XN.state.get("author") || "Anonymous"], lang: XN.state.get("lang") || "en" };
         nb.data().pages.unshift(page);
         nb.touch();
         return page;
@@ -99,10 +124,11 @@
         const iso = XN.i18n;
         data.pages.forEach(function (p) {
             docs.push({ id: "page:" + p.id, section: "pages", title: p.title, tags: p.tags, route: XN.router.href("notebook.wiki", p.id), icon: "wiki", meta: p.folder,
-                fields: { body: XN.md.strip(p.body), alias: p.id.replace(/-/g, " ") } });
+                fields: { body: XN.md.strip(p.body + " " + Object.keys(p.tr || {}).map(function (l) { return p.tr[l].body; }).join(" ")),
+                    alias: p.id.replace(/-/g, " ") + " " + Object.keys(p.tr || {}).map(function (l) { return p.tr[l].title; }).join(" ") } });
         });
         data.journal.forEach(function (j) {
-            docs.push({ id: "journal:" + j.date, section: "journal", title: iso.date(j.date, "long"), route: XN.router.href("notebook.journal", j.date), icon: "journal", meta: j.date, fields: { body: XN.md.strip(j.body), alias: j.date } });
+            docs.push({ id: "journal:" + j.date, section: "journal", title: iso.date(j.date, "long"), route: XN.router.href("notebook.journal", j.date), icon: "journal", meta: j.date, tags: j.tags || [], fields: { body: XN.md.strip(j.body), alias: j.date } });
         });
         data.tasks.forEach(function (t) {
             docs.push({ id: "task:" + t.id, section: "tasks", title: t.title, tags: t.tags, route: XN.router.href("notebook.tasks", t.id), icon: "tasks", meta: t.due || "", fields: { body: t.page || "" } });
