@@ -249,3 +249,4 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: var(--fs-s); }
 .reader-frame { display: block; width: 100%; height: 380px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .reader-gate { margin: 10px; }
 .reader-gate .btn { margin-top: 8px; }
+.kv dd code { overflow-wrap: anywhere; word-break: break-all; }

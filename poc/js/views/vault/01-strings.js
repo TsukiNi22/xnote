@@ -33,13 +33,13 @@
             "vault.pal.lock_meta": "Wipe the secrets and lock", "vault.pal.copy_login": "Copy the login of {title}", "vault.pal.login_label": "Login",
 
             "vault.home.lead": "Your accounts, keys and secrets. Everything is masked: hold to reveal, copy with a countdown.", "vault.home.health": "Health", "vault.home.by_type": "By type", "vault.home.all": "All entries",
-            "vault.home.score_ok": "Healthy vault", "vault.home.score_mid": "Needs attention", "vault.home.score_bad": "At risk", "vault.home.score_note": "{n} passwords checked",
+            "vault.home.score_ok": "Healthy vault", "vault.home.score_mid": "Needs attention", "vault.home.score_bad": "At risk", "vault.home.score_note": "Health score {s} / 100 · {r} of {n} passwords checked have an issue",
             "vault.home.open_audit": "Open the audit", "vault.home.recent": "Recently changed", "vault.home.favorites": "Favorites", "vault.home.protection": "Protection",
             "vault.home.protect_sensitive": "Sensitive base: secrets live in RAM only and are zeroed as soon as they are hidden or copied.", "vault.home.protect_plain": "Encrypted base: secrets are decrypted only when shown and wiped afterwards.",
             "vault.home.tick_hold": "Secrets are revealed only while you hold the button or the Space key.", "vault.home.tick_clip": "The clipboard is cleared {n} s after a copy.",
             "vault.home.tick_lock": "The vault locks after {n} min without activity.", "vault.home.tick_lock_never": "Auto-lock is off.",
 
-            "vault.entries.lead": "Every entry of the vault. Filter by type, copy a login or a password without opening it.", "vault.entries.add": "New entry", "vault.entries.search": "Search titles, sites, logins and tags",
+            "vault.entries.lead": "Every entry of the vault. Filter by type, copy a login or a password without opening it.", "vault.entries.add": "New entry", "vault.entries.search": "Search entries",
             "vault.entries.sort": "Sort by", "vault.entries.sort_title": "Title", "vault.entries.sort_updated": "Last change", "vault.entries.sort_type": "Type", "vault.entries.none": "No entry matches.",
             "vault.entries.copy_login": "Login", "vault.entries.copy_password": "Password", "vault.entries.note": "The search never looks inside a secret: it reads titles, sites, logins and tags only.",
 
@@ -67,8 +67,8 @@
             "vault.gen.lower": "Lowercase", "vault.gen.upper": "Uppercase", "vault.gen.digits": "Digits", "vault.gen.symbols": "Symbols", "vault.gen.ambiguous": "Avoid ambiguous characters",
             "vault.gen.separator": "Separator", "vault.gen.sep.dash": "Dash -", "vault.gen.sep.dot": "Dot .", "vault.gen.sep.underscore": "Underscore _", "vault.gen.sep.space": "Space", "vault.gen.sep.none": "None",
             "vault.gen.capitalize": "Capitalize the words", "vault.gen.number": "Add a number at the end", "vault.gen.wordlist": "The POC word list has {n} words; the real one is longer, so each word adds more entropy.",
-            "vault.gen.entropy": "{n} bits of entropy", "vault.gen.checked": "Heuristic check of this exact value: {n} bits.",
-            "vault.gen.note": "Generated with the browser's random source. The strength and reuse logic is pure code, tested in node.",
+            "vault.gen.checked": "Secondary check: a pattern analysis of this exact value gives {n} bits. The figure above, computed from the settings, is the reference.",
+            "vault.gen.note": "Generated with your browser's random source: nothing is sent or stored. POC note: the strength and reuse checks are simple simulated heuristics.",
             "vault.crack.instant": "cracked instantly", "vault.crack.seconds": "about {n} s to crack offline", "vault.crack.minutes": "about {n} min to crack offline", "vault.crack.hours": "about {n} h to crack offline",
             "vault.crack.days": "about {n} days to crack offline", "vault.crack.months": "about {n} months to crack offline", "vault.crack.years": "about {n} years to crack offline",
             "vault.crack.centuries": "about {n} centuries to crack offline", "vault.crack.forever": "out of reach for an offline attack (10 billion guesses / s)",
@@ -149,13 +149,13 @@
             "vault.pal.lock_meta": "Effacer les secrets et verrouiller", "vault.pal.copy_login": "Copier l'identifiant de {title}", "vault.pal.login_label": "Identifiant",
 
             "vault.home.lead": "Vos comptes, clés et secrets. Tout est masqué : maintenez pour afficher, copiez avec un compte à rebours.", "vault.home.health": "Santé", "vault.home.by_type": "Par type", "vault.home.all": "Toutes les entrées",
-            "vault.home.score_ok": "Coffre sain", "vault.home.score_mid": "À surveiller", "vault.home.score_bad": "À risque", "vault.home.score_note": "{n} mots de passe vérifiés",
+            "vault.home.score_ok": "Coffre sain", "vault.home.score_mid": "À surveiller", "vault.home.score_bad": "À risque", "vault.home.score_note": "Score de santé {s} / 100 · {r} des {n} mots de passe vérifiés ont un problème",
             "vault.home.open_audit": "Ouvrir l'audit", "vault.home.recent": "Modifiées récemment", "vault.home.favorites": "Favoris", "vault.home.protection": "Protection",
             "vault.home.protect_sensitive": "Base sensible : les secrets vivent en mémoire vive uniquement et sont remis à zéro dès qu'ils sont masqués ou copiés.", "vault.home.protect_plain": "Base chiffrée : les secrets ne sont déchiffrés que le temps de l'affichage, puis effacés.",
             "vault.home.tick_hold": "Un secret ne s'affiche que tant que vous maintenez le bouton ou la touche Espace.", "vault.home.tick_clip": "Le presse-papiers est vidé {n} s après une copie.",
             "vault.home.tick_lock": "Le coffre se verrouille après {n} min sans activité.", "vault.home.tick_lock_never": "Le verrouillage automatique est désactivé.",
 
-            "vault.entries.lead": "Toutes les entrées du coffre. Filtrez par type, copiez un identifiant ou un mot de passe sans ouvrir la fiche.", "vault.entries.add": "Nouvelle entrée", "vault.entries.search": "Chercher dans les titres, sites, identifiants et étiquettes",
+            "vault.entries.lead": "Toutes les entrées du coffre. Filtrez par type, copiez un identifiant ou un mot de passe sans ouvrir la fiche.", "vault.entries.add": "Nouvelle entrée", "vault.entries.search": "Chercher une entrée",
             "vault.entries.sort": "Trier par", "vault.entries.sort_title": "Titre", "vault.entries.sort_updated": "Dernière modification", "vault.entries.sort_type": "Type", "vault.entries.none": "Aucune entrée ne correspond.",
             "vault.entries.copy_login": "Identifiant", "vault.entries.copy_password": "Mot de passe", "vault.entries.note": "La recherche ne regarde jamais à l'intérieur d'un secret : elle lit seulement les titres, sites, identifiants et étiquettes.",
 
@@ -183,8 +183,8 @@
             "vault.gen.lower": "Minuscules", "vault.gen.upper": "Majuscules", "vault.gen.digits": "Chiffres", "vault.gen.symbols": "Symboles", "vault.gen.ambiguous": "Éviter les caractères ambigus",
             "vault.gen.separator": "Séparateur", "vault.gen.sep.dash": "Tiret -", "vault.gen.sep.dot": "Point .", "vault.gen.sep.underscore": "Tiret bas _", "vault.gen.sep.space": "Espace", "vault.gen.sep.none": "Aucun",
             "vault.gen.capitalize": "Mettre les mots en capitales initiales", "vault.gen.number": "Ajouter un nombre à la fin", "vault.gen.wordlist": "La liste de mots du POC compte {n} mots ; la vraie est plus longue, chaque mot apporte donc plus d'entropie.",
-            "vault.gen.entropy": "{n} bits d'entropie", "vault.gen.checked": "Contrôle heuristique de cette valeur précise : {n} bits.",
-            "vault.gen.note": "Généré avec la source aléatoire du navigateur. La logique de robustesse et de réutilisation est du code pur, testé sous node.",
+            "vault.gen.checked": "Contrôle secondaire : une analyse des motifs de cette valeur précise donne {n} bits. Le chiffre ci-dessus, calculé à partir des réglages, fait référence.",
+            "vault.gen.note": "Généré avec la source aléatoire de votre navigateur : rien n'est envoyé ni stocké. Note POC : les contrôles de robustesse et de réutilisation sont des heuristiques simples, simulées.",
             "vault.crack.instant": "cassé instantanément", "vault.crack.seconds": "environ {n} s pour le casser hors ligne", "vault.crack.minutes": "environ {n} min pour le casser hors ligne", "vault.crack.hours": "environ {n} h pour le casser hors ligne",
             "vault.crack.days": "environ {n} jours pour le casser hors ligne", "vault.crack.months": "environ {n} mois pour le casser hors ligne", "vault.crack.years": "environ {n} ans pour le casser hors ligne",
             "vault.crack.centuries": "environ {n} siècles pour le casser hors ligne", "vault.crack.forever": "hors de portée d'une attaque hors ligne (10 milliards d'essais / s)",

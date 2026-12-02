@@ -46,8 +46,8 @@
                     h("button.btn", { type: "button", onclick: function () { XN.ui.toast(XN.t("ui.simulated")); } }, XN.icon("plus"), XN.t("vault.gen.save"))));
 
             const meter = h("div.vault-gen-meter", vault.meter({ score: score, label: LABELS[score], bits: bits }),
-                h("div.small.muted", XN.t("vault.gen.entropy", { n: bits }), " · ", crack.unit === "forever" ? XN.t("vault.crack.forever") : XN.t("vault.crack." + crack.unit, { n: crack.n })),
-                h("div.small.muted", XN.t("vault.gen.checked", { n: fresh.bits })));
+                h("div.small.muted", crack.unit === "forever" ? XN.t("vault.crack.forever") : XN.t("vault.crack." + crack.unit, { n: vault.num(crack.n) })),
+                h("div.xs.muted", XN.t("vault.gen.checked", { n: vault.num(fresh.bits) })));
 
             function setPw(k, v) { st.pw[k] = v; generate(); ctx.refresh(); }
             function setPp(k, v) { st.pp[k] = v; generate(); ctx.refresh(); }
@@ -77,7 +77,7 @@
             return h("div", vault.header(XN.t("vault.nav.generator"), XN.t("vault.gen.lead")),
                 XN.ui.tabs([{ value: "password", label: XN.t("vault.gen.password"), icon: "key" }, { value: "passphrase", label: XN.t("vault.gen.passphrase"), icon: "text" }], st.mode, function (v) { st.mode = v; generate(); ctx.refresh(); }),
                 h("div.cols-2", XN.ui.card(XN.t("vault.gen.result"), h("div.stack-l", out, meter)), XN.ui.card(XN.t("vault.gen.options"), controls)),
-                h("div.callout", XN.t("vault.gen.note")));
+                h("div.callout.small", XN.t("vault.gen.note")));
         },
     });
 })();

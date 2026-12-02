@@ -27,7 +27,7 @@
         }
         parts.push(h("div.cluster", XN.ui.badge(flags.encrypted ? XN.t("level.encrypted") : XN.t("status.clear"), flags.encrypted ? "ok" : "warn"), XN.ui.badge(flags.sensitive ? XN.t("level.sensitive") : XN.t("vault.sec.not_sensitive"), flags.sensitive ? "warn" : ""),
             h("span.small.muted", XN.t("vault.sec.no_open"))));
-        if (flags.sensitive) { parts.push(h("div.callout.warn", XN.icon("fingerprint"), " ", XN.t("vault.sec.sensitive_text"))); }
+        if (flags.sensitive) { parts.push(h("div.callout.warn.small", XN.icon("fingerprint"), " ", XN.t("vault.sec.sensitive_text"))); }
         return XN.ui.card(XN.t("vault.sec.level"), h("div.stack-l", parts));
     }
 
@@ -65,7 +65,7 @@
                             return h("li", h("a.row", { href: vault.href(id) }, XN.icon(vault.typeIcon(e.type)), h("span.text", h("div.title", e.title)), h("span.meta", XN.t("vault.seconds", { n: vault.entryClip[id] }))));
                         }))) : h("p.small.muted", XN.t("vault.sec.no_overrides"))))),
                     h("div", XN.ui.card(XN.t("vault.sec.lock_title"), h("div.stack-l", XN.ui.field(XN.t("vault.sec.lock"), lockSel), h("p.small.muted", XN.t("vault.sec.lock_text")),
-                        h("div.cluster", h("span.muted.small", XN.t("vault.sec.idle_left")), idle), vault.lockButton())),
+                        h("div.cluster", h("span.muted.small", XN.t("vault.sec.idle_left")), idle))),
                         XN.ui.card(XN.t("vault.sec.buffers_title"), h("div.stack-l", h("p.small.muted", XN.t("vault.sec.buffers_text")),
                             h("dl.kv.vault-kv", h("dt", XN.t("vault.sec.buf_alive")), h("dd", bufAlive), h("dt", XN.t("vault.sec.buf_zeroed")), h("dd", bufZero),
                                 h("dt", XN.t("vault.sec.buf_copies")), h("dd", copies), h("dt", XN.t("vault.sec.buf_sealed")), h("dd", String(vault.stats.sealed))),

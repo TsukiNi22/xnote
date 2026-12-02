@@ -447,6 +447,7 @@
         for (let i = 0; i < 64; i += 1) { out += Math.floor(rnd() * 16).toString(16); }
         return out;
     }
+    viewers.fingerprint = fingerprint; // the same value everywhere a bookmark's archive is shown
     /* split bm.blocked into scripts / pixels / ads / trackers (deterministic, the sum stays bm.blocked) */
     function breakdown(bm) {
         const total = Math.max(0, Number(bm.blocked) || 0);

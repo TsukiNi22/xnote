@@ -7,12 +7,7 @@
     const XN = window.XN;
     const h = XN.h;
 
-    function fingerprint(bm) {
-        let out = "";
-        const rnd = XN.util.rng(bm.id + bm.url);
-        for (let i = 0; i < 32; i += 1) { out += Math.floor(rnd() * 16).toString(16); }
-        return out;
-    }
+    function fingerprint(bm) { return XN.viewers.fingerprint(bm); } // 64 hex, identical to the reader's archive evidence
 
     XN.views.register("notebook.bookmarks", {
         titleKey: "nb.nav.bookmarks", icon: "bookmark", section: "library", order: 20, wide: true, count: function (ctx) { return ctx.data.bookmarks.length; },
