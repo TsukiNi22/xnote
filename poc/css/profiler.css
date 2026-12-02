@@ -76,7 +76,6 @@
 
 /* ===== Answer ===== */
 .pr-ans-input { width: 100%; height: calc(var(--ctl-h) + 12px); padding: 0 14px; font-size: calc(var(--fs) + 3px); border: 2px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
-.pr-ans-input:focus { border-color: var(--accent); outline: none; }
 .pr-ans-text { font-size: calc(var(--fs) + 3px); font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 
 /* ===== Export ===== */
