@@ -164,8 +164,8 @@ check("export: every format on the page and in the dialog, plain file or archive
     choose("vexp", "csv", env.root);
     env.click("Export in clear text", env.root);
     const dialog = env.one(".modal", env.document.body);
-    ids.forEach(function (id) { assert.ok(byName("arc-data", id, dialog), "dialog: " + id); });
-    assert.ok(byName("arc-data", "csv", dialog).checked, "the page choice is preselected");
+    ids.forEach(function (id) { assert.ok(!byName("arc-data", id, dialog), "the dialog does not ask the format again: " + id); });
+    assert.strictEqual(env.one(".arc-locked", dialog).getAttribute("data-format"), "csv", "locked to the page choice");
     assert.ok(byName("arc-format", "file", dialog), "plain file");
     assert.ok(env.text(dialog).indexOf("whoever opens this file") >= 0, "danger warning");
     choose("arc-format", "file", dialog);

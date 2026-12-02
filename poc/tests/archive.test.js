@@ -133,9 +133,14 @@ check("data formats: changing the format rebuilds the list, a simulated one is n
 check("plain file: several checked items fall back to a zip", function () {
     const dlg = openKinds({ format: "file" });
     const note = env.one(".arc-fallback", dlg.el);
-    assert.ok(note.hidden);
+    const plain = radio(dlg, "arc-format", "file");
+    assert.ok(note.hidden && !plain.parentNode.hidden);
     tick(dlg, 1, true);
-    assert.ok(!note.hidden);
+    assert.ok(!note.hidden && plain.parentNode.hidden, "plain file is not offered for two items");
+    assert.ok(radio(dlg, "arc-format", "zip").checked);
+    tick(dlg, 1, false);
+    assert.ok(note.hidden && !plain.parentNode.hidden && plain.checked, "back to one item: the choice returns");
+    tick(dlg, 1, true);
     exportButton(dlg).click();
     const r = dlg.result();
     assert.ok(r.name === "demo.zip" && r.container === "zip" && r.format === "zip" && r.fallback && r.downloadable, JSON.stringify(r));
@@ -159,4 +164,23 @@ check("older callers: a list of strings stays the container list", function () {
     assert.ok(radio(all, "arc-format", "file"), "plain file offered by default");
     assert.ok(env.text(all.el).indexOf("Data format") < 0);
     all.close();
+});
+check("a chosen format locks the dialog: one read-only line, no format radios", function () {
+    const dlg = openKinds({ dataFormat: "csv" });
+    const names = function (d) { return env.all("input[type=radio]", d.el).map(function (r) { return r.getAttribute("name"); }); };
+    assert.strictEqual(names(dlg).indexOf("arc-data"), -1);
+    const line = env.one(".arc-locked", dlg.el);
+    assert.strictEqual(line.getAttribute("data-format"), "csv");
+    assert.ok(env.text(line).indexOf("Format:") >= 0 && env.text(line).indexOf("CSV") >= 0 && env.text(line).indexOf("Readable") >= 0);
+    assert.ok(env.text(dlg.el).indexOf("Readable by anyone.") >= 0, "the warning stays");
+    exportButton(dlg).click();
+    assert.strictEqual(dlg.result().dataFormat, "csv");
+    dlg.close();
+    const only = openKinds({ formats: [KINDS[1]] });
+    assert.ok(names(only).indexOf("arc-data") < 0 && env.one(".arc-locked", only.el), "a single format is not a choice");
+    assert.ok(env.one(".arc-kind-warn", only.el).hidden);
+    only.close();
+    const free = openKinds({ dataFormat: "unknown" });
+    assert.ok(names(free).indexOf("arc-data") >= 0 && !env.one(".arc-locked", free.el), "nothing chosen: the list");
+    free.close();
 });

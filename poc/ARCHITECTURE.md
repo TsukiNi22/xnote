@@ -125,8 +125,8 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 
 ### Archive export (`06c-archive.js`)
 - `XN.ui.archiveExport({title, lead, fileName, formats, dataFormat, containers, format, level, items, sensitive, confirm(result, proceed), onDone(result), onClose})` -> `{el, close(), result()}`.
-- `formats: [{id, label, ext, detail, warn, real, encrypted}]` = data formats ("Data format" choice), `dataFormat` = the initial one. `warn`: shown while chosen. `real: true`: the plain file is written, else tagged "Simulated". `encrypted: true`: the format protects itself. A list of strings is the container list (older callers).
-- `containers: ["zip", "7z", "tar.gz", "tar.zst", "file"]` (default: all), `format` = the initial one. `"file"` = plain file, no archive: the single checked item, under the extension of its `path`; several checked items fall back to zip with a note.
+- `formats: [{id, label, ext, detail, warn, real, encrypted}]` = data formats. `dataFormat` = the format the user already chose: the dialog is locked to it (one read-only "Format:" line). Without it (several formats) the dialog offers the list. `warn`: shown while chosen. `real: true`: the plain file is written, else tagged "Simulated". `encrypted: true`: the format protects itself. A list of strings is the container list (older callers).
+- `containers: ["zip", "7z", "tar.gz", "tar.zst", "file"]` (default: all), `format` = the initial one. `"file"` = plain file, no archive: the single checked item, under the extension of its `path`; offered only while at most one item is checked (chosen before, it gives way to zip with a note).
 - `items`: array or `(dataFormatId) => array` of `{id, label, detail, size, checked, required, clear, path, data}`; `data` = string | bytes | `(dataFormatId) => either`.
 - Written for real only without password: a .zip, or a plain file of a `real` data format (MIME from the extension).
 - `result`: `{name, fileName, dataFormat, container, format, fallback, level, encrypted, cipher, readable, items, count, size, outSize, sha256, date, downloadable}`.
