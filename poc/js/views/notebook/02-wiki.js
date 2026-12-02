@@ -272,7 +272,9 @@
             if (p[0] === "new" && p[1]) { const created = nb.createPage(p[1], "blank"); XN.router.replace(XN.router.href("notebook.wiki", created.id, "edit")); return null; }
             const page = p[0] ? nb.page(p[0]) : null;
             const wanted = XN.state.get("nbWikiSection");
-            if (wanted) { st.folder = wanted; XN.state.set({ nbWikiSection: null }); }
+            if (wanted) { st.folder = wanted; st.tag = null; XN.state.set({ nbWikiSection: null }); }
+            const tagged = XN.state.get("nbWikiTag");
+            if (tagged) { st.tag = tagged; st.folder = null; XN.state.set({ nbWikiTag: null }); }
             const current = page ? page.id : null;
             if (st.current !== current) { st.current = current; st.touched = false; }
             const editing = page && p[1] === "edit";

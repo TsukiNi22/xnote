@@ -11,9 +11,14 @@
             "search.section.snippets": "Snippets", "search.section.tables": "Tables",
             "nb.palette.create": "Create the page \"{title}\"", "nb.palette.create_meta": "New wiki page",
 
-            "nb.graph.lead": "Every page is a node, every [[link]] an edge. Drag the nodes, click one to open it.", "nb.graph.aria": "Link graph of the pages", "nb.graph.hint": "Drag a node to move it, click to select, double click to open.",
-            "nb.graph.links": "{n} links", "nb.graph.local": "Around the selected page", "nb.graph.show_all": "Whole graph", "nb.graph.show_missing": "Show missing pages", "nb.graph.relayout": "Re-arrange",
-            "nb.graph.legend.page": "Page", "nb.graph.legend.missing": "Missing page", "nb.graph.legend.orphan": "Orphan page",
+            "nb.graph.lead": "Pages in front, their sections below, tags and media at the back. Click a node to see its links.", "nb.graph.aria": "Link graph of the wiki", "nb.graph.hint": "Click or Tab to a node to select it, double click or Enter to open it.",
+            "nb.graph.local": "Focus the neighbours", "nb.graph.show_all": "Whole graph", "nb.graph.relayout": "Re-arrange",
+            "nb.graph.mode": "View", "nb.graph.mode.layers": "Layers (3D)", "nb.graph.mode.flat": "Flat (2D)", "nb.graph.layers": "Visible layers", "nb.graph.layer": "Layer",
+            "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags and media",
+            "nb.graph.turn_left": "Turn left", "nb.graph.turn_right": "Turn right", "nb.graph.tilt_up": "Tilt more", "nb.graph.tilt_down": "Tilt less",
+            "nb.graph.legend": "Kinds of nodes shown", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Orphan page", "nb.graph.legend.missing": "Missing page", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Media",
+            "nb.graph.gesture": "Drag to turn, Shift + drag to pan, wheel to zoom. On a node: arrows move, + and - zoom, 0 fits, q e w s turn and tilt.",
+            "nb.graph.selection": "Selection", "nb.graph.kind": "Kind", "nb.graph.pick": "Nothing selected", "nb.graph.links_k": "Links", "nb.graph.count": "{n} nodes, {e} links",
 
             "nb.tpl.lead": "Start a page from a template: the variables are filled in for you.", "nb.tpl.use": "Use the template \"{name}\"", "nb.tpl.use_btn": "Use", "nb.tpl.page_title": "Title of the new page",
             "nb.tpl.untitled": "Untitled", "nb.tpl.sample_title": "New page",
@@ -41,7 +46,6 @@
             "nb.nav.web_short": "Web search",
 
             "nb.tpl.search": "Search the templates", "nb.tpl.count": "{n} template(s)", "nb.tpl.help": "You can rename the page later.",
-            "nb.graph.pick": "No page selected", "nb.graph.links_k": "Links", "nb.graph.count": "{n} pages, {e} links",
             "nb.task.new": "New task", "nb.task.count": "{n} task(s)", "nb.task.col_done": "Done",
             "nb.task.col_title": "Task", "nb.task.empty_text": "Nothing matches these filters.", "nb.task.show_all": "Show all tasks",
             "nb.task.delete_title": "Delete \"{title}\"?", "nb.task.delete_text": "The task is removed from every list and from the calendar.", "nb.task.deleted": "Task deleted",
@@ -64,9 +68,14 @@
             "search.section.snippets": "Extraits", "search.section.tables": "Tableaux",
             "nb.palette.create": "Créer la page « {title} »", "nb.palette.create_meta": "Nouvelle page du wiki",
 
-            "nb.graph.lead": "Chaque page est un nœud, chaque [[lien]] une arête. Déplacez les nœuds, cliquez pour ouvrir.", "nb.graph.aria": "Graphe des liens entre les pages", "nb.graph.hint": "Glissez un nœud pour le déplacer, cliquez pour le sélectionner, double-cliquez pour l'ouvrir.",
-            "nb.graph.links": "{n} liens", "nb.graph.local": "Autour de la page sélectionnée", "nb.graph.show_all": "Graphe entier", "nb.graph.show_missing": "Afficher les pages manquantes", "nb.graph.relayout": "Réorganiser",
-            "nb.graph.legend.page": "Page", "nb.graph.legend.missing": "Page manquante", "nb.graph.legend.orphan": "Page orpheline",
+            "nb.graph.lead": "Les pages devant, leurs sections dessous, tags et médias au fond. Cliquez sur un nœud pour voir ses liens.", "nb.graph.aria": "Graphe des liens du wiki", "nb.graph.hint": "Cliquez ou tabulez sur un nœud pour le sélectionner, double clic ou Entrée pour l'ouvrir.",
+            "nb.graph.local": "Isoler les voisins", "nb.graph.show_all": "Graphe entier", "nb.graph.relayout": "Réorganiser",
+            "nb.graph.mode": "Vue", "nb.graph.mode.layers": "Couches (3D)", "nb.graph.mode.flat": "À plat (2D)", "nb.graph.layers": "Couches visibles", "nb.graph.layer": "Couche",
+            "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags et médias",
+            "nb.graph.turn_left": "Tourner à gauche", "nb.graph.turn_right": "Tourner à droite", "nb.graph.tilt_up": "Incliner plus", "nb.graph.tilt_down": "Incliner moins",
+            "nb.graph.legend": "Types de nœuds affichés", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Page orpheline", "nb.graph.legend.missing": "Page manquante", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Média",
+            "nb.graph.gesture": "Glisser pour tourner, Maj + glisser pour déplacer, molette pour zoomer. Sur un nœud : flèches pour se déplacer, + et - pour zoomer, 0 pour recadrer, q e w s pour tourner et incliner.",
+            "nb.graph.selection": "Sélection", "nb.graph.kind": "Type", "nb.graph.pick": "Rien de sélectionné", "nb.graph.links_k": "Liens", "nb.graph.count": "{n} nœuds, {e} liens",
 
             "nb.tpl.lead": "Démarrez une page depuis un modèle : les variables sont remplies pour vous.", "nb.tpl.use": "Utiliser le modèle « {name} »", "nb.tpl.use_btn": "Utiliser", "nb.tpl.page_title": "Titre de la nouvelle page",
             "nb.tpl.untitled": "Sans titre", "nb.tpl.sample_title": "Nouvelle page",
@@ -94,7 +103,6 @@
             "nb.nav.web_short": "Recherche web",
 
             "nb.tpl.search": "Rechercher un modèle", "nb.tpl.count": "{n} modèle(s)", "nb.tpl.help": "Vous pourrez renommer la page ensuite.",
-            "nb.graph.pick": "Aucune page sélectionnée", "nb.graph.links_k": "Liens", "nb.graph.count": "{n} pages, {e} liens",
             "nb.task.new": "Nouvelle tâche", "nb.task.count": "{n} tâche(s)", "nb.task.col_done": "Fait",
             "nb.task.col_title": "Tâche", "nb.task.empty_text": "Rien ne correspond à ces filtres.", "nb.task.show_all": "Afficher toutes les tâches",
             "nb.task.delete_title": "Supprimer « {title} » ?", "nb.task.delete_text": "La tâche est retirée de toutes les listes et du calendrier.", "nb.task.deleted": "Tâche supprimée",
