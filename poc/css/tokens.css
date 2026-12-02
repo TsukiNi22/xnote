@@ -119,5 +119,5 @@
     --content-pad: 24px 28px 40px;
     --status-h: 26px;
     --head-h: 40px;
-    --focus: 0 0 0 2px var(--accent);
+    --focus: inset 0 0 0 1px var(--accent); /* with the accent border of a focused field: 2 px, inside */
 }

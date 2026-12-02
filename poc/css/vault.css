@@ -4,7 +4,6 @@
 /* ---------- Small icon button, focus of the radios / checks ---------- */
 .icon-btn.sm { width: calc(var(--ctl-h) - 8px); height: calc(var(--ctl-h) - 8px); }
 .icon-btn.sm svg { width: 14px; height: 14px; }
-.vault-radio input:focus-visible, .vault-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vault-note { white-space: pre-wrap; font-family: var(--font); }
 .vault-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 .vault-codes code { text-align: center; }

@@ -55,7 +55,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-opts { display: grid; gap: var(--gap-s); grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .app-opt { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; padding: var(--pad); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-l); cursor: pointer; min-width: 0; }
 .app-opt:hover:not(:disabled) { border-color: var(--accent); }
-.app-opt.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.app-opt.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .app-opt:disabled { opacity: .55; cursor: not-allowed; }
 .app-opt-head { display: flex; align-items: center; gap: 8px; width: 100%; }
 .app-opt-head svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
@@ -72,7 +72,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-hint.ok { color: var(--ok); }
 .app-work { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .app-work li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.app-work li.now { color: var(--text); font-weight: 600; }
+.app-work li.now { color: var(--accent); }
 .app-work li.done { color: var(--text); }
 .app-work li.done svg { color: var(--ok); }
 .app-work li.now svg { color: var(--accent); }
@@ -130,7 +130,6 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-modes { display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .app-mode { display: flex; flex-direction: column; gap: 6px; padding: 18px; min-height: 176px; color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); }
 .app-mode:hover { border-color: var(--accent); text-decoration: none; }
-.app-mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-mode-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius); color: var(--accent); background: var(--accent-soft); }
 .app-mode-icon svg { width: 22px; height: 22px; }
 .app-mode-name { font-size: 18px; font-weight: 700; }

@@ -69,6 +69,7 @@
 /* ---------- split view (list + detail) ---------- */
 .split2 { display: grid; grid-template-columns: minmax(240px, var(--side-w, 320px)) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .split2-side { position: sticky; top: calc(var(--topbar-h) + 12px); max-height: calc(100dvh - var(--topbar-h) - var(--poc-h, 0px) - var(--status-h) - 28px); overflow-y: auto; border: var(--card-border); border-radius: var(--radius-l); background: var(--card-bg); min-width: 0; }
+.split2-side, .drawer-body { scroll-padding: 6px; }
 .split2-main { min-width: 0; }
 /* side on the right (the main part first in the DOM, so it stays first when stacked); bare = the side holds panels of its own, no box around it */
 .split2.right { grid-template-columns: minmax(0, 1fr) minmax(240px, var(--side-w, 320px)); }
@@ -84,7 +85,7 @@
 .snav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 12px 0 14px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-s); text-align: left; text-decoration: none; cursor: pointer; }
 .snav-item svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
 .snav-item:hover { background: var(--row-hover); text-decoration: none; }
-.snav-item.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.snav-item.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .snav-item.on svg { color: var(--accent); }
 .snav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -110,7 +111,6 @@
 .dt.fixed .row-actions-h { width: 240px; }
 @media (max-width: 860px) { .dt.fixed { table-layout: auto; min-width: 640px; } }
 .dt tbody tr[tabindex] { cursor: pointer; }
-.dt tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .th-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .th-sort:hover { color: var(--text); }
 .th-sort svg { width: 12px; height: 12px; opacity: .55; }
@@ -118,7 +118,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 th[aria-sort="ascending"] .th-sort svg, th[aria-sort="descending"] .th-sort svg { opacity: 1; color: var(--accent); }
 .row-actions-h, td.row-actions { width: 1%; white-space: nowrap; padding-left: 4px; padding-right: 6px; }
 .ra { display: flex; justify-content: flex-end; gap: 2px; opacity: 0; transition: opacity .12s; width: max-content; margin-left: auto; }
-.dt tbody tr:hover .ra, .dt tbody tr:focus-within .ra, .dt tbody tr.sel .ra, 
+.dt tbody tr:hover .ra, .dt tbody tr:focus-within .ra, .dt tbody tr.sel .ra, .dt.ra-always .ra { opacity: 1; }
 /* group header rows of a grouped table */
 .dt tr.grp th { position: static; padding: 6px 10px; background: var(--code-bg); border-bottom: 1px solid var(--border); text-align: left; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .dt tr.grp .grp-title { margin-right: 8px; color: var(--text); }
@@ -206,3 +206,6 @@ a.kpi:hover, button.kpi:hover { border-color: var(--accent); background: var(--r
     .stepper:not(.vertical) li.now { flex: 0 0 auto; }
     .stepper:not(.vertical) li + li::before { flex: 1 1 4px; min-width: 4px; margin: 0 3px; }
 }
+
+/* ---------- a gold / active star is filled, never only outlined ---------- */
+.rating .star.on svg, [aria-pressed="true"] > svg[data-icon="star"], .on > svg[data-icon="star"], .row > svg[data-icon="star"], .is-gold svg[data-icon="star"] { fill: var(--star); color: var(--star); }

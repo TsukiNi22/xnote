@@ -354,6 +354,29 @@
         ui.modal({ title: title, width: 440, body: h("p", text), actions: [{ label: t("ui.cancel") }, { label: label || t("ui.delete"), onClick: onYes, danger: true }] });
     };
 
+    /* ---------- menus: always on the top layer (a child of body, above modals and drawers), so no card or scroll box cuts them.
+       ui.placeMenu(menu, anchor) keeps one inside the window and above the demo bar: under the anchor, over it when there is no room,
+       else as high as needed (it scrolls when taller than the window). ui.menu applies it by itself. ---------- */
+    ui.placeMenu = function (menu, anchor) {
+        const a = anchor.getBoundingClientRect();
+        const box = menu.getBoundingClientRect();
+        const bar = document.querySelector(".pocbar");
+        const bottom = window.innerHeight - ((bar && bar.offsetHeight) || 0) - 8;
+        const height = Math.min(box.height, bottom - 8);
+        let top = a.bottom + 4;
+        if (top + height > bottom) { top = a.top - height - 4 >= 8 ? a.top - height - 4 : Math.max(8, bottom - height); }
+        const left = Math.max(8, Math.min(a.left, window.innerWidth - box.width - 8));
+        menu.style.maxHeight = (bottom - 8) + "px";
+        menu.style.top = (top + (window.scrollY || 0)) + "px";
+        menu.style.left = (left + (window.scrollX || 0)) + "px";
+    };
+    const baseMenu = ui.menu;
+    ui.menu = function (anchor, items) {
+        const menu = baseMenu(anchor, items);
+        if (window.innerHeight) { ui.placeMenu(menu, anchor); }
+        return menu;
+    };
+
     /* ---------- section: ui.section(title, ...children) - a titled group inside a panel or a page (h3 + a hairline) ---------- */
     ui.section = function (title, actions) {
         const kids = Array.prototype.slice.call(arguments, 2);
