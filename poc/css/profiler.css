@@ -72,7 +72,7 @@
 .pr-gact { display: flex; flex-wrap: wrap; gap: 6px; }
 .pr-edge { stroke: var(--line); stroke-width: 1.3; opacity: .75; fill: none; }
 .pr-edge.hot { stroke: var(--accent); stroke-width: 2.2; opacity: 1; }
-.pr-edge.dim { opacity: .1; }
+.pr-edge.dim { opacity: .18; }
 .pr-edge-label { fill: var(--muted); font-size: 10px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; opacity: 0; }
 .pr-edge-label.show { opacity: 1; fill: var(--text); }
 .pr-arrow { fill: var(--line); }
@@ -83,7 +83,7 @@
 .pr-node.pr-g-place polygon, .pr-node.pr-g-place path { stroke: var(--warn); fill: var(--warn-soft); }
 .pr-node.pr-g-digital polygon, .pr-node.pr-g-digital path { stroke: var(--line); fill: var(--node); }
 .pr-node text { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
-.pr-node.dim { opacity: .2; }
+.pr-node.dim { opacity: .42; }
 .pr-node.hot circle, .pr-node.hot rect, .pr-node.hot polygon, .pr-node.hot path { stroke-width: 3; }
 .pr-node.sel circle, .pr-node.sel rect, .pr-node.sel polygon, .pr-node.sel path { fill: var(--accent); stroke: var(--accent); stroke-width: 3; }
 .pr-node.sel text { font-weight: 700; }
