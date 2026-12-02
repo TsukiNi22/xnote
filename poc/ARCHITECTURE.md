@@ -8,7 +8,7 @@ Every script is a classic `<script>` IIFE with `"use strict"` sharing ONE global
 ```text
 poc/
   index.html              script / link lists, one marked block per mode (the only shared file)
-  css/                    tokens.css base.css components.css  style-{html,dense,clean}.css  <mode>.css
+  css/                    tokens.css base.css components.css  style-{graphite,console,cluster,ops}.css  <mode>.css
   js/core/                00-ns .. 13-strings, 14-app (boot, always last) - do not edit without need
   js/data/<mode>.js       fake data + search provider of a mode
   js/views/<mode>/        00-model.js? 01-strings.js, 02-*.js ... one file per screen
@@ -101,13 +101,13 @@ history, masked values) when `sensitive` is set; the POC only simulates this.
 
 ## CSS rules per style
 
-- The 3 styles (`html-style` default, `dense`, `clean`) are really different layouts, selected by `<html data-style>`
+- The 4 styles (`graphite` default, `console`, `cluster`, `ops`) are really different layouts, selected by `<html data-style>`
   (`data-theme` = light | dark, `lang` = en | fr; JS always sets all three).
 - Components only use tokens: colors (`--bg --surface --text --muted --border --accent --accent-soft --warn --ok --code-bg
   --node --line`, never a raw color) and density tokens (`--fs --fs-s --fs-xs --radius --gap --pad --card-pad --ctl-h
   --topbar-h --sidebar-w --content-max --row-pad`). A style file overrides tokens and layout under `:root[data-style="..."]`.
-- A mode CSS file (`css/<mode>.css`) uses the tokens only, so it follows all 3 styles and both themes for free. A rule that
-  must differ per style goes under `:root[data-style="dense"] ...` in the same file.
+- A mode CSS file (`css/<mode>.css`) uses the tokens only, so it follows all 4 styles and both themes for free. A rule that
+  must differ per style goes under `:root[data-style="ops"] ...` in the same file.
 - Tokens of a theme exist in 3 blocks (`:root`, the `prefers-color-scheme` fallback, `:root[data-theme="dark"]`).
 - Responsive (480 / 600 / 860 / 1100 / 1340 px), `:focus-visible`, 44 px targets on `pointer: coarse`, no hover-only action.
 
@@ -134,3 +134,11 @@ history, masked values) when `sensitive` is set; the POC only simulates this.
 Done: shell, switches, search / palette, Notebook complete, data of the 3 modes. To build: the Profiler screens
 (`#/profiler/entity/<id>`, `timeline`, `sources`, graph), the Vault screens (`#/vault/entry/<id>`, generator, audit) and the
 application screens (`#/app/*`: launch, settings, scenarios). Until then a mode without views shows a "coming" card.
+
+## Styles page (`styles.html`)
+
+- A standalone page (not part of `index.html`, so `tests/check.js` does not cover it; `tests/styles.test.js` does): `styles.html` + `styles/`
+  (`strings.js`, `gui.js` the 4 GUI mini screens, `styles.css`, `page.js`, and the TTY engine `tty-core.js` cell grid + canvas, `tty-art.js`
+  images / 3D / graphs, `tty-doc.js` palettes + Doc, `tty-styles.js` the 5 TTY styles, `tty-demo.js` the shared demo document).
+- The TTY styles are a real monospace cell grid (100 columns) drawn on a canvas, links are clickable cells, animations run in one rAF loop,
+  paused when off screen, hidden, or with `prefers-reduced-motion`.

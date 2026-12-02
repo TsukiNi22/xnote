@@ -1,0 +1,82 @@
+/* Style "ops" - dense graphite for the investigation work: the graphite palette of tokens.css, 13 px text, panels with a header
+   strip instead of cards, a narrow sidebar with counts, zebra tables with tabular numbers, a status bar at the bottom and the
+   POC toolbar docked as a strip. */
+:root[data-style="ops"] {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --fs: 13px;
+    --fs-s: 12px;
+    --fs-xs: 11px;
+    --lh: 1.4;
+    --h1: 16px;
+    --h2: 12px;
+    --h3: 12px;
+    --radius: 2px;
+    --radius-l: 3px;
+    --gap: 8px;
+    --gap-s: 4px;
+    --pad: 8px;
+    --card-pad: 0;
+    --card-gap: 8px;
+    --row-pad: 3px 8px;
+    --ctl-h: 24px;
+    --topbar-h: 36px;
+    --sidebar-w: 200px;
+    --content-max: none;
+    --content-pad: 10px 12px 60px;
+}
+:root[data-style="ops"] body { font-variant-numeric: tabular-nums; }
+:root[data-style="ops"] .app { grid-template-rows: var(--topbar-h) minmax(0, 1fr) 22px; padding-bottom: var(--poc-h, 32px); }
+:root[data-style="ops"] .topbar { gap: 10px; padding: 0 10px; background: var(--sidebar); }
+:root[data-style="ops"] .brand { font-size: 13px; letter-spacing: .5px; }
+:root[data-style="ops"] .brand svg { width: 18px; height: 18px; }
+:root[data-style="ops"] .base-block { padding-left: 10px; }
+:root[data-style="ops"] .base-name { font-family: var(--mono); font-size: 12px; }
+:root[data-style="ops"] .level-badge { border-radius: 2px; padding: 0 5px; }
+:root[data-style="ops"] .search-entry { max-width: 420px; font-family: var(--mono); font-size: 12px; background: var(--code-bg); }
+:root[data-style="ops"] .sidebar { padding: 6px 0 40px; background: var(--sidebar); border-right: 1px solid var(--border); height: calc(100dvh - var(--topbar-h) - 22px); }
+:root[data-style="ops"] .nav-title { margin: 10px 0 2px; padding: 0 10px; font-size: 10px; letter-spacing: 1px; }
+:root[data-style="ops"] .nav-item { padding: 3px 10px 3px 7px; border-left: 3px solid transparent; gap: 6px; }
+:root[data-style="ops"] .nav-item:hover { background: var(--code-bg); color: var(--text); border-left-color: transparent; }
+:root[data-style="ops"] .nav-item.active { border-left-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+:root[data-style="ops"] .nav-item .count { font-family: var(--mono); background: var(--code-bg); padding: 0 5px; border-radius: 2px; }
+:root[data-style="ops"] .page-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+:root[data-style="ops"] .page-head h1 { margin: 0; font-size: var(--h1); font-weight: 700; }
+:root[data-style="ops"] .eyebrow { margin: 0; color: var(--muted); letter-spacing: 1px; font-family: var(--mono); }
+:root[data-style="ops"] .lead { font-size: var(--fs-s); flex-basis: 100%; margin: 0; color: var(--muted); }
+:root[data-style="ops"] .page-head .actions { margin: 0 0 0 auto; }
+:root[data-style="ops"] .card { overflow: hidden; }
+:root[data-style="ops"] .card > h2:first-child, :root[data-style="ops"] .card > .card-head:first-child { margin: 0; padding: 4px 10px; background: var(--surface-head); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+:root[data-style="ops"] .card-head h2, :root[data-style="ops"] .card-head h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+:root[data-style="ops"] .card > :not(h2:first-child):not(.card-head) { margin-left: 10px; margin-right: 10px; }
+:root[data-style="ops"] .card > :nth-child(2) { margin-top: 8px; }
+:root[data-style="ops"] .card > :last-child { margin-bottom: 8px; }
+:root[data-style="ops"] .card > .table-wrap, :root[data-style="ops"] .card > .list, :root[data-style="ops"] .card > .tbl { margin-left: 0; margin-right: 0; }
+:root[data-style="ops"] .tbl th { background: var(--surface-head); position: sticky; top: 0; }
+:root[data-style="ops"] .tbl tbody tr:nth-child(even) { background: color-mix(in srgb, var(--code-bg) 55%, transparent); }
+:root[data-style="ops"] .tbl tbody tr:hover { background: var(--row-hover); }
+:root[data-style="ops"] .tbl tr.sel { background: var(--accent-soft); }
+:root[data-style="ops"] .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+:root[data-style="ops"] .tbl td, :root[data-style="ops"] .tbl th { border-right: 1px solid var(--border); }
+:root[data-style="ops"] .tbl td:last-child, :root[data-style="ops"] .tbl th:last-child { border-right: 0; }
+:root[data-style="ops"] .btn, :root[data-style="ops"] .input, :root[data-style="ops"] input, :root[data-style="ops"] select { font-size: 12px; }
+:root[data-style="ops"] .btn { font-weight: 600; padding: 0 9px; }
+:root[data-style="ops"] .btn.primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-text); filter: none; }
+:root[data-style="ops"] .btn.danger { background: none; color: var(--danger); border-color: var(--danger); }
+:root[data-style="ops"] .chip, :root[data-style="ops"] .badge { border-radius: 2px; padding: 0 5px; font-family: var(--mono); }
+:root[data-style="ops"] .modal, :root[data-style="ops"] .pal { box-shadow: 0 6px 20px color-mix(in srgb, #000 50%, transparent); }
+:root[data-style="ops"] .modal-body { padding: 10px; }
+:root[data-style="ops"] .md { line-height: 1.5; }
+:root[data-style="ops"] .tile { padding: 8px; }
+:root[data-style="ops"] .grid { --min: 180px; gap: 8px; }
+:root[data-style="ops"] .split { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); }
+:root[data-style="ops"] .split-side { max-height: calc(100dvh - var(--topbar-h) - 70px); }
+:root[data-style="ops"] .toasts { bottom: 40px; }
+:root[data-style="ops"] .toast { border-radius: 2px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--accent); }
+/* status bar + docked POC toolbar */
+:root[data-style="ops"] .statusbar { display: flex; align-items: center; gap: 14px; padding: 0 10px; background: var(--surface-head); border-top: 1px solid var(--border); font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
+:root[data-style="ops"] .statusbar b { color: var(--text); font-weight: 600; }
+:root[data-style="ops"] .pocbar { box-shadow: none; padding: 3px 10px calc(3px + env(safe-area-inset-bottom, 0px)); background: var(--surface); }
+@media (max-width: 860px) {
+    :root[data-style="ops"] .sidebar { top: var(--topbar-h); height: auto; }
+    :root[data-style="ops"] .statusbar { display: none; }
+}

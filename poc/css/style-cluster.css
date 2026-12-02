@@ -1,0 +1,108 @@
+/* Style "cluster" - the web look of xcluster (templates/tty.html, templates/web.html): charcoal surfaces, the orange accent of
+   the terminal page, a 40 px top bar, 6 px buttons, 8 px inputs, 12 px dialog cards over a dark veil, system font, rounded
+   pills for the list entries. Dark = the colours of tty.html; light = the layout of web.html with the same accent darkened to
+   keep the contrast on white. */
+:root[data-style="cluster"] {
+    --bg: #f7f7f5;
+    --sidebar: #f7f7f5;
+    --surface: #ffffff;
+    --surface-head: #f7f7f5;
+    --text: #1d1f23;
+    --muted: #5d636e;
+    --border: #dfe1e5;
+    --border-hover: #b9bdc5;
+    --accent: #b4531a;
+    --accent-hover: #9a4515;
+    --accent-soft: #f8e9df;
+    --accent-text: #ffffff;
+    --warn: #a8540a;
+    --warn-soft: #f9ecdc;
+    --ok: #1f7a4a;
+    --ok-soft: #e1f2e8;
+    --danger: #b42318;
+    --danger-soft: #fbe6e3;
+    --code-bg: #efefec;
+    --row-hover: #f1f1ee;
+    --node: #ffffff;
+    --node-alt: #efefec;
+    --line: #8b909a;
+}
+:root[data-style="cluster"][data-theme="dark"] {
+    --bg: #15171b;
+    --sidebar: #15171b;
+    --surface: #1e2126;
+    --surface-head: #1e2126;
+    --text: #e6e7ea;
+    --muted: #9aa0ab;
+    --border: #30343b;
+    --border-hover: #4a4f59;
+    --accent: #e08a55;
+    --accent-hover: #e99c70;
+    --accent-soft: #35261d;
+    --accent-text: #15171b;
+    --warn: #f0a868;
+    --warn-soft: #382a1c;
+    --ok: #5cc27a;
+    --ok-soft: #1b3326;
+    --danger: #ef6b5b;
+    --danger-soft: #3a1f1c;
+    --code-bg: #24272d;
+    --row-hover: #23262c;
+    --node: #1e2126;
+    --node-alt: #24272d;
+    --line: #6b717c;
+}
+:root[data-style="cluster"] {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --fs: 14px;
+    --fs-s: 13px;
+    --fs-xs: 12px;
+    --lh: 1.4;
+    --h1: 20px;
+    --h2: 16px;
+    --h3: 14px;
+    --radius: 6px;
+    --radius-l: 12px;
+    --gap: 12px;
+    --gap-s: 8px;
+    --pad: 14px;
+    --card-pad: 18px;
+    --card-gap: 14px;
+    --row-pad: 8px 10px;
+    --ctl-h: 30px;
+    --topbar-h: 40px;
+    --sidebar-w: 240px;
+    --content-max: 1040px;
+    --content-pad: 22px 20px 96px;
+}
+:root[data-style="cluster"] .topbar { padding: 6px 10px; gap: 8px; }
+:root[data-style="cluster"] .brand { color: var(--accent); font-size: 14px; gap: 8px; }
+:root[data-style="cluster"] .brand svg { width: 22px; height: 22px; }
+:root[data-style="cluster"] .base-block { border-left: 0; padding-left: 0; color: var(--muted); font-size: 12px; }
+:root[data-style="cluster"] .base-name { font-weight: 500; color: var(--muted); }
+:root[data-style="cluster"] .search-entry { border-radius: 6px; background: var(--bg); }
+:root[data-style="cluster"] .sidebar { padding: 14px 10px 90px; border-right: 1px solid var(--border); background: var(--bg); }
+:root[data-style="cluster"] .nav-title { margin: 14px 0 4px; padding: 0 10px; font-size: 11px; letter-spacing: .06em; }
+:root[data-style="cluster"] .nav-item { border: 0; border-radius: 6px; padding: 7px 10px; margin-bottom: 1px; color: var(--text); }
+:root[data-style="cluster"] .nav-item svg { color: var(--muted); }
+:root[data-style="cluster"] .nav-item:hover { background: var(--row-hover); color: var(--text); }
+:root[data-style="cluster"] .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+:root[data-style="cluster"] .nav-item.active svg { color: var(--accent); }
+:root[data-style="cluster"] .page-head h1 { font-weight: 700; }
+:root[data-style="cluster"] .eyebrow { color: var(--muted); text-transform: none; letter-spacing: 0; font-size: var(--fs-s); font-weight: 500; }
+:root[data-style="cluster"] .card { box-shadow: none; }
+:root[data-style="cluster"] .btn { border-radius: 6px; padding: 0 10px; background: var(--surface); }
+:root[data-style="cluster"] .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+:root[data-style="cluster"] .btn.primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-text); filter: none; }
+:root[data-style="cluster"] .btn.danger { color: var(--danger); }
+:root[data-style="cluster"] .btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+:root[data-style="cluster"] input, :root[data-style="cluster"] select, :root[data-style="cluster"] textarea { border-radius: 8px; background: var(--bg); }
+:root[data-style="cluster"] input:focus, :root[data-style="cluster"] select:focus, :root[data-style="cluster"] textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+:root[data-style="cluster"] .badge { border-radius: 999px; padding: 1px 9px; }
+:root[data-style="cluster"] .tbl th { text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); }
+:root[data-style="cluster"] .tbl tr.sel { background: var(--accent-soft); }
+:root[data-style="cluster"] .modal-back, :root[data-style="cluster"] .pal-back { background: color-mix(in srgb, #000 75%, transparent); align-items: center; padding: 16px; }
+:root[data-style="cluster"] .modal { border-radius: 12px; box-shadow: none; max-width: 420px; }
+:root[data-style="cluster"] .toast { border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none; }
+:root[data-style="cluster"] .callout { border-radius: 8px; border-left-width: 3px; }
+:root[data-style="cluster"] .pocbar { background: var(--surface); }

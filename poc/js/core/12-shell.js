@@ -1,5 +1,5 @@
 /* xnote POC - app shell: top bar, sidebar (per mode, built from the view registry), content area, status bar
-   (dense style), POC toolbar (demo switches). Views are rendered into .content-inner with a context object
+   (ops style), POC toolbar (demo switches). Views are rendered into .content-inner with a context object
    (see ARCHITECTURE.md): {route, params, mode, data, el, local, refresh(), go(href)}. */
 (function () {
     "use strict";
@@ -88,7 +88,7 @@
         return side;
     }
 
-    /* ---------- Status bar (shown by the dense style) ---------- */
+    /* ---------- Status bar (shown by the console and ops styles) ---------- */
     function buildStatus() {
         const mode = XN.state.get("mode");
         const flags = XN.state.flags();
@@ -113,8 +113,9 @@
         const bar = h("div.pocbar" + (prefs.pocCollapsed ? ".collapsed" : ""), { role: "toolbar", "aria-label": XN.t("poc.title") });
         bar.appendChild(h("button.poc-tag", { type: "button", title: XN.t("poc.toggle"), "aria-expanded": prefs.pocCollapsed ? "false" : "true", onclick: function () { XN.state.set({ pocCollapsed: !prefs.pocCollapsed }); } }, "POC"));
         bar.appendChild(pocGroup(XN.t("poc.style"), XN.ui.seg([
-            { value: "html-style", label: XN.t("style.html-style") }, { value: "dense", label: XN.t("style.dense") }, { value: "clean", label: XN.t("style.clean") },
+            { value: "graphite", label: XN.t("style.graphite") }, { value: "console", label: XN.t("style.console") }, { value: "cluster", label: XN.t("style.cluster") }, { value: "ops", label: XN.t("style.ops") },
         ], prefs.style, function (v) { XN.state.set({ style: v }); }, XN.t("poc.style"))));
+        bar.appendChild(h("a.btn.sm.poc-styles", { href: "styles.html", title: XN.t("poc.styles_title") }, XN.icon("wand"), h("span.poc-btn-label", XN.t("poc.styles"))));
         const theme = h("button.theme-switch", { type: "button", role: "switch", "aria-checked": prefs.theme === "dark" ? "true" : "false", "aria-label": XN.t("poc.theme"), title: XN.t("poc.theme"),
             onclick: function () { XN.state.set({ theme: XN.state.get("theme") === "dark" ? "light" : "dark" }); } });
         theme.innerHTML = "<span class='stars' aria-hidden='true'><i></i><i></i><i></i></span><span class='knob' aria-hidden='true'><svg class='sun' viewBox='0 0 24 24' fill='#ffffff'><circle cx='12' cy='12' r='5.2'/><g stroke='#ffffff' stroke-width='2.2' stroke-linecap='round'><path d='M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8'/></g></svg><svg class='moon' viewBox='0 0 24 24'><path d='M15.6 4.2a8 8 0 1 0 4.2 11.6A7 7 0 0 1 15.6 4.2z' fill='#f6c343'/></svg></span>";

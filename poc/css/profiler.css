@@ -1,5 +1,5 @@
 /* xnote POC - Profiler mode: header and person switch, reliability badges, source chips, entity sheet, graph, timeline, sources,
-   answer, export (incl. print). Tokens only: every style (html-style, dense, clean) and both themes restyle this file through the tokens. */
+   answer, export (incl. print). Tokens only: every style (graphite, console, cluster, ops) and both themes restyle this file through the tokens. */
 
 /* ===== Header and person switch ===== */
 .pr-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; }
@@ -51,7 +51,7 @@
 .pr-hash { overflow-wrap: anywhere; word-break: break-all; }
 
 /* ===== Entity sheet ===== */
-:root[data-style="html-style"] .pr-sheet { --card-pad: 20px 22px; --card-gap: 16px; }
+:root[data-style="graphite"] .pr-sheet { --card-pad: 20px 22px; --card-gap: 16px; }
 .pr-sheet-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap); align-items: start; }
 .pr-col { min-width: 0; }
 .pr-fields { font-size: var(--fs-s); }
@@ -171,20 +171,16 @@
 .pr-paper-foot { margin-top: 24px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); font-size: var(--fs-xs); color: color-mix(in srgb, CanvasText 65%, Canvas); }
 
 /* ===== Per-style tweaks ===== */
-:root[data-style="dense"] .pr-head { align-items: center; gap: 6px 12px; }
-:root[data-style="dense"] .pr-head-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 260px; }
-:root[data-style="dense"] .pr-head-main .lead { flex-basis: 100%; }
-:root[data-style="dense"] .pr-num { font-size: 20px; }
-:root[data-style="dense"] .pr-tl-row { padding: 3px 8px; }
-:root[data-style="dense"] .pr-strip { height: 84px; }
-:root[data-style="dense"] .pr-paper { padding: 20px 24px; }
-:root[data-style="dense"] .pr-ans-text { font-size: calc(var(--fs) + 2px); }
-:root[data-style="dense"] .pr-ans-input { height: calc(var(--ctl-h) + 6px); }
-:root[data-style="dense"] .pr-rel, :root[data-style="dense"] .pr-age { border-radius: 2px; }
-:root[data-style="clean"] .pr-head { margin-bottom: 36px; }
-:root[data-style="clean"] .pr-switch { border-color: transparent; background: var(--bg); }
-:root[data-style="clean"] .pr-tl-row { padding: 12px 14px; }
-:root[data-style="clean"] .pr-paper { box-shadow: none; }
+:root[data-style="ops"] .pr-head { align-items: center; gap: 6px 12px; }
+:root[data-style="ops"] .pr-head-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 260px; }
+:root[data-style="ops"] .pr-head-main .lead { flex-basis: 100%; }
+:root[data-style="ops"] .pr-num { font-size: 20px; }
+:root[data-style="ops"] .pr-tl-row { padding: 3px 8px; }
+:root[data-style="ops"] .pr-strip { height: 84px; }
+:root[data-style="ops"] .pr-paper { padding: 20px 24px; }
+:root[data-style="ops"] .pr-ans-text { font-size: calc(var(--fs) + 2px); }
+:root[data-style="ops"] .pr-ans-input { height: calc(var(--ctl-h) + 6px); }
+:root[data-style="ops"] .pr-rel, :root[data-style="ops"] .pr-age { border-radius: 2px; }
 
 /* ===== Focus ===== */
 .pr-bucket:focus-visible, .pr-click:focus-visible, .pr-media-btn:focus-visible, .pr-ent:focus-visible, .pr-src:focus-visible, .pr-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
