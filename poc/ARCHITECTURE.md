@@ -114,6 +114,21 @@ history, masked values) when `sensitive` is set; the POC only simulates this.
 - No view CSS for a layout a primitive already gives (side on the right, borderless side, wrapping chips, stepper, secret rows, panel tones): use the option.
 - Deep link: `index.html?theme=dark&lang=fr&view=notebook.wiki` (or a `#/mode/view/params` hash); `?tty=1` / `?tty=demo` open the TTY preview.
 
+### Focus, selection and popovers
+
+- ONE ring, set in `base.css`, drawn INSIDE the element (`outline-offset: -2px`) so no scroll box or card cuts it. A view CSS adds no
+  focus rule of its own, and never an outer outline or shadow on focus (checkboxes, radios, ranges and plain links are already handled).
+- A `:focus*` or selected rule (`.on .sel .active .now`, `aria-selected / current / pressed / checked`) changes colors, background or
+  inset shadow only: never border width, padding, margin, size or font weight. `tests/layout.test.js` scans every CSS file for both rules.
+- Keyboard navigation: the focused `.row`, `tr`, menu item and `[role=option|row|treeitem|menuitem]` are tinted and ringed by
+  themselves. When the focus stays on a container (aria-activedescendant, completion popup), mark the active row with `.kb-active`
+  (or `data-active="true"`).
+- Skip link: `a.skip-link`, first child of `body`; hidden until focused.
+- A popover is a child of `body` (never inside the card it belongs to), placed with `ui.placeMenu(el, anchor)`; `ui.menu` does it.
+  `el` must be `position: absolute`; give it `overflow-y: auto`.
+- A scroll container with a sticky head needs `scroll-padding` so the focused row is not hidden under it.
+- Stars: `XN.icon("star")` is outlined; it is filled gold (`--star`) inside `.on`, `[aria-pressed=true]`, a list row or `.is-gold`.
+
 ## Layout and ergonomics guide
 
 Build every screen from these primitives (`js/core/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
