@@ -1,6 +1,7 @@
-/* xnote POC - graph geometry, pure (tests/graph.test.js): XN.graphview.layout / project / bounds / fit / placeLabels / toward.
-   XN.graphview.unproject turns a drag back into a move on a plane. A node is {id, layer}; a position is {x, z} on a plane, the layer gives the depth. A camera is {yaw, tilt (degrees), zoom,
-   panX, panY, mode: "flat" | "layers"}. Reusable by any mode (nothing of the Profiler inside). */
+/* xnote POC - graph geometry, pure (tests/graph.test.js): XN.graphview.layout / project / orbit / unproject / bounds / fit / separate /
+   placeLabels / freeSpot. A node is {id, layer}; a position is {x, z} on a plane (z towards the viewer), the layer gives the height.
+   A camera is {yaw, tilt (degrees), zoom, panX, panY, mode: "flat" | "layers"}: tilt 0 looks straight down on the planes, 90 from
+   the side, beyond from below. Reusable by any mode (nothing of the Profiler inside). */
 (function () {
     "use strict";
 
@@ -9,6 +10,8 @@
     const FOCAL = 1400;
     const RAD = Math.PI / 180;
     gv.LAYER_GAP = 360;
+    gv.TILT = { min: 4, max: 176 };
+    function scaleAt(depth) { return FOCAL / Math.max(300, FOCAL - depth); }
 
     /* deterministic force layout on one plane (every layer together, so the flat view stays readable): {id: {x, z}} */
     gv.layout = function (nodes, edges, seed, iterations) {
@@ -77,27 +80,68 @@
         return out;
     };
 
-    /* plane point -> {x, y, scale, depth} around (0, 0); deeper layers go down, the flat mode ignores layers and tilt */
+    /* plane point -> {x, y, scale, depth} around (0, 0); deeper layers go down, the flat mode ignores layers, yaw and tilt. A
+       larger yaw turns the front of the planes to the right, a smaller tilt sees them more from above */
     gv.project = function (p, layer, cam, gap) {
         const flat = cam.mode === "flat";
-        const yaw = cam.yaw * RAD;
-        const x1 = p.x * Math.cos(yaw) - p.z * Math.sin(yaw);
-        const z1 = p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
+        const yaw = flat ? 0 : cam.yaw * RAD;
+        const x1 = p.x * Math.cos(yaw) + p.z * Math.sin(yaw);
+        const z1 = p.z * Math.cos(yaw) - p.x * Math.sin(yaw);
         const tilt = flat ? 0 : cam.tilt * RAD;
         const drop = flat ? 0 : (layer - 1) * (gap === undefined ? gv.LAYER_GAP : gap);
         const up = z1 * Math.cos(tilt) + drop * Math.sin(tilt);
         const depth = flat ? 0 : z1 * Math.sin(tilt) - drop * Math.cos(tilt);
-        const scale = FOCAL / Math.max(300, FOCAL - depth);
+        const scale = scaleAt(depth);
         return { x: cam.panX + x1 * scale * cam.zoom, y: cam.panY + up * scale * cam.zoom, scale: scale * cam.zoom, depth: depth };
+    };
+    /* the point in the middle of the view, at depth 0: {x, z, drop} */
+    function middle(cam) {
+        const yaw = cam.yaw * RAD;
+        const tilt = cam.tilt * RAD;
+        const x1 = -cam.panX / cam.zoom;
+        const up = -cam.panY / cam.zoom;
+        const z1 = up * Math.cos(tilt);
+        return { x: x1 * Math.cos(yaw) - z1 * Math.sin(yaw), z: x1 * Math.sin(yaw) + z1 * Math.cos(yaw), drop: up * Math.sin(tilt) };
+    }
+    /* where a pivot {x, z, drop} shows with this camera */
+    function seen(pivot, cam) {
+        const yaw = cam.yaw * RAD;
+        const tilt = cam.tilt * RAD;
+        const z1 = pivot.z * Math.cos(yaw) - pivot.x * Math.sin(yaw);
+        const k = scaleAt(z1 * Math.sin(tilt) - pivot.drop * Math.cos(tilt)) * cam.zoom;
+        return { x: (pivot.x * Math.cos(yaw) + pivot.z * Math.sin(yaw)) * k, y: (z1 * Math.cos(tilt) + pivot.drop * Math.sin(tilt)) * k };
+    }
+    /* turn the camera round what is in the middle of the view: it stays there. The pivot is kept (cam.pivot) as long as the view
+       was not moved, so turning back comes back exactly */
+    gv.orbit = function (cam, dyaw, dtilt) {
+        const kept = cam.pivot && seen(cam.pivot, cam);
+        const pivot = kept && Math.hypot(cam.panX + kept.x, cam.panY + kept.y) < 0.5 ? cam.pivot : middle(cam);
+        cam.yaw = (cam.yaw + dyaw) % 360;
+        cam.tilt = XN.util.clamp(cam.tilt + dtilt, gv.TILT.min, gv.TILT.max);
+        const now = seen(pivot, cam);
+        cam.pivot = pivot;
+        cam.panX = -now.x;
+        cam.panY = -now.y;
+    };
+    /* the X, Y (towards the top layer) and Z axes as seen by the camera: [{name, x, y, depth}] of length 1 */
+    gv.axes = function (cam) {
+        const yaw = cam.mode === "flat" ? 0 : cam.yaw * RAD;
+        const tilt = cam.mode === "flat" ? 0 : cam.tilt * RAD;
+        return [["X", 1, 0, 0], ["Y", 0, -1, 0], ["Z", 0, 0, 1]].map(function (a) {
+            const x1 = a[1] * Math.cos(yaw) + a[3] * Math.sin(yaw);
+            const z1 = a[3] * Math.cos(yaw) - a[1] * Math.sin(yaw);
+            return { name: a[0], x: x1, y: z1 * Math.cos(tilt) + a[2] * Math.sin(tilt), depth: z1 * Math.sin(tilt) - a[2] * Math.cos(tilt) };
+        });
     };
     /* a drag of (dx, dy) canvas units on a node drawn at `scale` -> the move on its plane {x, z} */
     gv.unproject = function (dx, dy, cam, scale) {
         const k = scale || cam.zoom || 1;
-        const tilt = cam.mode === "flat" ? 0 : cam.tilt * RAD;
+        const flat = cam.mode === "flat";
+        const c = Math.cos(flat ? 0 : cam.tilt * RAD);
         const x1 = dx / k;
-        const z1 = dy / k / Math.max(0.2, Math.cos(tilt));
-        const yaw = cam.yaw * RAD;
-        return { x: x1 * Math.cos(yaw) + z1 * Math.sin(yaw), z: -x1 * Math.sin(yaw) + z1 * Math.cos(yaw) };
+        const z1 = dy / k / (c >= 0 ? Math.max(0.3, c) : Math.min(-0.3, c));
+        const yaw = flat ? 0 : cam.yaw * RAD;
+        return { x: x1 * Math.cos(yaw) - z1 * Math.sin(yaw), z: x1 * Math.sin(yaw) + z1 * Math.cos(yaw) };
     };
     gv.bounds = function (points) {
         const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -111,6 +155,39 @@
         const m = margin === undefined ? 70 : margin;
         const zoom = XN.util.clamp(Math.min((width - 2 * m) / Math.max(1, b.x1 - b.x0), (height - 2 * m) / Math.max(1, b.y1 - b.y0)), 0.12, 1.8);
         return Object.assign(base, { zoom: zoom, panX: -((b.x0 + b.x1) / 2) * zoom, panY: -((b.y0 + b.y1) / 2) * zoom });
+    };
+
+    /* push circles [{x, y, r, fixed}] apart, in place, until none overlaps; a fixed one stays. Those inside `limits` stay inside */
+    gv.separate = function (circles, space, limits) {
+        const inside = circles.map(function (c) { return !!limits && c.x >= limits.x0 && c.x <= limits.x1 && c.y >= limits.y0 && c.y <= limits.y1; });
+        for (let round = 0; round < 150; round += 1) {
+            let moved = false;
+            for (let i = 0; i < circles.length; i += 1) {
+                const a = circles[i];
+                for (let j = i + 1; j < circles.length; j += 1) {
+                    const b = circles[j];
+                    const min = a.r + b.r + space;
+                    let dx = b.x - a.x;
+                    let dy = b.y - a.y;
+                    if (dx >= min || dx <= -min || dy >= min || dy <= -min || (a.fixed && b.fixed)) { continue; }
+                    let d = Math.sqrt(dx * dx + dy * dy);
+                    if (d >= min) { continue; }
+                    if (d < 0.01) { dx = Math.cos(i * 2.4 + j); dy = Math.sin(i * 2.4 + j); d = 1; }
+                    const push = (min - d + 0.2) / d;
+                    const wa = a.fixed ? 0 : b.fixed ? 1 : 0.5;
+                    a.x -= dx * push * wa; a.y -= dy * push * wa;
+                    b.x += dx * push * (1 - wa); b.y += dy * push * (1 - wa);
+                    moved = true;
+                }
+            }
+            circles.forEach(function (c, i) {
+                if (!inside[i] || c.fixed) { return; }
+                c.x = Math.max(limits.x0 + c.r, Math.min(limits.x1 - c.r, c.x));
+                c.y = Math.max(limits.y0 + c.r, Math.min(limits.y1 - c.r, c.y));
+            });
+            if (!moved) { break; }
+        }
+        return circles;
     };
 
     function hits(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
@@ -158,11 +235,20 @@
         }
         return out;
     }
+    /* every place of the canvas, the closest to the node first */
+    function anywhere(it, w, limits) {
+        const out = [];
+        if (!limits) { return out; }
+        for (let y = limits.y0 + it.h / 2; y <= limits.y1 - it.h / 2; y += it.h + 1) {
+            for (let x = limits.x0 + w / 2; x <= limits.x1 - w / 2; x += Math.max(12, w / 3)) { out.push([x, y]); }
+        }
+        return out.sort(function (a, b) { return Math.hypot(a[0] - it.x, a[1] - it.y) - Math.hypot(b[0] - it.x, b[1] - it.y); });
+    }
     /* labels that never overlap: items [{id, x, y, r, w, h, priority, keep, widths}] (r = 0: a label of an edge, centred only).
        Highest priority first, below / above / right / left of its node; a label that fits nowhere is left out.
        `circles` are the nodes, no label covers one. With `limits` {x0, y0, x1, y1} every label stays inside, and a node outside
-       the limits has none. A `keep` label is never left out: it takes a shorter width of `widths`, then moves away, then goes
-       where it covers the least. -> {id: {x, y, box, cut: index in widths, away: moved from its node}} */
+       the limits has none. A `keep` label is never left out: it takes a shorter width of `widths`, then moves away (to any free
+       place of the canvas), and only when there is none goes where it covers the least. -> {id: {x, y, box, cut: index in widths, away: moved from its node}} */
     gv.placeLabels = function (items, circles, limits) {
         const taken = boxes(circles);
         const out = {};
@@ -171,9 +257,9 @@
             const widths = it.keep && it.widths ? it.widths : [it.w];
             let found = null;
             let least = Infinity;
-            [near, it.keep ? further : null].forEach(function (spots, away) {
+            (it.keep ? [near, further, anywhere] : [near]).forEach(function (spots, away) {
                 widths.forEach(function (w, cut) {
-                    (spots && least > 0 ? spots(it, w) : []).forEach(function (c) {
+                    (least > 0 ? spots(it, w, limits) : []).forEach(function (c) {
                         if (least === 0) { return; }
                         const box = boxAt(c[0], c[1], w, it.h, limits);
                         const area = covered(box, taken);

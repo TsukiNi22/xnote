@@ -89,12 +89,16 @@
             st.layers = st.layers || {};
             /* the nodes dragged by hand, kept until "re-arrange" */
             st.pins = st.pins || {};
+            st.physics = st.physics || {};
+            st.categories = st.categories || {};
+            st.controls = st.controls || {};
             let centre = false;
             if (ctx.params[0] !== st.appliedParam) {
                 st.appliedParam = ctx.params[0];
                 if (ctx.params[0]) { st.selected = ctx.params[0]; centre = true; }
             }
-            if (!st.selected) { st.selected = pr.person().id; }
+            /* "" once unselected by a click on the background */
+            if (st.selected === undefined) { st.selected = pr.person().id; }
             let full = model(d, st.hidden);
             /* "focus": only the selected node and its neighbours */
             if (st.focus && full.byId[st.focus]) {
@@ -143,30 +147,6 @@
                 }), { dense: true }));
             }
 
-            const view = XN.graphview.create({
-                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: st.pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
-                layerNames: [0, 1, 2].map(function (i) { return XN.t("pr.graph.layer." + i); }), ariaLabel: XN.t("pr.graph.aria"), onSelect: drawInfo, onOpen: open,
-            });
-            if (centre) { view.select(st.selected, true); } else { drawInfo(st.selected); }
-
-            const modeBox = h("span");
-            function drawMode(focus) {
-                XN.clear(modeBox);
-                modeBox.appendChild(ui.seg([{ value: "layers", label: XN.t("pr.graph.mode.layers") }, { value: "flat", label: XN.t("pr.graph.mode.flat") }], st.camera.mode, function (v) { view.setMode(v); drawMode(true); }, XN.t("pr.graph.mode")));
-                if (focus) { const on = modeBox.querySelector("button.on"); if (on) { on.focus(); } }
-            }
-            drawMode(false);
-            function tool(icon, key, onClick) { return h("button.icon-btn.sq", { type: "button", "aria-label": XN.t(key), title: XN.t(key), onclick: onClick }, XN.icon(icon)); }
-            const layers = h("fieldset.pr-glayers", h("legend.sr", XN.t("pr.graph.layers")), [0, 1, 2].map(function (i) {
-                return h("label.pr-check", h("input", { type: "checkbox", checked: !st.layers[i], onchange: function (ev) { view.setLayer(i, ev.target.checked); } }), h("span", XN.t("pr.graph.layer." + i)));
-            }));
-            const bar = h("div.pr-gbar", modeBox, layers, h("span.grow"),
-                tool("left", "pr.graph.turn_left", function () { view.rotate(-15, 0); }), tool("right", "pr.graph.turn_right", function () { view.rotate(15, 0); }),
-                tool("up", "pr.graph.tilt_up", function () { view.rotate(0, 8); }), tool("down", "pr.graph.tilt_down", function () { view.rotate(0, -8); }),
-                tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
-                tool("fullscreen", "viewer.fit", function () { view.fit(); }),
-                tool("refresh", "pr.graph.relayout", function () { st.pins = {}; st.camera.fitted = false; ctx.refresh(); }));
-
             /* legend: the kinds, each one a filter */
             const KINDS = [["person", "circle", XN.t("profiler.type.person")], ["org", "square", XN.t("profiler.type.org")], ["place", "diamond", XN.t("profiler.type.place")],
                 ["digital", "hex", XN.t("pr.graph.digital")], ["media", "square", XN.t("pr.graph.media")], ["source", "square", XN.t("pr.graph.sources")]];
@@ -174,9 +154,19 @@
                 return h("button.chip" + (st.hidden[k[0]] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[k[0]] ? "false" : "true", onclick: function () { st.hidden[k[0]] = !st.hidden[k[0]]; ctx.refresh(); } },
                     h("span.pr-key." + k[1] + ".gv-k-" + k[0]), k[2]);
             }), h("span.small.muted", ui.tag("3D", "accent"), " " + XN.t("pr.graph.has_model")));
+            const categoryNames = {};
+            KINDS.forEach(function (k) { categoryNames[k[0]] = k[2]; });
 
-            return pr.page({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead"), wide: true }, bar,
-                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "320px", main: ui.panel({ flush: true, title: XN.t("pr.nav.graph"), icon: "graph", footer: XN.t("pr.graph.gesture") }, view.el, legend),
+            /* the legend filters are part of the display options, so they stay in fullscreen */
+            const view = XN.graphview.create({
+                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: st.pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                physics: st.physics, categories: st.categories, categoryNames: categoryNames, controls: st.controls, filters: [legend],
+                layerNames: [0, 1, 2].map(function (i) { return XN.t("pr.graph.layer." + i); }), ariaLabel: XN.t("pr.graph.aria"), onSelect: drawInfo, onOpen: open,
+            });
+            if (centre) { view.select(st.selected, true); } else { drawInfo(st.selected); }
+
+            return pr.page({ title: XN.t("pr.nav.graph"), lead: XN.t("pr.graph.lead"), wide: true },
+                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "320px", main: ui.panel({ flush: true, title: XN.t("pr.nav.graph"), icon: "graph", footer: XN.t("pr.graph.gesture") }, view.el),
                     side: [ui.panel({ title: XN.t("pr.graph.selection"), icon: "user" }, info)] }));
         },
     });
