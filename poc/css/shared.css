@@ -48,3 +48,8 @@
 .ml-editor input[type=text], .ml-editor textarea { width: 100%; }
 .ml-line { display: flex; align-items: flex-start; gap: 10px; }
 .edited-by { white-space: nowrap; }
+
+/* ---------- Read-only base (XN.shell.readOnly) ---------- */
+.ro-badge { flex: none; }
+.ro-badge svg { width: 12px; height: 12px; }
+.ro-off { opacity: .45; cursor: not-allowed; }

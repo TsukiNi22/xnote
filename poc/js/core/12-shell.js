@@ -67,6 +67,40 @@
     }
     /* the screens of the main app (launch, install, picker, settings, migration) are not "inside" the base the toolbar points to */
     function onAppScreen() { const r = XN.router.current; return !!r && r.mode === "app"; }
+
+    /* ---------- Read-only base (XN.app.session.readOnly, set by "open read-only"): a mark in the top bar; the buttons that add,
+       edit or delete (known by their icon) are dimmed and refused. ---------- */
+    const EDIT_ICONS = "svg[data-icon=plus], svg[data-icon=edit], svg[data-icon=trash]";
+    shell.readOnly = function () {
+        const s = XN.app && XN.app.session;
+        return !!(s && s.readOnly && s.readOnly === s.baseId) && !onAppScreen();
+    };
+    function editButton(el) {
+        const button = el && el.closest ? el.closest("button, a.btn") : null;
+        if (!button || !button.querySelector(EDIT_ICONS) || !button.closest(".content-inner, .modal, .drawer")) { return null; }
+        return /zoom/i.test((button.getAttribute("aria-label") || "") + (button.getAttribute("title") || "")) ? null : button;
+    }
+    function paintReadOnly() {
+        const on = shell.readOnly();
+        if (refs.readOnly) { refs.readOnly.hidden = !on; }
+        if (!refs.inner) { return; }
+        Array.prototype.forEach.call(refs.inner.querySelectorAll("button, a.btn"), function (b) {
+            if (on && editButton(b)) { b.setAttribute("aria-disabled", "true"); b.classList.add("ro-off"); }
+            else if (b.classList.contains("ro-off")) { b.removeAttribute("aria-disabled"); b.classList.remove("ro-off"); }
+        });
+    }
+    function refuseEdit(ev) {
+        if (!shell.readOnly() || !editButton(ev.target)) { return; }
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        XN.ui.toast(XN.t("ui.readonly_blocked"), "warn");
+    }
+    function watchReadOnly() {
+        const s = XN.app && XN.app.session;
+        if (!s) { return; }
+        let value = s.readOnly;
+        Object.defineProperty(s, "readOnly", { configurable: true, enumerable: true, get: function () { return value; }, set: function (v) { value = v; paintReadOnly(); } });
+    }
     /* the breadcrumb: mode > section > view (the title of the current page is the h1 of the page itself) */
     shell.crumbs = function (route) {
         const modeDef = XN.modes.get(route.mode);
@@ -85,13 +119,14 @@
         const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), title: onAppScreen() ? null : XN.t("search.placeholder", { base: shell.baseName(mode) }), onclick: function () { XN.palette.open(); } },
             XN.icon("search"), h("span", XN.t("search.short")), h("kbd", "Ctrl K"));
         refs.slot = h("div.topbar-slot", { hidden: true });
+        refs.readOnly = h("span.tag.warn.ro-badge", { role: "status", title: XN.t("ui.readonly_title"), hidden: true }, XN.icon("eye"), XN.t("ui.readonly"));
         return h("header.topbar",
             h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), "aria-expanded": "false", onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
             brand(), baseBlock(),
             h("nav.crumbs", { "aria-label": XN.t("ui.breadcrumb") }, crumbs.map(function (c, i) {
                 return [i ? h("span.crumb-sep", { "aria-hidden": "true" }, XN.icon("right")) : null, h("span.crumb" + (i === crumbs.length - 1 ? ".cur" : ""), i === crumbs.length - 1 ? { "aria-current": "page" } : null, c)];
             })),
-            h("span.spacer"), refs.slot, search);
+            h("span.spacer"), refs.readOnly, refs.slot, search);
     }
 
     /* ---------- Sidebar ---------- */
@@ -198,6 +233,7 @@
         const viewId = XN.router.current.viewId;
         const same = viewId === lastViewId;
         XN.scroll.around(viewId, function () { if (same) { XN.ui.keepFocus(drawView); } else { drawView(); } });
+        paintReadOnly();
     };
     function drawView() {
         const route = XN.router.current;
@@ -240,6 +276,7 @@
         refs.sidebar = side;
         refs.status = status;
         if (refs.skip) { refs.skip.textContent = XN.t("ui.skip"); }
+        paintReadOnly();
         shell.renderPocbar();
     }
     shell.renderPocbar = function () {
@@ -271,6 +308,8 @@
         /* the first Tab stop: jump over the sidebar and the top bar (a real link would change the route) */
         refs.skip = h("a.skip-link", { href: "#main", onclick: function (ev) { ev.preventDefault(); refs.content.focus(); } });
         document.body.insertBefore(refs.skip, document.body.firstChild);
+        watchReadOnly();
+        document.addEventListener("click", refuseEdit, true);
         shell.renderChrome();
 
         XN.bus.on("route", function () { shell.renderChrome(); shell.renderView(); });

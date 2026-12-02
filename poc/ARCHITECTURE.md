@@ -117,6 +117,7 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 
 ### Top-bar slot (`12-shell.js`)
 - `XN.shell.setTopbarSlot(node | null)`, `XN.shell.topbarSlot()`: the control of the current view; emptied when the view changes.
+- `XN.shell.readOnly()`: true on a base opened read-only (`XN.app.session.readOnly`). The shell marks it and refuses the buttons with a `plus`, `edit` or `trash` icon; a view checks it for its other edit paths (drag, shortcuts, inline fields).
 
 ### Keyboard (`10c-keyboard.js`)
 - Automatic: roving focus in `.menu`, tabs, `.seg`, `ul.list`, `table.dt`, side navigations; menu and dialog focus; skip link; focus kept across redraws.

@@ -367,3 +367,61 @@ check("author: default setting, field never empty, known names, edited by, demo"
     XN.content.demo();
     assert.ok(env.all(".modal .ml-editor").length === 3 && env.one(".modal .lang-tag"));
 });
+/* ---------- follow-ups ---------- */
+check("menu: what an item opens keeps the focus; the palette marks its row with .kb-active", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    const anchor = XN.h("button", { type: "button" }, "menu");
+    env.document.body.appendChild(anchor);
+    let field = null;
+    const menu = XN.ui.menu(anchor, [{ label: "Rename", onClick: function () { field = XN.h("input"); env.document.body.appendChild(field); field.focus(); } }]);
+    assert.strictEqual(env.document.activeElement, menu.querySelector("button"), "the menu takes the focus");
+    menu.querySelector("button").click();
+    assert.strictEqual(env.document.activeElement, field);
+    XN.palette.open("set");
+    assert.ok(env.one(".pal-item.sel").classList.contains("kb-active"));
+    assert.strictEqual(env.all(".pal-item.kb-active").length, 1);
+    XN.palette.close();
+});
+check("palette finds every view of every base, and the author and content settings", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    ["notebook", "profiler", "vault", "app"].forEach(function (mode) {
+        XN.views.sections(mode).forEach(function (sec) {
+            sec.views.forEach(function (v) {
+                const route = XN.router.href(v.id);
+                const found = XN.palette.search(XN.t(v.titleKey), mode === "app" ? "notebook" : mode).slice(0, 8);
+                assert.ok(found.some(function (r) { return r.doc.route === route; }), v.id);
+            });
+        });
+    });
+    [["Author", "set:author"], ["Content languages", "set:content"]].forEach(function (c) {
+        const ids = XN.palette.search(c[0], "notebook").map(function (r) { return r.doc.id; });
+        assert.strictEqual(ids.filter(function (i) { return i === c[1]; }).length, 1, c[1]);
+    });
+});
+check("read-only base: mark in the top bar, edit buttons refused, zoom and other bases untouched", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    env.go("#/notebook/home");
+    const badge = function () { return env.one(".ro-badge"); };
+    assert.ok(badge().hidden && !XN.shell.readOnly());
+    XN.app.session.baseId = "b1";
+    XN.app.session.readOnly = "b1";
+    assert.ok(XN.shell.readOnly() && !badge().hidden);
+    /* the test DOM does not parse the icon markup: the same data-icon hook by hand */
+    const icon = function (name) { return XN.h("svg", { "data-icon": name }); };
+    const add = XN.h("button", { type: "button" }, icon("plus"), "Add");
+    const zoom = XN.h("button", { type: "button", "aria-label": "Zoom in" }, icon("plus"));
+    const copy = XN.h("button", { type: "button" }, icon("copy"));
+    const box = env.one(".content-inner");
+    [add, zoom, copy].forEach(function (b) { box.appendChild(b); });
+    const refused = function (target) {
+        let stopped = false;
+        (env.document.listeners.click || []).slice().forEach(function (f) { f({ target: target, preventDefault: function () { stopped = true; }, stopImmediatePropagation: function () {} }); });
+        return stopped;
+    };
+    assert.ok(refused(add) && !refused(zoom) && !refused(copy));
+    XN.app.session.readOnly = null;
+    assert.ok(badge().hidden && !refused(add));
+});
