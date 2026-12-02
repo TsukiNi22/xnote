@@ -9,8 +9,6 @@
 .vault-notes { min-width: 0; }
 .vault-note-box { min-height: 3em; }
 .vault-note-input { width: 100%; min-width: 0; font-size: var(--fs-s); }
-/* the reveal button of a block secret stays at the top: it must not move under the pointer while the secret is shown */
-.prop.block dd { align-items: flex-start; }
 .vault-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr)); gap: 6px; }
 .vault-codes code { text-align: center; }
 .vault-codes.masked code { color: var(--muted); }
