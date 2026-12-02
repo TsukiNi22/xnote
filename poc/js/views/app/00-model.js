@@ -201,7 +201,7 @@
     };
     app.authorTag = function (author) { return (String(author || "").trim() || "anonymous") + " · ai"; };
 
-    /* ---------- Base lists (picker, launch): keyboard moves, type-ahead, groups, matching ---------- */
+    /* ---------- Base lists (picker, launch): keyboard moves, type-ahead, groups ---------- */
     /* index after a key in a list of `count` rows: arrows, Home / End, PageUp / PageDown; -1 = not a move key */
     app.listMove = function (key, at, count, page) {
         if (!count) { return -1; }
@@ -233,17 +233,6 @@
         const last = rest.slice().sort(byDate).slice(0, max);
         const others = rest.filter(function (b) { return last.indexOf(b) < 0; });
         return [{ id: "pinned", items: top }, { id: "recent", items: last }, { id: "others", items: others }].filter(function (g) { return g.items.length; });
-    };
-    /* items matching the query: XN.search.filter (typos, tiers) when given, else every word as a substring, accents folded.
-       fields: [{key, get(item)}], the order of the items is kept */
-    app.matchItems = function (items, query, fields, search) {
-        const words = plain(query).split(/\s+/).filter(Boolean);
-        if (!words.length) { return items.slice(); }
-        if (search && search.filter) { return search.filter(items, query, { fields: fields, keepOrder: true }); }
-        return items.filter(function (it) {
-            const hay = plain(fields.map(function (f) { return f.get(it); }).join(" "));
-            return words.every(function (w) { return hay.indexOf(w) >= 0; });
-        });
     };
 
     /* ---------- Content languages (settings): what a reader gets for a missing translation ---------- */

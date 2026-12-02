@@ -1,0 +1,98 @@
+/* xnote POC - Notebook strings of the home, the wiki and its editor. EN + FR, both complete. */
+(function () {
+    "use strict";
+
+    const XN = window.XN;
+    XN.i18n.register({
+        en: {
+            "nb.home.title": "Home", "nb.home.lead": "Today, your latest pages and what needs attention.",
+            "nb.home.today": "Today", "nb.home.today_free": "Nothing planned today.", "nb.home.jot": "Add a line to today's journal", "nb.home.jot_go": "Add",
+            "nb.home.jotted": "Added to today's journal (in memory)", "nb.home.open_journal": "Open today's journal", "nb.home.write_journal": "Write today's journal",
+            "nb.home.streak": "Journal streak", "nb.home.streak_days": "{n} days", "nb.home.k_streak": "{n} entries in total",
+            "nb.home.pages": "Pages", "nb.home.open_tasks": "Open tasks", "nb.home.media": "Media", "nb.home.bookmarks": "Bookmarks",
+            "nb.home.k_folders": "{n} sections", "nb.home.k_overdue": "{n} overdue", "nb.home.k_ontime": "all on time", "nb.home.k_archived": "{n} archived",
+            "nb.home.recent": "Continue writing", "nb.home.all_pages": "All pages", "nb.home.sections": "Sections", "nb.home.upcoming": "Next 7 days",
+            "nb.home.nothing_coming": "Nothing coming", "nb.home.attention": "Needs attention", "nb.home.alerts_none": "All clear",
+            "nb.home.alert.overdue": "{n} overdue tasks", "nb.home.alert.today": "{n} tasks due today", "nb.home.alert.journal": "No journal entry today",
+            "nb.home.alert.missing": "{n} links point at missing pages", "nb.home.alert.orphans": "{n} pages nothing links to", "nb.home.alert.unarchived": "{n} bookmarks not archived",
+            "nb.home.alert.untranslated": "{n} pages not translated into {lang}",
+            "nb.home.q_search": "Search", "nb.home.q_task": "Tasks", "nb.home.q_calendar": "Calendar", "nb.home.q_tables": "Tables",
+
+            "nb.lang.en": "English", "nb.lang.fr": "French", "nb.lang.missing": "not translated", "nb.lang.source": "original", "nb.lang.done": "translated", "nb.lang.label": "Language of the page",
+            "nb.lang.show_source": "Not translated into {lang}. The {source} original is shown.", "nb.lang.translate": "Translate",
+
+            "nb.wiki.lead": "Pages linked with [[double brackets]]. Backlinks are computed for you.", "nb.wiki.new": "New page", "nb.wiki.tree": "Page tree",
+            "nb.wiki.search_pages": "Search the pages", "nb.wiki.filter": "Filter pages", "nb.wiki.none": "No page matches.", "nb.wiki.none_text": "Try another word, or create the page.", "nb.wiki.all": "All pages",
+            "nb.wiki.expand_all": "Expand all", "nb.wiki.collapse_all": "Collapse all", "nb.wiki.section_count": "{n} pages",
+            "nb.wiki.crumbs": "Breadcrumb", "nb.wiki.author": "Author / editor", "nb.wiki.author_help": "Default: the author of the settings.", "nb.wiki.authors": "Authors",
+            "nb.wiki.updated_k": "Updated", "nb.wiki.updated": "Updated {date}", "nb.wiki.tags": "Tags", "nb.wiki.folder": "Section", "nb.wiki.read_time": "{n} min read",
+            "nb.wiki.toc": "On this page", "nb.wiki.no_outline": "No heading.", "nb.wiki.backlinks": "Linked from", "nb.wiki.no_backlinks": "Nothing links here yet.",
+            "nb.wiki.outgoing": "Links to", "nb.wiki.no_outgoing": "This page links nowhere.", "nb.wiki.related": "Related", "nb.wiki.no_related": "Nothing close.",
+            "nb.wiki.status": "Status", "nb.wiki.id": "Identifier", "nb.wiki.missing": "Missing page", "nb.wiki.orphan": "Orphan", "nb.wiki.pin": "Pin", "nb.wiki.more": "Page actions", "nb.wiki.in_graph": "Show in the graph",
+            "nb.wiki.copy_ref": "Copy the reference", "nb.wiki.duplicate": "Duplicate", "nb.wiki.duplicated": "Page duplicated (in memory)", "nb.wiki.copy_of": "{title} (copy)",
+            "nb.wiki.delete": "Delete page", "nb.wiki.delete_title": "Delete \"{title}\"?", "nb.wiki.delete_text": "{n} pages link to it; their links will show as missing.", "nb.wiki.deleted": "Page deleted",
+            "nb.wiki.in_journal": "Journal", "nb.wiki.in_tasks": "Task", "nb.wiki.in_table": "Table", "nb.wiki.at_heading": "points at: {heading}",
+            "nb.wiki.not_found": "This page does not exist.", "nb.wiki.col_title": "Title", "nb.wiki.col_langs": "Languages",
+            "nb.wiki.embed_open": "Open", "nb.wiki.embed_missing": "Missing media: {id}",
+
+            "nb.edit.title": "Page title", "nb.edit.source": "Markdown source", "nb.edit.preview": "Preview", "nb.edit.mode": "Editor layout",
+            "nb.edit.mode.write": "Write", "nb.edit.mode.split": "Side by side", "nb.edit.mode.preview": "Preview",
+            "nb.edit.tags": "Tags", "nb.edit.tags_help": "Separated by spaces.", "nb.edit.folder": "Section",
+            "nb.edit.saved": "Page saved (in memory)", "nb.edit.hint": "[[ page  -  # tag  -  @ person  -  / blocks  -  Ctrl+S save",
+            "nb.edit.toolbar": "Insert", "nb.edit.suggestions": "Suggestions", "nb.edit.no_match": "No match", "nb.edit.create_page": "New page \"{title}\"", "nb.edit.create_tag": "New tag #{tag}",
+            "nb.edit.person": "Person", "nb.edit.suggest_keys": "Up / Down choose, Enter or Tab insert, Esc close", "nb.edit.pick_media": "Pick a {kind}", "nb.edit.pick_table": "Pick a table", "nb.edit.caption": "Caption", "nb.edit.insert": "Insert",
+            "nb.edit.unsaved_title": "Leave without saving?", "nb.edit.unsaved_text": "The changes of this page are lost.", "nb.edit.leave": "Leave", "nb.edit.source_lang": "Original: {lang}",
+            "nb.edit.translation_hint": "Empty body = not translated. Media are shared by every language.", "nb.edit.copy_original": "Start from the original",
+
+            "nb.slash.h2": "Heading", "nb.slash.h3": "Subheading", "nb.slash.list": "Bullet list", "nb.slash.todo": "To-do", "nb.slash.numbered": "Numbered list",
+            "nb.slash.quote": "Quote", "nb.slash.callout": "Callout", "nb.slash.code": "Code block", "nb.slash.table": "Table", "nb.slash.link": "Page link",
+            "nb.slash.image": "Image", "nb.slash.screenshot": "Screenshot", "nb.slash.gif": "GIF", "nb.slash.video": "Video", "nb.slash.model": "3D model",
+            "nb.slash.database": "Database", "nb.slash.divider": "Divider", "nb.slash.date": "Today's date",
+        },
+        fr: {
+            "nb.home.title": "Accueil", "nb.home.lead": "Aujourd'hui, vos dernières pages et ce qui demande votre attention.",
+            "nb.home.today": "Aujourd'hui", "nb.home.today_free": "Rien de prévu aujourd'hui.", "nb.home.jot": "Ajouter une ligne au journal du jour", "nb.home.jot_go": "Ajouter",
+            "nb.home.jotted": "Ajouté au journal du jour (en mémoire)", "nb.home.open_journal": "Ouvrir le journal du jour", "nb.home.write_journal": "Écrire le journal du jour",
+            "nb.home.streak": "Série du journal", "nb.home.streak_days": "{n} jours", "nb.home.k_streak": "{n} entrées au total",
+            "nb.home.pages": "Pages", "nb.home.open_tasks": "Tâches ouvertes", "nb.home.media": "Médias", "nb.home.bookmarks": "Marque-pages",
+            "nb.home.k_folders": "{n} sections", "nb.home.k_overdue": "{n} en retard", "nb.home.k_ontime": "tout est à jour", "nb.home.k_archived": "{n} archivés",
+            "nb.home.recent": "Reprendre l'écriture", "nb.home.all_pages": "Toutes les pages", "nb.home.sections": "Sections", "nb.home.upcoming": "7 prochains jours",
+            "nb.home.nothing_coming": "Rien à venir", "nb.home.attention": "À regarder", "nb.home.alerts_none": "Rien à signaler",
+            "nb.home.alert.overdue": "{n} tâches en retard", "nb.home.alert.today": "{n} tâches pour aujourd'hui", "nb.home.alert.journal": "Pas d'entrée de journal aujourd'hui",
+            "nb.home.alert.missing": "{n} liens vers des pages absentes", "nb.home.alert.orphans": "{n} pages sans aucun lien entrant", "nb.home.alert.unarchived": "{n} marque-pages non archivés",
+            "nb.home.alert.untranslated": "{n} pages non traduites ({lang})",
+            "nb.home.q_search": "Rechercher", "nb.home.q_task": "Tâches", "nb.home.q_calendar": "Calendrier", "nb.home.q_tables": "Tableaux",
+
+            "nb.lang.en": "Anglais", "nb.lang.fr": "Français", "nb.lang.missing": "non traduit", "nb.lang.source": "original", "nb.lang.done": "traduit", "nb.lang.label": "Langue de la page",
+            "nb.lang.show_source": "Pas de traduction ({lang}). L'original ({source}) est affiché.", "nb.lang.translate": "Traduire",
+
+            "nb.wiki.lead": "Des pages reliées avec des [[doubles crochets]]. Les rétroliens sont calculés pour vous.", "nb.wiki.new": "Nouvelle page", "nb.wiki.tree": "Arborescence",
+            "nb.wiki.search_pages": "Chercher dans les pages", "nb.wiki.filter": "Filtrer les pages", "nb.wiki.none": "Aucune page ne correspond.", "nb.wiki.none_text": "Essayez un autre mot, ou créez la page.", "nb.wiki.all": "Toutes les pages",
+            "nb.wiki.expand_all": "Tout déplier", "nb.wiki.collapse_all": "Tout replier", "nb.wiki.section_count": "{n} pages",
+            "nb.wiki.crumbs": "Fil d'Ariane", "nb.wiki.author": "Auteur / éditeur", "nb.wiki.author_help": "Par défaut : l'auteur des réglages.", "nb.wiki.authors": "Auteurs",
+            "nb.wiki.updated_k": "Modifiée", "nb.wiki.updated": "Modifiée le {date}", "nb.wiki.tags": "Étiquettes", "nb.wiki.folder": "Section", "nb.wiki.read_time": "{n} min de lecture",
+            "nb.wiki.toc": "Sur cette page", "nb.wiki.no_outline": "Aucun titre.", "nb.wiki.backlinks": "Liée depuis", "nb.wiki.no_backlinks": "Rien ne pointe encore ici.",
+            "nb.wiki.outgoing": "Pointe vers", "nb.wiki.no_outgoing": "Cette page ne pointe nulle part.", "nb.wiki.related": "Proches", "nb.wiki.no_related": "Rien de proche.",
+            "nb.wiki.status": "Statut", "nb.wiki.id": "Identifiant", "nb.wiki.missing": "Page absente", "nb.wiki.orphan": "Orpheline", "nb.wiki.pin": "Épingler", "nb.wiki.more": "Actions de la page", "nb.wiki.in_graph": "Voir dans le graphe",
+            "nb.wiki.copy_ref": "Copier la référence", "nb.wiki.duplicate": "Dupliquer", "nb.wiki.duplicated": "Page dupliquée (en mémoire)", "nb.wiki.copy_of": "{title} (copie)",
+            "nb.wiki.delete": "Supprimer la page", "nb.wiki.delete_title": "Supprimer « {title} » ?", "nb.wiki.delete_text": "{n} pages pointent vers elle ; leurs liens seront marqués absents.", "nb.wiki.deleted": "Page supprimée",
+            "nb.wiki.in_journal": "Journal", "nb.wiki.in_tasks": "Tâche", "nb.wiki.in_table": "Tableau", "nb.wiki.at_heading": "vise : {heading}",
+            "nb.wiki.not_found": "Cette page n'existe pas.", "nb.wiki.col_title": "Titre", "nb.wiki.col_langs": "Langues",
+            "nb.wiki.embed_open": "Ouvrir", "nb.wiki.embed_missing": "Média absent : {id}",
+
+            "nb.edit.title": "Titre de la page", "nb.edit.source": "Source Markdown", "nb.edit.preview": "Aperçu", "nb.edit.mode": "Disposition de l'éditeur",
+            "nb.edit.mode.write": "Écrire", "nb.edit.mode.split": "Côte à côte", "nb.edit.mode.preview": "Aperçu",
+            "nb.edit.tags": "Étiquettes", "nb.edit.tags_help": "Séparées par des espaces.", "nb.edit.folder": "Section",
+            "nb.edit.saved": "Page enregistrée (en mémoire)", "nb.edit.hint": "[[ page  -  # étiquette  -  @ personne  -  / blocs  -  Ctrl+S enregistrer",
+            "nb.edit.toolbar": "Insérer", "nb.edit.suggestions": "Suggestions", "nb.edit.no_match": "Aucun résultat", "nb.edit.create_page": "Nouvelle page « {title} »", "nb.edit.create_tag": "Nouvelle étiquette #{tag}",
+            "nb.edit.person": "Personne", "nb.edit.suggest_keys": "Haut / Bas choisir, Entrée ou Tab insérer, Échap fermer", "nb.edit.pick_media": "Choisir un média ({kind})", "nb.edit.pick_table": "Choisir un tableau", "nb.edit.caption": "Légende", "nb.edit.insert": "Insérer",
+            "nb.edit.unsaved_title": "Quitter sans enregistrer ?", "nb.edit.unsaved_text": "Les modifications de cette page seront perdues.", "nb.edit.leave": "Quitter", "nb.edit.source_lang": "Original : {lang}",
+            "nb.edit.translation_hint": "Corps vide = non traduit. Les médias sont communs à toutes les langues.", "nb.edit.copy_original": "Partir de l'original",
+
+            "nb.slash.h2": "Titre", "nb.slash.h3": "Sous-titre", "nb.slash.list": "Liste à puces", "nb.slash.todo": "Case à cocher", "nb.slash.numbered": "Liste numérotée",
+            "nb.slash.quote": "Citation", "nb.slash.callout": "Encadré", "nb.slash.code": "Bloc de code", "nb.slash.table": "Tableau Markdown", "nb.slash.link": "Lien vers une page",
+            "nb.slash.image": "Image", "nb.slash.screenshot": "Capture d'écran", "nb.slash.gif": "GIF", "nb.slash.video": "Vidéo", "nb.slash.model": "Modèle 3D",
+            "nb.slash.database": "Base de données", "nb.slash.divider": "Séparateur", "nb.slash.date": "Date du jour",
+        },
+    });
+})();

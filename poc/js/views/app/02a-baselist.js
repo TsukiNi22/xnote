@@ -55,9 +55,9 @@
             actions: [{ label: XN.t("ui.close"), primary: true }] });
     };
 
-    /* the name with the matched characters marked (XN.search when there) */
+    /* the name with the matched characters marked */
     function named(label, query) {
-        const ranges = query && XN.search.ranges ? XN.search.ranges(query, label) : [];
+        const ranges = query ? XN.search.ranges(query, label) : [];
         return ranges.length ? XN.search.markNodes(label, ranges) : label;
     }
 

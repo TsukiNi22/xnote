@@ -94,7 +94,7 @@
             function showDetails(item) { XN.clear(side); side.appendChild(details(ctx, item || null, inst)); }
             function draw() {
                 const q = ctx.local.q || "";
-                const found = app.matchItems(items, q, app.baseFields, XN.search);
+                const found = XN.search.filter(items, q, { fields: app.baseFields, keepOrder: true });
                 const current = app.currentBase();
                 const wanted = [ctx.local.selected, current && current.id].filter(function (id) { return found.some(function (it) { return it.id === id; }); })[0];
                 const selected = wanted || (found[0] && found[0].id) || null;
@@ -167,7 +167,6 @@
 
     /* ---------- Palette actions of the application (provider "app": shown in every mode) ---------- */
     XN.palette.addAction("app", function (query) {
-        const q = XN.search.core.fold(query);
         const list = [
             { keys: ["settings", "reglage", "parametre", "preferences", "config", "option"], title: XN.t("app.palette.settings"), icon: "settings", meta: XN.t("app.palette.settings_meta"), run: function () { XN.router.go(XN.router.href("app.settings")); } },
             { keys: ["switch", "base", "change", "picker", "bases", "changer", "ouvrir"], title: XN.t("app.palette.switch"), icon: "database", meta: XN.t("app.palette.switch_meta"), run: function () { XN.router.go(XN.router.href("app.picker")); } },
@@ -176,8 +175,7 @@
             { keys: ["install", "installer", "wizard", "assistant", "new base", "nouvelle"], title: XN.t("app.palette.install"), icon: "plus", meta: XN.t("app.palette.install_meta"), run: function () { XN.router.go(XN.router.href("app.install")); } },
             { keys: ["launch", "lancement", "main app", "scan", "trouver"], title: XN.t("app.palette.launch"), icon: "home", meta: XN.t("app.palette.launch_meta"), run: function () { XN.router.go(XN.router.href("app.launch")); } },
         ];
-        return list.filter(function (it) {
-            return q.length >= 2 && it.keys.some(function (k) { return k.indexOf(q) === 0 || q.indexOf(k) === 0 || (q.length >= 4 && k.indexOf(q) >= 0); });
-        });
+        if (String(query || "").trim().length < 2) { return []; }
+        return XN.search.filter(list, query, { fields: [{ key: "title" }, { key: "keywords", get: function (it) { return it.keys.join(" "); } }], keepOrder: true });
     });
 })();
