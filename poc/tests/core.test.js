@@ -232,3 +232,57 @@ check("scroll: same view kept (page and inner boxes), another view at the top, B
     assert.strictEqual(win.scrollY, 300, "Back restores");
     assert.strictEqual(box().scrollTop, 40);
 });
+/* ---------- link component ---------- */
+check("links.check: deterministic, archive used only for a dead link with a snapshot", function () {
+    const env = boot({ lang: "en" });
+    const links = env.XN.links;
+    assert.strictEqual(JSON.stringify(links.check("https://docs.example/a")), JSON.stringify(links.check("https://docs.example/a")));
+    const seen = {};
+    for (let i = 0; i < 200; i += 1) {
+        const info = links.check("https://docs.example/page/" + i);
+        seen[info.status] = true;
+        if (info.status === "archived") {
+            assert.ok(info.state === "gone" || info.state === "dead");
+            assert.strictEqual(info.href, "https://web.archive.org/web/" + info.snapshot.stamp + "/" + info.url);
+            assert.ok(/^\d{14}$/.test(info.snapshot.stamp), info.snapshot.stamp);
+        } else {
+            assert.strictEqual(info.href, info.url, "otherwise the given link is kept");
+        }
+    }
+    ["ok", "redirect", "slow", "gone", "dead", "archived"].forEach(function (s) { assert.ok(seen[s], "never " + s); });
+    links.fixture("https://old.example/x", { state: "dead", snapshot: "20240102030405" });
+    assert.strictEqual(links.best("https://old.example/x"), "https://web.archive.org/web/20240102030405/https://old.example/x");
+    links.fixture("https://lost.example/x", { state: "gone", snapshot: null });
+    assert.strictEqual(links.check("https://lost.example/x").status, "gone");
+    assert.strictEqual(links.best("https://lost.example/x"), "https://lost.example/x");
+    assert.strictEqual(links.check("https://web.archive.org/web/20230101000000/https://old.example/").status, "archived");
+});
+check("ui.link: no href, status tag, card on focus under body, Tab enters it, Esc closes it before a modal", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    XN.links.fixture("https://old.example/guide", { state: "dead", snapshot: "20240102030405", title: "Old guide" });
+    let replaced = null;
+    const node = XN.ui.link("https://old.example/guide", { onReplace: function (u) { replaced = u; } });
+    XN.ui.modal({ title: "t", body: node, actions: [] });
+    const a = node.querySelector("a");
+    assert.strictEqual(a.getAttribute("href"), null, "nothing can be fetched");
+    assert.strictEqual(a.getAttribute("tabindex"), "0");
+    assert.ok(env.text(node).indexOf("Archived") >= 0);
+    a.dispatchEvent({ type: "focus" });
+    const card = function () { return env.one(".xl-card"); };
+    assert.strictEqual(card().parentNode, env.document.body);
+    assert.ok(env.text(card()).indexOf("Old guide") >= 0 && env.text(card()).indexOf("2024") >= 0);
+    assert.ok(env.text(card()).indexOf("https://web.archive.org/web/20240102030405/https://old.example/guide") >= 0);
+    assert.ok(key(a, "Tab").defaultPrevented, "Tab goes into the card");
+    assert.ok(card().contains(env.document.activeElement));
+    const esc = docKey(env, "Escape", env.document.activeElement);
+    assert.ok(esc.defaultPrevented);
+    assert.strictEqual(card(), null);
+    assert.ok(env.one(".modal"), "the modal stays open");
+    assert.strictEqual(env.document.activeElement, a, "the focus is back on the link");
+    key(a, "ArrowDown");
+    card().querySelector(".btn").click();
+    assert.strictEqual(replaced, "https://web.archive.org/web/20240102030405/https://old.example/guide");
+    assert.strictEqual(card(), null);
+    assert.strictEqual(env.text(XN.ui.link("")), "-");
+});

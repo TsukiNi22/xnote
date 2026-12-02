@@ -29,19 +29,23 @@
         });
     }
 
+    /* what is cited or clipped: the archived address when the page is dead and a snapshot exists */
+    function usable(r) { return r.url ? Object.assign({}, r, { url: XN.links.best(r.url) }) : r; }
+
     function openReader(r) {
         XN.ui.modal({ title: r.title, width: 880, body: h("div.stack-l", h("div.cluster", XN.app.netJsBadge()), XN.viewers.reader(web.readerPage(r), { preview: true, onArchive: function () { XN.ui.toast(XN.t("reader.archived_on", { date: XN.i18n.date(XN.util.today()) })); } })) });
     }
     function clipTo(r, titleKey) {
-        pickPage({ title: XN.t(titleKey), text: web.clipText(r), newTitle: r.title, onPick: function (id) {
-            const page = web.clip(r, id);
+        const used = usable(r);
+        pickPage({ title: XN.t(titleKey), text: web.clipText(used), newTitle: r.title, onPick: function (id) {
+            const page = web.clip(used, id);
             if (page) { XN.ui.toast(XN.t("web.toast.clipped", { page: page.title })); }
         } });
     }
-    function cite(r) { XN.util.copyText(web.citation(r)); XN.ui.toast(XN.t("web.toast.cited")); }
+    function cite(r) { XN.util.copyText(web.citation(usable(r))); XN.ui.toast(XN.t("web.toast.cited")); }
     function saveImage(r) { web.saveImage(r); XN.ui.toast(XN.t("web.toast.saved")); }
     function viewImage(r) { XN.viewers.open({ id: r.id, type: "image", title: r.title, ext: "jpg", size: r.size, seed: r.seed, caption: r.license + " - " + r.author, tags: [r.license] }); }
-    function newPage(r) { const page = web.createPageFrom(r); XN.ui.toast(XN.t("web.toast.newpage", { page: page.title })); }
+    function newPage(r) { const page = web.createPageFrom(usable(r)); XN.ui.toast(XN.t("web.toast.newpage", { page: page.title })); }
     function addPoint(r, redraw) {
         pickPage({ title: XN.t("web.act.point"), text: web.pointText(r), newTitle: r.title, mapOnly: true, onPick: function (id) {
             const page = web.addPoint(r, id);
@@ -52,7 +56,9 @@
 
     function btn(icon, label, fn, primary) { return h("button.btn.sm" + (primary ? ".primary" : ""), { type: "button", onclick: fn }, XN.icon(icon), label); }
     function actionRow(items) { return h("div.cluster.web-actions", items); }
-    function urlRow(url, extra) { return h("div.web-urlrow", h("span.web-url", extra || url), ui.copyButton(url, XN.t("web.url_k"))); }
+    function urlRow(url, extra) {
+        return h("div.web-urlrow", h("span.web-url", ui.link(url, { label: url })), extra ? h("span.web-url", extra) : null, ui.copyButton(function () { return XN.links.best(url); }, XN.t("web.url_k")));
+    }
 
     /* ---------- Result renderers (one per tab) ---------- */
     function webList(items) {
@@ -124,7 +130,7 @@
         const points = web.points();
         const list = h("ul.list.web-list", items.map(function (r, i) {
             return h("li.web-res" + (r.id === sel ? ".on" : ""), h("button.web-place", { type: "button", onclick: function () { st.place = r.id; redraw(); } }, h("span.web-pin", String(i + 1)), h("span.text", h("div.web-title", r.title), h("div.muted.small", r.address))),
-                urlRow(r.url, r.url + " - " + r.lat + ", " + r.lon),
+                urlRow(r.url, r.lat + ", " + r.lon),
                 actionRow([btn("pin", XN.t("web.act.point"), function () { addPoint(r, redraw); }, true), btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
         }));
         return h("div.web-split", ui.panel({ title: XN.t("web.tab.places"), icon: "pin", flush: true }, list),

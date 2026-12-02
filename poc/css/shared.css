@@ -19,3 +19,20 @@
 .xs-source { flex: none; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xs-foot { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { .xs-item { min-height: 44px; } }
+
+/* ---------- Link with its status and preview card (XN.ui.link) ---------- */
+.xl { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.xl-a { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--accent); cursor: pointer; text-decoration: none; }
+.xl-a svg { width: 13px; height: 13px; flex: none; }
+.xl-a:hover .xl-text { text-decoration: underline; }
+.xl-text { min-width: 0; overflow-wrap: anywhere; }
+.xl-tag { flex: none; }
+.xl-card { position: absolute; z-index: 160; width: 420px; max-width: calc(100vw - 16px); overflow-y: auto; display: grid; gap: 6px; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font: var(--fs-s) var(--sans); text-align: left; }
+.xl-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.xl-title { min-width: 0; overflow-wrap: anywhere; }
+.xl-desc { margin: 0; }
+.xl-row { display: grid; grid-template-columns: 11ch minmax(0, 1fr) 28px; align-items: center; gap: 6px; min-height: 28px; }
+.xl-k, .xl-foot { color: var(--muted); font-size: var(--fs-xs); }
+.xl-v { overflow-wrap: anywhere; word-break: break-all; font: var(--fs-xs) var(--mono); }
+.xl-card .btn { justify-self: start; }
+.xl-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
