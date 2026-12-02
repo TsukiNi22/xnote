@@ -112,7 +112,7 @@
             const type = vault.field(e, "type");
             const old = type && /rsa-(1024|2048)/.test(type.value);
             return [old ? h("div.callout.warn", XN.t("vault.key.old_algo")) : null, fieldRows(e, ["private", "passphrase"]), fp ? art(fp.value, type ? type.value : "key") : null,
-                vault.secretField(e, vault.field(e, "private"), { block: true }), vault.field(e, "passphrase") ? vault.secretField(e, vault.field(e, "passphrase")) : null];
+                vault.secretField(e, vault.field(e, "private"), { block: true, render: vault.keyRender }), vault.field(e, "passphrase") ? vault.secretField(e, vault.field(e, "passphrase")) : null];
         },
         gpg: function (e) {
             const id = vault.field(e, "keyid");
