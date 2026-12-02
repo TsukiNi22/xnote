@@ -199,7 +199,8 @@
         clip = null;
         clipboardBlank();
         XN.clear(el);
-        el.appendChild(XN.icon("check"));
+        const mark = XN.icon("check"); // null only in the test DOM
+        if (mark) { el.appendChild(mark); }
         el.appendChild(h("span", XN.t(why === "lock" ? "vault.clip.cleared_lock" : "vault.clip.cleared", { label: label })));
         setTimeout(function () { el.remove(); }, 2600);
     }

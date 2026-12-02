@@ -1,6 +1,7 @@
-/* xnote POC - Vault > Generator: password (length, sets, no ambiguous characters) and passphrase (words, separator), entropy /
-   strength meter, copy with the clipboard countdown. The generated value lives in a Uint8Array, zeroed when replaced, when
-   the page is left or when the vault locks. Route: #/vault/generator. View id: vault.generator */
+/* xnote POC - Vault > Generator: password (length 4 to 128, character sets and a custom one, excluded characters, minimum per
+   class, no repeats), passphrase, pronounceable and PIN modes, presets, entropy / crack time and a history. The value and the
+   history live in Uint8Arrays, zeroed when replaced or when the vault locks (and, on a sensitive base, when the page is left).
+   Options change in place, so the keyboard focus stays on the control. Route: #/vault/generator. View id: vault.generator */
 (function () {
     "use strict";
 
@@ -9,77 +10,210 @@
     const vault = XN.vault;
     const L = vault.logic;
 
-    let holder = null; // the state of the open generator page: {bytes}
-    function wipe(st) {
+    const HISTORY_MAX = 10;
+    const LABELS = ["very_weak", "weak", "fair", "strong", "excellent"];
+    const MODE_ICONS = { password: "key", passphrase: "text", pronounceable: "volume", pin: "hash" };
+
+    let holder = null; // the state of the open generator page: {bytes, history}
+    function wipeValue(st) {
         if (st && st.bytes) { vault.zero(st.bytes); st.bytes = null; }
     }
-    XN.bus.on("route", function () { if (holder && XN.router.current.viewId !== "vault.generator") { wipe(holder); } });
-    XN.bus.on("vault:lock", function () { wipe(holder); });
+    function wipeHistory(st) {
+        if (st && st.history) { st.history.forEach(function (item) { vault.zero(item.bytes); }); st.history = []; }
+    }
+    XN.bus.on("route", function () {
+        if (!holder || XN.router.current.viewId === "vault.generator") { return; }
+        wipeValue(holder);
+        if (XN.state.flags().sensitive) { wipeHistory(holder); }
+    });
+    XN.bus.on("vault:lock", function () { wipeValue(holder); wipeHistory(holder); });
 
     function scoreOf(bits) { return bits < 28 ? 0 : bits < 40 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4; }
-    const LABELS = ["very_weak", "weak", "fair", "strong", "excellent"];
+    function crackText(bits, rate) {
+        const crack = L.crackTime(bits, rate);
+        return XN.t("vault.crack." + crack.unit, { n: vault.num(crack.n) });
+    }
+    function remember(st) {
+        if (!st.bytes || !st.bytes.length) { return; }
+        const text = vault.decode(st.bytes);
+        if (st.history.some(function (item) { return vault.decode(item.bytes) === text; })) { return; }
+        st.history.unshift({ bytes: L.toBytes(text), mode: st.mode, bits: L.generatorEntropy(st.mode, st.options[st.mode]) });
+        st.history.splice(HISTORY_MAX).forEach(function (item) { vault.zero(item.bytes); });
+    }
 
     XN.views.register("vault.generator", {
         titleKey: "vault.nav.generator", icon: "wand", section: "tools", order: 30,
         render: function (ctx) {
+            const t = XN.t;
             const st = ctx.local;
             holder = st;
             st.mode = st.mode || "password";
-            st.pw = st.pw || { length: 20, lower: true, upper: true, digits: true, symbols: true, avoidAmbiguous: false };
-            st.pp = st.pp || { words: 8, separator: "-", capitalize: false, number: false };
+            st.history = st.history || [];
+            st.options = st.options || {
+                password: L.normalizePasswordOptions(), passphrase: L.normalizePassphraseOptions({ words: 6 }),
+                pronounceable: L.normalizePronounceableOptions(), pin: L.normalizePinOptions(),
+            };
+            const opts = function () { return st.options[st.mode]; };
+
+            const value = h("code.vault-gen-value", { "aria-live": "polite", tabindex: "0" });
+            const meter = h("div.vault-gen-meter");
+            const warnings = h("div.stack", { role: "status" });
+            const historyBox = h("div");
 
             function generate() {
-                wipe(st);
-                const text = st.mode === "password" ? L.generatePassword(st.pw) : L.generatePassphrase(st.pp);
-                st.bytes = L.toBytes(text);
+                wipeValue(st);
+                st.bytes = L.toBytes(L.generate(st.mode, opts()));
             }
-            if (!st.bytes) { generate(); }
-            const value = vault.decode(st.bytes);
-            const bits = st.mode === "password" ? L.passwordEntropy(st.pw) : L.passphraseEntropy(st.pp);
-            const score = scoreOf(bits);
-            const crack = L.crackTime(bits);
-            const fresh = L.strength(value);
-
-            const out = h("div.vault-gen-out", h("code.vault-gen-value", { "aria-live": "polite" }, value));
-            const label = XN.t(st.mode === "password" ? "vault.gen.password" : "vault.gen.passphrase");
-
-            const meter = h("div.vault-gen-meter", vault.meter({ score: score, label: LABELS[score], bits: bits }),
-                h("div.small.muted", crack.unit === "forever" ? XN.t("vault.crack.forever") : XN.t("vault.crack." + crack.unit, { n: vault.num(crack.n) })),
-                h("div.xs.muted", XN.t("vault.gen.checked", { n: vault.num(fresh.bits) })));
-
-            function setPw(k, v) { st.pw[k] = v; generate(); ctx.refresh(); }
-            function setPp(k, v) { st.pp[k] = v; generate(); ctx.refresh(); }
-            function toggle(label, key, obj, setter, note) {
-                return h("label.vault-check", h("input", { type: "checkbox", checked: obj[key], onchange: function (ev) { setter(key, ev.target.checked); } }), h("span", label, note ? h("span.muted.xs", " " + note) : null));
+            function show() {
+                const text = vault.decode(st.bytes);
+                const bits = text ? L.generatorEntropy(st.mode, opts()) : 0;
+                const score = scoreOf(bits);
+                value.textContent = text || "-";
+                XN.clear(meter);
+                meter.appendChild(vault.meter({ score: score, label: LABELS[score], bits: bits }));
+                meter.appendChild(h("div.small.muted", t("vault.gen.length_is", { n: text.length })));
+                meter.appendChild(XN.ui.props(L.CRACK_RATES.map(function (r) { return { k: t("vault.gen.rate." + r.id), v: crackText(bits, r.rate) }; })));
+                if (text) { meter.appendChild(h("div.xs.muted", t("vault.gen.checked", { n: vault.num(L.strength(text).bits) }))); }
+                XN.clear(warnings);
+                if (st.mode === "password") {
+                    const plan = L.passwordPlan(opts());
+                    plan.warnings.forEach(function (w) { warnings.appendChild(h("div.callout.warn.small", t("vault.gen.warn." + w, { n: plan.length }))); });
+                }
             }
-            function slider(label, min, max, val, onSet) {
-                const num = h("input", { type: "number", min: min, max: max, value: val, "aria-label": label, onchange: function (ev) { onSet(L.clamp(Number(ev.target.value) || min, min, max)); } });
-                const range = h("input", { type: "range", min: min, max: max, value: val, "aria-label": label, oninput: function (ev) { num.value = ev.target.value; }, onchange: function (ev) { onSet(Number(ev.target.value)); } });
+            function showHistory() {
+                XN.clear(historyBox);
+                historyBox.appendChild(XN.ui.panel({ title: t("vault.gen.history"), icon: "clock", count: st.history.length,
+                    actions: st.history.length ? [{ label: t("vault.gen.history_clear"), icon: "trash", sm: true, ghost: true, onClick: function () { wipeHistory(st); showHistory(); } }] : [] },
+                    st.history.length ? h("dl.props", st.history.map(function (item) {
+                        return vault.secret({ label: t("vault.gen.mode." + item.mode) + " · " + t("vault.bits", { n: vault.num(item.bits) }), read: function () { return new Uint8Array(item.bytes); } });
+                    })) : h("p.small.muted", t("vault.gen.history_empty")),
+                    h("p.xs.muted", t(XN.state.flags().sensitive ? "vault.gen.history_sensitive" : "vault.gen.history_note"))));
+            }
+            /* an option changed: a new value, the controls stay (and keep the focus) */
+            function changed() {
+                generate();
+                show();
+            }
+            function regenerate() {
+                remember(st);
+                generate();
+                show();
+                showHistory();
+            }
+            function copy() {
+                if (!st.bytes || !st.bytes.length) { return; }
+                vault.copyBytes(new Uint8Array(st.bytes), t("vault.gen.mode." + st.mode));
+                remember(st);
+                showHistory();
+            }
+            function save() {
+                if (!st.bytes || !st.bytes.length) { return; }
+                remember(st);
+                vault.zero(vault.pendingPassword);
+                vault.pendingPassword = new Uint8Array(st.bytes);
+                XN.router.go(XN.router.href("vault.form", "new"));
+            }
+
+            /* ---- controls ---- */
+            function check(label, key, note) {
+                const o = opts();
+                return h("label.vault-check", h("input", { type: "checkbox", checked: !!o[key], onchange: function (ev) { o[key] = ev.target.checked; changed(); } }),
+                    h("span", label, note ? h("span.muted.xs", " " + note) : null));
+            }
+            /* slider + number field on the same value; arrows, Page up / down, Home and End are native on the slider */
+            function slider(label, key, min, max) {
+                const o = opts();
+                const num = h("input", { type: "number", min: min, max: max, value: o[key], "aria-label": label });
+                const range = h("input", { type: "range", min: min, max: max, value: o[key], "aria-label": label });
+                function set(raw, write) {
+                    const n = L.clamp(Math.round(Number(raw)) || min, min, max);
+                    range.value = String(n);
+                    if (write) { num.value = String(n); }
+                    if (o[key] !== n) { o[key] = n; changed(); }
+                }
+                range.addEventListener("input", function () { set(range.value, true); });
+                num.addEventListener("input", function () { const n = Number(num.value); if (n >= min && n <= max) { set(n, false); } });
+                num.addEventListener("change", function () { set(num.value, true); });
                 return h("div.vault-slider", h("span.small", label), range, num);
             }
-
-            let controls;
-            if (st.mode === "password") {
-                controls = h("div.stack-l", slider(XN.t("vault.gen.length"), 8, 64, st.pw.length, function (v) { setPw("length", v); }),
-                    h("div.vault-checks", toggle(XN.t("vault.gen.lower"), "lower", st.pw, setPw, "a-z"), toggle(XN.t("vault.gen.upper"), "upper", st.pw, setPw, "A-Z"),
-                        toggle(XN.t("vault.gen.digits"), "digits", st.pw, setPw, "0-9"), toggle(XN.t("vault.gen.symbols"), "symbols", st.pw, setPw, "!@#$%"),
-                        toggle(XN.t("vault.gen.ambiguous"), "avoidAmbiguous", st.pw, setPw, "O 0 o I l 1 |")));
-            } else {
-                controls = h("div.stack-l", slider(XN.t("vault.gen.words"), 3, 12, st.pp.words, function (v) { setPp("words", v); }),
-                    XN.ui.field(XN.t("vault.gen.separator"), h("select", { onchange: function (ev) { setPp("separator", ev.target.value); } },
-                        L.SEPARATORS.map(function (sep) { return h("option", { value: sep, selected: st.pp.separator === sep }, XN.t("vault.gen.sep." + (sep === "" ? "none" : sep === " " ? "space" : sep === "-" ? "dash" : sep === "." ? "dot" : "underscore"))); }))),
-                    h("div.vault-checks", toggle(XN.t("vault.gen.capitalize"), "capitalize", st.pp, setPp), toggle(XN.t("vault.gen.number"), "number", st.pp, setPp)),
-                    h("p.small.muted", XN.t("vault.gen.wordlist", { n: L.WORDS.length })));
+            function textOption(label, key, placeholder) {
+                const o = opts();
+                return h("label.field", h("span", label), h("input", { type: "text", value: o[key], placeholder: placeholder, autocomplete: "off", spellcheck: "false", class: "mono",
+                    oninput: function (ev) { o[key] = ev.target.value; changed(); } }));
+            }
+            /* a class: on / off and its minimum count */
+            function classRow(key, label, sample) {
+                const o = opts();
+                const min = h("input.vault-gen-min", { type: "number", min: 0, max: 32, value: o.min[key], "aria-label": t("vault.gen.min_of", { set: label }), onchange: function (ev) {
+                    o.min[key] = L.clamp(Math.round(Number(ev.target.value)) || 0, 0, 32);
+                    ev.target.value = String(o.min[key]);
+                    changed();
+                } });
+                return h("div.vault-gen-class", check(label, key, sample), h("label.vault-gen-minbox", h("span.xs.muted", t("vault.gen.min")), min));
+            }
+            function controls() {
+                if (st.mode === "password") {
+                    return [slider(t("vault.gen.length"), "length", 4, 128),
+                        h("fieldset.vault-gen-set", h("legend", t("vault.gen.sets")),
+                            classRow("lower", t("vault.gen.lower"), "a-z"), classRow("upper", t("vault.gen.upper"), "A-Z"), classRow("digits", t("vault.gen.digits"), "0-9"),
+                            classRow("symbols", t("vault.gen.symbols"), "!@#$%"), classRow("custom", t("vault.gen.custom"), null), textOption(t("vault.gen.custom_chars"), "customSet", "éàç€£")),
+                        textOption(t("vault.gen.exclude"), "exclude", "{}[]"),
+                        h("div.vault-checks", check(t("vault.gen.ambiguous"), "avoidAmbiguous", "0 O o 1 l I |"), check(t("vault.gen.norepeat"), "noRepeat"))];
+                }
+                if (st.mode === "passphrase") {
+                    const o = opts();
+                    return [slider(t("vault.gen.words"), "words", 3, 12),
+                        h("label.field", h("span", t("vault.gen.separator")), h("select", { onchange: function (ev) { o.separator = ev.target.value; changed(); } },
+                            L.SEPARATORS.map(function (sep) { return h("option", { value: sep, selected: o.separator === sep }, t("vault.gen.sep." + (sep === "" ? "none" : sep === " " ? "space" : sep === "-" ? "dash" : sep === "." ? "dot" : "underscore"))); }))),
+                        h("div.vault-checks", check(t("vault.gen.capitalize"), "capitalize"), check(t("vault.gen.number"), "number")),
+                        h("p.small.muted", t("vault.gen.wordlist", { n: L.WORDS.length }))];
+                }
+                if (st.mode === "pronounceable") {
+                    return [slider(t("vault.gen.length"), "length", 4, 128), slider(t("vault.gen.digit_count"), "digits", 0, 8),
+                        h("div.vault-checks", check(t("vault.gen.capital_first"), "capitalize")), h("p.small.muted", t("vault.gen.pronounce_note"))];
+                }
+                return [slider(t("vault.gen.length"), "length", 4, opts().noRepeat ? 10 : 32),
+                    h("div.vault-checks", h("label.vault-check", h("input", { type: "checkbox", checked: opts().noRepeat, onchange: function (ev) {
+                        opts().noRepeat = ev.target.checked;
+                        st.options.pin = L.normalizePinOptions(opts());
+                        changed();
+                        redraw("input[type=checkbox]"); // the upper bound of the length moves
+                    } }), h("span", t("vault.gen.norepeat"))), check(t("vault.gen.notrivial"), "noTrivial", "111, 123, 321")),
+                    h("p.small.muted", t("vault.gen.pin_note"))];
+            }
+            function redraw(focus) {
+                ctx.refresh();
+                const el = focus ? document.querySelector(".vault-gen-options " + focus) || document.querySelector(focus) : null;
+                if (el && el.focus) { el.focus(); }
+            }
+            function preset(p) {
+                const base = { password: L.normalizePasswordOptions, passphrase: L.normalizePassphraseOptions, pronounceable: L.normalizePronounceableOptions, pin: L.normalizePinOptions }[p.mode];
+                remember(st);
+                st.mode = p.mode;
+                st.options[p.mode] = base(JSON.parse(JSON.stringify(p.options)));
+                wipeValue(st);
+                redraw("#vaultPreset-" + p.id);
             }
 
-            return vault.page({ title: XN.t("vault.nav.generator"), lead: XN.t("vault.gen.lead"),
-                primary: { label: XN.t("ui.copy"), icon: "copy", onClick: function () { vault.copyBytes(L.toBytes(vault.decode(st.bytes)), label); } },
-                secondary: [{ label: XN.t("vault.gen.regenerate"), icon: "refresh", onClick: function () { generate(); ctx.refresh(); } },
-                    { label: XN.t("vault.gen.save"), icon: "plus", ghost: true, onClick: function () { XN.ui.toast(XN.t("ui.simulated")); } }],
-                tabs: { options: [{ value: "password", label: XN.t("vault.gen.password"), icon: "key" }, { value: "passphrase", label: XN.t("vault.gen.passphrase"), icon: "text" }], value: st.mode,
-                    onChange: function (v) { st.mode = v; generate(); ctx.refresh(); } } },
-                h("div.cols-2", XN.ui.panel({ title: XN.t("vault.gen.result"), icon: "wand" }, h("div.stack-l", out, meter)), XN.ui.panel({ title: XN.t("vault.gen.options"), icon: "settings" }, controls)),
-                h("div.callout.small", XN.t("vault.gen.note")));
+            if (!st.bytes) { generate(); }
+            show();
+            showHistory();
+
+            return vault.page({ title: t("vault.nav.generator"), lead: t("vault.gen.lead"),
+                primary: { label: t("ui.copy"), icon: "copy", onClick: copy },
+                secondary: [{ label: t("vault.gen.regenerate"), icon: "refresh", onClick: regenerate }, { label: t("vault.gen.save"), icon: "plus", ghost: true, onClick: save }],
+                tabs: { options: L.GEN_MODES.map(function (m) { return { value: m, label: t("vault.gen.mode." + m), icon: MODE_ICONS[m] }; }), value: st.mode,
+                    onChange: function (v) { st.mode = v; wipeValue(st); redraw(".tabs button.on"); } } },
+                h("div.cluster.vault-gen-presets", { role: "group", "aria-label": t("vault.gen.presets") }, h("span.xs.muted", t("vault.gen.presets")), L.PRESETS.map(function (p) {
+                    const chip = XN.ui.chip(t("vault.gen.preset." + p.id), { onClick: function () { preset(p); } });
+                    chip.id = "vaultPreset-" + p.id;
+                    return chip;
+                })),
+                h("div.cols-2.vault-gen", h("div.stack-l", XN.ui.panel({ title: t("vault.gen.result"), icon: "wand", actions: [
+                    { label: t("ui.copy"), icon: "copy", sm: true, onClick: copy }, { label: t("vault.gen.regenerate"), icon: "refresh", sm: true, onClick: regenerate }] },
+                    h("div.stack-l", value, warnings, meter)), historyBox),
+                    XN.ui.panel({ title: t("vault.gen.options"), icon: "settings", class: "vault-gen-options" }, h("div.stack-l", controls()))),
+                h("div.callout.small", t("vault.gen.note")));
         },
     });
 })();

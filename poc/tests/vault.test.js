@@ -77,6 +77,47 @@ check("audit: weak, reused, old, expired, soon, rotation", function () {
 });
 
 /* ---------- generators ---------- */
+check("password: custom set, exclusions and minimum counts", function () {
+    for (let i = 0; i < 20; i += 1) {
+        const out = V.generatePassword({ length: 24, symbols: false, custom: true, customSet: "€£¥", exclude: "abc", min: { digits: 5, custom: 3 } }, seeded("c" + i));
+        assert.strictEqual(out.length, 24);
+        assert.ok(!/[abc]/.test(out), out);
+        assert.ok((out.match(/[0-9]/g) || []).length >= 5, out);
+        assert.ok((out.match(/[€£¥]/g) || []).length >= 3, out);
+    }
+});
+check("password: no repeated characters caps the length, minimums raise it", function () {
+    const capped = { length: 40, upper: false, digits: true, lower: false, symbols: false, noRepeat: true };
+    assert.deepStrictEqual(V.passwordPlan(capped).warnings, ["repeat_capped"]);
+    const out = V.generatePassword(capped, seeded("n"));
+    assert.strictEqual(out.length, 10);
+    assert.strictEqual(new Set(out).size, 10);
+    const raised = V.passwordPlan({ length: 8, min: { lower: 4, upper: 4, digits: 4, symbols: 4 } });
+    assert.strictEqual(raised.length, 16);
+    assert.deepStrictEqual(raised.warnings, ["min_raised"]);
+    assert.strictEqual(V.generatePassword({ length: 128 }, seeded("l")).length, 128);
+    assert.deepStrictEqual(V.passwordPlan({ exclude: V.SETS.lower, upper: false, digits: false, symbols: false }).warnings, ["empty"]);
+    assert.strictEqual(V.generatePassword({ exclude: V.SETS.lower, upper: false, digits: false, symbols: false }), "");
+});
+check("pin: length, no repeats, runs refused", function () {
+    assert.ok(V.isTrivialPin("9123") && V.isTrivialPin("5550") && V.isTrivialPin("3210") && !V.isTrivialPin("2580"));
+    for (let i = 0; i < 30; i += 1) {
+        const pin = V.generatePin({ length: 6, noRepeat: true }, seeded("p" + i));
+        assert.ok(/^[0-9]{6}$/.test(pin) && new Set(pin).size === 6 && !V.isTrivialPin(pin), pin);
+    }
+    assert.strictEqual(V.normalizePinOptions({ length: 30, noRepeat: true }).length, 10);
+});
+check("pronounceable: alternation, digits, entropy; one entry point for the modes and presets", function () {
+    const out = V.generatePronounceable({ length: 12, digits: 2 }, seeded("s"));
+    assert.ok(/^[A-Z]([aeiou][bdfghjklmnprstvz])*[aeiou]?[0-9]{2}$/.test(out), out);
+    assert.strictEqual(out.length, 12);
+    assert.ok(V.pronounceableEntropy({ length: 12, digits: 2 }) < V.passwordEntropy({ length: 12 }));
+    V.PRESETS.forEach(function (p) {
+        assert.ok(V.GEN_MODES.indexOf(p.mode) >= 0, p.id);
+        assert.ok(V.generate(p.mode, p.options, seeded(p.id)).length >= 4, p.id);
+        assert.ok(V.generatorEntropy(p.mode, p.options) > 0, p.id);
+    });
+});
 check("password: length, clamping and at least one char of each set", function () {
     for (let seed = 1; seed <= 40; seed += 1) {
         const pw = V.generatePassword({ length: 12 }, seeded(seed));
