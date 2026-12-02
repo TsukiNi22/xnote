@@ -10,6 +10,8 @@
     const app = XN.app;
     const session = app.session;
     let overlay = null;
+    let shown = null; /* what the full-page overlay is: {kind: wipe|neutral, reason, base, again}; read by the --tty preview */
+    app.shown = function () { return shown; };
 
     /* ---------- Overlay plumbing ---------- */
     function hideApp(on) {
@@ -19,14 +21,16 @@
     }
     function closeOverlay() {
         if (overlay) { overlay.remove(); overlay = null; }
+        shown = null;
         hideApp(false);
     }
     app.closeOverlay = closeOverlay;
-    function showOverlay(node) {
+    function showOverlay(node, info) {
         document.querySelectorAll(".modal-back, .menu").forEach(function (m) { m.remove(); });
         XN.palette.close();
         if (overlay) { overlay.remove(); }
         overlay = node;
+        shown = info || null;
         document.body.appendChild(node);
         hideApp(true);
         const focus = node.querySelector("button");
@@ -57,7 +61,7 @@
                 h("p.muted.xs", XN.t("app.wipe.simulated")),
                 h("div.cluster", { style: { justifyContent: "center" } },
                     again ? h("button.btn.primary", { type: "button", onclick: function () { closeOverlay(); app.askPassphrase(target, { onCancel: toPicker }); } }, XN.icon("unlock"), XN.t("app.wipe.again")) : null,
-                    h("button.btn" + (again ? "" : ".primary"), { type: "button", onclick: toPicker }, XN.icon(again ? "database" : "refresh"), reason === "destruct" ? XN.t("app.wipe.back") : again ? XN.t("app.nav.bases") : XN.t("app.wipe.reconnect"))))));
+                    h("button.btn" + (again ? "" : ".primary"), { type: "button", onclick: toPicker }, XN.icon(again ? "database" : "refresh"), reason === "destruct" ? XN.t("app.wipe.back") : again ? XN.t("app.nav.bases") : XN.t("app.wipe.reconnect"))))), { kind: "wipe", reason: reason, base: target, again: again });
     };
 
     /* a protection that is off (or a base that is not encrypted): nothing to wipe, the base is simply closed */
@@ -130,7 +134,7 @@
             h("p", XN.t("app.neutral.text")),
             h("hr"),
             h("address", "Apache/2.4.58 (Fedora) Server at localhost Port 80"),
-            h("button.app-neutral-back", { type: "button", title: XN.t("app.neutral.back"), onclick: function () { closeOverlay(); XN.router.go(XN.router.href("app.picker")); } }, XN.t("app.neutral.back"))));
+            h("button.app-neutral-back", { type: "button", title: XN.t("app.neutral.back"), onclick: function () { closeOverlay(); XN.router.go(XN.router.href("app.picker")); } }, XN.t("app.neutral.back"))), { kind: "neutral" });
     };
     /* panic key: Esc pressed 3 times within 1.2 s, when the protection is on for the current base */
     (function panicKey() {
@@ -168,6 +172,9 @@
     };
 
     /* ---------- N-failures countdown: wrong passphrases follow one another until the base destroys itself ---------- */
+    /* the failures countdown on screen, if any: {base, used, max} (read by the --tty preview) */
+    let counting = null;
+    app.counting = function () { return counting && counting.api && document.body.contains(counting.api.el) ? counting : null; };
     app.countdown = function (base, opts) {
         opts = opts || {};
         const target = base || app.install().bases.filter(function (b) { return app.isEncrypted(b); })[0];
@@ -176,16 +183,19 @@
         const dots = h("div.app-attempts");
         const line = h("p.app-pass-msg.warn", { role: "status", "aria-live": "polite" });
         let alive = true;
+        counting = { base: target, used: 0, max: max };
         function draw() {
             XN.clear(dots);
             for (let i = 0; i < max; i += 1) { dots.appendChild(h("i", { class: i < used ? "used" : "" })); }
+            if (counting) { counting.used = used; }
             line.textContent = used ? app.tn("app.pass.wrong", max - used) : XN.t("app.countdown.start");
         }
         const api = XN.ui.modal({
-            title: XN.t("app.countdown.title", { name: app.label(target) }), width: 460, onClose: function () { alive = false; },
+            title: XN.t("app.countdown.title", { name: app.label(target) }), width: 460, onClose: function () { alive = false; counting = null; },
             body: h("div.stack-l", h("p", XN.t("app.countdown.text", { max: max })), dots, line),
             actions: [{ label: XN.t("ui.cancel") }],
         });
+        counting.api = api;
         draw();
         (function tick() {
             setTimeout(function () {

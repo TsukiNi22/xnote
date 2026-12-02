@@ -47,6 +47,8 @@ module.exports = function boot(opts) {
         KeyboardEvent: function KeyboardEvent(type, init) { Object.assign(this, { type: type, key: "", bubbles: false }, init || {}); },
         Event: function Event(type, init) { Object.assign(this, { type: type }, init || {}); },
     };
+    sandbox.KeyboardEvent.prototype.preventDefault = function () {};
+    sandbox.KeyboardEvent.prototype.stopPropagation = function () {};
     sandbox.window = sandbox;
     sandbox.self = sandbox;
     sandbox.globalThis = sandbox;

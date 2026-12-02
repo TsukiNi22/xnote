@@ -92,6 +92,9 @@
 
     /* ---------- Passphrase modal with the N-failures counter ----------
        opts: {failures, max, onOpen(base), onCancel} ; a wrong passphrase uses one try, the last one destroys the base. */
+    /* the passphrase prompt on screen, if any: {base, max, msg, level} (read by the --tty preview) */
+    let prompt = null;
+    app.passPrompt = function () { return prompt && prompt.api && document.body.contains(prompt.api.el) ? prompt : null; };
     app.askPassphrase = function (base, opts) {
         opts = opts || {};
         const set = app.settingsOf(base);
@@ -102,6 +105,7 @@
         const msg = h("p.app-pass-msg", { role: "status", "aria-live": "polite" });
         const dots = h("div.app-attempts");
         let api = null;
+        prompt = { base: base, max: max, msg: "", level: "" };
         function draw() {
             const used = session.failures[base.id];
             XN.clear(dots);
@@ -124,13 +128,15 @@
             const left = max - session.failures[base.id];
             msg.textContent = app.tn("app.pass.wrong", left);
             msg.className = "app-pass-msg " + (left <= 1 ? "danger" : "warn");
+            prompt.msg = msg.textContent;
+            prompt.level = left <= 1 ? "danger" : "warn";
             draw();
             input.focus();
         }
         input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
         draw();
         api = XN.ui.modal({
-            title: XN.t("app.pass.title", { name: app.label(base) }), width: 460,
+            title: XN.t("app.pass.title", { name: app.label(base) }), width: 460, onClose: function () { prompt = null; },
             body: h("div.stack-l",
                 h("div.cluster", XN.icon("lock"), h("span", XN.t("app.pass.lead"))),
                 XN.ui.field(XN.t("app.pass.field"), input), dots, msg,
@@ -140,6 +146,7 @@
                 { label: XN.t("app.pass.unlock"), primary: true, close: false, onClick: submit },
             ],
         });
+        prompt.api = api;
         return api;
     };
 
