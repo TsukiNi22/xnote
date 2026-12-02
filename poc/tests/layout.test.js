@@ -91,6 +91,105 @@ check("every selector list of a style sheet is well formed (no rule swallowed by
     });
 });
 
+/* ---------- 1c. nothing overlaps in the top bar, the toolbars and the steppers, at four widths, mouse and touch ----------
+   dom-stub has no layout: the sizes are read from the style sheets as the cascade leaves them at each width. */
+const LINKED = read("index.html").match(/css\/[\w-]+\.css/g);
+/* the declarations of exactly this selector at this width and pointer ("padding-bottom" also read from the "padding" shorthand) */
+function styleAt(selector, width, coarse) {
+    const out = {};
+    const applies = function (media) {
+        return media.split(" and ").every(function (c) {
+            const m = /\((max|min)-width:\s*(\d+)px\)/.exec(c);
+            if (m) { return m[1] === "max" ? width <= Number(m[2]) : width >= Number(m[2]); }
+            return /pointer:\s*coarse/.test(c) && coarse;
+        });
+    };
+    const take = function (sel, body) {
+        if (sel.trim().split(/\s*,\s*/).indexOf(selector) < 0) { return; }
+        body.split(";").forEach(function (d) {
+            const at = d.indexOf(":");
+            if (at < 0) { return; }
+            const key = d.slice(0, at).trim();
+            const value = d.slice(at + 1).trim();
+            out[key] = value;
+            if (key === "padding") {
+                const v = value.match(/(calc|var)\((?:[^()]|\([^()]*\))*\)|\S+/g);
+                out["padding-bottom"] = v[2] || v[0];
+            }
+        });
+    };
+    LINKED.forEach(function (file) {
+        read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\}|([^{}@]+)\{([^{}]*)\}/g, function (m, media, inner, sel, body) {
+            if (!media) { take(sel, body); } else if (applies(media.trim())) { inner.replace(/([^{}]+)\{([^{}]*)\}/g, function (n, s, b) { take(s, b); return n; }); }
+            return m;
+        });
+    });
+    return out;
+}
+/* "32px", "var(--ctl-h)", "calc(var(--ctl-h) - 2px)" -> a number of pixels */
+function px(value) {
+    const tokensAt = styleAt(":root", 1440, false);
+    const flat = String(value).replace(/var\((--[\w-]+)\)/g, function (m, k) { return tokensAt[k]; }).replace(/calc|[()]|px/g, "").trim();
+    const m = /^(-?[\d.]+)(?:\s*([-+])\s*([\d.]+))?$/.exec(flat);
+    assert.ok(m, "a size in pixels: " + value);
+    return Number(m[1]) + (m[2] ? (m[2] === "-" ? -1 : 1) * Number(m[3]) : 0);
+}
+const WIDTHS = [1440, 1024, 768, 390];
+const BAR = ["menu-btn", "brand", "base-block", "crumbs", "spacer", "ro-badge", "topbar-slot", "search-entry"];
+
+check("top bar: every child is covered by the overlap guard", function () {
+    const env = boot({ lang: "en" });
+    env.go("#/profiler/entity");
+    const unknown = env.one(".topbar").children.filter(function (c) { return !BAR.some(function (n) { return new RegExp("(^| )" + n + "( |$)").test(c.className); }); });
+    assert.deepStrictEqual(unknown.map(function (c) { return c.className; }), [], "add the new top bar child to BAR and to the checks below");
+    assert.ok(env.one(".topbar .topbar-slot .pr-who"), "the profile pill is the control of the slot");
+});
+check("top bar: no control covers the border or the accent line (1440, 1024, 768, 390, mouse and touch)", function () {
+    WIDTHS.forEach(function (w) {
+        [false, true].forEach(function (coarse) {
+            const where = w + (coarse ? " touch" : " mouse") + ": ";
+            const at = function (sel) { return styleAt(sel, w, coarse); };
+            const line = /inset 0 calc\(-1 \* var\(--bar-line\)\) 0/.test(at('.app[data-sensitive="1"] .topbar')["box-shadow"]) ? px("var(--bar-line)") : NaN;
+            const pad = px(at(".topbar")["padding-bottom"]);
+            assert.ok(pad >= line, where + "the bar keeps the accent line free (padding-bottom " + pad + ", line " + line + ")");
+            const room = px("var(--topbar-h)") - px(at(".topbar")["border-bottom"].split(" ")[0]) - pad;
+            const high = function (sel) { const s = at(sel); return Math.max(s.height ? px(s.height) : 0, s["min-height"] ? px(s["min-height"]) : 0); };
+            const touch = coarse ? px(at(".icon-btn")["min-height"]) : 0;
+            const boxes = { "menu button": Math.max(high(".icon-btn"), touch), search: high(".search-entry"), "profile pill": high(".pr-who") };
+            Object.keys(boxes).forEach(function (n) { assert.ok(boxes[n] > 0 && boxes[n] <= room, where + n + " is " + boxes[n] + " px high in " + room); });
+            if (!coarse) { assert.strictEqual(boxes["profile pill"], boxes.search, where + "the pill is as high as the search box"); }
+            [".pr-who-step", ".pr-who-main"].forEach(function (sel) {
+                const margin = at(sel)["margin-block"] ? px(at(sel)["margin-block"]) : 0;
+                assert.ok(high(sel) + 2 * margin <= boxes["profile pill"] - 2, where + sel + " stays inside the pill");
+            });
+        });
+    });
+});
+check("top bar, toolbars, steppers: the boxes never overlap (what gives way is clipped, wrapped or hidden)", function () {
+    WIDTHS.forEach(function (w) {
+        const where = w + ": ";
+        const at = function (sel) { return styleAt(sel, w, false); };
+        assert.ok(at(".crumbs")["min-width"] === "0" && at(".crumbs").overflow === "hidden", where + "the breadcrumb gives way and is clipped");
+        if (w <= 860) { assert.strictEqual(at(".topbar-slot").flex, "none", where + "the slot is never squeezed below its control"); }
+        assert.strictEqual(at(".toolbar")["flex-wrap"], "wrap", where + "a toolbar wraps");
+        assert.ok(at(".stepper li").flex === "1 1 0" && at(".stepper li")["min-width"] === "0", where + "the steps share the width");
+        if (w > 600) { assert.ok(at(".stepper .t").overflow === "hidden" && at(".stepper .t")["max-width"] === "100%", where + "a long step label is cut"); }
+        else { assert.strictEqual(at(".stepper:not(.vertical) .t").visibility, "hidden", where + "only the current step has its label"); }
+    });
+    const bad = [];
+    SHEETS.forEach(function (file) {
+        rules(read(file)).forEach(function (r) {
+            const hit = r.selectors.filter(function (s) {
+                return new RegExp("\\.(topbar|toolbar|tb|stepper|pr-who|" + BAR.join("|") + ")(?![\\w-])").test(s) && !/::(before|after)|\.pr-who-(pop|list|input|foot)/.test(s) && !/^styles\//.test(file);
+            });
+            const margin = /(?:^|;)\s*margin(-[a-z]+)?\s*:[^;]*(^|\s)-\d/.test(r.body) && !hit.every(function (s) { return /\.pr-who-(step|main)$/.test(s); });
+            const out = /position\s*:\s*(absolute|fixed)/.test(r.body);
+            if (hit.length && (margin || out)) { bad.push(file + ": " + hit.join(", ") + (margin ? " has a negative margin" : " is out of the flow")); }
+        });
+    });
+    assert.deepStrictEqual(bad, [], "\n  " + bad.join("\n  "));
+});
+
 /* ---------- 2. one style ---------- */
 check("Graphite only: no data-style, no style switch, no style-*.css", function () {
     const files = [];

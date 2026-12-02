@@ -170,6 +170,9 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 - A popover is a child of `body` (never inside the card it belongs to), placed with `ui.placeMenu(el, anchor)`; `ui.menu` does it.
   `el` must be `position: absolute`; give it `overflow-y: auto`.
 - A scroll container with a sticky head needs `scroll-padding` so the focused row is not hidden under it.
+- Nothing overlaps. The top bar keeps `--bar-line` free at its bottom (the accent line of a sensitive base), so a control is 44 px high
+  at most there, `--ctl-h` with a mouse; below 861 px the slot control keeps its size and the breadcrumb gives way. A new top bar
+  child is added to the guard of `tests/layout.test.js`. No negative margin or absolute box on the bar, a toolbar or a stepper.
 - Stars: `XN.icon("star")` is outlined; it is filled gold (`--star`) inside `.on`, `[aria-pressed=true]`, a list row or `.is-gold`.
 
 ## Layout and ergonomics guide
