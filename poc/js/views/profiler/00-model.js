@@ -149,7 +149,7 @@
         (data.media || []).forEach(function (m) {
             docs.push({ id: "media:" + m.id, section: "media", title: m.title, tags: m.tags, route: XN.router.href("profiler.entity", m.entities[0]), icon: XN.viewers.icon(m.type), meta: XN.t("media.type." + m.type), fields: { body: m.caption + " " + m.type } });
         });
-        return docs;
+        return docs.concat(pr.findingDocs ? pr.findingDocs(data) : []);
     });
 
     /* ---------- palette actions: go to a person, go to a date, answer, export ---------- */
@@ -157,6 +157,7 @@
         const q = lib.fold(query).trim();
         const rows = [];
         if (q.length < 2) { return rows; }
+        if (pr.lookupRows) { pr.lookupRows(query).forEach(function (r) { rows.push(r); }); }
         pr.people().filter(function (p) { return lib.fold(p.name + " " + p.aliases.join(" ")).indexOf(q) >= 0; }).slice(0, 3).forEach(function (p) {
             rows.push({ title: XN.t("pr.palette.person", { name: p.name }), icon: "user", meta: XN.t("pr.palette.person_meta"), run: function () { pr.setPerson(p.id); XN.router.go(XN.router.href("profiler.entity", p.id)); } });
         });

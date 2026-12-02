@@ -9,7 +9,7 @@
     const h = XN.h;
     const pr = XN.profiler;
     const lib = pr.lib;
-    const KINDS = ["registry", "document", "statement", "export", "press", "web", "rumor"];
+    const KINDS = ["registry", "document", "statement", "export", "press", "web", "rumor", "lookup"];
 
     function reference(s) {
         if (s.url) { return h("span.mono.small.pr-ref", { title: s.url }, XN.icon("link"), s.url); }
