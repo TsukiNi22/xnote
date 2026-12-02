@@ -59,7 +59,12 @@
         screen.body.forEach(function (l) {
             if (len(l) <= cw) { body.push(l); return; }
             const indent = (/^\s*/.exec(l) || [""])[0];
-            wrap(l.trim(), cw - len(indent) - 2).forEach(function (w, i) { body.push((i ? indent + "  " : indent) + w); });
+            /* the first line uses the whole width after its indent; the continuation lines are indented 2 more, so they wrap 2 narrower */
+            const text = l.trim();
+            const first = wrap(text, cw - len(indent))[0];
+            body.push(indent + first);
+            const rest = text.slice(first.length).trim();
+            if (rest) { wrap(rest, cw - len(indent) - 2).forEach(function (w) { body.push(indent + "  " + w); }); }
         });
         if (body.length > room) { const more = body.length - (room - 1); body = body.slice(0, room - 1); body.push(t("tty.more", { n: more })); }
         while (body.length < room) { body.push(""); }
