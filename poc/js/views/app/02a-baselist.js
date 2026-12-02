@@ -76,7 +76,7 @@
 
         function row(it) {
             const i = rows.length;
-            const el = h("div.bl-row", { role: "option", "data-id": it.id, "aria-selected": "false", tabindex: "-1" },
+            const el = h("div.bl-row", { role: "option", "data-id": it.id, "data-focus-key": "bl:" + it.id, "aria-selected": "false", tabindex: "-1" },
                 h("span.bl-ico", XN.icon(it.icon)),
                 h("span.bl-main",
                     h("span.bl-name", h("b", named(it.label, o.query)), it.mark || null),
@@ -156,20 +156,4 @@
             on[to].click();
         } }, list);
     };
-
-    /* a view redrawn by ctx.refresh() keeps the keyboard focus on the same control (found again by its mark) */
-    app.keepFocus = function (redraw) {
-        const mark = focusMark(document.activeElement);
-        redraw();
-        if (!mark) { return; }
-        const all = document.querySelectorAll("button, a, input, select, [data-focus]");
-        for (let i = 0; i < all.length; i += 1) {
-            if (focusMark(all[i]) === mark && all[i].focus) { all[i].focus(); return; }
-        }
-    };
-    function focusMark(el) {
-        if (!el || !el.getAttribute) { return null; }
-        const name = el.getAttribute("data-focus") || el.getAttribute("aria-label");
-        return name || (el.tagName === "BUTTON" || el.tagName === "A" ? el.tagName + ":" + el.textContent : null);
-    }
 })();

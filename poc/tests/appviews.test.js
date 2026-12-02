@@ -174,7 +174,7 @@ check("settings: author and content preferences use the shared state keys", func
     const st = env.XN.state;
     env.go("#/app/settings/author");
     assert.strictEqual(st.get("author.default"), "Anonymous");
-    const input = env.one("[data-focus=author.default]") || env.all("input").filter(function (i) { return i.getAttribute("data-focus") === "author.default"; })[0];
+    const input = env.one("[data-focus-key=author.default]") || env.all("input").filter(function (i) { return i.getAttribute("data-focus-key") === "author.default"; })[0];
     env.type(input, "Marlowe");
     assert.strictEqual(st.get("author.default"), "Marlowe");
     env.type(input, "   ");
@@ -182,7 +182,7 @@ check("settings: author and content preferences use the shared state keys", func
     env.go("#/app/settings/content");
     assert.strictEqual(env.XN.app.contentPrefs().langs.join(","), "en,fr");
     assert.ok(env.text().indexOf("not translated") >= 0);
-    const de = env.all("input").filter(function (i) { return i.getAttribute("data-focus") === "lang:de"; })[0];
+    const de = env.all("input").filter(function (i) { return i.getAttribute("data-focus-key") === "lang:de"; })[0];
     de.checked = true;
     de.dispatchEvent({ type: "change", target: de });
     assert.strictEqual(st.get("content.langs").join(","), "en,fr,de");

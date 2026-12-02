@@ -298,7 +298,7 @@
             const at = ids.indexOf(id);
             function go(stepId) { ctx.local.enter = true; XN.router.go(XN.router.href("app.install", stepId)); }
             function next() { if (!problem(st, id) && at < ids.length - 1) { go(ids[at + 1]); } }
-            function again() { app.keepFocus(function () { ctx.refresh(); }); }
+            function again() { ctx.refresh(); }
             const stepper = XN.ui.stepper(ids.map(function (sid, i) { return { label: XN.t("app.install.step." + sid), disabled: i > at, onClick: function () { go(sid); } }; }), at, { label: XN.t("app.install.steps") });
             const foot = h("div.app-wiz-foot");
             function drawFoot() {

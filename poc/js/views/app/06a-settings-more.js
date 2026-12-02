@@ -27,7 +27,7 @@
 
     /* ---------- Author / editor ---------- */
     app.sections.author = function () {
-        const input = h("input", { type: "text", value: app.authorDefault(), maxlength: "60", autocomplete: "off", "data-focus": "author.default" });
+        const input = h("input", { type: "text", value: app.authorDefault(), maxlength: "60", autocomplete: "off", "data-focus-key": "author.default" });
         const field = XN.ui.field(XN.t("app.set.author.field"), input, { help: XN.t("app.set.author.help") });
         const preview = h("b", app.authorDefault());
         function apply() {
@@ -55,7 +55,7 @@
 
     app.sections.content = function (ctx) {
         const p = app.contentPrefs();
-        const redraw = function () { app.keepFocus(function () { ctx.refresh(); }); };
+        const redraw = function () { ctx.refresh(); };
         const select = h("select", { "aria-label": XN.t("app.set.content.default"), onchange: function (ev) {
             save("content.defaultLang", ev.target.value);
             save("content.langs", app.contentLangs(p.langs, ev.target.value));
@@ -63,7 +63,7 @@
         } }, p.langs.map(function (id) { return h("option", { value: id, selected: id === p.defaultLang }, langName(id)); }));
         const boxes = app.CONTENT_LANGS.map(function (l) {
             const isDefault = l.id === p.defaultLang;
-            return h("label.app-switch", h("input", { type: "checkbox", "data-focus": "lang:" + l.id, checked: p.langs.indexOf(l.id) >= 0, disabled: isDefault, onchange: function (ev) {
+            return h("label.app-switch", h("input", { type: "checkbox", "data-focus-key": "lang:" + l.id, checked: p.langs.indexOf(l.id) >= 0, disabled: isDefault, onchange: function (ev) {
                 const next = ev.target.checked ? p.langs.concat(l.id) : p.langs.filter(function (x) { return x !== l.id; });
                 save("content.langs", app.contentLangs(next, p.defaultLang));
                 redraw();
@@ -72,7 +72,7 @@
         const fallback = app.radios(XN.t("app.set.content.fallback"), app.FALLBACKS.map(function (f) {
             return app.optTile({ title: XN.t("app.set.content.fb." + f), text: XN.t("app.set.content.fb." + f + "_text"), on: p.fallback === f, onClick: function () { save("content.fallback", f); redraw(); } });
         }));
-        const tags = h("label.app-switch", h("input", { type: "checkbox", "data-focus": "content.tags", checked: p.tags, onchange: function (ev) { save("content.untranslatedTags", ev.target.checked); redraw(); } }),
+        const tags = h("label.app-switch", h("input", { type: "checkbox", "data-focus-key": "content.tags", checked: p.tags, onchange: function (ev) { save("content.untranslatedTags", ev.target.checked); redraw(); } }),
             h("span", h("b", XN.t("app.set.content.tags")), h("small", XN.t("app.set.content.tags_note"))));
         /* a page written in the default language only, read in another one */
         const other = p.langs.filter(function (id) { return id !== p.defaultLang; })[0] || (p.defaultLang === "en" ? "fr" : "en");

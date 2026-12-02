@@ -32,7 +32,7 @@
 
     /* choice tile (radio-like): app.optTile({icon, title, text, on, disabled, reason, onClick}) */
     app.optTile = function (o) {
-        return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "data-focus": "opt:" + o.title, "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },
+        return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "data-focus-key": "opt:" + o.title, "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },
             h("span.app-opt-head", o.icon ? XN.icon(o.icon) : null, h("b", o.title), o.on ? XN.icon("check") : null),
             o.text ? h("span.app-opt-text", o.text) : null,
             o.disabled && o.reason ? h("span.app-opt-reason", XN.icon("alert"), o.reason) : null);
