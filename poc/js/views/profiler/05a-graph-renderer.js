@@ -61,7 +61,13 @@
         for (let k = 2; k <= 16; k += 1) {
             sides.forEach(function (c) { out.push([c[0], c[1] - k * 9], [c[0], c[1] + k * 9]); });
         }
-        return out;
+        /* when the plane is packed: anywhere on it or just around, the nearest to its left corner first */
+        const around = [];
+        for (let y = byY[0].y - 40; y <= byY[byY.length - 1].y + 40; y += 10) {
+            for (let x = left.x + w / 2 - 40; x <= right.x - w / 2 + 40; x += 14) { around.push([x, y]); }
+        }
+        around.sort(function (a, b) { return Math.hypot(a[0] - left.x - w / 2, a[1] - left.y) - Math.hypot(b[0] - left.x - w / 2, b[1] - left.y); });
+        return out.concat(around);
     }
 
     function raf(fn) { if (window.requestAnimationFrame) { window.requestAnimationFrame(fn); return true; } return false; }
@@ -128,13 +134,15 @@
         const edgeLayer = s("g", { "aria-hidden": "true" });
         /* one group per layer, deepest first: the order never changes, so the focused node keeps the focus */
         const nodeLayers = [s("g"), s("g"), s("g")];
+        /* the plane names are above the planes, links and nodes: nothing paints over them */
+        const nameLayer = s("g", { class: "gv-names", "aria-hidden": "true" });
         const labelLayer = s("g", { class: "gv-labels", "aria-hidden": "true" });
-        [planeLayer, edgeLayer, nodeLayers[2], nodeLayers[1], nodeLayers[0], labelLayer].forEach(function (g) { svg.appendChild(g); });
+        [planeLayer, edgeLayer, nodeLayers[2], nodeLayers[1], nodeLayers[0], nameLayer, labelLayer].forEach(function (g) { svg.appendChild(g); });
         const planes = [2, 1, 0].map(function (layer) {
             const poly = s("polygon", { class: "gv-plane" });
             const text = s("text", { class: "gv-plane-name" }, (opts.layerNames || [])[layer] || "");
             planeLayer.appendChild(poly);
-            planeLayer.appendChild(text);
+            nameLayer.appendChild(text);
             return { layer: layer, poly: poly, text: text };
         });
 
@@ -255,6 +263,10 @@
                 x.line.classList.toggle("dim", !!focus && !hot);
             });
             const names = [];
+            /* a name stays off the nodes (their widest shape and a small gap) and, when it can, off the highlighted links */
+            const around = circles.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r * 1.2 + 2 }; });
+            const hot = edgeEls.filter(function (x) { return !!focus && (x.e.from === focus || x.e.to === focus) && points[x.e.from] && points[x.e.to]; })
+                .map(function (x) { return { x1: points[x.e.from].x, y1: points[x.e.from].y, x2: points[x.e.to].x, y2: points[x.e.to].y }; });
             planes.forEach(function (pl) {
                 const on = cam.mode === "layers" && !hidden[pl.layer] && nodes.some(function (n) { return n.layer === pl.layer; });
                 pl.poly.setAttribute("display", on ? "inline" : "none");
@@ -263,7 +275,7 @@
                 const q = corners.map(function (c) { return gv.project(c, pl.layer, cam, gap); });
                 pl.poly.setAttribute("points", q.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" "));
                 const width = String(pl.text.textContent || "").length * CHAR_W * 1.3;
-                const box = gv.freeSpot(nameSpots(q, width), width, 14, circles.concat(names), limits);
+                const box = gv.freeSpot(nameSpots(q, width), width, 14, around.concat(names), limits, hot);
                 pl.text.setAttribute("x", box.x0.toFixed(1));
                 pl.text.setAttribute("y", (box.y0 + 11).toFixed(1));
                 names.push({ id: "plane:" + pl.layer, text: true, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
@@ -357,9 +369,11 @@
             });
         }
         function heat(value) { alpha = Math.max(alpha, value); run(); }
-        function settle(count) {
-            alpha = 1;
-            for (let i = 0; i < count && alive(); i += 1) { tick(); }
+        /* run the forces to rest at once, so that a fit frames where the nodes end up */
+        function settle(from) {
+            alpha = from;
+            let ran = alive();
+            for (let i = 0; i < 600 && ran; i += 1) { ran = tick(); }
             nodes.forEach(function (n) { place(n.id); });
             corners = planeCorners();
         }
@@ -388,7 +402,9 @@
                     if (shown.some(function (n) { return n.layer === layer; })) { items = items.concat(corners.map(function (c) { return { p: c, layer: layer }; })); }
                 });
             }
-            return gv.fit(items, cam, W, H, cam.mode === "layers" ? 30 : Math.min(70, W / 10), gap);
+            /* category nodes are big and carry their count under them */
+            const margin = cam.mode === "layers" ? 30 : Math.min(70, W / 10);
+            return gv.fit(items, cam, W, H, grouped() ? Math.max(60, margin) : margin, gap);
         }
         function fit() {
             lock = "";
@@ -486,8 +502,8 @@
             categories.on = true;
             categories.open[kind] = !categories.open[kind];
             setModel();
-            if (physics) { heat(0.3); }
-            draw();
+            if (physics) { settle(0.3); }
+            fit();
             const first = categories.open[kind] ? nodes.filter(function (n) { return n.kind === kind; })[0] : byId["cat:" + kind];
             if (had && first) { nodeEls[first.id].focus(); }
         }
@@ -624,7 +640,7 @@
         const fresh = !!physics && !Object.keys(physics.at).length;
         setModel();
         selected = byId[opts.selected] ? opts.selected : "";
-        if (fresh) { settle(220); alpha = 0.06; } else if (physics) { alpha = 0.02; }
+        if (fresh) { settle(1); } else if (physics && !cam.fitted) { settle(0.5); } else if (physics) { alpha = 0.02; }
         corners = planeCorners();
         if (cam.fitted) { draw(); } else { fit(); }
         run();
@@ -663,7 +679,7 @@
                 if (pins) { Object.keys(pins).forEach(function (k) { delete pins[k]; }); }
                 Object.keys(at).forEach(function (k) { delete at[k]; });
                 setModel();
-                if (physics) { settle(220); alpha = 0.06; }
+                if (physics) { settle(1); }
                 fit();
                 run();
                 if (opts.onRearrange) { opts.onRearrange(); }
@@ -672,7 +688,7 @@
                 if (!categories) { return; }
                 categories.on = on;
                 setModel();
-                if (physics) { heat(0.5); }
+                if (physics) { settle(0.5); }
                 fit();
             },
             toggleCategory: toggleCategory,

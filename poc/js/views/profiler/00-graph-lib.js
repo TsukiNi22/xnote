@@ -207,14 +207,29 @@
     function boxes(circles) {
         return (circles || []).map(function (c) { return c.x0 !== undefined ? c : { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
     }
-    /* the first of the centres `spots` where a w x hh box covers nothing, else the one covering the least. -> {x0, y0, x1, y1} */
-    gv.freeSpot = function (spots, w, hh, obstacles, limits) {
+    /* does the segment {x1, y1, x2, y2} go through the box (Liang-Barsky) */
+    gv.crosses = function (l, box) {
+        const dx = l.x2 - l.x1;
+        const dy = l.y2 - l.y1;
+        let t0 = 0;
+        let t1 = 1;
+        return [[-dx, l.x1 - box.x0], [dx, box.x1 - l.x1], [-dy, l.y1 - box.y0], [dy, box.y1 - l.y1]].every(function (side) {
+            if (!side[0]) { return side[1] > 0; }
+            const t = side[1] / side[0];
+            if (side[0] < 0) { t0 = Math.max(t0, t); } else { t1 = Math.min(t1, t); }
+            return t0 < t1;
+        });
+    };
+    /* the first of the centres `spots` where a w x hh box covers nothing and no segment of `lines` goes through it, else the first
+       covering nothing, else the one covering the least. -> {x0, y0, x1, y1} */
+    gv.freeSpot = function (spots, w, hh, obstacles, limits, lines) {
         const taken = boxes(obstacles);
         let best = null;
         let least = Infinity;
-        for (let i = 0; i < spots.length && least > 0; i += 1) {
+        for (let i = 0; i < spots.length; i += 1) {
             const box = boxAt(spots[i][0], spots[i][1], w, hh, limits);
             const area = covered(box, taken);
+            if (area === 0 && !(lines || []).some(function (l) { return gv.crosses(l, box); })) { return box; }
             if (area < least) { best = box; least = area; }
         }
         return best;

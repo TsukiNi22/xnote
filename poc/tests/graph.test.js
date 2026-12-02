@@ -339,4 +339,82 @@ check("fullscreen keeps the plane names, the axes and the options; Escape leaves
     assert.ok(!one.one(".gv-frame").classList.contains("full") && !one.one(".gv-frame").getAttribute("aria-modal"));
 });
 
+/* the view box of a graph -> {w, h} */
+function canvas(scope) { const v = scope.one(".gv-svg").getAttribute("viewBox").split(" ").map(Number); return { w: v[2], h: v[3] }; }
+check("a fit frames where the forces end: categories only and re-arrange on a phone", function () {
+    const phone = boot({ lang: "en" });
+    phone.window.innerWidth = 390;
+    phone.go("#/notebook/graph");
+    phone.flush();
+    const spots = function () { return phone.all(".gv-node").map(function (n) { return n.getAttribute("transform"); }).join("|"); };
+    const framed = function (what) {
+        const box = canvas(phone);
+        phone.all(".gv-node").filter(function (n) { return n.getAttribute("display") !== "none"; }).forEach(function (n) {
+            const v = n.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+            const r = (n.classList.contains("gv-cat") ? 14 * 1.35 : 11) * v[2];
+            assert.ok(Math.abs(v[0]) + r <= box.w / 2 && Math.abs(v[1]) + r <= box.h / 2, what + ": " + n.getAttribute("data-id") + " cut at " + v.join(" "));
+        });
+        const before = spots();
+        phone.flush();
+        assert.strictEqual(spots(), before, what + ": the nodes still moved after the fit");
+    };
+    const box = phone.one("[data-opt=\"gv.cats_only\"]");
+    box.checked = true;
+    box.dispatchEvent({ type: "change", target: box });
+    framed("categories only");
+    const tags = phone.all(".gv-node").filter(function (n) { return n.getAttribute("data-id") === "cat:tag"; })[0];
+    tags.dispatchEvent({ type: "click", target: tags });
+    framed("a category opened");
+    phone.one("[data-act=rearrange]").click();
+    framed("re-arrange");
+});
+check("plane names are drawn above the nodes and stay clear of them and of the highlighted links", function () {
+    [390, 1280].forEach(function (width) {
+        const one = boot({ lang: "en" });
+        one.window.innerWidth = width;
+        ["", "/buoy-hardware", "/sensor-calibration", "/lanternfish-project", "/home"].forEach(function (id) {
+            one.go("#/notebook/graph" + id);
+            one.flush();
+            const layers = one.one(".gv-svg").children.map(function (g) { return String(g.getAttribute("class") || "").trim(); });
+            assert.strictEqual(layers.indexOf("gv-names"), layers.length - 2, "the names are above the planes, links and nodes: " + layers.join());
+            const model = one.XN.notebook.graphModel().byId;
+            const nodes = drawn(one).map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r / 11 * [19, 14, 11][model[c.id].layer] }; });
+            const hot = one.all(".gv-edge.hot").filter(function (l) { return l.getAttribute("display") !== "none"; }).map(function (l) {
+                const v = {};
+                ["x1", "y1", "x2", "y2"].forEach(function (k) { v[k] = Number(l.getAttribute(k)); });
+                return v;
+            });
+            const names = one.all(".gv-plane-name").filter(function (p) { return p.getAttribute("display") !== "none"; });
+            assert.strictEqual(names.length, 3);
+            names.forEach(function (p) {
+                const x = Number(p.getAttribute("x"));
+                const y = Number(p.getAttribute("y")) - 11;
+                const w = p.textContent.length * 6.3 * 1.3;
+                const what = width + " " + id + ": " + p.textContent;
+                nodes.forEach(function (c) { assert.ok(Math.hypot(c.x - Math.max(x, Math.min(c.x, x + w)), c.y - Math.max(y, Math.min(c.y, y + 14))) >= c.r, what + " under " + c.id); });
+                hot.forEach(function (l) { assert.ok(!gv.crosses(l, { x0: x, y0: y, x1: x + w, y1: y + 14 }), what + " crossed by a highlighted link"); });
+            });
+        });
+    });
+});
+check("the toolbar is one row: less used buttons under More, the options a drawer closed until asked", function () {
+    const one = boot({ lang: "en" });
+    one.go("#/profiler/graph");
+    const more = one.one(".gv-more");
+    assert.ok(more.hidden && ["[data-act=reset]", "[data-act=rearrange]", ".gv-freeze", ".gv-more-turns"].every(function (sel) { return one.one(sel, more); }));
+    assert.ok(one.one(".gv-options").hidden && one.one("[data-act=panel]").getAttribute("aria-expanded") === "false");
+    one.one("[data-act=more]").click();
+    assert.ok(!more.hidden);
+    key(one.one(".gv-frame"), "Escape");
+    assert.ok(more.hidden);
+    one.one("[data-act=panel]").click();
+    assert.ok(!one.one(".gv-options").hidden);
+    key(one.one(".gv-frame"), "Escape", { target: one.one(".gv-options input") });
+    assert.ok(one.one(".gv-options").hidden);
+    one.one("[data-act=fullscreen]").click();
+    assert.ok(!one.one(".gv-options").hidden, "beside the graph in fullscreen");
+    one.one("[data-act=fullscreen]").click();
+    assert.ok(one.one(".gv-options").hidden);
+});
+
 if (failed) { console.log(failed + " failed"); process.exit(1); }

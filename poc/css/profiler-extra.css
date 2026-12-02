@@ -172,12 +172,21 @@
 .gv-cat .gv-shape { stroke-width: 2.4; }
 
 /* controls: everything beside the canvas, nothing over it */
-.gv-frame { display: flex; flex-direction: column; min-width: 0; }
-.gv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); }
+.gv-frame { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
+.gv-bar { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); }
+.gv-bar > * { flex: none; }
 .gv-bar .grow { flex: 1 1 auto; }
-.gv-body { display: flex; flex-direction: column; min-width: 0; }
+.gv-zoom { display: inline-flex; gap: 6px; }
+.gv-more { position: absolute; z-index: 5; top: 100%; left: var(--pad); display: flex; flex-direction: column; gap: 6px; max-width: calc(100% - 2 * var(--pad)); padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.gv-more[hidden] { display: none; }
+.gv-more-turns { display: flex; justify-content: center; gap: 6px; }
+.gv-more-zoom { display: none; justify-content: center; gap: 6px; }
+.gv-body { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .gv-stage { min-width: 0; }
 .gv-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); font-size: var(--fs-s); }
+/* a drawer over the left of the canvas: opening it moves nothing */
+.gv-options { position: absolute; z-index: 4; top: 0; bottom: 0; left: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: min(290px, 92%); overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+.gv-section { flex: none; }
 .gv-options[hidden], .gv-chips[hidden] { display: none; }
 .gv-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 4px 10px 8px; border: 1px solid var(--border); border-radius: var(--radius); }
 .gv-section legend { padding: 0 4px; color: var(--muted); font-size: var(--fs-xs, 11px); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
@@ -187,7 +196,7 @@
 .gv-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 240px; }
 .gv-search { width: 100%; max-width: 220px; }
 .gv-options .pr-glegend { max-width: 300px; padding: 0; border: 0; }
-.gv-axes { flex: none; width: 58px; height: 58px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); cursor: pointer; }
+.gv-axes { flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); cursor: pointer; }
 .gv-axes-svg { display: block; width: 100%; height: 100%; }
 .gv-axis { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
 .gv-axis.x { stroke: var(--warn); }
@@ -196,7 +205,8 @@
 .gv-axis-name { fill: var(--text); font-size: 9px; font-weight: 700; }
 .gv-frame.full { position: fixed; inset: 0; z-index: 90; background: var(--bg); }
 .gv-frame.full .gv-body { flex: 1 1 auto; flex-direction: row; min-height: 0; }
-.gv-frame.full .gv-options { flex: 0 0 280px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--border); }
+.gv-frame.full .gv-options { position: static; flex: 0 0 280px; width: auto; box-shadow: none; }
+.gv-frame.full .gv-axes { width: 52px; height: 52px; }
 .gv-frame.full .gv-stage, .gv-frame.full .gv { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .gv-frame.full .gv-svg { width: 100%; height: 100%; max-height: none; min-height: 0; }
 
@@ -226,7 +236,14 @@
     .gv-label { font-size: 14px; }
     .gv-frame.full .gv-body { flex-direction: column; }
     .gv-frame.full .gv-options { flex: 0 1 auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--border); }
-    .gv-axes { width: 48px; height: 48px; }
+}
+@container (max-width: 640px) {
+    .gv-bar { gap: 4px; padding: 6px 8px; }
+    .gv-bar .gv-wide { display: none; }
+}
+@container (max-width: 420px) {
+    .gv-bar .gv-zoom { display: none; }
+    .gv-more-zoom { display: flex; }
 }
 @media print {
     .gv-bar, .gv-options { display: none; }
