@@ -56,6 +56,10 @@ main.page { max-width: 1180px; margin: 0 auto; padding: 18px 20px 48px; }
 .frame > figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--p-muted); margin: 0 0 6px; }
 
 .tty-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 12px; }
+.tty-bar .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tty-bar .pseg { flex-wrap: wrap; }
+.cmp-frame { display: block; width: 100%; border: 1px solid var(--p-border); border-radius: 6px; background: var(--p-surface); }
+.gui-sec { scroll-margin-top: 60px; }
 .tty-desc { margin: 0 0 12px; color: var(--p-muted); max-width: 80ch; }
 .tty-wrap { overflow-x: auto; border: 1px solid var(--p-border); border-radius: 4px; background: var(--tty-bg, #0b0d0f); width: fit-content; max-width: 100%; position: relative; }
 .tty-canvas { display: block; max-width: 100%; height: auto; image-rendering: auto; }

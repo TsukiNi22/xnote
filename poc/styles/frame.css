@@ -1,0 +1,14 @@
+/* xnote POC - layout of one component frame (styles/components.html). The look comes from the POC stylesheets: tokens only here. */
+.cmp-doc { overflow-x: hidden; }
+.cmp-main { display: flex; flex-direction: column; gap: 18px; padding: 14px 16px; }
+.cmp-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.cmp-block > * { flex: none; }
+.cmp-block > h2 { margin: 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.cmp-block > .searchfield, .cmp-block > .field, .cmp-block > .ml-editor { width: min(460px, 100%); }
+.cmp-block > .list { align-self: stretch; }
+.cmp-room { min-height: 300px; }
+.cmp-links { display: grid; grid-template-columns: 18ch minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 0; }
+.cmp-links dt { color: var(--muted); font-size: var(--fs-s); }
+.cmp-links dd { margin: 0; min-width: 0; }
+.cmp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cmp-row > .is-gold { display: inline-flex; align-items: center; gap: 5px; }
