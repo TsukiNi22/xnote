@@ -50,7 +50,9 @@
                 const val = attrs[key];
                 if (val === null || val === undefined || val === false) { return; }
                 if (key === "class") { el.setAttribute("class", (el.getAttribute("class") || "") + " " + val); }
-                else if (key === "style" && typeof val === "object") { Object.assign(el.style, val); }
+                else if (key === "style" && typeof val === "object") {
+                    Object.keys(val).forEach(function (prop) { if (prop.slice(0, 2) === "--") { el.style.setProperty(prop, val[prop]); } else { el.style[prop] = val[prop]; } });
+                }
                 else if (key.slice(0, 2) === "on" && typeof val === "function") { el.addEventListener(key.slice(2), val); }
                 else if (key === "value" && "value" in el) { el.value = val; }
                 else if (key === "checked" || key === "disabled" || key === "selected") { el[key] = !!val; if (val) { el.setAttribute(key, ""); } }
