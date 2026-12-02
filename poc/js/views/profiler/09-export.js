@@ -67,14 +67,14 @@
                 secondary = [{ label: XN.t("pr.export.download_txt"), icon: "download", onClick: function () { guarded(function () { download(text, fileName(ctx, st, "txt"), "text/plain"); }); } }];
             } else if (st.format === "markdown") {
                 const rendered = h("div.md.pr-md");
-                rendered.innerHTML = XN.md.render(text);
+                XN.md.mount(rendered, text, { idPrefix: "x-" });
                 st.view = st.view || "preview";
                 body = st.view === "source" ? h("pre.pr-pre", { tabindex: "0" }, text) : h("div.pr-mdbox", rendered);
                 primary = { label: XN.t("pr.export.download_md"), icon: "download", primary: true, onClick: function () { guarded(function () { download(text, fileName(ctx, st, "md"), "text/markdown"); }); } };
                 secondary = [copy(false)];
             } else {
                 const paper = h("article.pr-paper", h("div.md.pr-md"));
-                paper.firstChild.innerHTML = XN.md.render(text);
+                XN.md.mount(paper.firstChild, text, { idPrefix: "x-" });
                 paper.appendChild(h("footer.pr-paper-foot", ctx.data.base.name + " · " + pr.date(pr.today()) + (pr.flags().sensitive ? " · " + XN.t("pr.export.pdf_sens") : "")));
                 body = h("div.stack-l", h("div.callout", XN.t("pr.export.pdf_note")), paper);
                 primary = { label: XN.t("pr.export.print"), icon: "pdf", primary: true, onClick: function () { guarded(function () { window.print(); }); } };

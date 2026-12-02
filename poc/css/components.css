@@ -186,6 +186,12 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: var(--fs-s); }
 .md table { border-collapse: collapse; margin: 12px 0; font-size: var(--fs-s); }
 .md th, .md td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
 .md th { background: var(--code-bg); }
+.md .table-wrap { overflow-x: auto; }
+.md td code { white-space: nowrap; }
+.md td code.long, .md td.mono code.long { white-space: normal; word-break: break-all; }
+.md td a.autolink { overflow-wrap: anywhere; }
+.md .footnotes { margin-top: 18px; border-top: 1px solid var(--border); font-size: var(--fs-s); }
+.md .fn-ref a { text-decoration: none; padding: 0 2px; }
 .md a.wiki { text-decoration: none; border-bottom: 1px solid var(--accent); }
 .md a.wiki.missing { color: var(--warn); border-bottom: 1px dashed var(--warn); }
 .md .tag { color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 7px; font-size: .9em; }
