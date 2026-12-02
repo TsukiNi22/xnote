@@ -48,11 +48,9 @@
         }
         if (app.isEncrypted(base)) { app.askPassphrase(base, { onOpen: done }); } else { done(base); }
     };
-    app.revealBase = function (base, inst) {
-        const path = app.basePath(base, inst);
-        XN.ui.modal({ title: XN.t("app.bl.reveal"), width: 520,
-            body: h("div.stack-l", h("p.muted", XN.t("app.bl.reveal_text")), h("div.cluster", h("code", path), XN.ui.copyButton(path, XN.t("app.picker.path")))),
-            actions: [{ label: XN.t("ui.close"), primary: true }] });
+    app.copyPath = function (path) {
+        XN.util.copyText(path);
+        XN.ui.toast(XN.t("app.bl.path_copied"));
     };
 
     /* the name with the matched characters marked */

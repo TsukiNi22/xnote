@@ -117,16 +117,117 @@ check("picker: remove from list is confirmed, Put back restores", function () {
     env.click("Put back");
     assert.strictEqual(rows(env).length, 6);
 });
-check("picker: import adds a base and selects it, read-only opens with the flag", function () {
+check("picker: read-only opens with the flag; Copy path copies the path and says so", function () {
     const env = fresh();
+    const copied = [];
+    env.XN.util.copyText = function (text) { copied.push(text); };
     env.go("#/app/picker");
-    env.click("Import");
-    env.click("Import archive", env.one(".modal"));
-    assert.strictEqual(rows(env).length, 7);
-    assert.strictEqual(id(selected(env)), "imported-7");
+    rows(env).filter(function (r) { return id(r) === "registry-survey"; })[0].click();
+    /* a bare click: env.click would also run the timer that removes the toast */
+    env.all("button", env.one(".app-side")).filter(function (b) { return b.textContent.indexOf("Copy path") >= 0; })[0].click();
+    assert.strictEqual(copied.length, 1);
+    assert.ok(/\/registry-survey$/.test(copied[0]), copied[0]);
+    assert.ok(env.text(env.one(".toasts")).indexOf("Path copied") >= 0);
+    assert.ok(env.text().indexOf("Reveal folder") < 0);
     env.click("Open read-only", env.one(".app-side"));
-    assert.strictEqual(env.XN.app.session.readOnly, "imported-7");
+    assert.strictEqual(env.XN.app.session.readOnly, "registry-survey");
     env.XN.app.resetSettings();
+});
+
+/* ---------- import / export ---------- */
+check("export items: locked bases stay sealed and unnamed, `only` preselects one base", function () {
+    const env = fresh();
+    const a = env.XN.app;
+    const items = a.exportItems(a.install());
+    const by = {};
+    items.forEach(function (it) { by[it.id] = it; });
+    assert.strictEqual(by["base:blue-heron"].clear, false);
+    assert.strictEqual(by["base:harbour-notes"].clear, true);
+    assert.ok(by.attachments && by.history && by.settings);
+    assert.ok(items.every(function (it) { return (it.label + it.detail + String(it.data || "")).indexOf("Blue Heron") < 0; }), "hidden name");
+    assert.ok(by["base:harbour-notes"].size > 1000000, "size read from the base");
+    const one = a.exportItems(a.install(), "blue-heron").filter(function (it) { return it.checked !== false; });
+    assert.strictEqual(one.map(function (it) { return it.id; }).join(","), "base:blue-heron");
+    assert.ok(env.XN.archive.zip([{ path: "a.txt", data: env.XN.archive.bytes(by.settings.data) }]).length > 100);
+});
+check("export: the view, the picker and the settings backup open the shared archive dialog", function () {
+    const env = fresh();
+    const open = function (hash, label) {
+        env.go(hash);
+        env.click(label);
+        const modal = env.one(".modal");
+        assert.ok(modal && env.one(".arc", modal), hash);
+        assert.ok(env.all("input", modal).filter(function (x) { return x.getAttribute("type") === "password"; }).length === 2, "password twice");
+        env.click("Cancel", modal);
+    };
+    open("#/app/transfer", "Choose what to export");
+    open("#/app/picker", "Export");
+    open("#/app/settings/general", "Back up");
+});
+check("archive detection: bytes first, then the name; .enc and the zip flag mean encrypted", function () {
+    const detect = fresh().XN.app.detectArchive;
+    const is = function (name, head, format, encrypted) {
+        const got = detect(name, head);
+        assert.strictEqual(got.format + " " + got.encrypted, format + " " + encrypted, name);
+    };
+    is("a.zip", [0x50, 0x4b, 3, 4, 20, 0, 0, 0], "zip", false);
+    is("a.zip", [0x50, 0x4b, 3, 4, 20, 0, 1, 0], "zip", true);
+    is("a.zip", null, "zip", null);
+    is("a.bin", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], "7z", null);
+    is("a.tar.gz", [0x1f, 0x8b], "tar.gz", false);
+    is("a.tgz", null, "tar.gz", false);
+    is("a.tar.zst.enc", [1, 2, 3], "tar.zst", true);
+    is("a.tar.xz", null, "tar.xz", false);
+    is("a.tar.bz2", null, "tar.bz2", false);
+    is("notes.pdf", [0x25, 0x50], "null", false);
+});
+check("import plan: keep by default, replace, rename to a free name, skip the unticked", function () {
+    const a = fresh().XN.app;
+    const entries = [{ id: "a", name: "Notes", exists: true, renameable: true }, { id: "b", name: "Notes", exists: true, renameable: true },
+        { id: "s", name: "Settings", exists: true, renameable: false }, { id: "n", name: "New", exists: false, renameable: true }, { id: "x", name: "Off", exists: false, renameable: true }];
+    const say = function (rows) { return rows.map(function (r) { return r.id + ":" + r.action + (r.newName ? "=" + r.newName : ""); }).join(" "); };
+    const picked = { a: true, b: true, s: true, n: true };
+    assert.strictEqual(say(a.importPlan(entries, picked, {}, ["Notes"])), "a:keep b:keep s:keep n:add x:skip");
+    assert.strictEqual(say(a.importPlan(entries, picked, { a: "rename", b: "rename", s: "rename" }, ["Notes", "Notes (2)"])), "a:rename=Notes (3) b:rename=Notes (4) s:keep n:add x:skip");
+});
+check("import wizard: contents, conflicts and summary, tagged simulated; a renamed base joins the list", function () {
+    const env = fresh();
+    env.go("#/app/transfer/import");
+    assert.ok(env.text().indexOf("Simulated") >= 0);
+    env.click("harbour-export.zip");
+    assert.ok(env.text().indexOf("not encrypted") >= 0);
+    env.click("Next");
+    const boxes = env.all(".app-tx-list input");
+    assert.strictEqual(boxes.length, 5);
+    env.click("Next");
+    assert.strictEqual(env.all(".app-tx-list li").length, 3, "the conflicts");
+    env.click("Rename", env.one("[data-entry=base:harbour-notes]"));
+    env.click("Import", env.one(".app-tx-foot"));
+    assert.strictEqual(env.all("[data-action=rename]").length, 1);
+    assert.strictEqual(env.all("[data-action=add]").length, 2);
+    assert.ok(env.text().indexOf("Imported as Harbour Notes (2)") >= 0);
+    env.go("#/app/picker");
+    assert.strictEqual(rows(env).length, 8);
+    env.XN.app.restoreDemo();
+    assert.strictEqual(env.XN.app.listedBases(env.XN.app.install()).length, 6);
+});
+check("import wizard: an encrypted archive asks for its password; a wrong one is refused", function () {
+    const env = fresh();
+    env.go("#/app/transfer/import");
+    env.click("team-backup.7z");
+    env.click("Next");
+    const input = env.all("input").filter(function (i) { return i.getAttribute("type") === "password"; })[0];
+    env.click("Next");
+    assert.ok(env.text().indexOf("needs its password") >= 0);
+    input.value = "wrong";
+    env.click("Next");
+    assert.ok(env.text().indexOf("Wrong password") >= 0);
+    input.value = "demo";
+    env.click("Next");
+    assert.strictEqual(input.value, "", "not kept");
+    assert.strictEqual(env.all(".app-tx-list input").length, 5);
+    env.click("None");
+    assert.ok(env.text().indexOf("Tick at least one item") >= 0);
 });
 
 /* ---------- launch ---------- */

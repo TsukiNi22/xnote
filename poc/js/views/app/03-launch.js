@@ -32,7 +32,7 @@
         const head = [h("span.bl-sel", item.label), h("span.grow")];
         if (item.encrypted) { return head.concat([XN.ui.action({ label: XN.t("app.launch.why"), icon: "alert", sm: true, onClick: function () { app.sensitiveFound(item.base); } })]); }
         return head.concat([
-            XN.ui.action({ label: XN.t("app.bl.reveal"), icon: "folder", sm: true, ghost: true, onClick: function () { app.revealBase(item.base, item.inst); } }),
+            XN.ui.action({ label: XN.t("app.bl.copy_path"), icon: "copy", sm: true, ghost: true, onClick: function () { app.copyPath(item.path); } }),
             XN.ui.action({ label: XN.t("app.bl.readonly"), icon: "eye", sm: true, onClick: function () { app.openReadOnly(item.base); } }),
             XN.ui.action({ label: XN.t("ui.open"), icon: "unlock", sm: true, primary: true, onClick: function () { app.openBase(item.base); } })]);
     }
