@@ -1,89 +1,115 @@
 /* xnote POC - design tokens.
-   Default = the html-style tokens of the user (skill html-style, templates/style.css). The other two styles
-   (dense, clean) only override tokens in their own files (style-dense.css / style-clean.css), never components.
-   JS always writes data-theme on <html>; the media block is the no-JS fallback required by html-style. */
+   Default = the "Graphite" tokens of the xsuite (palette of the Qt theme of xdesk / xmouse: graphite + signal green, see
+   xdesk/src/xdesk/ui/gui/Theme.cpp and xdesk/web/style.css). The other styles (console, cluster, ops) only override tokens
+   (and a few shell rules) in their own files css/style-*.css. Hard rule: the look comes ONLY from the xsuite apps.
+   JS always writes data-theme on <html>; the media block is the no-JS fallback. */
 :root {
     color-scheme: light;
     accent-color: var(--accent);
-    --bg: #efede8;
-    --surface: #f7f5f0;
-    --text: #1d1f23;
-    --muted: #5d636e;
-    --border: #dad6cd;
-    --accent: #2f5bd3;
-    --accent-soft: #e6ecfb;
-    --warn: #a8540a;
-    --warn-soft: #fbefe3;
-    --ok: #1f7a4a;
-    --ok-soft: #e3f4ea;
-    --code-bg: #e9e6df;
-    --node: #f7f5f0;
-    --node-alt: #eef1f8;
-    --line: #868c97;
+    --bg: #f2f0eb;
+    --sidebar: #e8e5de;
+    --surface: #fbfaf7;
+    --surface-head: #f6f5f1;
+    --text: #1b1e20;
+    --muted: #62676b;
+    --border: #d3cec4;
+    --border-hover: #b3aea4;
+    --accent: #0a7c55;
+    --accent-hover: #086646;
+    --accent-soft: #e0eee7;
+    --accent-text: #ffffff;
+    --warn: #9a5d00;
+    --warn-soft: #f6ecdc;
+    --ok: #0f7a4f;
+    --ok-soft: #e0eee7;
+    --danger: #c2342f;
+    --danger-soft: #f8e4e2;
+    --code-bg: #ebe8e1;
+    --row-hover: #f1efea;
+    --node: #fbfaf7;
+    --node-alt: #ebe8e1;
+    --line: #8a8e91;
 }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
         color-scheme: dark;
-        --bg: #15171b;
-        --surface: #1d2025;
-        --text: #e6e7ea;
-        --muted: #9aa0ab;
-        --border: #30343b;
-        --accent: #7d9cf0;
-        --accent-soft: #232c45;
-        --warn: #f0a868;
-        --warn-soft: #3a2a1b;
-        --ok: #6fcf97;
-        --ok-soft: #1b3326;
-        --code-bg: #24272d;
-        --node: #23262c;
-        --node-alt: #283043;
-        --line: #747a85;
+        --bg: #101315;
+        --sidebar: #0b0d0f;
+        --surface: #161a1d;
+        --surface-head: #191d20;
+        --text: #e4e7e9;
+        --muted: #8d969d;
+        --border: #2a3035;
+        --border-hover: #3f474e;
+        --accent: #3ddc97;
+        --accent-hover: #5fe3ac;
+        --accent-soft: #14302a;
+        --accent-text: #07130d;
+        --warn: #f0a742;
+        --warn-soft: #33260f;
+        --ok: #3ddc97;
+        --ok-soft: #14302a;
+        --danger: #f2625f;
+        --danger-soft: #3a1c1b;
+        --code-bg: #1d2226;
+        --row-hover: #1a1f22;
+        --node: #161a1d;
+        --node-alt: #1d2226;
+        --line: #5e676e;
     }
 }
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #15171b;
-    --surface: #1d2025;
-    --text: #e6e7ea;
-    --muted: #9aa0ab;
-    --border: #30343b;
-    --accent: #7d9cf0;
-    --accent-soft: #232c45;
-    --warn: #f0a868;
-    --warn-soft: #3a2a1b;
-    --ok: #6fcf97;
-    --ok-soft: #1b3326;
-    --code-bg: #24272d;
-    --node: #23262c;
-    --node-alt: #283043;
-    --line: #747a85;
+    --bg: #101315;
+    --sidebar: #0b0d0f;
+    --surface: #161a1d;
+    --surface-head: #191d20;
+    --text: #e4e7e9;
+    --muted: #8d969d;
+    --border: #2a3035;
+    --border-hover: #3f474e;
+    --accent: #3ddc97;
+    --accent-hover: #5fe3ac;
+    --accent-soft: #14302a;
+    --accent-text: #07130d;
+    --warn: #f0a742;
+    --warn-soft: #33260f;
+    --ok: #3ddc97;
+    --ok-soft: #14302a;
+    --danger: #f2625f;
+    --danger-soft: #3a1c1b;
+    --code-bg: #1d2226;
+    --row-hover: #1a1f22;
+    --node: #161a1d;
+    --node-alt: #1d2226;
+    --line: #5e676e;
 }
 
-/* Layout / density tokens: the contract every view relies on (values per style in style-*.css). Defaults = html-style. */
+/* Layout / density tokens: the contract every view relies on (values per style in style-*.css). Defaults = Graphite
+   (flat surfaces separated by hairlines, square corners, 3-4 px at most, 14 px text, a full sidebar on its own colour). */
 :root {
     --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --fs: 16px;
-    --fs-s: 14px;
-    --fs-xs: 12px;
-    --lh: 1.6;
-    --h1: 34px;
-    --h2: 22px;
-    --h3: 17px;
-    --radius: 6px;
-    --radius-l: 10px;
-    --gap: 16px;
+    --fs: 14px;
+    --fs-s: 13px;
+    --fs-xs: 11px;
+    --lh: 1.5;
+    --h1: 22px;
+    --h2: 16px;
+    --h3: 14px;
+    --radius: 3px;
+    --radius-l: 4px;
+    --gap: 14px;
     --gap-s: 8px;
-    --pad: 14px;
-    --card-pad: 28px 32px;
+    --pad: 12px;
+    --card-pad: 14px 16px;
     --card-bg: var(--surface);
     --card-border: 1px solid var(--border);
-    --card-gap: 24px;
-    --row-pad: 8px 12px;
-    --ctl-h: 34px;
-    --topbar-h: 56px;
-    --sidebar-w: 250px;
+    --card-gap: 16px;
+    --row-pad: 6px 10px;
+    --ctl-h: 32px;
+    --topbar-h: 48px;
+    --sidebar-w: 232px;
     --content-max: 1180px;
-    --content-pad: 32px 24px 96px;
+    --content-pad: 24px 24px 96px;
 }

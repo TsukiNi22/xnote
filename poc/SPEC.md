@@ -10,8 +10,8 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 - **Fake data only, invented and neutral** (fictional people / companies / places). Never reuse any data of a USB key or of
   the older QuickN app, not even a name.
 - UI in English and French (switch), light and dark themes.
-- **3 styles to compare** (a switch in the POC): `html-style` (the user's style, skills `html-style` / `better-html-style`,
-  like the docs of the other x apps), a dense investigation-tool style, a clean Notion / Obsidian-like style.
+- **4 styles to compare** (a switch in the POC, page `styles.html`): `graphite` (the Qt theme of xdesk / xmouse), `console` (terminal-first),
+  `cluster` (the xcluster web look), `ops` (dense). The look comes ONLY from the xsuite apps (never the html-style skills).
 
 ## Product decisions
 | Topic | Decision |

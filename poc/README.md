@@ -10,14 +10,14 @@ Double-click `poc/index.html` or open it in a browser (`file://`). Chromium and 
 Deep link for demos (overrides the saved choices for that load):
 
 ```text
-index.html?style=dense&theme=dark&lang=fr&mode=notebook&level=open#/notebook/graph
+index.html?style=ops&theme=dark&lang=fr&mode=notebook&level=open#/notebook/graph
 ```
 
 ## The POC toolbar (bottom, always visible)
 
 | Switch | What it does |
 |---|---|
-| Style | `html-style` (docs-like, cards), `Dense` (compact, tables, status bar), `Clean` (airy reading layout, sidebar with the base name) - 3 real layouts |
+| Style | `Graphite` (the Qt desktop look: full-height sidebar, cards), `Console` (terminal-first, mono, boxes), `Cluster` (the xcluster web look, orange accent), `Ops` (dense, panels, status bar) - all taken from the xsuite apps; compare them, with 5 TTY styles, in `styles.html` (link "Styles" in the POC bar) |
 | Theme | light / dark (sun / moon), follows the system the first time |
 | Language | EN / FR: every visible string and the data titles that have both languages |
 | Mode | Profiler / Notebook / Vault: another sidebar, another fake base, another search index |

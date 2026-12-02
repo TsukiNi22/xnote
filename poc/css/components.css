@@ -40,8 +40,8 @@
 }
 .btn svg { width: 15px; height: 15px; flex: none; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
-.btn.primary:hover:not(:disabled) { color: var(--surface); filter: brightness(1.08); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { color: var(--accent-text); filter: brightness(1.08); }
 .btn.ghost { background: none; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--code-bg); color: var(--text); border-color: transparent; }
 .btn.sm { height: calc(var(--ctl-h) - 8px); padding: 0 8px; font-size: var(--fs-xs); }
@@ -250,3 +250,9 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: var(--fs-s); }
 .reader-gate { margin: 10px; }
 .reader-gate .btn { margin-top: 8px; }
 .kv dd code { overflow-wrap: anywhere; word-break: break-all; }
+
+/* danger tone (graphite palette): destructive actions, errors */
+.btn.danger { color: var(--danger); }
+.btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+.badge.danger { background: var(--danger-soft); color: var(--danger); }
+.callout.danger { background: var(--danger-soft); border-left-color: var(--danger); }

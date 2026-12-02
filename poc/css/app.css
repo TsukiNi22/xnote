@@ -1,5 +1,5 @@
 /* xnote POC - application screens: launch, install wizard, base picker, settings, migration, wipe / neutral overlays.
-   Tokens only: every style (html-style, dense, clean) and both themes restyle this file through the tokens. */
+   Tokens only: every style (graphite, console, cluster, ops) and both themes restyle this file through the tokens. */
 
 /* ===== Shell touches ===== */
 .base-switch { display: inline-flex; align-items: center; gap: 4px; max-width: 22ch; padding: 2px 6px; margin: -2px -6px; background: none; border: 1px solid transparent; border-radius: var(--radius); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
@@ -10,7 +10,6 @@
 .app[data-xn-app="launch"] .base-block, .app[data-xn-app="install"] .base-block, .app[data-xn-app="migration"] .base-block,
 .app[data-xn-app="launch"] .mode-chip, .app[data-xn-app="install"] .mode-chip, .app[data-xn-app="migration"] .mode-chip,
 .app[data-xn-app="launch"] .search-entry, .app[data-xn-app="install"] .search-entry, .app[data-xn-app="migration"] .search-entry { display: none; }
-:root[data-style="clean"] .app[data-xn-app] .topbar .brand { display: flex; }
 .app[data-xn-neutral="1"] .base-block, .app[data-xn-neutral="1"] .mode-chip { display: none; }
 body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 
@@ -165,7 +164,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
     .app-settings .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
     .app-settings .tabs::-webkit-scrollbar { display: none; }
     .app-settings .tabs button { padding: 7px 8px; flex: none; }
-    :root:not([data-style="dense"]) .app-settings .page-head h1 { font-size: 22px; }
+    :root:not([data-style="ops"]) .app-settings .page-head h1 { font-size: 22px; }
     .app-stack thead { display: none; }
     .app-stack, .app-stack tbody, .app-stack tr, .app-stack td { display: block; width: 100%; }
     .app-stack tr { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--gap-s); padding: 4px var(--pad); background: var(--surface); }
@@ -178,7 +177,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 /* settings: the base name under the title */
 .app-sub { margin: 2px 0 6px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
 .app-sub svg { width: 14px; height: 14px; flex: none; }
-:root[data-style="dense"] .app-sub { margin: 0; }
+:root[data-style="ops"] .app-sub { margin: 0; }
 
 /* ===== Scenarios (POC only): panel, note, heartbeat banner ===== */
 .app-pass-msg.danger { color: var(--warn); font-weight: 700; }

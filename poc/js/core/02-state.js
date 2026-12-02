@@ -6,13 +6,13 @@
 
     const XN = window.XN;
     const KEY = "xnote-poc-prefs";
-    const STYLES = ["html-style", "dense", "clean"];
+    const STYLES = ["graphite", "console", "cluster", "ops"];
 
     function systemTheme() {
         try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (e) { return "light"; }
     }
     const defaults = {
-        style: "html-style",
+        style: "graphite",
         theme: systemTheme(),
         lang: /^fr/i.test(navigator.language || "") ? "fr" : "en",
         mode: "notebook",
@@ -28,7 +28,7 @@
         if (STYLES.indexOf(prefs.style) < 0) { prefs.style = defaults.style; }
     } catch (e) { /* first launch or storage refused: defaults */ }
 
-    /* Deep link for demos and screenshots: index.html?style=dense&theme=dark&lang=fr&mode=vault&level=restricted overrides the saved
+    /* Deep link for demos and screenshots: index.html?style=ops&theme=dark&lang=fr&mode=vault&level=restricted overrides the saved
        choices for this load (not saved until a switch is used). */
     try {
         const q = new URLSearchParams(location.search);
@@ -44,7 +44,7 @@
         STYLES: STYLES,
         get: function (name) { return prefs[name]; },
         all: function () { return Object.assign({}, prefs); },
-        /* set({style: "dense"}) : emits only for really changed keys */
+        /* set({style: "ops"}) : emits only for really changed keys */
         set: function (patch) {
             const changed = [];
             Object.keys(patch).forEach(function (k) {
