@@ -85,7 +85,7 @@
                 kids.push(h("div.callout.warn", XN.icon("fingerprint"), " " + XN.t("pr.src.preview_off"), h("div", { style: { marginTop: "8px" } },
                     h("button.btn", { type: "button", onclick: function () { st.preview = true; ctx.refresh(); } }, XN.icon("eye"), XN.t("pr.src.load_preview")))));
             } else if (canRead || !s.archive) {
-                kids.push(XN.viewers.reader(bm, s.archive ? null : { onArchive: archive }));
+                kids.push(XN.viewers.reader(bm, { preview: !!st.preview, archive: s.archive ? { date: s.archive.date, sha256: s.archive.sha256 } : null, onArchive: s.archive ? null : archive }));
             }
             kids.push(h("div.cluster",
                 !s.archive ? h("button.btn.primary", { type: "button", onclick: archive }, XN.icon("archive"), XN.t("pr.src.archive_now")) : null,
