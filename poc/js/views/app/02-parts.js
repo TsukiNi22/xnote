@@ -23,6 +23,14 @@
         return h("span.app-clear", { title: XN.t("app.clear.title"), "aria-label": XN.t("app.clear.title") }, XN.icon("eye"), h("span", XN.t("app.clear.short")));
     };
 
+    /* choice tile (radio-like): app.optTile({icon, title, text, on, disabled, reason, onClick}) */
+    app.optTile = function (o) {
+        return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },
+            h("span.app-opt-head", o.icon ? XN.icon(o.icon) : null, h("b", o.title), o.on ? XN.icon("check") : null),
+            o.text ? h("span.app-opt-text", o.text) : null,
+            o.disabled && o.reason ? h("span.app-opt-reason", XN.icon("alert"), o.reason) : null);
+    };
+
     /* strength meter: 5 steps + label; `info` = app.strength(...) */
     app.meter = function (info) {
         const bars = [0, 1, 2, 3, 4].map(function (i) { return h("i", { class: info.length && i <= info.score ? "on s" + info.score : "" }); });
@@ -94,13 +102,13 @@
         }
         function submit() {
             const value = input.value;
-            if (value === app.DEMO.pass) {
+            if (value === (base.demoPass || app.DEMO.pass)) {
                 session.failures[base.id] = 0;
                 api.close();
                 (opts.onOpen || app.openBase)(base);
                 return;
             }
-            if (value === app.DEMO.duress && set.prot.duress) { api.close(); app.duress(base); return; }
+            if (set.prot.duress && value === (base.demoDuress || app.DEMO.duress)) { api.close(); app.duress(base); return; }
             session.failures[base.id] += 1;
             input.value = "";
             if (session.failures[base.id] >= max) { api.close(); app.selfDestruct(base); return; }
@@ -117,7 +125,7 @@
             body: h("div.stack-l",
                 h("div.cluster", XN.icon("lock"), h("span", XN.t("app.pass.lead"))),
                 XN.ui.field(XN.t("app.pass.field"), input), dots, msg,
-                h("p.muted.xs", XN.t("app.pass.hint", { pass: app.DEMO.pass, duress: app.DEMO.duress }))),
+                h("p.muted.xs", base.demoPass ? XN.t("app.pass.hint_own") : XN.t("app.pass.hint", { pass: app.DEMO.pass, duress: app.DEMO.duress }))),
             actions: [
                 { label: XN.t("ui.cancel"), onClick: function () { if (opts.onCancel) { opts.onCancel(); } } },
                 { label: XN.t("app.pass.unlock"), primary: true, close: false, onClick: submit },
