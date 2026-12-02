@@ -54,7 +54,7 @@
             return h("div", vault.header(XN.t("vault.nav.audit"), XN.t("vault.audit.lead")),
                 h("section.card.vault-audit-top", h("div.vault-score." + tone, ring.svg, h("div.num", String(a.score)),
                     h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", vault.scoreNote(a)))),
-                    h("div.grid", { style: { "--min": "120px" } },
+                    h("div.grid", { style: { "--min": "172px" } },
                         ["expired", "soon", "rotation", "weak", "reused", "old"].map(function (k) {
                             return h("a.tile.vault-tile" + (a[k].length && k !== "soon" ? ".warn" : ""), { href: "#/vault/audit", onclick: function (ev) { ev.preventDefault(); const t = document.getElementById("audit-" + k); if (t) { t.scrollIntoView({ block: "start" }); } } },
                                 XN.icon(TILE_ICON[k]), h("span.vault-tile-label", XN.t("vault.audit." + k)), h("div.vault-big", String(a[k].length)));

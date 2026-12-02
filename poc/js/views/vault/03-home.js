@@ -34,7 +34,7 @@
 
             const health = XN.ui.card(XN.t("vault.home.health"), h("div.stack-l",
                 h("div.vault-score." + tone, ring.svg, h("div.num", String(audit.score)), h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", vault.scoreNote(audit)))),
-                h("div.grid", { style: { "--min": "130px" } },
+                h("div.grid", { style: { "--min": "150px" } },
                     tile("alert", audit.weak.length, XN.t("vault.audit.weak"), XN.router.href("vault.audit"), audit.weak.length ? "warn" : ""),
                     tile("copy", audit.reused.length, XN.t("vault.audit.reused"), XN.router.href("vault.audit"), audit.reused.length ? "warn" : ""),
                     tile("clock", audit.old.length, XN.t("vault.audit.old"), XN.router.href("vault.audit"), ""),
