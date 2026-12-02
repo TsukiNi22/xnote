@@ -152,8 +152,9 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 }
 /* ---------- phone: tabs on several rows, tables as stacked cards ---------- */
 @media (max-width: 600px) {
-    .app-settings .tabs { flex-wrap: wrap; overflow: visible; }
-    .app-settings .tabs button { padding: 7px 8px; }
+    .app-settings .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+    .app-settings .tabs button { padding: 7px 8px; flex: none; }
+    :root:not([data-style="dense"]) .app-settings .page-head h1 { font-size: 22px; }
     .app-stack thead { display: none; }
     .app-stack, .app-stack tbody, .app-stack tr, .app-stack td { display: block; width: 100%; }
     .app-stack tr { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--gap-s); padding: 4px var(--pad); background: var(--surface); }
@@ -162,3 +163,8 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
     .app-stack td:not([data-label])::before { content: none; }
     .app-stack td.app-what { min-width: 0; }
 }
+
+/* settings: the base name under the title */
+.app-sub { margin: 2px 0 6px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.app-sub svg { width: 14px; height: 14px; flex: none; }
+:root[data-style="dense"] .app-sub { margin: 0; }

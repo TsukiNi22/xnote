@@ -118,9 +118,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
     font-size: var(--fs-xs); flex-wrap: wrap; justify-content: center;
 }
-/* the labels give way before the bar would scroll sideways; on a phone it stays one row that scrolls */
+/* the labels give way before the bar would scroll sideways; on a phone the bar wraps onto compact rows (the POC tag collapses it) */
 @media (max-width: 1500px) { .poc-label { display: none; } }
-@media (max-width: 600px) { .pocbar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; border-radius: 999px; } }
+@media (max-width: 600px) {
+    .pocbar { gap: 4px 6px; padding: 4px 6px; border-radius: 16px; justify-content: flex-start; bottom: 6px; left: 6px; right: 6px; transform: none; max-width: none; }
+    .pocbar .poc-sep { display: none; }
+    .pocbar .poc-extra { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pocbar .seg button, .pocbar .lang-switch button { padding-left: 6px; padding-right: 6px; }
+    .pocbar .poc-group .seg svg { display: none; }
+}
 body { padding-bottom: var(--poc-h, 0px); }
 .poc-extra .btn { white-space: nowrap; }
 .pocbar.collapsed .poc-group, .pocbar.collapsed .poc-extra { display: none; }
@@ -160,12 +166,15 @@ body { padding-bottom: var(--poc-h, 0px); }
     .base-block { display: none; }
     .search-entry { min-width: 0; }
     .search-entry kbd { display: none; }
-    .content-inner { padding: 20px 14px 96px; }
+    .content-inner { padding: 20px 14px 28px; }
     input, select, textarea { font-size: 16px; }
 }
 @media (max-width: 600px) {
     .mode-chip span { display: none; }
     .brand span { display: none; }
+    /* the search shows its icon only: a label would be cut (the tooltip and Ctrl+K stay) */
+    .topbar .search-entry { flex: none; width: var(--ctl-h); min-width: 0; padding: 0; justify-content: center; }
+    .topbar .search-entry span { display: none; }
     .brand, .mode-chip { flex: none; }
     .mode-chip { margin-left: 4px; }
 }

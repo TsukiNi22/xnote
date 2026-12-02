@@ -50,8 +50,9 @@
     function buildTopbar() {
         const mode = XN.state.get("mode");
         const modeDef = XN.modes.get(mode);
-        const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), onclick: function () { XN.palette.open(); } },
-            XN.icon("search"), h("span", onAppScreen() ? XN.t("app.search.neutral") : XN.t("search.placeholder", { base: shell.baseName(mode) })), h("kbd", "Ctrl K"));
+        /* a short label never gets cut; the base searched is named in the tooltip (never on the screens of the main app) */
+        const search = h("button.search-entry", { type: "button", "aria-label": XN.t("search.open"), title: onAppScreen() ? null : XN.t("search.placeholder", { base: shell.baseName(mode) }), onclick: function () { XN.palette.open(); } },
+            XN.icon("search"), h("span", XN.t("search.short")), h("kbd", "Ctrl K"));
         return h("header.topbar",
             h("button.icon-btn.menu-btn", { type: "button", "aria-label": XN.t("ui.menu"), onclick: function () { refs.sidebar.classList.toggle("open"); } }, XN.icon("menu")),
             brand(), baseBlock(),
@@ -194,6 +195,7 @@
         const bar = buildPocbar();
         if (refs.pocbar) { refs.pocbar.replaceWith(bar); } else { document.body.appendChild(bar); }
         refs.pocbar = bar;
+        if (shell.pocObserver) { shell.pocObserver.disconnect(); shell.pocObserver.observe(bar); }
         shell.fitPocbar();
     };
     /* the content keeps a free band as high as the (fixed) toolbar, whatever its height */
@@ -227,6 +229,7 @@
         });
         XN.bus.on("pocbar", shell.renderPocbar);
         window.addEventListener("resize", shell.fitPocbar);
+        if (typeof ResizeObserver !== "undefined") { shell.pocObserver = new ResizeObserver(shell.fitPocbar); }
         document.addEventListener("click", function (ev) { if (refs.sidebar.classList.contains("open") && !refs.sidebar.contains(ev.target) && !ev.target.closest(".menu-btn")) { refs.sidebar.classList.remove("open"); } });
     };
 })();
