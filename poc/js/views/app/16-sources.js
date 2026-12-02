@@ -105,8 +105,8 @@
 
     function searxPanel(ctx) {
         const input = h("input", { type: "url", value: net().searxng(), spellcheck: "false", autocomplete: "off", placeholder: "https://search.example.org/" });
-        const field = app.liveField(XN.t("app.src.searx.field"), input, { help: XN.t("app.src.searx.help") });
-        function check() { const v = input.value.trim(); const ok = !v || /^https?:\/\/[^\s/]+/.test(v); field.set(ok ? "" : XN.t("app.src.searx.bad")); save.disabled = !ok; }
+        const field = XN.ui.field(XN.t("app.src.searx.field"), input, { help: XN.t("app.src.searx.help") });
+        function check() { const v = input.value.trim(); const ok = !v || /^https?:\/\/[^\s/]+/.test(v); field.setError(ok ? "" : XN.t("app.src.searx.bad")); save.disabled = !ok; }
         const save = h("button.btn.primary", { type: "button", onclick: function () { net().setSearxng(input.value); XN.ui.toast(XN.t("app.src.searx.saved")); ctx.refresh(); } }, XN.icon("check"), XN.t("ui.save"));
         input.addEventListener("input", check);
         return XN.ui.panel({ title: XN.t("app.src.searx.title"),
@@ -164,22 +164,25 @@
 
     function keysPanel(ctx) {
         const keyed = net().catalogue.filter(function (s) { return s.access === "key"; });
+        const inputs = {};
         return XN.ui.panel({ title: XN.t("app.src.keys.title"), icon: "key", flush: true },
             h("div.app-pad.stack-l", h("p.muted.small", XN.t("app.src.keys.lead")), h("div.callout", XN.icon("key"), " ", XN.t("app.src.keys.none"))),
             XN.ui.table({
-                caption: XN.t("app.src.keys.title"), rows: keyed, rowId: function (s) { return s.id; },
+                caption: XN.t("app.src.keys.title"), rows: keyed, rowId: function (s) { return s.id; }, actionsVisible: "always",
+                actions: function (s) {
+                    const input = inputs[s.id];
+                    return [{ label: XN.t("app.src.keys.set"), icon: "check", ghost: false, primary: true, onClick: function () {
+                        if (!input.value.trim()) { XN.ui.toast(XN.t("app.src.keys.empty"), "warn"); return; }
+                        net().setKey(s.id, input.value); input.value = ""; XN.ui.toast(XN.t("app.src.keys.saved")); ctx.refresh();
+                    } }].concat(net().hasKey(s.id) ? [{ label: XN.t("app.src.keys.clear"), icon: "trash", ghost: false, onClick: function () { net().clearKey(s.id); XN.ui.toast(XN.t("app.src.keys.cleared")); ctx.refresh(); } }] : []);
+                },
                 cols: [
                     { key: "name", label: XN.t("app.src.col.name"), render: function (s) { return h("b", s.name); } },
                     { key: "status", label: XN.t("app.src.col.status"), render: function (s) { return net().hasKey(s.id) ? XN.ui.dot("ok", XN.t("app.src.keys.is_set", { mask: net().keyMask(s.id) })) : XN.ui.dot("", XN.t("app.src.keys.not_set")); } },
                     { key: "key", label: XN.t("app.src.keys.col"), render: function (s) {
-                        const input = h("input", { type: "password", autocomplete: "off", placeholder: XN.t("app.src.keys.ph"), "aria-label": XN.t("app.src.keys.field", { name: s.name }) });
-                        const has = net().hasKey(s.id);
-                        return h("span.cluster.app-keyrow", input,
-                            XN.ui.action({ label: XN.t("app.src.keys.set"), icon: "check", primary: true, sm: true, onClick: function () {
-                                if (!input.value.trim()) { XN.ui.toast(XN.t("app.src.keys.empty"), "warn"); return; }
-                                net().setKey(s.id, input.value); input.value = ""; XN.ui.toast(XN.t("app.src.keys.saved")); ctx.refresh();
-                            } }),
-                            has ? XN.ui.action({ label: XN.t("app.src.keys.clear"), icon: "trash", sm: true, onClick: function () { net().clearKey(s.id); XN.ui.toast(XN.t("app.src.keys.cleared")); ctx.refresh(); } }) : null);
+                        const input = h("input.app-keyinput", { type: "password", autocomplete: "off", placeholder: XN.t("app.src.keys.ph"), "aria-label": XN.t("app.src.keys.field", { name: s.name }) });
+                        inputs[s.id] = input;
+                        return input;
                     } },
                 ],
             }),

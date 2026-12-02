@@ -17,11 +17,11 @@
     /* a number field with its range checked while typing: the value is only stored when it is valid */
     function numberField(label, value, min, max, help, disabled, onValid) {
         const input = h("input", { type: "number", min: String(min), max: String(max), value: String(value), disabled: !!disabled, style: { width: "7em" } });
-        const f = app.liveField(label, input, { help: help });
+        const f = XN.ui.field(label, input, { help: help });
         function draw() {
             const n = Number(input.value);
             const bad = !input.value || !isFinite(n) || n < min || n > max || Math.floor(n) !== n;
-            f.set(bad ? XN.t("app.set.err.range", { min: min, max: max }) : "");
+            f.setError(bad ? XN.t("app.set.err.range", { min: min, max: max }) : "");
             if (!bad) { onValid(n); }
         }
         input.addEventListener("input", draw);
@@ -61,12 +61,12 @@
 
         /* duress passphrase: the new one is checked while typing (6 characters at least), saved by the footer button */
         const duressInput = h("input", { type: "password", autocomplete: "off", placeholder: XN.t("app.prot.duress_ph"), disabled: !prot.duress });
-        const duressField = app.liveField(XN.t("app.install.duress.field"), duressInput, { help: XN.t("app.prot.duress_help") });
+        const duressField = XN.ui.field(XN.t("app.install.duress.field"), duressInput, { help: XN.t("app.prot.duress_help") });
         const save = h("button.btn.primary", { type: "button", disabled: true }, XN.icon("check"), XN.t("ui.save"));
         function drawDuress() {
             const v = duressInput.value;
             const bad = v.length > 0 && v.length < 6;
-            duressField.set(bad ? XN.t("app.set.err.pass_short") : "");
+            duressField.setError(bad ? XN.t("app.set.err.pass_short") : "");
             save.disabled = !v || bad;
         }
         duressInput.addEventListener("input", drawDuress);

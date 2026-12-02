@@ -49,7 +49,7 @@
                 count.textContent = t("nb.snip.count", { n: shown.length });
                 XN.clear(listBox);
                 listBox.appendChild(ui.list(shown.map(function (s) { return { icon: "code", title: s.title, sub: s.desc || s.tags.map(function (x) { return "#" + x; }).join(" "), badge: ui.tag(s.lang, "accent"), selected: s.id === sel.id, href: XN.router.href("notebook.snippets", s.id) }; }),
-                    { dense: true, empty: ui.state({ kind: "empty", icon: "search", title: t("ui.no_results"), text: t("ui.no_results_text") }) }));
+                    { dense: true, query: st.q || st.lang || "", onClear: function () { st.q = ""; st.lang = null; ctx.refresh(); } }));
             }
             fillList();
             const chips = h("div.cluster.nb-chips", langs.map(function (l) { return h("button.chip" + (st.lang === l ? ".on" : ""), { type: "button", "aria-pressed": st.lang === l ? "true" : "false", onclick: function () { st.lang = st.lang === l ? null : l; ctx.refresh(); } }, l); }));

@@ -16,11 +16,11 @@
 
         /* port: automatic or chosen (1024 to 65535, checked while typing) */
         const portInput = h("input", { type: "number", min: "1024", max: "65535", value: String(mcp.portValue), disabled: mcp.port === "auto", style: { width: "8em" } });
-        const portField = app.liveField(XN.t("app.mcp.port"), portInput, { help: XN.t("app.mcp.port_help") });
+        const portField = XN.ui.field(XN.t("app.mcp.port"), portInput, { help: XN.t("app.mcp.port_help") });
         portInput.addEventListener("input", function () {
             const n = Number(portInput.value);
             const bad = !isFinite(n) || n < 1024 || n > 65535 || Math.floor(n) !== n;
-            portField.set(bad ? XN.t("app.set.err.range", { min: 1024, max: 65535 }) : "");
+            portField.setError(bad ? XN.t("app.set.err.range", { min: 1024, max: 65535 }) : "");
             if (!bad) { mcp.portValue = n; }
         });
 
@@ -54,10 +54,10 @@
         /* signature: the author name (1 to 24 characters), with the tag the base will show */
         const authorTag = h("span.chip.on", XN.icon("bolt"), app.authorTag(mcp.author));
         const author = h("input", { type: "text", value: mcp.author, maxlength: "40", autocomplete: "off" });
-        const authorField = app.liveField(XN.t("app.mcp.author"), author, { help: XN.t("app.mcp.author_help"), required: true });
+        const authorField = XN.ui.field(XN.t("app.mcp.author"), author, { help: XN.t("app.mcp.author_help"), required: true });
         author.addEventListener("input", function () {
             const v = author.value.trim();
-            authorField.set(!v ? XN.t("app.mcp.author_empty") : v.length > 24 ? XN.t("app.set.err.alias_long") : "");
+            authorField.setError(!v ? XN.t("app.mcp.author_empty") : v.length > 24 ? XN.t("app.set.err.alias_long") : "");
             if (v && v.length <= 24) { mcp.author = author.value; authorTag.lastChild.textContent = app.authorTag(mcp.author); }
         });
         const signature = XN.ui.panel({ title: XN.t("app.mcp.signature"), icon: "edit", footer: [h("span.muted.small", XN.t("app.mcp.tag_preview")), authorTag] },

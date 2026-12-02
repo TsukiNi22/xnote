@@ -44,8 +44,7 @@
         function draw() {
             XN.clear(results);
             const found = sortRows(d, d.sources.filter(function (s) { return (!st.rel || s.reliability === st.rel) && (!st.kind || s.kind === st.kind) && (!st.q || lib.fold(pr.pick(s.title) + " " + (s.url || s.file) + " " + pr.pick(s.note)).indexOf(lib.fold(st.q)) >= 0); }), st.sort);
-            const c = bar && bar.querySelector(".tb-count");
-            if (c) { c.textContent = pr.plural("pr.src.count", found.length); }
+            if (bar) { bar.setCount(pr.plural("pr.src.count", found.length)); }
             results.appendChild(ui.panel({ flush: true }, ui.table({
                 caption: XN.t("pr.nav.sources"), rows: found, sort: st.sort, rowId: function (s) { return s.id; },
                 onSort: function (key, dir) { st.sort = { key: key, dir: dir }; draw(); },

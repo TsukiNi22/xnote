@@ -180,70 +180,22 @@
     };
     vault.copyText = function (text, label, entryId) { doCopy(String(text), label, entryId); };
 
-    /* ---------- Reveal only while held ---------- */
-    const live = [];
-    function hideAll() { live.slice().forEach(function (rec) { rec.hide(); }); }
+    /* ---------- Reveal only while held (the row itself is XN.ui.propRow; the vault adds the zeroing and the clipboard rules) ---------- */
+    function hideAll() { XN.ui.hideSecrets(); }
     vault.hideAll = hideAll;
-    function bullets(n) { return new Array(n + 1).join("•"); }
 
-    /* a plain row (not secret): label, value, optional copy button */
+    /* a plain row (not secret): label, value, optional copy button (the vault clipboard: cleared after a delay) */
     vault.plain = function (opts) {
-        return h("div.vault-field", h("div.k", opts.label), h("div.v", opts.node || h("span" + (opts.mono ? ".mono" : ""), opts.value)),
-            h("div.a", opts.copy === false ? null : h("button.icon-btn.sm", { type: "button", "aria-label": XN.t("vault.copy_field", { label: opts.label }), title: XN.t("ui.copy"),
-                onclick: function () { vault.copyText(opts.value, opts.label, opts.entry); } }, XN.icon("copy"))));
+        return XN.ui.propRow({ k: opts.label, v: opts.node || opts.value, mono: opts.mono,
+            copy: opts.copy === false ? false : function () { vault.copyText(opts.value, opts.label, opts.entry); } });
     };
     /* a secret row. opts: {label, read() -> Uint8Array (a fresh copy), entry (id), block, render(text, box), mask() -> Node, copy} */
     vault.secret = function (opts) {
-        const box = h("div.vault-value" + (opts.block ? ".block" : ""));
         let bytes = null;
-        function drawMask() {
-            XN.clear(box);
-            box.classList.remove("revealed");
-            box.appendChild(opts.mask ? opts.mask() : h("span.vault-mask", opts.block ? [bullets(22), h("br"), bullets(30), h("br"), bullets(14)] : bullets(12)));
-        }
-        const rec = { hide: hide };
-        function show() {
-            if (bytes) { return; }
-            bytes = opts.read();
-            vault.stats.alive += 1;
-            live.push(rec);
-            XN.clear(box);
-            box.classList.add("revealed");
-            const text = vault.decode(bytes);
-            if (opts.render) { opts.render(text, box); } else { box.appendChild(document.createTextNode(text)); }
-            hold.classList.add("on");
-            hold.setAttribute("aria-pressed", "true");
-        }
-        function hide() {
-            if (!bytes) { return; }
-            vault.zero(bytes);
-            bytes = null;
-            vault.stats.alive -= 1;
-            live.splice(live.indexOf(rec), 1);
-            drawMask();
-            hold.classList.remove("on");
-            hold.setAttribute("aria-pressed", "false");
-        }
-        const hold = h("button.btn.sm.vault-hold", { type: "button", "aria-pressed": "false", "aria-label": XN.t("vault.hold_aria", { label: opts.label }), title: XN.t("vault.hold_title") },
-            XN.icon("eye"), h("span", XN.t("vault.hold")));
-        hold.addEventListener("pointerdown", function (ev) {
-            ev.preventDefault();
-            try { hold.setPointerCapture(ev.pointerId); } catch (e) { /* no capture: pointerleave hides */ }
-            show();
-        });
-        ["pointerup", "pointercancel", "lostpointercapture", "pointerleave", "blur"].forEach(function (name) { hold.addEventListener(name, hide); });
-        hold.addEventListener("keydown", function (ev) {
-            if (ev.key === " " || ev.code === "Space") { ev.preventDefault(); if (!ev.repeat) { show(); } }
-        });
-        hold.addEventListener("keyup", function (ev) {
-            if (ev.key === " " || ev.code === "Space") { ev.preventDefault(); hide(); }
-        });
-        hold.addEventListener("click", function (ev) { ev.preventDefault(); });
-        hold.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
-        drawMask();
-        const copy = opts.copy === false ? null : h("button.icon-btn.sm", { type: "button", "aria-label": XN.t("vault.copy_field", { label: opts.label }), title: XN.t("ui.copy"),
-            onclick: function () { vault.copyBytes(opts.read(), opts.label, opts.entry); } }, XN.icon("copy"));
-        return h("div.vault-field.secret" + (opts.block ? ".block" : ""), h("div.k", opts.label), h("div.v", box), h("div.a", hold, copy));
+        return XN.ui.propRow({ k: opts.label, secret: true, block: opts.block, render: opts.render, mask: opts.mask,
+            reveal: function () { bytes = opts.read(); vault.stats.alive += 1; return vault.decode(bytes); },
+            onHide: function () { if (bytes) { vault.zero(bytes); bytes = null; vault.stats.alive -= 1; } },
+            copy: opts.copy === false ? false : function () { vault.copyBytes(opts.read(), opts.label, opts.entry); } });
     };
     /* the secret row of a sealed field of an entry */
     vault.secretField = function (entry, field, extra) {

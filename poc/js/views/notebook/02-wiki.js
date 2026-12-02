@@ -33,17 +33,20 @@
     function sideList(ctx, current) {
         const st = ctx.local;
         const box = h("div.nb-side");
+        const clear = function () { st.filter = ""; st.tag = null; ctx.refresh(); };
+        const query = function () { return st.filter || (st.tag ? "#" + st.tag : ""); };
         const out = h("div");
         function draw() {
             XN.clear(out);
             const list = ctx.data.pages.filter(function (p) { return matches(ctx, p); }).sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
             out.appendChild(ui.list(list.map(function (p) {
                 return { icon: p.pinned ? "star" : "wiki", title: p.title, sub: p.folder, selected: current && current.id === p.id, href: XN.router.href("notebook.wiki", p.id) };
-            }), { dense: true, empty: ui.state({ kind: "empty", title: t("nb.wiki.none"), text: t("nb.wiki.none_text") }) }));
-            if (st.count) { st.count.textContent = t("ui.of_total", { n: list.length, total: ctx.data.pages.length }); }
+            }), { dense: true, query: query(), onClear: clear, empty: query() ? null : ui.state({ kind: "empty", title: t("nb.wiki.none"), text: t("nb.wiki.none_text") }) }));
+            if (st.setCount) { st.setCount(t("ui.of_total", { n: list.length, total: ctx.data.pages.length })); }
         }
-        box.appendChild(toolbar(ctx, "", draw));
-        st.count = box.querySelector(".tb-count");
+        const bar = toolbar(ctx, "", draw);
+        st.setCount = bar.setCount;
+        box.appendChild(bar);
         box.appendChild(out);
         draw();
         return box;
@@ -127,7 +130,7 @@
                 const bv = k === "tags" ? b.tags.length : String(b[k]);
                 return (av < bv ? -1 : av > bv ? 1 : 0) * (st.sort.dir === "desc" ? -1 : 1);
             });
-            if (st.count) { st.count.textContent = t("ui.of_total", { n: rows.length, total: ctx.data.pages.length }); }
+            if (st.setCount) { st.setCount(t("ui.of_total", { n: rows.length, total: ctx.data.pages.length })); }
             out.appendChild(ui.table({
                 caption: t("nb.nav.wiki"), rows: rows, rowId: function (r) { return r.id; }, sort: st.sort, onSort: function (key, dir) { st.sort = { key: key, dir: dir }; draw(); },
                 onRow: function (r) { ctx.go(XN.router.href("notebook.wiki", r.id)); },
@@ -138,11 +141,12 @@
                     { key: "updated", label: t("nb.wiki.updated_k"), sortable: true, align: "num", render: function (r) { return XN.i18n.date(r.updated); } },
                 ],
                 actions: function (r) { return [{ label: t("ui.edit"), icon: "edit", onClick: function () { ctx.go(XN.router.href("notebook.wiki", r.id, "edit")); } }]; },
-                empty: ui.state({ kind: "empty", title: t("nb.wiki.none"), text: t("nb.wiki.none_text"), action: { label: t("nb.wiki.new"), icon: "plus", href: XN.router.href("notebook.templates") } }),
+                query: st.filter || (st.tag ? "#" + st.tag : ""), onClear: function () { st.filter = ""; st.tag = null; ctx.refresh(); },
+                empty: st.filter || st.tag ? null : ui.state({ kind: "empty", title: t("nb.wiki.none"), text: t("nb.wiki.none_text"), action: { label: t("nb.wiki.new"), icon: "plus", href: XN.router.href("notebook.templates") } }),
             }));
         }
         const bar = toolbar(ctx, "", draw);
-        st.count = bar.querySelector(".tb-count");
+        st.setCount = bar.setCount;
         draw();
         return h("div.stack", bar, out);
     }
@@ -159,7 +163,7 @@
                     p[0] ? ui.state({ kind: "error", title: t("nb.wiki.not_found"), icon: "wiki", action: { label: t("nb.nav.wiki"), href: XN.router.href("notebook.wiki") } }) : listAll(ctx));
             }
             return ui.page({ eyebrow: t("mode.notebook") + " / " + t("nb.nav.wiki"), title: page.title, lead: page.folder + " - " + t("nb.wiki.updated", { date: XN.i18n.date(page.updated) }), primary: p[1] === "edit" ? null : primary, wide: true },
-                ui.split({ side: sideList(ctx, page), main: p[1] === "edit" ? editPage(ctx, page) : readPage(ctx, page), sideWidth: "280px" }));
+                ui.split({ side: sideList(ctx, page), main: p[1] === "edit" ? editPage(ctx, page) : readPage(ctx, page), sideWidth: "280px", sideBox: false }));
         },
     });
 })();

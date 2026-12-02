@@ -12,7 +12,7 @@ function fresh(lang) { return boot({ lang: lang || "en" }); }
 function settings(env, base) { env.go("#/app/settings/sources/-/" + (base || env.XN.app.currentBase().id)); }
 function card(env, title) { return env.all(".app-settings .panel").filter(function (c) { return c.querySelector("h2") && c.querySelector("h2").textContent.indexOf(title) === 0; })[0]; }
 /* the settings categories are the rows of the sidebar */
-function categories(env) { return env.all(".app-settings .split2-side .row").map(function (t) { return t.textContent.trim(); }); }
+function categories(env) { return env.all(".app-settings .split2-side .snav-item").map(function (t) { return t.textContent.trim(); }); }
 function confirmYes(env) { env.click("Confirm", env.one(".modal")); }
 function ttyText(env) { return env.XN.app.tty.text({}); }
 function key(env, k) { env.window.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: k })); env.flush(); }

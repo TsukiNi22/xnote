@@ -151,7 +151,7 @@
             const legend = h("div.legend", h("span.gr-key"), XN.t("nb.graph.legend.page"), h("span.gr-key.missing"), XN.t("nb.graph.legend.missing"), h("span.gr-key.orphan"), XN.t("nb.graph.legend.orphan"));
             return ui.page({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.graph"), lead: XN.t("nb.graph.lead"), wide: true },
                 bar,
-                ui.split({ sideWidth: "300px", side: h("div.nb-side", info), main: ui.panel({ title: XN.t("nb.nav.graph"), icon: "graph", flush: true, footer: legend }, h("div.gr-wrap", svg)) }));
+                ui.split({ sideWidth: "300px", sideBox: false, side: h("div.nb-side", info), main: ui.panel({ title: XN.t("nb.nav.graph"), icon: "graph", flush: true, footer: legend }, h("div.gr-wrap", svg)) }));
         },
     });
 })();

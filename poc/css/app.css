@@ -79,8 +79,6 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-wipe-icon.ok { color: var(--ok); background: var(--ok-soft); }
 .app-display h2 { display: flex; align-items: center; gap: 8px; font-size: var(--h3); }
 @media (max-width: 600px) {
-    .app-steps .t { display: none; }
-    .app-steps li.now .t { display: inline; }
     .app-wiz-foot { flex-wrap: wrap; }
     .app-wiz-foot .grow { order: 3; flex-basis: 100%; }
 }
@@ -128,7 +126,6 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .props + p, .props + .callout { margin-top: var(--gap-s); }
 .app-pad:empty { display: none; }
 .app-two { display: grid; gap: var(--gap); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.panel.ok { border-color: var(--ok); }
 /* launch: the three modes as large cards */
 .app-modes { display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .app-mode { display: flex; flex-direction: column; gap: 6px; padding: 18px; min-height: 176px; color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); }
@@ -147,23 +144,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 .app-hidden { letter-spacing: .02em; }
 .app-fails { display: flex; align-items: center; gap: 6px; color: var(--warn); }
 .app-fails svg { width: 14px; height: 14px; }
-.app-keyrow { flex-wrap: nowrap; }
-.app-keyrow input { min-width: 12em; }
-/* stepper (install, migration): numbered circles on one line, the current one filled */
-.app-steps { list-style: none; margin: 0 0 var(--gap); padding: 0; display: flex; gap: 0; counter-reset: none; }
-.app-steps li { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
-.app-steps li + li::before { content: ""; flex: 1 1 12px; min-width: 12px; height: 2px; margin: 0 8px; background: var(--border); }
-.app-steps li.done + li::before, .app-steps li.now::before { background: var(--accent); }
-.app-steps li:first-child::before { content: none; }
-.app-steps button, .app-step { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-s); }
-.app-steps button { cursor: pointer; }
-.app-steps button:disabled { cursor: default; opacity: 1; }
-.app-steps .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-steps .n { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); font-size: var(--fs-xs); font-weight: 700; }
-.app-steps li.now .n { background: var(--accent); border-color: var(--accent); color: var(--surface); }
-.app-steps li.now .t { color: var(--text); font-weight: 600; }
-.app-steps li.done .n { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-.app-steps li.done .t { color: var(--text); }
+.app-keyinput { min-width: 12em; }
 .app-wiz-foot { margin: 0; }
 @media (max-width: 860px) {
     .app-modes, .app-two { grid-template-columns: minmax(0, 1fr); }

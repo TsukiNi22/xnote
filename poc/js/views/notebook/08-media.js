@@ -24,6 +24,7 @@
                     return (st.type === "all" || m.type === st.type) && (!key || XN.search.core.fold(m.title + " " + (m.tags || []).join(" ")).indexOf(key) >= 0);
                 });
                 count.textContent = t("nb.media.count", { n: list.length });
+                if (!list.length && st.q) { grid.appendChild(ui.state({ kind: "noresults", query: st.q, onClear: function () { st.q = ""; ctx.refresh(); } })); return; }
                 if (!list.length) { grid.appendChild(ui.state({ kind: "empty", icon: "media", title: t("nb.media.none"), text: t("nb.media.none_text"), action: { label: t("nb.media.import"), icon: "plus", onClick: function () { ui.toast(t("ui.simulated")); } } })); return; }
                 grid.appendChild(h("div.grid.nb-media-grid", { style: { "--min": "190px" } }, list.map(function (m) {
                     return h("button.tile.nb-media", { type: "button", title: m.title, onclick: function () { XN.viewers.open(m); } }, XN.viewers.thumb(m),
@@ -38,8 +39,7 @@
                 st.opened = true;
                 if (m) { setTimeout(function () { XN.viewers.open(m); }, 0); }
             } else if (!ctx.params[0]) { st.opened = false; }
-            const bar = ui.toolbar({ search: { value: st.q || "", placeholder: t("nb.media.search"), onInput: function (v) { st.q = v; fill(); } }, seg: ui.seg(types, st.type, function (v) { st.type = v; ctx.refresh(); }, t("nb.media.filter")), count: "" });
-            bar.querySelector(".tb-count").appendChild(count);
+            const bar = ui.toolbar({ search: { value: st.q || "", placeholder: t("nb.media.search"), onInput: function (v) { st.q = v; fill(); } }, seg: ui.seg(types, st.type, function (v) { st.type = v; ctx.refresh(); }, t("nb.media.filter")), count: count });
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.media"), lead: t("nb.media.lead"), wide: true, primary: { label: t("nb.media.import"), icon: "plus", onClick: function () { ui.toast(t("ui.simulated")); } } },
                 bar, grid, h("p.muted.xs", t("nb.media.note")));
         },

@@ -385,7 +385,7 @@ check("view: the providers are a table (tick, access, what is sent), the finding
     env.go("#/profiler/lookups/findings");
     const head = env.all(".pr-lk-finds th").map(function (x) { return x.textContent; }).join("|");
     assert.ok(/Confidence/.test(head) && /Fingerprint/.test(head) && /Status/.test(head), head);
-    assert.ok(env.all(".pr-lk-finds .sec").length >= 1, "grouped by tool");
+    assert.ok(env.all(".pr-lk-finds tr.grp").length >= 1, "grouped by tool");
 });
 check("view: a run asks the legal notice once, streams per tool, then the findings are in the inbox and the sidebar count follows", function () {
     const env = open();
@@ -433,10 +433,10 @@ check("view: accept a finding into an entity and the entity page shows it; rejec
     const d = env.XN.data.get("profiler");
     const lk = env.XN.profiler.lookups;
     const n = lk.pending(d);
-    env.click("Reject", env.one(".pr-lk-finds tbody tr"));
+    env.click("Reject", env.all(".pr-lk-finds tbody tr").filter(function (r) { return !/(^| )grp( |$)/.test(r.className); })[0]);
     assert.strictEqual(lk.pending(d), n - 1);
     const f = lk.store(d).filter(function (x) { return x.status === "new"; })[0];
-    env.click("Accept", env.one(".pr-lk-finds tbody tr"));
+    env.click("Accept", env.all(".pr-lk-finds tbody tr").filter(function (r) { return !/(^| )grp( |$)/.test(r.className); })[0]);
     assert.ok(env.one(".modal"), "accept dialog");
     env.click("Accept", env.one(".modal"));
     assert.strictEqual(lk.find(d, f.id).status, "accepted");

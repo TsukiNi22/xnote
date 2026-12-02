@@ -126,7 +126,6 @@
 /* ===== Notebook view layout (ui.page / ui.split / ui.panel based) ===== */
 .nb-side { display: grid; gap: var(--card-gap); }
 .nb-side .panel { margin-bottom: 0; }
-.split2-side:has(> .nb-side) { border: 0; background: none; overflow: visible; }
 .nb-side-bar { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--card-bg); z-index: 1; }
 .nb-side-bar .searchfield { flex: 1; min-width: 0; }
 .nb-chips { padding: 8px 8px 4px; }

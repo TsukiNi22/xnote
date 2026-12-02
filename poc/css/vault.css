@@ -1,21 +1,10 @@
 /* xnote POC - Vault screens (home, entries, entry, TOTP, generator, audit, import / export, security, lock overlay).
    Only var(--token) colors; sizes, radii and gaps come from the density tokens (tokens.css), so the three styles work unchanged. */
 
-/* ---------- Secret rows: label, value, actions ---------- */
+/* ---------- Small icon button, focus of the radios / checks ---------- */
 .icon-btn.sm { width: calc(var(--ctl-h) - 8px); height: calc(var(--ctl-h) - 8px); }
 .icon-btn.sm svg { width: 14px; height: 14px; }
-.vault-field { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-s); }
-.vault-field:last-child { border-bottom: 0; }
-.vault-field .k { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
-.vault-field .v { min-width: 0; overflow-wrap: anywhere; }
-.vault-field .a { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
-.vault-field.block { align-items: start; }
-.vault-value { min-height: 1.6em; }
-.vault-value.revealed { color: var(--text); background: var(--warn-soft); border-radius: var(--radius); padding: 2px 8px; font-family: var(--mono); outline: 1px solid var(--warn); }
-.vault-mask { font-family: var(--mono); letter-spacing: .08em; color: var(--muted); user-select: none; }
-.vault-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.vault-hold.on { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
-.vault-hold:focus-visible, .vault-radio input:focus-visible, .vault-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vault-radio input:focus-visible, .vault-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vault-note { white-space: pre-wrap; font-family: var(--font); }
 .vault-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 .vault-codes code { text-align: center; }
@@ -64,7 +53,6 @@
 .vault-entry { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--gap); align-items: start; }
 .vault-entry-main, .vault-entry-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .vault-entry-main > *, .vault-entry-side > * { margin-top: 0; margin-bottom: 0; }
-.vault-fields { display: flex; flex-direction: column; }
 .vault-health { display: flex; flex-direction: column; gap: var(--gap-s); }
 .vault-expired { margin: 0; }
 .vault-rotate { margin-top: var(--gap-s); }
@@ -100,15 +88,8 @@
 .vault-switches { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---------- Audit ---------- */
-.vault-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
 /* ---------- Import / export ---------- */
-.vault-steps { list-style: none; margin: 0 0 var(--gap); padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.vault-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--fs-s); color: var(--muted); }
-.vault-steps .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--code-bg); font-size: var(--fs-xs); font-weight: 700; }
-.vault-steps li.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.vault-steps li.on .n { background: var(--accent); color: var(--surface); }
-.vault-steps li.done .n { background: var(--ok); color: var(--surface); }
 .vault-format.on { border-color: var(--accent); background: var(--accent-soft); }
 .vault-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px; border: 2px dashed var(--border); border-radius: var(--radius-l); }
 .vault-drop input[type=file] { max-width: 100%; font-size: var(--fs-s); color: var(--text); }
@@ -134,8 +115,6 @@
     .vault-entry { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-    .vault-field { grid-template-columns: minmax(0, 1fr) auto; }
-    .vault-field .k { grid-column: 1 / -1; }
     .vault-slider { grid-template-columns: minmax(0, 1fr) 70px; }
     .vault-slider > span { grid-column: 1 / -1; }
     .vault-lock-box { padding: 20px; }

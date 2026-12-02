@@ -107,6 +107,86 @@ check("XN.ui layout primitives build their structure; the older helpers still wo
     assert.ok(has(ui.pageHeader({ title: "T", lead: "L" }), "h1") && has(ui.card("T", "x"), "h2"));
 });
 
+check("XN.ui second batch: table hooks and groups, toolbar handle, panel, split, nav, state, list actions, pressed, secret rows, live field, stepper", function () {
+    const env = boot({ lang: "en" });
+    const ui = env.XN.ui;
+    const h = env.XN.h;
+    const has = function (node, sel) { return !!node.querySelector(sel); };
+    const cls = function (node, name) { return new RegExp("(^| )" + name + "( |$)").test(node.className); };
+    /* table: rowClass, groups (sorted inside each group), actionsVisible */
+    const cols = [{ key: "n", label: "Name", sortable: true }, { key: "v", label: "V", align: "num" }];
+    const t1 = ui.table({ cols: cols, rows: [{ n: "a", v: 1 }, { n: "b", v: 2 }], rowClass: function (r) { return r.n === "b" ? "is-dim" : ""; }, actions: function () { return [{ label: "Go" }]; }, actionsVisible: "always" });
+    assert.ok(has(t1, "table.ra-always") && has(t1, "tr.is-dim") && t1.querySelectorAll("tr.is-dim").length === 1, "rowClass and actionsVisible");
+    const t2 = ui.table({ cols: cols, sort: { key: "n", dir: "desc" }, sortLocal: true, onSort: function () {},
+        groups: [{ title: "G1", rows: [{ n: "a", v: 1 }, { n: "c", v: 3 }] }, { title: "G2", count: 7, rows: [{ n: "x", v: 9 }, { n: "z", v: 8 }] }, { title: "G3", rows: [] }] });
+    assert.strictEqual(t2.querySelectorAll("tr.grp").length, 2, "an empty group has no header");
+    assert.strictEqual(t2.querySelectorAll("tbody").length, 2);
+    const names = t2.querySelectorAll("tbody tr").filter(function (r) { return !cls(r, "grp"); }).map(function (r) { return r.querySelector("td").textContent; });
+    assert.deepStrictEqual(names, ["c", "a", "z", "x"], "sorted inside each group");
+    assert.ok(/7/.test(t2.querySelectorAll("tr.grp")[1].textContent), "the group count");
+    assert.ok(cls(ui.table({ cols: cols, rows: [], query: "zz", onClear: function () {} }), "noresults"), "an empty search table shows the no-results state");
+    assert.deepStrictEqual(ui.sortRows([{ n: "b" }, { n: "a" }], { key: "n", dir: "asc" }).map(function (r) { return r.n; }), ["a", "b"]);
+    /* toolbar: live count (text, Node), labelled selects, chips */
+    const picked = [];
+    const tb = ui.toolbar({ count: "", selects: [{ label: "Sort", value: "b", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], onChange: function (v) { picked.push(v); } }], chips: [h("button.chip", "x")], seg: ui.seg([{ value: "1", label: "One" }], "1", function () {}, "f") });
+    tb.setCount("3 of 9");
+    assert.strictEqual(tb.querySelector(".tb-count").textContent, "3 of 9");
+    tb.setCount(h("b", "5"));
+    assert.ok(has(tb, ".tb-count b"), "a Node as the count");
+    assert.ok(has(tb, "label.tb-select select") && has(tb, ".tb-chips .chip") && has(tb, ".seg"));
+    assert.ok(has(ui.toolbar({ count: h("span", "n") }), ".tb-count span"));
+    /* panel: class, count slot, tone ok */
+    const pn = ui.panel({ title: "P", count: 4, tone: "ok", class: "mine other" }, "x");
+    assert.ok(cls(pn, "ok") && cls(pn, "mine") && cls(pn, "other") && has(pn, ".panel-head .panel-count"), "panel class, count and tone");
+    /* split: right side, bare */
+    const sp = ui.split({ side: "S", main: "M", sidePosition: "right", sideBox: false });
+    assert.ok(cls(sp, "right") && cls(sp, "bare"), "split flags");
+    assert.strictEqual(sp.children[0].className.indexOf("split2-main") >= 0, true, "the main part comes first when the side is on the right");
+    /* nav */
+    const nav = ui.nav({ label: "Settings", sections: [{ title: "Main", items: [{ label: "A", icon: "home", href: "#/a", active: true, badge: "2" }, { label: "B", onClick: function () {} }] }, { items: [{ label: "C", href: "#/c" }] }] });
+    assert.ok(nav.tagName === "NAV" && cls(nav, "snav") && has(nav, ".snav-title") && has(nav, "a.snav-item.on") && has(nav, "button.snav-item") && nav.querySelectorAll(".snav-item").length === 3);
+    /* state noresults, list actions, list empty search */
+    const nr = ui.state({ kind: "noresults", query: "foo", onClear: function () {} });
+    assert.ok(cls(nr, "noresults") && /foo/.test(nr.textContent) && has(nr, ".state-actions .btn"), "the empty search names the query and offers to clear it");
+    const li = ui.list([{ title: "One", onClick: function () {}, actions: [{ icon: "star", title: "Fav", pressed: true }] }]);
+    assert.ok(has(li, "li.has-ra .ra .btn.on"), "list item actions");
+    assert.ok(cls(ui.list([], { query: "x", onClear: function () {} }), "noresults"), "an empty filtered list shows the no-results state");
+    /* action pressed */
+    const pr = ui.action({ label: "Fav", pressed: true });
+    assert.ok(cls(pr, "on") && pr.getAttribute("aria-pressed") === "true");
+    assert.strictEqual(ui.action({ label: "Fav", pressed: false }).getAttribute("aria-pressed"), "false");
+    /* page: a Node as the primary action */
+    const live = h("button.btn.primary.live", "Run");
+    assert.ok(has(ui.page({ title: "T", primary: live }), ".pg-actions .btn.live"), "a live primary button");
+    /* props: a secret row, masked until held */
+    const hidden = [];
+    let alive = 0;
+    const row = ui.props([{ k: "Password", secret: true, reveal: function () { alive += 1; return "s3cret"; }, onHide: function () { alive -= 1; hidden.push(1); } }]);
+    assert.ok(!/s3cret/.test(row.textContent) && has(row, ".secret-mask") && has(row, ".reveal-hold") && has(row, ".copy-btn"), "masked by default");
+    const hold = row.querySelector(".reveal-hold");
+    hold.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: " " }));
+    assert.ok(/s3cret/.test(row.textContent) && alive === 1, "shown while the key is held");
+    hold.dispatchEvent(new env.window.KeyboardEvent("keyup", { key: " " }));
+    assert.ok(!/s3cret/.test(row.textContent) && alive === 0 && hidden.length === 1, "hidden when released");
+    hold.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: " " }));
+    ui.hideSecrets();
+    assert.ok(!/s3cret/.test(row.textContent) && alive === 0, "ui.hideSecrets hides every revealed secret");
+    /* live field: the message changes without rebuilding the control */
+    const input = h("input");
+    const f = ui.field("Port", input, { help: "1024-65535", required: true });
+    const kept = f.querySelector("input");
+    f.setError("Out of range");
+    assert.ok(cls(f, "invalid") && /Out of range/.test(f.textContent) && f.querySelector("input") === kept && f.input === input && f.el === f, "setError keeps the input");
+    f.setError("");
+    assert.ok(!cls(f, "invalid") && /1024/.test(f.textContent));
+    f.setHelp("New help");
+    assert.ok(/New help/.test(f.textContent));
+    /* stepper */
+    const stp = ui.stepper(["One", "Two", { label: "Three", onClick: function () {} }], 1);
+    assert.ok(stp.tagName === "OL" && stp.querySelectorAll("li").length === 3 && cls(stp.querySelectorAll("li")[0], "done") && cls(stp.querySelectorAll("li")[1], "now") && has(stp, "button"), "stepper states");
+    assert.ok(cls(ui.stepper(["A", "B"], 0, { vertical: true }), "vertical"));
+});
+
 check("shell: breadcrumb, collapsible sections, icon rail, status bar, in both themes", function () {
     const env = boot({ lang: "en" });
     const XN = env.XN;

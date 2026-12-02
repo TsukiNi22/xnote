@@ -30,23 +30,6 @@
         return h("button.btn.sm", Object.assign({ type: "button", title: label, "aria-label": label, onclick: onClick }, extra || {}), XN.icon(icon), h("span.poc-btn-label", label));
     };
 
-    /* a field whose message is updated while typing, without rebuilding it (the input keeps the focus):
-       const f = app.liveField(label, input, {help, required}); f.el is the node, f.set(errorText) shows / clears the error */
-    app.liveField = function (label, control, o) {
-        o = o || {};
-        const msg = h("small.field-msg", { role: "status" }, o.help || "");
-        const el = h("label.field", h("span", label, o.required ? h("i.req", { title: XN.t("ui.required") }, " *") : null), control, msg);
-        return {
-            el: el,
-            set: function (err) {
-                msg.textContent = err || o.help || "";
-                msg.className = "field-msg" + (err ? " err" : "");
-                el.className = "field" + (err ? " invalid" : "");
-                if (err) { control.setAttribute("aria-invalid", "true"); } else { control.setAttribute("aria-invalid", "false"); }
-            },
-        };
-    };
-
     /* choice tile (radio-like): app.optTile({icon, title, text, on, disabled, reason, onClick}) */
     app.optTile = function (o) {
         return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },

@@ -52,8 +52,7 @@
             function drawList() {
                 XN.clear(results);
                 const found = sorted(d, d.entities.filter(function (e) { return matches(d, e, st); }), st.sort);
-                const tbc = bar && bar.querySelector(".tb-count");
-                if (tbc) { tbc.textContent = pr.plural("pr.ent.count", found.length); }
+                if (bar) { bar.setCount(pr.plural("pr.ent.count", found.length)); }
                 results.appendChild(ui.panel({ flush: true }, ui.table({
                     caption: XN.t("pr.nav.entities"), rows: found, sort: st.sort, rowId: function (e) { return e.id; },
                     onSort: function (key, dir) { st.sort = { key: key, dir: dir }; drawList(); },
