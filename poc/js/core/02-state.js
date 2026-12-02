@@ -20,6 +20,11 @@
         pocCollapsed: false,
         sideRail: false,
         navCollapsed: [],
+        "author.default": "Anonymous",
+        "content.defaultLang": "en",
+        "content.langs": ["en", "fr"],
+        "content.fallback": "default",
+        "content.untranslatedTags": true,
     };
     let prefs = Object.assign({}, defaults);
 
