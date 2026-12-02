@@ -99,12 +99,12 @@
                     { label: XN.t("nb.table.sort_asc"), icon: "up", onClick: function () { view.sorts = [{ col: c.id, dir: "asc" }]; ctx.refresh(); } },
                     { label: XN.t("nb.table.sort_desc"), icon: "down", onClick: function () { view.sorts = [{ col: c.id, dir: "desc" }]; ctx.refresh(); } },
                     { label: XN.t("nb.table.filter_by"), icon: "filter", onClick: function () { view.filters.push(defaultFilter(c)); ctx.local.panel = "filter"; ctx.refresh(); } }, "-",
-                    { label: XN.t("nb.table.delete_col"), icon: "trash", onClick: function () { table.columns.splice(table.columns.indexOf(c), 1); nb.touch(); ctx.refresh(); } },
+                    { label: XN.t("nb.table.delete_col"), icon: "trash", onClick: function () { XN.ui.confirmDanger(XN.t("nb.table.delete_col_title", { name: pick(c.name) }), XN.t("nb.table.delete_col_text"), function () { table.columns.splice(table.columns.indexOf(c), 1); nb.touch(); ctx.refresh(); }); } },
                 ]);
             } }, XN.icon(TYPE_ICON[c.type]), pick(c.name), sorted ? XN.icon(sorted.dir === "asc" ? "up" : "down") : null));
         }).concat([h("th", { scope: "col" }, h("span.sr-only", XN.t("ui.delete")))]));
         const body = rows.map(function (r) {
-            return h("tr", table.columns.map(function (c) { return h("td", editor(table, c, r, ctx)); }).concat([h("td", h("button.icon-btn", { type: "button", "aria-label": XN.t("ui.delete"), style: { width: "26px", height: "26px" }, onclick: function () { table.rows.splice(table.rows.indexOf(r), 1); nb.touch(); ctx.refresh(); } }, XN.icon("trash")))]));
+            return h("tr", table.columns.map(function (c) { return h("td", editor(table, c, r, ctx)); }).concat([h("td", h("button.icon-btn", { type: "button", "aria-label": XN.t("ui.delete"), style: { width: "26px", height: "26px" }, onclick: function () { XN.ui.confirmDanger(XN.t("nb.table.delete_row_title"), XN.t("nb.table.delete_row_text"), function () { table.rows.splice(table.rows.indexOf(r), 1); nb.touch(); ctx.refresh(); }); } }, XN.icon("trash")))]));
         });
         const sums = table.columns.map(function (c) {
             if (c.type !== "number") { return h("td"); }
@@ -172,7 +172,7 @@
                 valueInput(col, f, function () { ctx.refresh(); }),
                 h("button.icon-btn", { type: "button", "aria-label": XN.t("ui.delete"), style: { width: "28px", height: "28px" }, onclick: function () { view.filters.splice(i, 1); ctx.refresh(); } }, XN.icon("close")));
         });
-        return h("div.card", { style: { padding: "var(--pad)" } }, rows, h("button.btn.sm", { type: "button", onclick: function () { view.filters.push(defaultFilter(table.columns[0])); ctx.refresh(); } }, XN.icon("plus"), XN.t("nb.table.add_filter")));
+        return XN.ui.panel({ title: XN.t("nb.table.filter"), icon: "filter" }, rows, h("button.btn.sm", { type: "button", onclick: function () { view.filters.push(defaultFilter(table.columns[0])); ctx.refresh(); } }, XN.icon("plus"), XN.t("nb.table.add_filter")));
     }
     function sortPanel(table, view, ctx) {
         const rows = view.sorts.map(function (s, i) {
@@ -181,7 +181,7 @@
                 h("select", { "aria-label": XN.t("nb.table.direction"), onchange: function (ev) { s.dir = ev.target.value; ctx.refresh(); } }, ["asc", "desc"].map(function (d) { return h("option", { value: d, selected: d === s.dir }, XN.t("nb.table.dir." + d)); })),
                 h("button.icon-btn", { type: "button", "aria-label": XN.t("ui.delete"), style: { width: "28px", height: "28px" }, onclick: function () { view.sorts.splice(i, 1); ctx.refresh(); } }, XN.icon("close")));
         });
-        return h("div.card", { style: { padding: "var(--pad)" } }, rows, h("button.btn.sm", { type: "button", onclick: function () { view.sorts.push({ col: table.columns[0].id, dir: "asc" }); ctx.refresh(); } }, XN.icon("plus"), XN.t("nb.table.add_sort")));
+        return XN.ui.panel({ title: XN.t("nb.table.sort"), icon: "sort" }, rows, h("button.btn.sm", { type: "button", onclick: function () { view.sorts.push({ col: table.columns[0].id, dir: "asc" }); ctx.refresh(); } }, XN.icon("plus"), XN.t("nb.table.add_sort")));
     }
 
     function newColumn(table, ctx) {
@@ -208,6 +208,13 @@
             } }] });
     }
 
+    function addRow(table, ctx) {
+        const row = { id: XN.util.uid("r"), cells: {} };
+        table.columns.forEach(function (c) { row.cells[c.id] = c.type === "multiselect" ? [] : (c.type === "checkbox" ? false : ""); });
+        row.cells[table.columns[0].id] = XN.t("nb.table.new_item");
+        table.rows.push(row); nb.touch(); ctx.refresh();
+    }
+
     XN.views.register("notebook.tables", {
         titleKey: "nb.nav.tables", icon: "table", section: "library", order: 40, wide: true, count: function (ctx) { return ctx.data.tables.length; },
         render: function (ctx) {
@@ -217,20 +224,25 @@
             if (st.table !== table.id) { st.table = table.id; st.viewId = null; st.panel = null; }
             const view = XN.util.byId(table.views, st.viewId) || table.views[0];
             st.viewId = view.id;
-            const content = { table: tableView, cards: cardsView, kanban: kanbanView }[view.type](table, view, ctx);
             const rowsShown = visibleRows(table, view).length;
-            return h("div", XN.ui.pageHeader({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.tables"), lead: XN.t("nb.table.lead") }),
-                XN.ui.tabs(tables.map(function (t) { return { value: t.id, label: pick(t.name), icon: t.icon }; }), table.id, function (v) { ctx.go(XN.router.href("notebook.tables", v)); }),
-                h("div.toolbar",
-                    XN.ui.seg(table.views.map(function (v) { return { value: v.id, label: pick(v.name), icon: { table: "table", cards: "cards", kanban: "kanban" }[v.type] }; }), view.id, function (v) { st.viewId = v; ctx.refresh(); }, XN.t("nb.table.views")),
-                    h("button.btn.sm", { type: "button", title: XN.t("nb.table.new_view"), "aria-label": XN.t("nb.table.new_view"), onclick: function () { newView(table, ctx); } }, XN.icon("plus")),
-                    h("span.grow"),
-                    h("button.btn.sm" + (st.panel === "filter" || view.filters.length ? ".on" : ""), { type: "button", onclick: function () { st.panel = st.panel === "filter" ? null : "filter"; ctx.refresh(); } }, XN.icon("filter"), XN.t("nb.table.filter") + (view.filters.length ? " " + view.filters.length : "")),
-                    h("button.btn.sm" + (st.panel === "sort" || view.sorts.length ? ".on" : ""), { type: "button", onclick: function () { st.panel = st.panel === "sort" ? null : "sort"; ctx.refresh(); } }, XN.icon("sort"), XN.t("nb.table.sort") + (view.sorts.length ? " " + view.sorts.length : "")),
-                    h("button.btn.sm", { type: "button", onclick: function () { newColumn(table, ctx); } }, XN.icon("plus"), XN.t("nb.table.new_column")),
-                    h("button.btn.sm.primary", { type: "button", onclick: function () { const row = { id: XN.util.uid("r"), cells: {} }; table.columns.forEach(function (c) { row.cells[c.id] = c.type === "multiselect" ? [] : (c.type === "checkbox" ? false : ""); }); row.cells[table.columns[0].id] = XN.t("nb.table.new_item"); table.rows.push(row); nb.touch(); ctx.refresh(); } }, XN.icon("plus"), XN.t("nb.table.new_row"))),
-                st.panel === "filter" ? filterPanel(table, view, ctx) : null, st.panel === "sort" ? sortPanel(table, view, ctx) : null,
-                h("section.card", content, h("p.muted.xs", { style: { marginBottom: 0 } }, XN.t("nb.table.rows_shown", { shown: rowsShown, total: table.rows.length }))));
+            const content = rowsShown || view.type === "kanban" ? { table: tableView, cards: cardsView, kanban: kanbanView }[view.type](table, view, ctx)
+                : XN.ui.state({ kind: "empty", icon: "table", title: XN.t("nb.table.no_rows"), text: view.filters.length ? XN.t("nb.table.no_rows_filtered") : XN.t("nb.table.no_rows_text"),
+                    action: view.filters.length ? { label: XN.t("nb.table.clear_filters"), icon: "close", onClick: function () { view.filters = []; ctx.refresh(); } } : { label: XN.t("nb.table.new_row"), icon: "plus", onClick: function () { addRow(table, ctx); } } });
+            const bar = XN.ui.toolbar({
+                seg: XN.ui.seg(table.views.map(function (v) { return { value: v.id, label: pick(v.name), icon: { table: "table", cards: "cards", kanban: "kanban" }[v.type] }; }), view.id, function (v) { st.viewId = v; ctx.refresh(); }, XN.t("nb.table.views")),
+                filters: [h("button.btn.sm.ghost", { type: "button", title: XN.t("nb.table.new_view"), "aria-label": XN.t("nb.table.new_view"), onclick: function () { newView(table, ctx); } }, XN.icon("plus"))],
+                count: XN.t("nb.table.rows_shown", { shown: rowsShown, total: table.rows.length }),
+                actions: [
+                    { label: XN.t("nb.table.filter") + (view.filters.length ? " " + view.filters.length : ""), icon: "filter", sm: true, onClick: function () { st.panel = st.panel === "filter" ? null : "filter"; ctx.refresh(); } },
+                    { label: XN.t("nb.table.sort") + (view.sorts.length ? " " + view.sorts.length : ""), icon: "sort", sm: true, onClick: function () { st.panel = st.panel === "sort" ? null : "sort"; ctx.refresh(); } },
+                    { label: XN.t("nb.table.new_column"), icon: "plus", sm: true, onClick: function () { newColumn(table, ctx); } },
+                ],
+            });
+            return XN.ui.page({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.tables"), lead: XN.t("nb.table.lead"), wide: true,
+                primary: { label: XN.t("nb.table.new_row"), icon: "plus", onClick: function () { addRow(table, ctx); } },
+                tabs: { options: tables.map(function (tb) { return { value: tb.id, label: pick(tb.name), icon: tb.icon }; }), value: table.id, onChange: function (v) { ctx.go(XN.router.href("notebook.tables", v)); } } },
+                bar, st.panel === "filter" ? filterPanel(table, view, ctx) : null, st.panel === "sort" ? sortPanel(table, view, ctx) : null,
+                XN.ui.panel({ title: pick(view.name), icon: "table", flush: view.type === "table" }, content));
         },
     });
 })();

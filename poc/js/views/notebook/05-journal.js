@@ -1,11 +1,14 @@
-/* xnote POC - Notebook > Journal: one Markdown entry per day, mood, mini calendar, linked tasks of the day.
+/* xnote POC - Notebook > Journal: one Markdown entry per day with a mood, a mini calendar and a timeline on the left, the entry on the right.
    Route: #/notebook/journal[/<YYYY-MM-DD>]. View id: notebook.journal. Also defines XN.notebook.monthGrid (used by calendar). */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const h = XN.h;
+    const ui = XN.ui;
     const nb = XN.notebook;
+    const t = XN.t;
+    const TIMELINE_MAX = 14; // entries shown in the side timeline
 
     /* weeks (Monday first) of a month: [[iso | null x7] x n] */
     nb.monthGrid = function (year, month0) {
@@ -38,43 +41,64 @@
         nb.monthGrid(y, m0).forEach(function (week) {
             week.forEach(function (iso) {
                 if (!iso) { grid.appendChild(h("span")); return; }
-                const has = entries[iso];
-                grid.appendChild(h("a.day" + (iso === selected ? ".sel" : "") + (iso === XN.util.today() ? ".today" : "") + (has ? ".has" : ""), { href: XN.router.href("notebook.journal", iso), "aria-label": XN.i18n.date(iso, "long") }, String(Number(iso.slice(8)))));
+                grid.appendChild(h("a.day" + (iso === selected ? ".sel" : "") + (iso === XN.util.today() ? ".today" : "") + (entries[iso] ? ".has" : ""), { href: XN.router.href("notebook.journal", iso), "aria-label": XN.i18n.date(iso, "long") }, String(Number(iso.slice(8)))));
             });
         });
-        return h("div.card", { style: { padding: "var(--pad)" } },
-            h("div.card-head", h("button.icon-btn", { type: "button", "aria-label": XN.t("nb.cal.prev"), onclick: function () { move(-1); } }, XN.icon("left")), h("h3", { style: { textAlign: "center", fontSize: "var(--fs)" } }, title),
-                h("button.icon-btn", { type: "button", "aria-label": XN.t("nb.cal.next"), onclick: function () { move(1); } }, XN.icon("right"))), grid,
-            h("a.btn", { style: { marginTop: "10px", width: "100%" }, href: XN.router.href("notebook.journal", XN.util.today()) }, XN.t("ui.today")));
+        return ui.panel({ title: title, icon: "calendar", actions: [
+            { icon: "left", title: t("nb.cal.prev"), ghost: true, sm: true, onClick: function () { move(-1); } },
+            { icon: "right", title: t("nb.cal.next"), ghost: true, sm: true, onClick: function () { move(1); } }],
+            footer: h("a.btn.sm", { href: XN.router.href("notebook.journal", XN.util.today()) }, t("ui.today")) }, grid);
     }
 
-    function entryCard(ctx, date, entries) {
+    function timelinePanel(date, timeline) {
+        return ui.panel({ title: t("nb.journal.timeline"), icon: "clock", flush: true, actions: [{ label: t("nb.journal.count", { n: timeline.length }), ghost: true, sm: true, disabled: true }] },
+            ui.list(timeline.slice(0, TIMELINE_MAX).map(function (j) {
+                return { title: XN.i18n.date(j.date, "day"), sub: XN.md.strip(j.body).slice(0, 56), meta: j.mood + "/5", selected: j.date === date, href: XN.router.href("notebook.journal", j.date) };
+            }), { dense: true }));
+    }
+
+    function moodPicker(initial) {
+        const state = { value: initial };
+        const seg = ui.seg([1, 2, 3, 4, 5].map(function (n) { return { value: n, label: String(n) }; }), initial, function (v) { state.value = v; }, t("nb.journal.mood"));
+        state.node = seg;
+        return state;
+    }
+
+    function editor(ctx, date, entry) {
         const st = ctx.local;
-        const entry = entries[date];
-        const editing = st.editing === date;
-        const mood = entry ? entry.mood : 0;
-        const head = h("div.card-head", h("h2", XN.i18n.date(date, "long")),
-            entry && !editing ? h("button.btn", { type: "button", onclick: function () { st.editing = date; ctx.refresh(); } }, XN.icon("edit"), XN.t("ui.edit")) : null);
-        if (editing || !entry) {
-            const area = h("textarea", { rows: 10, placeholder: XN.t("nb.journal.placeholder"), "aria-label": XN.t("nb.journal.entry") });
-            area.value = entry ? entry.body : "";
-            let picked = mood || 3;
-            const moodSeg = h("div.seg", { role: "group", "aria-label": XN.t("nb.journal.mood") }, [1, 2, 3, 4, 5].map(function (n) {
-                return h("button", { type: "button", class: n === picked ? "on" : "", onclick: function (ev) { picked = n; moodSeg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === ev.currentTarget); }); } }, String(n));
-            }));
-            return h("section.card", head, h("div.stack", h("div.cluster", h("span.muted.small", XN.t("nb.journal.mood")), moodSeg), area,
-                h("div.cluster", h("button.btn.primary", { type: "button", onclick: function () {
-                    const body = area.value.trim();
-                    if (!body) { XN.ui.toast(XN.t("nb.journal.empty")); return; }
-                    if (entry) { entry.body = body; entry.mood = picked; } else { ctx.data.journal.unshift({ date: date, mood: picked, body: body }); }
-                    st.editing = null; nb.touch(); XN.ui.toast(XN.t("nb.journal.saved")); ctx.refresh();
-                } }, XN.icon("check"), XN.t("ui.save")), entry ? h("button.btn", { type: "button", onclick: function () { st.editing = null; ctx.refresh(); } }, XN.t("ui.cancel")) : null)));
+        const area = h("textarea", { rows: 14, placeholder: t("nb.journal.placeholder"), "aria-label": t("nb.journal.entry") });
+        area.value = entry ? entry.body : "";
+        const mood = moodPicker(entry ? entry.mood : 3);
+        function save() {
+            const body = area.value.trim();
+            if (!body) { ui.toast(t("nb.journal.empty")); area.focus(); return; }
+            if (entry) { entry.body = body; entry.mood = mood.value; } else { ctx.data.journal.unshift({ date: date, mood: mood.value, body: body }); }
+            st.editing = null; nb.touch(); ui.toast(t("nb.journal.saved")); ctx.refresh();
         }
-        const body = h("div");
+        const acts = [entry ? { label: t("ui.cancel"), onClick: function () { st.editing = null; ctx.refresh(); } } : null, { label: t("ui.save"), icon: "check", primary: true, onClick: save }].filter(Boolean);
+        return ui.panel({ title: XN.i18n.date(date, "long"), icon: "journal", actions: acts },
+            h("div.stack", h("div.cluster", h("span.muted.small", t("nb.journal.mood")), mood.node), area));
+    }
+
+    function reader(ctx, date, entry) {
+        const st = ctx.local;
+        const body = h("div.nb-entry");
         XN.md.mount(body, entry.body, { resolveLink: nb.resolve });
-        const tasksDue = ctx.data.tasks.filter(function (t) { return t.due === date; });
-        return h("section.card", head, h("div.cluster.small.muted", { style: { marginBottom: "10px" } }, XN.t("nb.journal.mood"), ": " + entry.mood + " / 5"), body,
-            tasksDue.length ? h("div", h("h3", XN.t("nb.journal.tasks_day")), h("ul.list", tasksDue.map(function (t) { return h("li", h("a.row", { href: XN.router.href("notebook.tasks", t.id) }, XN.icon(t.done ? "check" : "tasks"), h("span.text", h("div.title", t.title)))); }))) : null);
+        const tasksDue = ctx.data.tasks.filter(function (tk) { return tk.due === date; });
+        return ui.panel({ title: XN.i18n.date(date, "long"), icon: "journal", actions: [{ label: t("ui.edit"), icon: "edit", onClick: function () { st.editing = date; ctx.refresh(); } }] },
+            ui.props([{ k: t("nb.journal.mood"), v: entry.mood + " / 5" }, { k: t("nb.journal.words"), v: XN.md.strip(entry.body).split(/\s+/).filter(Boolean).length }]),
+            body,
+            tasksDue.length ? ui.section(t("nb.journal.tasks_day"), null, ui.list(tasksDue.map(function (tk) {
+                return { icon: tk.done ? "check" : "tasks", title: tk.title, href: XN.router.href("notebook.tasks", tk.id) };
+            }), { dense: true })) : null);
+    }
+
+    function entryView(ctx, date, entries) {
+        const entry = entries[date];
+        if (ctx.local.editing === date) { return editor(ctx, date, entry); }
+        if (entry) { return reader(ctx, date, entry); }
+        return ui.state({ kind: "empty", icon: "journal", title: t("nb.journal.empty_day", { date: XN.i18n.date(date, "long") }), text: t("nb.journal.empty_text"),
+            action: { label: t("nb.journal.write"), icon: "edit", onClick: function () { ctx.local.editing = date; ctx.refresh(); } } });
     }
 
     XN.views.register("notebook.journal", {
@@ -84,11 +108,11 @@
             const entries = {};
             ctx.data.journal.forEach(function (j) { entries[j.date] = j; });
             const timeline = ctx.data.journal.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-            return h("div", XN.ui.pageHeader({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.journal"), lead: XN.t("nb.journal.lead") }),
-                h("div.split", h("div.stack-l", miniCalendar(ctx, date, entries),
-                    h("div.card", { style: { padding: "var(--pad)" } }, h("h3", { style: { marginTop: 0 } }, XN.t("nb.journal.timeline")),
-                        h("ul.list", timeline.slice(0, 8).map(function (j) { return h("li", h("a.row" + (j.date === date ? ".on" : ""), { href: XN.router.href("notebook.journal", j.date) }, h("span.text", h("div.title", XN.i18n.date(j.date, "day")), h("div.sub", XN.md.strip(j.body).slice(0, 50))), h("span.meta", j.mood + "/5"))); })))),
-                    h("div.split-main", entryCard(ctx, date, entries))));
+            if (ctx.local.editing && ctx.local.editing !== date) { ctx.local.editing = null; }
+            const today = XN.util.today();
+            return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.journal"), lead: t("nb.journal.lead"), wide: true,
+                primary: entries[today] ? { label: t("nb.home.open_journal"), icon: "journal", href: XN.router.href("notebook.journal", today) } : { label: t("nb.home.write_journal"), icon: "edit", href: XN.router.href("notebook.journal", today) } },
+                ui.split({ sideWidth: "300px", side: h("div.nb-side", miniCalendar(ctx, date, entries), timelinePanel(date, timeline)), main: entryView(ctx, date, entries) }));
         },
     });
 })();

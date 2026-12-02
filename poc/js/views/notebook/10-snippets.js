@@ -1,21 +1,31 @@
 /* xnote POC - Notebook > Code snippets with a small syntax highlighter and a copy button.
+   Search + language filter + list on the left, the code of the selected snippet on the right.
    Route: #/notebook/snippets[/<id>]. View id: notebook.snippets */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const h = XN.h;
+    const ui = XN.ui;
     const nb = XN.notebook;
+    const t = XN.t;
 
     function newSnippet(ctx) {
-        const title = h("input", { type: "text", style: { width: "100%" } });
+        const title = h("input", { type: "text" });
         const lang = h("select", XN.hl.languages().map(function (l) { return h("option", { value: l }, l); }));
-        const code = h("textarea", { rows: 8, style: { fontFamily: "var(--mono)" } });
-        XN.ui.modal({ title: XN.t("nb.snip.new"), width: 560, body: h("div.stack", XN.ui.field(XN.t("nb.snip.title"), title), XN.ui.field(XN.t("nb.snip.lang"), lang), XN.ui.field(XN.t("nb.snip.code"), code)),
-            actions: [{ label: XN.t("ui.cancel") }, { label: XN.t("ui.save"), primary: true, onClick: function () {
-                const sn = { id: XN.util.uid("s"), title: title.value.trim() || XN.t("nb.snip.untitled"), lang: lang.value, tags: [], desc: "", code: code.value };
+        const code = h("textarea", { rows: 8, class: "mono" });
+        ui.modal({ title: t("nb.snip.new"), width: 560, body: h("div.stack", ui.field(t("nb.snip.title"), title, { required: true }), ui.field(t("nb.snip.lang"), lang), ui.field(t("nb.snip.code"), code)),
+            actions: [{ label: t("ui.cancel") }, { label: t("ui.save"), primary: true, onClick: function () {
+                const sn = { id: XN.util.uid("s"), title: title.value.trim() || t("nb.snip.untitled"), lang: lang.value, tags: [], desc: "", code: code.value };
                 ctx.data.snippets.unshift(sn); nb.touch(); XN.router.go(XN.router.href("notebook.snippets", sn.id));
             } }] });
+    }
+
+    function askDelete(ctx, sn) {
+        ui.confirmDanger(t("nb.snip.delete_title", { title: sn.title }), t("nb.snip.delete_text"), function () {
+            ctx.data.snippets.splice(ctx.data.snippets.indexOf(sn), 1);
+            nb.touch(); ui.toast(t("nb.snip.deleted")); ctx.go(XN.router.href("notebook.snippets"));
+        });
     }
 
     XN.views.register("notebook.snippets", {
@@ -23,24 +33,36 @@
         render: function (ctx) {
             const st = ctx.local;
             const all = ctx.data.snippets;
+            const addBtn = { label: t("nb.snip.new"), icon: "plus", onClick: function () { newSnippet(ctx); } };
+            if (!all.length) {
+                return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.snippets"), lead: t("nb.snip.lead"), wide: true, primary: addBtn },
+                    ui.state({ kind: "empty", icon: "code", title: t("nb.snip.none"), text: t("nb.snip.none_text"), action: addBtn }));
+            }
             const sel = XN.util.byId(all, ctx.params[0] || st.sel) || all[0];
             st.sel = sel.id;
             const langs = Array.from(new Set(all.map(function (s) { return s.lang; }))).sort();
-            const key = XN.search.core.fold(st.q || "");
-            const shown = all.filter(function (s) { return (!st.lang || s.lang === st.lang) && (!key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0); });
-            const side = h("div.split-side",
-                h("input", { type: "search", placeholder: XN.t("nb.snip.search"), "aria-label": XN.t("nb.snip.search"), value: st.q || "", style: { width: "calc(100% - 16px)", margin: "8px" }, onchange: function (ev) { st.q = ev.target.value; ctx.refresh(); } }),
-                h("div.cluster", { style: { padding: "0 8px 6px" } }, langs.map(function (l) { return h("button.chip" + (st.lang === l ? ".on" : ""), { type: "button", onclick: function () { st.lang = st.lang === l ? null : l; ctx.refresh(); } }, l); })),
-                h("ul.list", shown.map(function (s) { return h("li", h("a.row" + (s.id === sel.id ? ".on" : ""), { href: XN.router.href("notebook.snippets", s.id) }, XN.icon("code"), h("span.text", h("div.title", s.title), h("div.sub", s.lang + (s.desc ? " - " + s.desc : ""))))); })));
-            const pre = h("pre", h("code"));
+            const listBox = h("div");
+            const count = h("span.muted.xs");
+            function fillList() {
+                const key = XN.search.core.fold(st.q || "");
+                const shown = all.filter(function (s) { return (!st.lang || s.lang === st.lang) && (!key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0); });
+                count.textContent = t("nb.snip.count", { n: shown.length });
+                XN.clear(listBox);
+                listBox.appendChild(ui.list(shown.map(function (s) { return { icon: "code", title: s.title, sub: s.desc || s.tags.map(function (x) { return "#" + x; }).join(" "), badge: ui.tag(s.lang, "accent"), selected: s.id === sel.id, href: XN.router.href("notebook.snippets", s.id) }; }),
+                    { dense: true, empty: ui.state({ kind: "empty", icon: "search", title: t("ui.no_results"), text: t("ui.no_results_text") }) }));
+            }
+            fillList();
+            const chips = h("div.cluster.nb-chips", langs.map(function (l) { return h("button.chip" + (st.lang === l ? ".on" : ""), { type: "button", "aria-pressed": st.lang === l ? "true" : "false", onclick: function () { st.lang = st.lang === l ? null : l; ctx.refresh(); } }, l); }));
+            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.snip.search"), onInput: function (v) { st.q = v; fillList(); } }), count), chips, listBox);
+
+            const pre = h("pre.nb-code", { tabindex: "0" }, h("code"));
             pre.firstChild.innerHTML = XN.hl.highlight(sel.code, sel.lang);
-            pre.setAttribute("tabindex", "0");
             const lines = sel.code.split("\n").length;
-            const main = h("div.split-main", h("section.card", h("div.card-head", h("h2", sel.title),
-                h("button.btn", { type: "button", onclick: function () { XN.util.copyText(sel.code); XN.ui.toast(XN.t("ui.copied")); } }, XN.icon("copy"), XN.t("ui.copy"))),
-                h("div.cluster.small.muted", XN.ui.badge(sel.lang, "accent"), h("span", XN.t("nb.snip.lines", { n: lines })), sel.tags.map(function (t) { return XN.ui.chip("#" + t); })), sel.desc ? h("p", sel.desc) : null, pre));
-            return h("div", XN.ui.pageHeader({ eyebrow: XN.t("mode.notebook"), title: XN.t("nb.nav.snippets"), lead: XN.t("nb.snip.lead"),
-                actions: h("button.btn.primary", { type: "button", onclick: function () { newSnippet(ctx); } }, XN.icon("plus"), XN.t("nb.snip.new")) }), h("div.split", side, main));
+            const main = ui.panel({ title: sel.title, icon: "code", actions: [{ label: t("ui.copy"), icon: "copy", primary: true, onClick: function () { XN.util.copyText(sel.code); ui.toast(t("ui.copied")); } }],
+                footer: [h("span.grow", t("nb.snip.delete_hint")), ui.action({ label: t("ui.delete"), icon: "trash", danger: true, sm: true, onClick: function () { askDelete(ctx, sel); } })] },
+                ui.props([{ k: t("nb.snip.lang"), v: ui.tag(sel.lang, "accent") }, { k: t("nb.snip.lines_k"), v: t("nb.snip.lines", { n: lines }) }, { k: t("nb.wiki.tags"), v: sel.tags.length ? sel.tags.map(function (x) { return "#" + x; }).join(" ") : "-" }, { k: t("nb.wiki.id"), v: sel.id, mono: true, copy: true }]),
+                sel.desc ? h("p", sel.desc) : null, pre);
+            return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.snippets"), lead: t("nb.snip.lead"), wide: true, primary: addBtn }, ui.split({ sideWidth: "320px", side: side, main: main }));
         },
     });
 })();

@@ -271,4 +271,30 @@ check("the rendered view has no href to a real site, and French is complete", fu
     assert.strictEqual(XN.i18n.check().missingFr.filter(function (k) { return k.indexOf("web.") === 0; }).length, 0);
 });
 
+/* ---------- the reworked Notebook views ---------- */
+check("every Notebook view renders in EN and FR with its primitives and no raw key", function () {
+    /* the media view is left out: its thumbnails need the SVG parsing the DOM stub does not have */
+    const routes = ["", "wiki", "wiki/lanternfish-project", "graph", "templates", "journal", "tasks", "calendar", "bookmarks", "snippets", "tables", "web"];
+    ["en", "fr"].forEach(function (lang) {
+        const env = boot({ lang: lang });
+        routes.forEach(function (r) {
+            env.go("#/notebook" + (r ? "/" + r : ""));
+            env.flush();
+            const text = env.text(env.root);
+            assert.ok(env.one(".page .pg-head h1"), lang + " " + r + ": a page header");
+            assert.ok(!/\b(nb|web|ui)\.[a-z_]+\.[a-z_.]+/.test(text) && text.indexOf("\u27e6") < 0, lang + " " + r + ": a raw key");
+        });
+    });
+});
+
+check("the palette groups the rows by section (one group per section) and shows the scope", function () {
+    const env = boot({ lang: "en" });
+    env.XN.palette.open("tide");
+    const groups = env.all(".pal-group").map(function (g) { return env.text(g).replace(/\d+$/, "").trim(); });
+    assert.ok(groups.length > 1, "several sections");
+    assert.strictEqual(groups.length, new Set(groups).size, "a section appears once: " + groups.join(","));
+    assert.ok(env.one(".pal-item .go"), "the Enter hint is on the rows");
+    env.XN.palette.close();
+});
+
 if (!failed) { console.log("web.test.js: all passed"); }

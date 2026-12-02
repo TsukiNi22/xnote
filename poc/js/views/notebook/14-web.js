@@ -8,6 +8,7 @@
     const XN = window.XN;
     const h = XN.h;
     const web = XN.web;
+    const ui = XN.ui;
 
     function tabLabel(tab) { return XN.t("web.tab." + tab); }
     function proxied() { return !!XN.net.proxy(); }
@@ -51,39 +52,38 @@
 
     function btn(icon, label, fn, primary) { return h("button.btn.sm" + (primary ? ".primary" : ""), { type: "button", onclick: fn }, XN.icon(icon), label); }
     function actionRow(items) { return h("div.cluster.web-actions", items); }
+    function urlRow(url, extra) { return h("div.web-urlrow", h("span.web-url", extra || url), ui.copyButton(url, XN.t("web.url_k"))); }
 
     /* ---------- Result renderers (one per tab) ---------- */
     function webList(items) {
         return h("ul.list.web-list", items.map(function (r) {
-            return h("li.web-res", h("div.web-title", r.title), h("div.web-url", r.url), h("p.web-snip", r.snippet), h("div.muted.xs", XN.i18n.date(r.date)),
+            return h("li.web-res", h("div.web-title", r.title), urlRow(r.url), h("p.web-snip", r.snippet), h("div.muted.xs", XN.i18n.date(r.date)),
                 actionRow([btn("book", XN.t("web.act.reader"), function () { openReader(r); }, true), btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
         }));
     }
     function wordsCard(r) {
-        return h("section.card.web-word",
-            h("div.cluster", h("h2", { style: { margin: 0 } }, r.title), XN.ui.badge(r.pos), h("span.muted", r.ipa)),
-            h("h3", XN.t("web.words.definitions")), h("ol", r.definitions.map(function (d) { return h("li", d); })),
-            h("h3", XN.t("web.words.etymology")), h("p", r.etymology),
-            h("h3", XN.t("web.words.translations")),
-            h("dl.kv", r.translations.map(function (t) { return [h("dt", XN.t("web.words.lang." + t[0])), h("dd", t[1])]; })),
-            h("div.web-url", r.url),
-            actionRow([btn("copy", XN.t("web.act.insert"), function () { clipTo(r, "web.act.insert"); }, true), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
+        return ui.panel({ title: r.title, icon: "book", actions: [{ label: XN.t("web.act.insert"), icon: "copy", primary: true, sm: true, onClick: function () { clipTo(r, "web.act.insert"); } }, { label: XN.t("web.act.cite"), icon: "link", sm: true, onClick: function () { cite(r); } }] },
+            h("div.cluster", ui.tag(r.pos), h("span.muted", r.ipa)),
+            ui.section(XN.t("web.words.definitions"), null, h("ol", r.definitions.map(function (d) { return h("li", d); }))),
+            ui.section(XN.t("web.words.etymology"), null, h("p", r.etymology)),
+            ui.section(XN.t("web.words.translations"), null, ui.props(r.translations.map(function (tr) { return { k: XN.t("web.words.lang." + tr[0]), v: tr[1], copy: true }; }))),
+            urlRow(r.url));
     }
     function knowledgeCard(r) {
-        return h("section.card.web-know",
-            h("h2", { style: { marginTop: 0 } }, r.title), h("p", r.summary),
-            h("h3", XN.t("web.know.facts")), h("dl.kv", r.facts.map(function (f) { return [h("dt", XN.t(f[0])), h("dd", f[1])]; })),
-            h("h3", XN.t("web.know.related")), h("div.cluster", r.related.map(function (t) { return XN.ui.chip(t); })),
-            h("div.muted.xs", { style: { marginTop: "10px" } }, XN.t("web.know.src")), h("div.web-url", r.url),
-            actionRow([btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }, true), btn("plus", XN.t("web.act.newpage"), function () { newPage(r); }),
-                btn("book", XN.t("web.act.reader"), function () { openReader(r); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
+        return ui.panel({ title: r.title, icon: "globe", actions: [{ label: XN.t("web.act.clip"), icon: "copy", primary: true, sm: true, onClick: function () { clipTo(r, "web.act.clip"); } },
+            { label: XN.t("web.act.newpage"), icon: "plus", sm: true, onClick: function () { newPage(r); } }, { label: XN.t("web.act.reader"), icon: "book", sm: true, onClick: function () { openReader(r); } },
+            { label: XN.t("web.act.cite"), icon: "link", sm: true, onClick: function () { cite(r); } }] },
+            h("p", r.summary),
+            ui.section(XN.t("web.know.facts"), null, ui.props(r.facts.map(function (f) { return { k: XN.t(f[0]), v: f[1] }; }))),
+            ui.section(XN.t("web.know.related"), null, h("div.cluster", r.related.map(function (tg) { return ui.chip(tg); }))),
+            h("div.muted.xs", XN.t("web.know.src")), urlRow(r.url));
     }
     function imageGrid(items) {
         return h("div.grid.web-imgs", { style: { "--min": "190px" } }, items.map(function (r) {
             return h("div.tile.web-img", XN.viewers.thumb({ id: r.id, type: "image", seed: r.seed, ext: "jpg" }),
                 h("div.title.web-img-title", r.title),
                 h("div.cluster.xs", XN.ui.badge(r.license, "ok"), h("span.muted", XN.t("web.img.author") + ": " + r.author)),
-                h("div.muted.xs", r.source), h("div.web-url", r.url),
+                h("div.muted.xs", r.source), urlRow(r.url),
                 actionRow([btn("eye", XN.t("web.act.view"), function () { viewImage(r); }), btn("download", XN.t("web.act.save"), function () { saveImage(r); }, true), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
         }));
     }
@@ -122,24 +122,22 @@
     function placesView(items, st, redraw) {
         const sel = st.place || items[0].id;
         const points = web.points();
-        return h("div.web-split",
-            h("ul.list.web-list", items.map(function (r, i) {
-                return h("li.web-res" + (r.id === sel ? ".on" : ""), h("button.web-place", { type: "button", onclick: function () { st.place = r.id; redraw(); } }, h("span.web-pin", String(i + 1)), h("span.text", h("div.web-title", r.title), h("div.muted.small", r.address))),
-                    h("div.web-url", r.url + " - " + r.lat + ", " + r.lon),
-                    actionRow([btn("pin", XN.t("web.act.point"), function () { addPoint(r, redraw); }, true), btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
-            })),
-            h("div.stack", h("section.card", h("h3", { style: { marginTop: 0 } }, XN.t("web.place.map")), mapSvg(items, sel)),
-                h("section.card", h("h3", { style: { marginTop: 0 } }, XN.t("web.place.points")),
-                    points.length ? h("div.cluster", points.map(function (p) { return XN.ui.chip(p.title, { icon: "pin" }); })) : h("p.muted.small", XN.t("web.place.none_points")))));
+        const list = h("ul.list.web-list", items.map(function (r, i) {
+            return h("li.web-res" + (r.id === sel ? ".on" : ""), h("button.web-place", { type: "button", onclick: function () { st.place = r.id; redraw(); } }, h("span.web-pin", String(i + 1)), h("span.text", h("div.web-title", r.title), h("div.muted.small", r.address))),
+                urlRow(r.url, r.url + " - " + r.lat + ", " + r.lon),
+                actionRow([btn("pin", XN.t("web.act.point"), function () { addPoint(r, redraw); }, true), btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
+        }));
+        return h("div.web-split", ui.panel({ title: XN.t("web.tab.places"), icon: "pin", flush: true }, list),
+            h("div.stack", ui.panel({ title: XN.t("web.place.map"), icon: "map" }, mapSvg(items, sel)),
+                ui.panel({ title: XN.t("web.place.points"), icon: "pin" }, points.length ? h("div.cluster", points.map(function (p) { return ui.chip(p.title, { icon: "pin" }); })) : h("p.muted.small", XN.t("web.place.none_points")))));
     }
     function archiveView(items) {
-        return h("div.stack",
-            h("div.cluster.small", h("span.muted", XN.t("web.arch.url")), h("code", items[0].target), XN.ui.badge(XN.t("web.arch.n", { n: items.length }))),
-            h("ul.list.web-list", items.map(function (r) {
-                return h("li.web-res", h("div.cluster", h("div.web-title", XN.i18n.date(r.date, "long")), XN.ui.badge(String(r.status), r.status === 200 ? "ok" : "warn"), h("span.muted.xs", XN.util.fmtSize(r.size))),
-                    h("div.web-url", r.url),
+        return h("div.stack", ui.props([{ k: XN.t("web.arch.url"), v: items[0].target, mono: true, copy: true }, { k: XN.t("web.arch.n", { n: items.length }), v: items.length }]),
+            ui.panel({ title: XN.t("web.tab.archive"), icon: "archive", flush: true }, h("ul.list.web-list", items.map(function (r) {
+                return h("li.web-res", h("div.cluster", h("div.web-title", XN.i18n.date(r.date, "long")), ui.tag(String(r.status), r.status === 200 ? "ok" : "warn"), h("span.muted.xs", XN.util.fmtSize(r.size))),
+                    urlRow(r.url),
                     actionRow([btn("archive", XN.t("web.act.copy_past"), function () { openReader(r); }, true), btn("copy", XN.t("web.act.clip"), function () { clipTo(r, "web.act.clip"); }), btn("link", XN.t("web.act.cite"), function () { cite(r); })]));
-            })));
+            }))));
     }
 
     /* ---------- The view ---------- */
@@ -161,26 +159,25 @@
         function names(t) { return t === "web" ? XN.t("web.engine.searx", { url: XN.net.searxng() }) : web.sourceNames(t, true); }
         function resultsView(res) {
             const items = res.items;
-            if (!items.length) { return XN.ui.empty(XN.t("web.none", { q: res.q }), "search"); }
-            const head = h("div.cluster.small.muted.web-head", XN.i18n.tn("web.results", items.length), "-", XN.t("web.from", { sources: names(tab) }), "-", XN.t("web.simulated"));
+            if (!items.length) { return ui.state({ kind: "empty", icon: "search", title: XN.t("web.none", { q: res.q }), text: XN.t("web.none_text") }); }
             let body;
             if (tab === "words") { body = wordsCard(items[0]); }
             else if (tab === "knowledge") { body = knowledgeCard(items[0]); }
-            else if (tab === "images") { body = imageGrid(items); }
+            else if (tab === "images") { body = ui.panel({ title: XN.t("web.tab.images"), icon: "media" }, imageGrid(items)); }
             else if (tab === "places") { body = placesView(items, st, drawOut); }
             else if (tab === "archive") { body = archiveView(items); }
-            else { body = webList(items); }
-            return h("div.stack", head, body);
+            else { body = ui.panel({ title: XN.t("web.tab.web"), icon: "globe", flush: true }, webList(items)); }
+            return h("div.web-results", h("div.cluster.small.muted.web-head", h("b", XN.i18n.tn("web.results", items.length)), "-", XN.t("web.from", { sources: names(tab) }), "-", XN.t("web.simulated")), body);
         }
         function drawOut() {
             XN.clear(out);
             if (!allowed.ok) { return; }
-            if (!web.sources(tab, true).length) { out.appendChild(h("div.callout.warn", XN.t("web.no_source"))); return; }
-            if (st.loading && st.loading.tab === tab) { out.appendChild(h("div.web-loading", { role: "status" }, h("span.web-spin"), XN.t("web.searching", { sources: names(tab) }))); return; }
+            if (!web.sources(tab, true).length) { out.appendChild(ui.state({ kind: "error", title: XN.t("web.no_source"), text: XN.t("web.no_source_text") })); return; }
+            if (st.loading && st.loading.tab === tab) { out.appendChild(ui.state({ kind: "loading", title: XN.t("web.searching", { sources: names(tab) }) })); return; }
             const res = st.res[tab];
             if (res) { out.appendChild(resultsView(res)); }
-            else if (st.q.trim()) { out.appendChild(XN.ui.empty(XN.t("web.not_run", { q: st.q.trim(), tab: tabLabel(tab) }), "search")); }
-            else { out.appendChild(XN.ui.empty(XN.t("web.empty"), "search")); }
+            else if (st.q.trim()) { out.appendChild(ui.state({ kind: "empty", icon: "search", title: XN.t("web.not_run_title"), text: XN.t("web.not_run", { q: st.q.trim(), tab: tabLabel(tab) }), action: { label: XN.t("web.btn.search"), icon: "search", onClick: submit } })); }
+            else { out.appendChild(ui.state({ kind: "empty", icon: "globe", title: XN.t("web.empty_title"), text: XN.t("web.empty") })); }
         }
         st.redraw = drawOut;
 
@@ -214,14 +211,12 @@
         let policy = null;
         if (XN.state.flags().sensitive) {
             if (!allowed.ok) {
-                policy = h("div.callout.warn", h("b", XN.t("web.off.title")), h("p", XN.t("web.off.text")),
-                    h("button.btn.primary", { type: "button", onclick: function () {
-                        XN.ui.modal({ title: XN.t("web.off.confirm_title"), width: 460, body: h("p", XN.t("web.off.confirm", { route: XN.t("web.route." + XN.net.route()) })),
-                            actions: [{ label: XN.t("ui.cancel") }, { label: XN.t("web.off.turn_on"), primary: true, onClick: function () { XN.net.setSensitiveOn(true); ctx.refresh(); } }] });
-                    } }, XN.icon("shield"), XN.t("web.off.turn_on")));
+                policy = ui.panel({ title: XN.t("web.off.title"), icon: "shield", tone: "warn", actions: [{ label: XN.t("web.off.turn_on"), icon: "shield", primary: true, sm: true, onClick: function () {
+                    ui.modal({ title: XN.t("web.off.confirm_title"), width: 460, body: h("p", XN.t("web.off.confirm", { route: XN.t("web.route." + XN.net.route()) })),
+                        actions: [{ label: XN.t("ui.cancel") }, { label: XN.t("web.off.turn_on"), primary: true, onClick: function () { XN.net.setSensitiveOn(true); ctx.refresh(); } }] });
+                } }] }, h("p", XN.t("web.off.text")));
             } else {
-                policy = h("div.callout.ok.cluster", XN.icon("shield"), h("span", XN.t("web.off.is_on")),
-                    h("button.btn.sm", { type: "button", onclick: function () { XN.net.setSensitiveOn(false); ctx.refresh(); } }, XN.t("web.off.turn_off")));
+                policy = h("div.callout.ok.cluster", XN.icon("shield"), h("span", XN.t("web.off.is_on")), ui.action({ label: XN.t("web.off.turn_off"), sm: true, onClick: function () { XN.net.setSensitiveOn(false); ctx.refresh(); } }));
             }
         }
 
@@ -232,32 +227,32 @@
         const engine = tab === "web"
             ? h("span", XN.t("web.engine.searx", { url: XN.net.searxng() }))
             : h("span", web.sources(tab).map(function (s) { return s.name + " (" + s.license + ")" + (XN.net.enabled(s.id) ? "" : " - " + XN.t("web.sources.off")); }).join(", "));
-        const bar = h("section.card.web-card",
+        const bar = ui.panel({ title: XN.t("web.q.label"), icon: "search", footer: XN.t("web.hint.enter") },
             h("div.toolbar.web-bar", input, go),
-            h("div.cluster.web-meta", h("span.muted.small", XN.t("web.route")), routes, XN.ui.badge(web.routeLabel(), proxied() ? "ok" : "warn")),
+            ui.props([
+                { k: XN.t("web.route"), v: h("span.cluster", routes, ui.tag(web.routeLabel(), proxied() ? "ok" : "warn")) },
+                { k: XN.t("web.engine"), v: engine },
+            ]),
             XN.app.netExtras(ctx), h("div.cluster", XN.app.netBadges()),
-            h("div.cluster.small.muted", h("b", XN.t("web.engine") + ":"), engine),
-            tab === "web" && XN.net.isPublicSearx() ? h("div.callout.warn", XN.t("web.engine.public")) : null,
-            h("div.muted.xs", XN.t("web.hint.enter")));
-        const tabs = XN.ui.tabs(web.tabs().map(function (t) { return { value: t, icon: web.icon(t), label: tabLabel(t) }; }), tab, function (v) { st.tab = v; ctx.refresh(); });
+            tab === "web" && XN.net.isPublicSearx() ? h("div.callout.warn", XN.t("web.engine.public")) : null);
+        const tabOpts = { options: web.tabs().map(function (tb) { return { value: tb, icon: web.icon(tb), label: tabLabel(tb) }; }), value: tab, onChange: function (v) { st.tab = v; ctx.refresh(); } };
 
         /* recent searches: kept in memory, masked on a sensitive base; picking one fills the bar and sends nothing */
-        const recentBox = h("section.card.web-recent");
+        const recentBox = h("div.web-recent");
         function drawRecent() {
             XN.clear(recentBox);
             const list = web.recent();
-            recentBox.appendChild(h("div.card-head", h("h2", XN.t("web.recent")), list.length ? h("button.btn.sm", { type: "button", onclick: function () { web.clearRecent(); drawRecent(); } }, XN.icon("trash"), XN.t("web.recent.clear")) : null));
-            recentBox.appendChild(list.length
-                ? h("div.cluster", list.map(function (r) { return h("button.chip", { type: "button", onclick: function () { st.q = r.q; st.tab = r.tab; ctx.refresh(); } }, XN.icon(web.icon(r.tab)), web.recentLabel(r)); }))
-                : h("p.muted.small", XN.t("web.recent.none")));
-            recentBox.appendChild(h("div.muted.xs", { style: { marginTop: "8px" } }, XN.t("web.recent.note")));
+            recentBox.appendChild(ui.panel({ title: XN.t("web.recent"), icon: "clock", footer: XN.t("web.recent.note"),
+                actions: list.length ? [{ label: XN.t("web.recent.clear"), icon: "trash", ghost: true, sm: true, onClick: function () { web.clearRecent(); drawRecent(); } }] : [] },
+                list.length ? h("div.cluster", list.map(function (r) { return h("button.chip", { type: "button", onclick: function () { st.q = r.q; st.tab = r.tab; ctx.refresh(); } }, XN.icon(web.icon(r.tab)), web.recentLabel(r)); }))
+                    : h("p.muted.small", XN.t("web.recent.none"))));
         }
         st.refreshRecent = drawRecent;
         drawRecent();
         drawOut();
 
         if (autorun && st.q.trim()) { setTimeout(submit, 0); }
-        return h("div.web-page", XN.ui.pageHeader({ eyebrow: XN.t("mode." + ctx.mode), title: XN.t("web.nav"), lead: XN.t("web.lead") }), policy, bar, h("div.muted.small.web-tabhint", XN.t("web.tabhint." + tab)), tabs, out, recentBox);
+        return ui.page({ eyebrow: XN.t("mode." + ctx.mode), title: XN.t("web.nav"), lead: XN.t("web.lead"), wide: true, tabs: tabOpts }, policy, bar, h("div.muted.small.web-tabhint", XN.t("web.tabhint." + tab)), out, recentBox);
     }
 
     XN.views.register("notebook.web", { titleKey: "web.nav", icon: "globe", section: "library", order: 50, wide: true, render: render });
