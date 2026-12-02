@@ -299,3 +299,50 @@ check("tty: French and the 80x24 frame", function () {
     env.go("#/profiler/lookups/findings");
     assert.ok(/Trouvailles/.test(ttyText(env)));
 });
+
+/* ---------- TTY frame width: first lines and continuation lines ---------- */
+function framesOf(env) {
+    const XN = env.XN;
+    const out = [];
+    XN.app.runScenario("lookup-sensitive");
+    env.flush();
+    XN.net.setRoute("direct");
+    ["#/profiler/lookups", "#/profiler/lookups/findings", "#/profiler/lookups/log", "#/profiler/lookups/seed/domain/heron-logistics.example", "#/profiler/web/web/tide", "#/app/settings/sources/-/blue-heron"].forEach(function (h) {
+        env.go(h);
+        out.push({ hash: h, text: XN.app.tty.text({}) });
+    });
+    XN.net.setSensitiveOn(true);
+    env.go("#/profiler/web/words/harbour");
+    out.push({ hash: "web results", text: XN.app.tty.text({}) });
+    return out;
+}
+check("tty frames: every line is exactly the frame width, no wrapped line is cut (EN / FR, 80x24 and 100x30)", function () {
+    [["en", 80, 24], ["en", 100, 30], ["fr", 80, 24], ["fr", 100, 30]].forEach(function (c) {
+        const env = fresh(c[0]);
+        env.XN.app.tty.setSize(c[1], c[2]);
+        framesOf(env).forEach(function (f) {
+            const rows = f.text.split("\n");
+            assert.strictEqual(rows.length, c[2], c.join("/") + " " + f.hash + ": rows");
+            rows.forEach(function (l) {
+                assert.strictEqual(Array.from(l).length, c[1], c.join("/") + " " + f.hash + ": width of " + JSON.stringify(l));
+                const inner = l.replace(/^[│├└┌]\s?/, "").replace(/\s?[│┤┘┐]$/, "").trim();
+                if (/^│/.test(l) && /…$/.test(inner)) { assert.ok(/^(▼|… \+)/.test(inner), c.join("/") + " " + f.hash + ": a wrapped line was cut: " + inner); }
+            });
+        });
+    });
+});
+check("tty frames: a long line wraps on its words, the first line as wide as the continuation lines allow", function () {
+    const env = fresh();
+    const tty = env.XN.app.tty;
+    [80, 100].forEach(function (cols) {
+        tty.setSize(cols, 24);
+        const long = "  " + new Array(200).join("a ");
+        const rows = tty.frame({ info: "x", body: [long], keys: [] }).split("\n").slice(1, 4).map(function (l) { return l.replace(/^│ /, "").replace(/ │$/, ""); });
+        rows.forEach(function (r, i) {
+            const used = r.replace(/\s+$/, "").length;
+            assert.ok(used <= cols - 4 && used >= cols - 6, cols + " row " + i + " uses " + used);
+            assert.ok(i === 0 ? /^  a/.test(r) : /^    a/.test(r), "indent of row " + i);
+        });
+        assert.ok(rows[0].replace(/\s+$/, "").length >= rows[1].replace(/\s+$/, "").length, "the first line is not narrower than the others");
+    });
+});
