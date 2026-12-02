@@ -81,11 +81,13 @@ catalogue, the policy and the helpers. Views call it at render time (never at lo
 |---|---|
 | `XN.net.catalogue`, `sources({use, seed, tab, enabled})`, `get(id)` | entries `{id, name, license, kind builtin/external, access offline/keyless/key/links, use [lookup/web/pwned], seeds, tab, host (plain text), rate, enabledDefault}`; external tools add `bin, installed, version, path` (fake detection) |
 | `enabled(id)`, `setEnabled(id, on)` | on / off; a tool not found, or a keyed source without its key, is off |
-| `route()`, `setRoute(r)`, `defaultRoute()`, `proxy(route?)` | `direct` / `tor` / `socks`; Tor is the default on a sensitive base; proxy `{type, label, host, port}` or `null` |
+| `route()`, `setRoute(r)`, `defaultRoute()`, `proxy(route?)` | `direct` / `tor` / `socks`; Tor is the default everywhere; proxy `{type, label, host, port}` or `null` |
 | `allowed()`, `sensitiveOn()`, `setSensitiveOn(on)` | `{ok, reason}`; on a sensitive base lookups and web search are off (`reason: "sensitive-off"`) until enabled |
 | `searxng()`, `setSearxng(url)`, `isPublicSearx()` | the user's instance (default `https://searx.example/`), public instances get a warning |
 | `hasKey(id)`, `keyMask(id)`, `setKey(id, value)`, `clearKey(id)` | only a masked marker is kept |
 | `log(kind?)`, `addRun({kind, seedType, seed, tools, route, findings})` | run log, newest first, 3 fake past runs; date = `XN.util.today()` |
+| `defaultRoute()` (always `tor`), `guard(to)`, `setRoute(r, {defer})`, `appliedRoute()`, `pending()`, `apply()` | the guarded switch: direct warns, a sensitive / encrypted base also confirms; a deferred change waits for the "Validate / Reload" button |
+| `scriptsOn()`, `setScriptsOn(on, {defer})`, `appliedScripts()` | scripts in viewed pages (reader, web page view), off by default; same deferral. UI helpers: `XN.app.netRouteSeg / netExtras / netBadges / netJsBadge / netBlocked` (`16-sources.js`) |
 | `clearLog()`, `reset()` | empty the run log (settings, after a confirm); every net setting back to its default (the demo "Restore") |
 | `fingerprint(text)`, `argv(toolId, seed)`, `legalSeen()`, `setLegalSeen()` | fake 64-hex SHA-256, argument array of an external tool (no shell), first-use notice |
 

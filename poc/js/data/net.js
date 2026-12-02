@@ -78,7 +78,7 @@
         reconng: function (s) { return ["recon-cli", "-m", "recon/domains-hosts/hackertarget", "-o", "SOURCE=" + s, "-x"]; },
     };
 
-    /* ---------- State (XN.state keys prefixed "net": netRoute, netSensitiveOn, netSearxng, netEnabled, netKeys, netRuns, netLegal) ---------- */
+    /* ---------- State (XN.state keys prefixed "net": netRoute, netSensitiveOn, netSearxng, netEnabled, netKeys, netRuns, netLegal, netApplied, netScripts, netScriptsApplied) ---------- */
     function get(key, fallback) { const v = XN.state ? XN.state.get(key) : undefined; return v === undefined ? fallback : v; }
     function put(patch) { if (XN.state) { XN.state.set(patch); } if (XN.bus) { XN.bus.emit("net"); } }
     function sensitive() { return !!(XN.state && XN.state.flags && XN.state.flags().sensitive); }
@@ -125,9 +125,39 @@
     };
 
     /* ---------- Route ---------- */
-    net.defaultRoute = function () { return sensitive() ? "tor" : "direct"; };
+    /* Tor everywhere, on every base: leaving it is a choice the user makes (see guard) */
+    net.defaultRoute = function () { return "tor"; };
     net.route = function () { const r = get("netRoute", null); return ROUTES.indexOf(r) >= 0 ? r : net.defaultRoute(); };
-    net.setRoute = function (r) { if (ROUTES.indexOf(r) >= 0) { put({ netRoute: r }); } };
+    /* setRoute(r) takes effect at once; setRoute(r, {defer: true}) waits for apply() (the "Validate / Reload" button of the views) */
+    net.setRoute = function (r, opts) {
+        if (ROUTES.indexOf(r) < 0) { return; }
+        const patch = { netRoute: r };
+        if (!(opts && opts.defer)) { patch.netApplied = r; }
+        put(patch);
+    };
+    /* what a switch needs first: {warn, confirm}. Direct always warns (the site sees the IP, and what is sent); on a sensitive or an
+       encrypted base the user must also validate it in a dialog. Back to Tor or SOCKS5: nothing. */
+    net.guard = function (to) {
+        if (to !== "direct" || to === net.route()) { return { warn: false, confirm: false }; }
+        const flags = XN.state && XN.state.flags ? XN.state.flags() : {};
+        return { warn: true, confirm: !!(flags.sensitive || flags.encrypted) };
+    };
+    /* the route and the scripts setting really in force (what the page was last loaded with) */
+    net.appliedRoute = function () { const r = get("netApplied", null); return ROUTES.indexOf(r) >= 0 ? r : net.defaultRoute(); };
+    net.appliedScripts = function () { return get("netScriptsApplied", null) === null ? false : !!get("netScriptsApplied", false); };
+    /* a change made but not validated yet */
+    net.pending = function () { return net.route() !== net.appliedRoute() || net.scriptsOn() !== net.appliedScripts(); };
+    /* "Validate / Reload": the page is loaded again with the new route and scripts setting (simulated) */
+    net.apply = function () { put({ netApplied: net.route(), netScriptsApplied: net.scriptsOn() }); };
+
+    /* ---------- Scripts in viewed pages (the cleaned reader, the web page view): off by default, like the safest Tor Browser level ---------- */
+    net.scriptsOn = function () { return !!get("netScripts", false); };
+    net.setScriptsOn = function (on, opts) {
+        const patch = { netScripts: !!on };
+        if (!(opts && opts.defer)) { patch.netScriptsApplied = !!on; }
+        put(patch);
+    };
+
     /* {type, label, host, port} of the route (the current one by default), null for a direct run */
     net.proxy = function (route) { return PROXIES[route || net.route()] || null; };
 
@@ -180,7 +210,7 @@
     /* the log emptied (the settings "Clear" button, after a confirm); the three fake past runs do not come back */
     net.clearLog = function () { put({ netRuns: [] }); };
     /* every net setting back to its default (the demo "Restore") */
-    net.reset = function () { put({ netRoute: null, netSensitiveOn: false, netSearxng: DEFAULT_SEARX, netEnabled: {}, netKeys: {}, netRuns: null, netLegal: false }); };
+    net.reset = function () { put({ netRoute: null, netApplied: null, netScripts: false, netScriptsApplied: null, netSensitiveOn: false, netSearxng: DEFAULT_SEARX, netEnabled: {}, netKeys: {}, netRuns: null, netLegal: false }); };
 
     /* ---------- Fingerprint: a deterministic fake SHA-256 look-alike (64 hex) of the raw answer ---------- */
     net.fingerprint = function (text) {

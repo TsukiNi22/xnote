@@ -29,7 +29,7 @@
     }
 
     function openReader(r) {
-        XN.ui.modal({ title: r.title, width: 880, body: XN.viewers.reader(web.readerPage(r), { preview: true, onArchive: function () { XN.ui.toast(XN.t("reader.archived_on", { date: XN.i18n.date(XN.util.today()) })); } }) });
+        XN.ui.modal({ title: r.title, width: 880, body: h("div.stack-l", h("div.cluster", XN.app.netJsBadge()), XN.viewers.reader(web.readerPage(r), { preview: true, onArchive: function () { XN.ui.toast(XN.t("reader.archived_on", { date: XN.i18n.date(XN.util.today()) })); } })) });
     }
     function clipTo(r, titleKey) {
         pickPage({ title: XN.t(titleKey), text: web.clipText(r), newTitle: r.title, onPick: function (id) {
@@ -204,6 +204,7 @@
             const q = st.q.trim();
             if (!q) { return; }
             if (!XN.net.allowed().ok) { XN.ui.toast(XN.t("web.off.blocked"), "warn"); return; }
+            if (XN.app.netBlocked()) { return; }
             if (!web.needsConfirm()) { startRun(); return; }
             XN.ui.modal({ title: XN.t("web.confirm.title"), width: 460, body: h("p", XN.t("web.confirm.direct", { sources: names(tab) })),
                 actions: [{ label: XN.t("ui.cancel") }, { label: XN.t("web.confirm.send"), primary: true, onClick: startRun }] });
@@ -227,13 +228,14 @@
         const input = h("input", { type: "search", class: "grow web-input", "aria-label": XN.t("web.q.label"), placeholder: XN.t("web.q.placeholder"), value: st.q, disabled: !allowed.ok, autocomplete: "off", spellcheck: "false",
             oninput: function (ev) { st.q = ev.target.value; }, onkeydown: function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } } });
         const go = h("button.btn.primary", { type: "button", disabled: !allowed.ok, onclick: submit }, XN.icon("search"), XN.t("web.btn.search"));
-        const routes = XN.ui.seg(XN.net.ROUTES.map(function (r) { return { value: r, label: XN.t("web.route." + r) }; }), XN.net.route(), function (v) { XN.net.setRoute(v); ctx.refresh(); }, XN.t("web.route"));
+        const routes = XN.app.netRouteSeg(ctx, XN.t("web.route"));
         const engine = tab === "web"
             ? h("span", XN.t("web.engine.searx", { url: XN.net.searxng() }))
             : h("span", web.sources(tab).map(function (s) { return s.name + " (" + s.license + ")" + (XN.net.enabled(s.id) ? "" : " - " + XN.t("web.sources.off")); }).join(", "));
         const bar = h("section.card.web-card",
             h("div.toolbar.web-bar", input, go),
             h("div.cluster.web-meta", h("span.muted.small", XN.t("web.route")), routes, XN.ui.badge(web.routeLabel(), proxied() ? "ok" : "warn")),
+            XN.app.netExtras(ctx), h("div.cluster", XN.app.netBadges()),
             h("div.cluster.small.muted", h("b", XN.t("web.engine") + ":"), engine),
             tab === "web" && XN.net.isPublicSearx() ? h("div.callout.warn", XN.t("web.engine.public")) : null,
             h("div.muted.xs", XN.t("web.hint.enter")));

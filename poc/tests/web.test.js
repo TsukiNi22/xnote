@@ -64,6 +64,7 @@ check("palette prefix ? and web: (Notebook and Profiler, never the Vault)", func
 });
 check("palette shows the web entries under a ? query and sends nothing until one is chosen", function () {
     const env = boot({ lang: "en" });
+    env.XN.net.setRoute("direct"); /* Tor is the default everywhere: these steps are about the direct-route confirmation */
     const XN = env.XN;
     const before = XN.net.log().length;
     XN.palette.open("?tide gauge");
@@ -105,6 +106,7 @@ check("no web scope in the Vault (a ? query stays a local search)", function () 
 /* ---------- nothing runs before Enter ---------- */
 check("typing, switching tab and reopening send nothing; Enter / button run once, with the log", function () {
     const env = boot({ lang: "en" });
+    env.XN.net.setRoute("direct"); /* Tor is the default everywhere: these steps are about the direct-route confirmation */
     const XN = env.XN;
     env.go("#/notebook/web");
     const base = webRuns(XN);
@@ -130,6 +132,9 @@ check("typing, switching tab and reopening send nothing; Enter / button run once
     assert.strictEqual(webRuns(XN), base);
     /* Tor needs no confirmation */
     env.click("Tor");
+    enter(env, env.one("input.web-input"));
+    assert.strictEqual(webRuns(XN), base, "the route changed: nothing is sent until Validate / Reload");
+    env.click("Validate / Reload");
     enter(env, env.one("input.web-input"));
     assert.ok(!env.one(".modal"));
     assert.strictEqual(webRuns(XN), base + 1);
@@ -213,6 +218,7 @@ check("clip to page appends a quote with source, URL and date (in memory)", func
 });
 check("clip from the view: chooser, preview, Add", function () {
     const env = boot({ lang: "en" });
+    env.XN.net.setRoute("direct"); /* Tor is the default everywhere: these steps are about the direct-route confirmation */
     const XN = env.XN;
     env.go("#/notebook/web/web/tide gauge/go");
     env.click("Send");
@@ -253,6 +259,7 @@ check("save image keeps license and author; add point; citation", function () {
 /* ---------- no real link, French ---------- */
 check("the rendered view has no href to a real site, and French is complete", function () {
     const env = boot({ lang: "fr" });
+    env.XN.net.setRoute("direct"); /* Tor is the default everywhere: these steps are about the direct-route confirmation */
     const XN = env.XN;
     ["web", "words", "knowledge", "images", "places", "archive"].forEach(function (tab) {
         env.go("#/notebook/web/" + tab + "/heron-logistics.example/go");

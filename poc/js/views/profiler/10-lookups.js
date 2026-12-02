@@ -113,7 +113,7 @@
         const route = XN.net.route();
         const proxy = XN.net.proxy(route);
         const items = lk.preview(st.type, value, ids);
-        const routeSeg = XN.ui.seg(XN.net.ROUTES.map(function (r) { return { value: r, label: XN.t("pr.lk.route." + r) }; }), route, function (v) { XN.net.setRoute(v); ctx.refresh(); }, XN.t("pr.lk.route"));
+        const routeSeg = XN.app.netRouteSeg(ctx, XN.t("pr.lk.route"));
         const rows = items.map(function (it) {
             const line = it.argv ? h("div.stack", h("div.muted.xs", XN.t("pr.lk.argv")), h("code.pr-lk-argv", JSON.stringify(it.argv)), h("div.muted.xs", XN.t("pr.lk.no_shell")))
                 : it.sends ? h("div.small", XN.t("pr.lk.sent_to", { host: it.host, type: seedLabel(st.type).toLowerCase(), seed: it.data }))
@@ -127,6 +127,7 @@
         return XN.ui.card(XN.t("pr.lk.preview"), h("div.stack-l", h("p.muted.small", { style: { margin: 0 } }, XN.t("pr.lk.preview_hint")),
             h("div.cluster", h("span.muted.small", XN.t("pr.lk.route")), routeSeg),
             h("p.small", { style: { margin: 0 } }, XN.icon(proxy ? "shield" : "alert"), " ", XN.t("pr.lk.route_note." + route, { addr: proxyAddr(route) })),
+            XN.app.netExtras(ctx), h("div.cluster", XN.app.netBadges()),
             rows.length && value ? h("ul.pr-lk-sent", rows) : h("p.muted.small", { style: { margin: 0 } }, XN.t("pr.lk.preview_empty")),
             h("p.muted.xs", { style: { margin: 0 } }, XN.t("pr.lk.ua")), runBtn));
     }
@@ -137,6 +138,7 @@
         const route = XN.net.route();
         const pre = lk.preflight(ids, route);
         if (!pre.allowed) { XN.ui.toast(XN.t("pr.lk.off"), "warn"); return; }
+        if (XN.app.netBlocked()) { return; }
         function go() {
             const seed = st.value.trim();
             const type = st.type;
