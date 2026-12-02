@@ -1,7 +1,8 @@
 /* xnote POC - the text tool engine, pure and deterministic (tests/text.test.js): XN.profiler.textLib. No model, no network.
    A rule is {id, type, on, from, to, value}; types: spelling, punctuation, word, regex, tone (formal | casual), length (words per
    sentence), greeting, signature, emoji (none | often), expression, vocabulary. apply(text, rules) -> {text, hits, errors};
-   rewrite(text, {mode: "correct" | "style" | "both", rules, speech}) adds the rules of a way of speaking; diff(a, b). */
+   rewrite(text, {mode: "correct" | "style" | "both", rules, speech}) adds the rules of a way of speaking; diff(a, b).
+   The rule sets are kept across reloads: loadSets(storage), saveSets(storage, sets), clearSets(storage). */
 (function () {
     "use strict";
 
@@ -210,5 +211,20 @@
                 { id: "r5", type: "signature", on: true, value: "Kind regards" }] },
         ];
     };
+    /* in localStorage like the preferences (try / catch: file:// may refuse it); anything unreadable gives the default sets */
+    tx.STORE = "xnote-poc-text-rules";
+    function validSet(set) {
+        return !!set && typeof set.id === "string" && !!set.name && Array.isArray(set.rules)
+            && set.rules.every(function (r) { return !!r && typeof r.id === "string" && tx.TYPES.indexOf(r.type) >= 0; });
+    }
+    tx.loadSets = function (storage) {
+        try {
+            const saved = JSON.parse(storage.getItem(tx.STORE) || "null");
+            if (Array.isArray(saved) && saved.length && saved.every(validSet)) { return saved; }
+        } catch (e) { /* no storage, or not ours */ }
+        return tx.defaultSets();
+    };
+    tx.saveSets = function (storage, sets) { try { storage.setItem(tx.STORE, JSON.stringify(sets)); } catch (e) { /* kept in memory only */ } };
+    tx.clearSets = function (storage) { try { storage.removeItem(tx.STORE); } catch (e) { /* nothing stored */ } };
     tx.SAMPLE = "the shipment documents arent ready , i can't recieve teh papers before 18h30!!  we will check the timetable asap and it is seperate from the other file.";
 })();

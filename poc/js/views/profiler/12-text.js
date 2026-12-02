@@ -13,7 +13,9 @@
     const MODES = ["correct", "style", "both"];
     let sets = null;
 
-    function allSets() { sets = sets || tx.defaultSets(); return sets; }
+    function store() { try { return window.localStorage; } catch (e) { return null; } }
+    function allSets() { sets = sets || tx.loadSets(store()); return sets; }
+    function keepSets() { tx.saveSets(store(), sets); }
     function typeName(type) { return XN.t("pr.tx.type." + type); }
     /* doubled, leading and trailing spaces are made visible */
     function show(text) { return text === "" ? XN.t("pr.tx.nothing") : text.replace(/\n+/g, " ⏎ ").replace(/ {2,}|^ | $/g, function (spaces) { return "␣".repeat(spaces.length); }); }
@@ -119,6 +121,7 @@
                     check: function (out) { return checkRule(kind, out); },
                     onSave: function (out) {
                         if (rule) { Object.assign(rule, out); } else { set.rules.push(Object.assign({ id: XN.util.uid("rule"), type: kind, on: true }, out)); }
+                        keepSets();
                         drawRules();
                         draw();
                     },
@@ -127,18 +130,18 @@
             function drawRules(focus) {
                 XN.clear(rulesBox);
                 const list = h("ol.pr-rules", set.rules.map(function (rule, i) {
-                    function move(delta, key) { set.rules.splice(i, 1); set.rules.splice(i + delta, 0, rule); drawRules(rule.id + ":" + key); draw(); }
+                    function move(delta, key) { set.rules.splice(i, 1); set.rules.splice(i + delta, 0, rule); keepSets(); drawRules(rule.id + ":" + key); draw(); }
                     function button(key, icon, label, onClick, disabled) {
                         return h("button.icon-btn.sq", { type: "button", "data-key": rule.id + ":" + key, "aria-label": label + " - " + typeName(rule.type), title: label, disabled: !!disabled, onclick: onClick }, XN.icon(icon));
                     }
                     return h("li" + (rule.on ? "" : ".off"),
-                        h("label.pr-check", h("input", { type: "checkbox", "data-key": rule.id + ":on", checked: rule.on, "aria-label": typeName(rule.type), onchange: function (ev) { rule.on = ev.target.checked; drawRules(rule.id + ":on"); draw(); } }),
+                        h("label.pr-check", h("input", { type: "checkbox", "data-key": rule.id + ":on", checked: rule.on, "aria-label": typeName(rule.type), onchange: function (ev) { rule.on = ev.target.checked; keepSets(); drawRules(rule.id + ":on"); draw(); } }),
                             h("span", h("b", typeName(rule.type)), h("span.xs.muted.pr-rule-sum", summary(rule)))),
                         button("up", "up", XN.t("pr.pf.up"), function () { move(-1, "up"); }, i === 0),
                         button("down", "down", XN.t("pr.pf.down"), function () { move(1, "down"); }, i === set.rules.length - 1),
                         button("test", "play", XN.t("pr.tx.test"), function () { testRule(rule); }),
                         button("edit", "edit", XN.t("pr.pf.edit"), function () { editRule(rule); }, !fieldsOf(rule.type).length),
-                        button("remove", "trash", XN.t("pr.pf.remove"), function () { set.rules.splice(i, 1); drawRules(""); draw(); }));
+                        button("remove", "trash", XN.t("pr.pf.remove"), function () { set.rules.splice(i, 1); keepSets(); drawRules(""); draw(); }));
                 }));
                 const add = h("select", { "aria-label": XN.t("pr.tx.add_rule"), onchange: function (ev) {
                     const type = ev.target.value;
@@ -146,11 +149,12 @@
                     if (!type) { return; }
                     if (fieldsOf(type).length) { editRule(null, type); return; }
                     set.rules.push({ id: XN.util.uid("rule"), type: type, on: true });
+                    keepSets();
                     drawRules("");
                     draw();
                 } }, [h("option", { value: "" }, XN.t("pr.tx.add_rule"))].concat(tx.TYPES.map(function (t) { return h("option", { value: t }, typeName(t)); })));
                 rulesBox.appendChild(ui.panel({ title: XN.t("pr.tx.rules"), icon: "settings", count: set.rules.filter(function (r) { return r.on; }).length + " / " + set.rules.length,
-                    footer: h("div.cluster", add, ui.action({ label: XN.t("pr.tx.reset"), icon: "refresh", sm: true, ghost: true, onClick: function () { sets = null; ctx.refresh(); } })) },
+                    footer: h("div.cluster", add, ui.action({ label: XN.t("pr.tx.reset"), icon: "refresh", sm: true, ghost: true, onClick: function () { tx.clearSets(store()); sets = null; ctx.refresh(); } })) },
                     st.mode === "style" ? h("p.xs.muted", XN.t("pr.tx.rules_unused")) : null, list));
                 if (focus) {
                     const target = rulesBox.querySelector("[data-key='" + focus + "']");

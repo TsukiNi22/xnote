@@ -66,5 +66,24 @@ check("the view shows the diff and the hits, accepts the result and orders the r
     down.dispatchEvent({ type: "click", target: down, preventDefault: function () {}, stopPropagation: function () {} });
     assert.notStrictEqual(names(), first);
 });
+check("rule sets survive a reload; anything unreadable gives the default sets", function () {
+    const data = {};
+    const storage = { getItem: function (k) { return k in data ? data[k] : null; }, setItem: function (k, v) { data[k] = String(v); }, removeItem: function (k) { delete data[k]; } };
+    const sets = tx.loadSets(storage);
+    sets[0].rules[0].on = false;
+    tx.saveSets(storage, sets);
+    assert.strictEqual(tx.loadSets(storage)[0].rules[0].on, false);
+    tx.clearSets(storage);
+    assert.strictEqual(tx.loadSets(storage)[0].rules[0].on, true);
+    data[tx.STORE] = "[{\"id\":1}]";
+    assert.strictEqual(tx.loadSets(storage)[0].id, "cleanup");
+    assert.strictEqual(tx.loadSets(null)[0].id, "cleanup");
+});
+check("the view stores a change of the rules", function () {
+    const box = env.one(".pr-rules li input");
+    box.checked = false;
+    box.dispatchEvent({ type: "change", target: box });
+    assert.ok(env.window.localStorage.getItem(tx.STORE).indexOf("\"on\":false") >= 0);
+});
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }
