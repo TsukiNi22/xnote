@@ -129,4 +129,34 @@
 .vault-lk-head .vault-score .num { width: 72px; height: 72px; font-size: 20px; }
 .vault-lk-scroll { overflow-x: auto; }
 .vault-lk-matches code { overflow-wrap: anywhere; }
+
+/* ---------- Shared archive export dialog (js/core/06c-archive.js, any mode) ---------- */
+.arc, .arc-result { display: flex; flex-direction: column; gap: var(--gap); }
+.arc p { margin: 0; }
+.arc [hidden] { display: none; }
+.arc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--gap); align-items: start; }
+.arc-name { overflow-wrap: anywhere; }
+.arc-formats { display: flex; flex-wrap: wrap; gap: 6px; }
+.arc-format { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.arc-include { margin: 0; padding: var(--gap-s) 10px 10px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; display: flex; flex-direction: column; gap: var(--gap-s); }
+.arc-include legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.arc-items { margin: 0; padding: 2px; list-style: none; max-height: 220px; overflow-y: auto; }
+.arc-item { display: flex; align-items: center; gap: 10px; padding: 5px 2px; cursor: pointer; font-size: var(--fs-s); }
+.arc-item + .arc-item, .arc-items li + li { border-top: 1px solid var(--border); }
+.arc-item input { width: 16px; height: 16px; flex: none; }
+.arc-item-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.arc-item-text .tag { margin-left: 8px; }
+.arc-item-size { flex: none; }
+.arc-pw { display: flex; gap: 6px; }
+.arc-pw input { flex: 1; min-width: 0; }
+.arc-meter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arc-meter .segs { display: flex; gap: 3px; }
+.arc-meter .segs i { display: block; width: 26px; height: 8px; border-radius: 4px; background: var(--border); }
+.arc-meter .segs i.on { background: var(--warn); }
+.arc-meter[data-score="2"] .segs i.on { background: var(--accent); }
+.arc-meter[data-score="3"] .segs i.on, .arc-meter[data-score="4"] .segs i.on { background: var(--ok); }
+@media (pointer: coarse) {
+    .arc-item { min-height: 44px; }
+    .arc-format { height: 44px; }
+}
 .vault-lk-out:empty { display: none; }
