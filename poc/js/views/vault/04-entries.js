@@ -53,7 +53,7 @@
                 return XN.ui.chip(t.label, { on: st.type === t.value, onClick: function () { st.type = t.value; if (ctx.params[0]) { XN.router.replace(XN.router.href("vault.entries")); } else { ctx.refresh(); } } });
             }));
             return h("div", vault.header(XN.t("vault.nav.entries"), XN.t("vault.entries.lead"),
-                    h("button.btn.primary", { type: "button", onclick: function () { XN.ui.toast(XN.t("ui.simulated")); } }, XN.icon("plus"), XN.t("vault.entries.add"))),
+                    h("a.btn.primary", { href: XN.router.href("vault.form", "new") }, XN.icon("plus"), XN.t("vault.entries.add"))),
                 h("div.toolbar", h("input", { type: "search", class: "grow", placeholder: XN.t("vault.entries.search"), "aria-label": XN.t("vault.entries.search"), value: st.q || "",
                         oninput: XN.util.debounce(function (ev) { st.q = ev.target.value; fill(); }, 150) }),
                     h("select", { "aria-label": XN.t("vault.entries.sort"), onchange: function (ev) { st.sort = ev.target.value; fill(); } },
