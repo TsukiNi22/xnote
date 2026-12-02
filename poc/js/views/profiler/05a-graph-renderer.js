@@ -714,8 +714,8 @@
         };
         if (show.query) { setSearch(show.query); }
         api.el = h("div.gv", svg);
-        /* the camera of a fullscreen being redrawn already fits its size */
-        if (show.full && show.size) { W = show.size.width; H = show.size.height; small = W < 600; Object.assign(limits, { x0: -W / 2 + 3, y0: -H / 2 + 3, x1: W / 2 - 3, y1: H / 2 - 3 }); svg.setAttribute("viewBox", (-W / 2) + " " + (-H / 2) + " " + W + " " + H); draw(); }
+        /* the camera of a view redrawn in fullscreen or beside the options drawer already fits its size */
+        if ((show.full || show.panel) && show.size) { W = show.size.width; H = show.size.height; small = W < 600; Object.assign(limits, { x0: -W / 2 + 3, y0: -H / 2 + 3, x1: W / 2 - 3, y1: H / 2 - 3 }); svg.setAttribute("viewBox", (-W / 2) + " " + (-H / 2) + " " + W + " " + H); draw(); }
         if (opts.controls) { gv.controls(api, opts); }
         return api;
     };
