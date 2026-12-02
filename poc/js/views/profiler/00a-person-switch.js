@@ -46,9 +46,7 @@
         };
         pr.filterPeople = function (list, query) {
             const rows = list.map(function (p) { return { person: p, name: p.name, alias: p.aliases.join(" "), tags: p.tags.join(" "), kind: pr.kindLine(p) }; });
-            if (XN.search.filter) { return XN.search.filter(rows, query, { fields: ["name", "alias", "tags", "kind"] }).map(function (r) { return r.person; }); }
-            const q = pr.lib.fold(query).trim();
-            return rows.filter(function (r) { return pr.lib.fold([r.name, r.alias, r.tags, r.kind].join(" ")).indexOf(q) >= 0; }).map(function (r) { return r.person; });
+            return XN.search.filter(rows, query, { fields: ["name", "alias", "tags", "kind"] }).map(function (r) { return r.person; });
         };
 
         function closePopover() { if (open) { open.close(false); } }

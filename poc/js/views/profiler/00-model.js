@@ -154,7 +154,7 @@
         const rows = [];
         if (q.length < 2) { return rows; }
         if (pr.lookupRows) { pr.lookupRows(query).forEach(function (r) { rows.push(r); }); }
-        pr.people().filter(function (p) { return lib.fold(p.name + " " + p.aliases.join(" ")).indexOf(q) >= 0; }).slice(0, 3).forEach(function (p) {
+        XN.search.filter(pr.people(), query, { fields: ["name", "aliases"] }).slice(0, 3).forEach(function (p) {
             rows.push({ title: XN.t("pr.palette.person", { name: p.name }), icon: "user", meta: XN.t("pr.palette.person_meta"), run: function () { pr.setPerson(p.id); XN.router.go(XN.router.href("profiler.entity", p.id)); } });
         });
         const g = pr.parseGoto(query);
