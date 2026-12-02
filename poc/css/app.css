@@ -164,7 +164,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
     .app-settings .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
     .app-settings .tabs::-webkit-scrollbar { display: none; }
     .app-settings .tabs button { padding: 7px 8px; flex: none; }
-    :root:not([data-style="ops"]) .app-settings .page-head h1 { font-size: 22px; }
+    .app-settings .page-head h1 { font-size: 22px; }
     .app-stack thead { display: none; }
     .app-stack, .app-stack tbody, .app-stack tr, .app-stack td { display: block; width: 100%; }
     .app-stack tr { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--gap-s); padding: 4px var(--pad); background: var(--surface); }
@@ -177,7 +177,6 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 /* settings: the base name under the title */
 .app-sub { margin: 2px 0 6px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
 .app-sub svg { width: 14px; height: 14px; flex: none; }
-:root[data-style="ops"] .app-sub { margin: 0; }
 
 /* ===== Scenarios (POC only): panel, note, heartbeat banner ===== */
 .app-pass-msg.danger { color: var(--warn); font-weight: 700; }
@@ -231,6 +230,13 @@ body.has-poc-note .app-wipe { padding-bottom: 150px; }
 .tty-screen { margin: 0; font: inherit; font-size: 14px; line-height: 1.12; white-space: pre; color: inherit; background: transparent; border: 0; padding: 0; width: max-content; outline: none; }
 .tty-line { white-space: pre; min-height: 1.12em; }
 .tty-key { color: var(--tty-key); }
+/* the rich view: a canvas of cells (scaled down on a narrow screen), the text frame stays as a hidden mirror for the screen readers */
+.tty-stage { display: none; }
+.tty.rich .tty-stage { display: block; max-width: 100%; }
+.tty.rich .tty-screen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: pre; }
+.tty-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.tty.rich .tty-scroll { align-items: flex-start; }
+.tty.rich { background: var(--tty-bg); }
 .tty-warn { color: var(--tty-warn); font-weight: 700; }
 body.tty-on #app, body.tty-on .modal-back, body.tty-on .app-wipe, body.tty-on .app-neutral, body.tty-on .app-hb, body.tty-on .menu, body.tty-on .pal-back { visibility: hidden; }
 @media (max-width: 600px) { .tty-screen { font-size: 10px; } .tty-scroll { padding: 8px 6px; justify-content: flex-start; } .tty-bar { padding: 6px 8px; gap: 6px; white-space: nowrap; } .tty-bar .muted { display: none; } }

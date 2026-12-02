@@ -98,13 +98,12 @@
         return h("div", cards);
     };
 
-    /* ---------- Appearance: the existing preferences (style, theme, language) ---------- */
+    /* ---------- Appearance: the existing preferences (theme, language) ---------- */
     app.sections.appearance = function (ctx) {
         const prefs = XN.state.all();
         return XN.ui.card(XN.t("app.set.tab.appearance"), h("div.stack-l",
             h("p.muted.small", XN.t("app.set.app.note")),
             h("div.cols-2",
-                XN.ui.field(XN.t("poc.style"), XN.ui.seg(XN.state.STYLES.map(function (s) { return { value: s, label: XN.t("style." + s) }; }), prefs.style, function (v) { XN.state.set({ style: v }); ctx.refresh(); }, XN.t("poc.style"))),
                 XN.ui.field(XN.t("poc.theme"), XN.ui.seg([{ value: "light", label: XN.t("app.set.app.light"), icon: "sun" }, { value: "dark", label: XN.t("app.set.app.dark") }], prefs.theme, function (v) { XN.state.set({ theme: v }); ctx.refresh(); }, XN.t("poc.theme"))),
                 XN.ui.field(XN.t("poc.lang"), XN.ui.seg([{ value: "en", label: "English" }, { value: "fr", label: "Français" }], prefs.lang, function (v) { XN.state.set({ lang: v }); }, XN.t("poc.lang"))))));
     };

@@ -35,7 +35,7 @@ module.exports = function boot(opts) {
         crypto: { getRandomValues: function (a) { for (let i = 0; i < a.length; i += 1) { a[i] = (i * 2654435761) >>> 0; } return a; } },
         navigator: { language: opts.lang || "en", languages: [opts.lang || "en"], clipboard: null },
         localStorage: { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } },
-        history: { replaceState: function () {}, pushState: function () {} },
+        history: { replaceState: function (st, ti, url) { const i = String(url || "").indexOf("#"); if (i >= 0) { location._hash = String(url).slice(i); } }, pushState: function () {} },
         matchMedia: function () { return { matches: false, addEventListener: function () {}, removeEventListener: function () {} }; },
         getComputedStyle: function () { return { getPropertyValue: function () { return ""; } }; },
         performance: { now: function () { return 0; } }, innerWidth: 1280, innerHeight: 800, scrollTo: function () {}, scrollX: 0, scrollY: 0,

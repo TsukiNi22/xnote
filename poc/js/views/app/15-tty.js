@@ -1,5 +1,7 @@
-/* xnote POC - application screens: the --tty preview (Phase 3). A "TTY" switch in the POC toolbar (or ?tty=1) covers the app with a
-   fixed-width terminal screen drawn by 14-tty-model.js from the same objects as the GUI. The simulated overlays (wipe, passphrase,
+/* xnote POC - application screens: the --tty preview. A "TTY" switch in the POC toolbar (or ?tty=1) covers the app with a terminal
+   screen drawn by 14-tty-model.js from the same objects as the GUI, in the ROUNDED style of the xsuite TTY (a canvas of character cells:
+   rounded boxes with the label in the border, tables, bars, sparklines, pictures, animations, 3D; 15a-tty-blocks.js draws the blocks, the
+   engine is styles/tty-*.js). The text frame of the model stays as the screen-reader / no-canvas version (pre.tty-screen). The simulated overlays (wipe, passphrase,
    dialogs) keep running underneath and are driven by the keys of the terminal (Enter, Esc, digits...), so a scenario of the panel
    can be followed in the terminal. The POC toolbar and the scenarios panel stay on top (style, language, mode, scenarios). */
 (function () {
@@ -11,10 +13,18 @@
     const tty = app.tty;
 
     const SIZES = [{ cols: 80, rows: 24 }, { cols: 100, rows: 30 }];
-    const st = { on: false, search: null, sel: 0, typed: "", help: false, last: "", timer: 0 };
+    const st = { on: false, search: null, sel: 0, typed: "", help: false, demo: false, last: "", timer: 0 };
     let root = null;
-    let screen = null;
+    let screen = null; // pre.tty-screen: the text of the frame (the visible screen when there is no canvas, a hidden mirror otherwise)
+    let stage = null; // div.tty-stage: holds the canvas
     let bar = null;
+    let mounted = null; // the engine Screen on show
+    const T = XN.tty;
+
+    /* a real canvas is needed for the rich view; the tests (and a browser without canvas) get the text frame */
+    function canCanvas() {
+        try { const c = document.createElement("canvas"); return !!(T && T.mount && c.getContext && c.getContext("2d")); } catch (e) { return false; }
+    }
 
     /* ---------- Reading the GUI dialogs that run underneath ---------- */
     const BLOCK = { P: 1, LI: 1, DIV: 1, H1: 1, H2: 1, H3: 1, UL: 1, OL: 1, BUTTON: 1, LABEL: 1 };
@@ -43,11 +53,37 @@
         });
         return h("div.tty-line", kids.length ? kids : " ");
     }
-    function ctx() { return { search: st.search, sel: st.sel, typed: st.typed.length, dialog: dialogInfo() }; }
+    function ctx() { return { search: st.search, sel: st.sel, typed: st.typed.length, dialog: dialogInfo(), demo: st.demo }; }
+    /* the keys that a click on a chip sends back to the terminal */
+    const KEYNAME = { Esc: "Escape", "↑↓": "ArrowDown", Enter: "Enter", Tab: "Tab", F1: "F1" };
+    function sendKey(label) {
+        const k = KEYNAME[label] || label;
+        onKey({ key: k, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault: function () {}, stopPropagation: function () {} });
+        render();
+    }
+    function canDemo() { return st.search === null && !app.passPrompt() && !app.counting() && !dialogInfo() && !app.shown(); }
+    function drawCanvas(view) {
+        const dark = XN.state.get("theme") === "dark";
+        const pal = T.palette(dark ? "dark" : "light", "rounded");
+        const list = [{ k: "title", text: view.title || XN.t("tty.title"), sub: view.info || "" }].concat(tty.blocksOf(view),
+            [{ k: "keys", hints: (view.keys || []).concat(canDemo() && !st.demo ? ["[d] " + XN.t("tty.k.demo")] : []), onKey: sendKey }]);
+        if (mounted) { T.unmount(mounted); mounted = null; }
+        const built = app.ttyBlocks.compose(list, { cols: tty.cols, pal: pal });
+        const canvas = h("canvas.tty-canvas", { role: "img", "aria-label": (view.title || XN.t("tty.title")) + (view.info ? " - " + view.info : "") });
+        XN.clear(stage);
+        stage.appendChild(canvas);
+        stage.style.background = pal.bg;
+        root.style.setProperty("--tty-bg", pal.bg);
+        mounted = T.mount(canvas, built.grid, pal, {});
+        mounted.links = built.doc.links;
+        built.doc.regions.forEach(function (reg) { mounted.addLive(reg); });
+        if (!T.motion.on) { mounted.drawAll(); }
+    }
     function render() {
         if (!st.on || !screen) { return; }
         const cur = tty.current(ctx());
-        const text = st.help ? tty.frame(Object.assign({}, cur, { body: [XN.t("tty.help")].concat([""], cur.body) })) : tty.frame(cur);
+        const view = st.help ? Object.assign({}, cur, { body: [XN.t("tty.help")].concat([""], cur.body), blocks: [{ k: "callout", kind: "info", title: XN.t("tty.k.help"), text: XN.t("tty.help") }].concat(tty.blocksOf(cur)) }) : cur;
+        const text = tty.frame(view);
         if (text === st.last) { return; }
         st.last = text;
         XN.clear(screen);
@@ -55,6 +91,10 @@
         screen.setAttribute("aria-label", cur.title || XN.t("tty.title"));
         screen.classList.toggle("bare", !!cur.bare);
         root.classList.toggle("bare", !!cur.bare);
+        /* the rich canvas, except for the neutral page (it must look like nothing of xnote) and when there is no canvas */
+        const rich = canCanvas() && !cur.bare;
+        root.classList.toggle("rich", rich);
+        if (rich) { drawCanvas(view); } else if (mounted) { T.unmount(mounted); mounted = null; XN.clear(stage); }
     }
     function drawBar() {
         XN.clear(bar);
@@ -71,8 +111,9 @@
     function build() {
         bar = h("div.tty-bar");
         screen = h("pre.tty-screen", { role: "region", tabindex: "0" });
+        stage = h("div.tty-stage");
         if (window.innerWidth < 700) { tty.setSize(80, 24); }
-        root = h("div.tty", { "data-size": tty.cols + "x" + tty.rows }, bar, h("div.tty-scroll", screen));
+        root = h("div.tty", { "data-size": tty.cols + "x" + tty.rows }, bar, h("div.tty-scroll", stage, screen));
         document.body.appendChild(root);
     }
     app.ttyOn = function (on) {
@@ -83,11 +124,12 @@
         if (want) {
             if (!root) { build(); }
             root.hidden = false;
-            st.search = null; st.typed = ""; st.help = false; st.last = "";
+            st.search = null; st.typed = ""; st.help = false; st.demo = false; st.last = "";
             drawBar(); render();
             st.timer = setInterval(render, 250);
         } else {
             if (root) { root.hidden = true; }
+            if (mounted) { T.unmount(mounted); mounted = null; if (stage) { XN.clear(stage); } st.last = ""; }
             clearInterval(st.timer);
         }
         XN.bus.emit("pocbar");
@@ -95,7 +137,7 @@
     };
     app.ttyActive = function () { return st.on; };
     app.ttyRender = render;
-    XN.bus.on("route", render);
+    XN.bus.on("route", function () { st.demo = false; render(); });
     XN.bus.on("pref", function () { st.last = ""; render(); });
     XN.bus.on("data", render);
 
@@ -132,6 +174,7 @@
             return;
         }
         if (st.help) { st.help = false; st.last = ""; render(); if (k !== "Escape") { leave(ev); return; } }
+        if (st.demo && (k === "Escape" || k === "d")) { st.demo = false; st.last = ""; leave(ev); render(); return; }
         if (st.search !== null) {
             if (k === "Escape") { st.search = null; leave(ev); render(); } else if (k === "Backspace") { st.search = st.search.slice(0, -1); leave(ev); render(); } else if (k === "Enter") {
                 const found = st.search.trim() ? tty.searchResults(st.search) : null;
@@ -144,6 +187,7 @@
         }
         if (k === "F1" || k === "?") { st.help = true; st.last = ""; leave(ev); render(); return; }
         if (k === "/" || (k === "k" && ev.ctrlKey)) { st.search = ""; leave(ev); render(); return; }
+        if (k === "d" && st.search === null) { st.demo = !st.demo; st.last = ""; leave(ev); render(); return; }
         if (k === "q") { app.ttyOn(false); leave(ev); return; }
         if (k === "b") { XN.router.go(XN.router.href("app.picker")); leave(ev); return; }
         if (k === "s") { XN.router.go(XN.router.href("app.settings", "general", "-", app.currentBase().id)); leave(ev); return; }
@@ -165,8 +209,8 @@
             return app.pocButton("terminal", XN.t("tty.menu"), function () { app.ttyOn(); }, { "aria-pressed": st.on ? "true" : "false", title: XN.t("tty.menu_title") });
         },
     });
-    if (/[?&]tty=1\b/.test(location.search || "")) {
+    if (/[?&]tty=(1|demo)\b/.test(location.search || "")) {
         let auto = true;
-        XN.bus.on("route", function () { if (auto) { auto = false; app.ttyOn(true); } });
+        XN.bus.on("route", function () { if (auto) { auto = false; app.ttyOn(true); if (/[?&]tty=demo\b/.test(location.search || "")) { st.demo = true; st.last = ""; render(); } } });
     }
 })();

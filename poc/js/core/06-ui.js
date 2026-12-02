@@ -7,7 +7,7 @@
     const h = XN.h;
     const ui = (XN.ui = {});
 
-    /* ---------- Modal: ui.modal({title, body, width, actions: [{label, primary, onClick}], onClose}) ---------- */
+    /* ---------- Modal: ui.modal({title, body, width, actions: [{label, primary, danger, onClick}], onClose}) ---------- */
     const modalStack = [];
     ui.modal = function (opts) {
         const back = h("div.modal-back");
@@ -29,7 +29,7 @@
         modal.appendChild(api.body);
         if (opts.actions && opts.actions.length) {
             modal.appendChild(h("div.modal-foot", opts.actions.map(function (a) {
-                return h("button.btn" + (a.primary ? ".primary" : ""), { type: "button", onclick: function () { if (a.onClick) { a.onClick(api); } if (a.close !== false) { close(); } } }, a.label);
+                return h("button.btn" + (a.primary ? ".primary" : "") + (a.danger ? ".danger" : ""), { type: "button", onclick: function () { if (a.onClick) { a.onClick(api); } if (a.close !== false) { close(); } } }, a.label);
             })));
         }
         back.appendChild(modal);

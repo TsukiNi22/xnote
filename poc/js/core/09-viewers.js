@@ -373,7 +373,7 @@
         let color = "#888";
         let themeSeen = "";
         util.whileConnected(stage, function () {
-            const theme = document.documentElement.getAttribute("data-theme") + document.documentElement.getAttribute("data-style");
+            const theme = document.documentElement.getAttribute("data-theme");
             if (theme !== themeSeen) { themeSeen = theme; color = util.cssVar("--accent") || "#888"; }
             if (rot.auto) { rot.y += 0.012; }
             const W = canvas.width;
@@ -523,9 +523,9 @@
         }
         function frameBox() {
             const frame = h("iframe.reader-frame", { sandbox: "", srcdoc: srcdocOf(bm), title: XN.t("reader.frame_title", { title: bm.title }), referrerpolicy: "no-referrer" });
-            let seen = document.documentElement.getAttribute("data-theme") + document.documentElement.getAttribute("data-style");
+            let seen = document.documentElement.getAttribute("data-theme");
             util.whileConnected(frame, function () {
-                const now = document.documentElement.getAttribute("data-theme") + document.documentElement.getAttribute("data-style");
+                const now = document.documentElement.getAttribute("data-theme");
                 if (now !== seen) { seen = now; frame.srcdoc = srcdocOf(bm); }
             });
             return frame;

@@ -39,6 +39,10 @@
     function bar(used, max) { return "[" + rep("■", used) + rep("□", Math.max(0, max - used)) + "]"; }
     function rule(label) { const l = "── " + label + " "; return l + rep("─", Math.max(2, tty.cols - 4 - len(l))); }
     function key(k, label) { return "[" + k + "] " + label; }
+    /* data blocks of the rich (canvas) rendering: 15a-tty-blocks.js draws them; the text frame never reads them */
+    function head3(text) { return { k: "h", level: 3, text: text, gap: 0 }; }
+    function stat(label, value, tone, sub) { return { label: label, value: value, tone: tone, sub: sub }; }
+    const state = function (n, max) { return max ? n / max : 0; };
 
     /* ---------- The frame: ┌─ title ──── info ─┐ / body / ├────┤ / key hints / └────┘ ---------- */
     tty.frame = function (screen) {
@@ -105,7 +109,17 @@
         if (gone.length) { body.push(t("tty.picker.gone", { n: gone.length })); }
         body.push("", t("app.picker.hidden") + ".", t("app.picker.legend_locked"));
         const keys = [key("↑↓", t("tty.k.select")), key("Enter", t("tty.k.open")), key("s", t("tty.k.settings"))].concat(gone.length ? [key("r", t("tty.k.restore"))] : [], [key("q", t("tty.k.quit"))]);
-        return { info: inst.name || inst.path, body: body, keys: keys, count: shown.length };
+        const rows = shown.map(function (b, i) {
+            const enc = app.isEncrypted(b);
+            const used = session.failures[b.id] !== undefined ? session.failures[b.id] : b.failures || 0;
+            return [String(i + 1), enc ? labels[b.id] + (app.hasClearLabel(b) ? " (" + t("app.clear.short") + ")" : "") : b.name, enc ? t("tty.picker.state.locked") : t("tty.picker.state.open"), LEVEL(b),
+                enc ? (b.alias && b.display ? t("app.picker.alias", { alias: b.alias }) : "") + (used > 0 ? (b.alias && b.display ? " · " : "") + t("app.picker.fails", { used: used, max: app.settingsOf(b).prot.maxFailures }) : "") : app.modeName(b.mode) + " · " + b.size + " · " + t("app.picker.opened", { date: XN.i18n.date(b.opened, "short") })];
+        });
+        const blocks = [head3(t("app.picker.title") + " · " + inst.path), { k: "gap", n: 1 },
+            { k: "table", title: inst.name || inst.path, sel: opts.sel || 0, cols: [{ h: "#" }, { h: t("tty.col.base"), grow: true }, { h: t("tty.col.state"), tone: function (v) { return v === t("tty.picker.state.open") ? "ok" : "warn"; } }, { h: t("tty.col.level") }, { h: t("tty.col.info") }], rows: rows }];
+        if (gone.length) { blocks.push({ k: "callout", kind: "warn", title: t("tty.alert"), text: t("tty.picker.gone", { n: gone.length }) }); }
+        blocks.push({ k: "p", text: t("app.picker.hidden") + ". " + t("app.picker.legend_locked"), tone: "muted" });
+        return { info: inst.name || inst.path, body: body, keys: keys, count: shown.length, blocks: blocks };
     };
 
     /* passphrase prompt with the failures counter. `typed` = number of characters typed so far (never shown). */
@@ -117,14 +131,22 @@
             t("tty.pass.counter") + " " + bar(used, prompt.max) + " " + t("app.pass.attempts", { used: used, max: prompt.max })];
         if (prompt.msg) { body.push((prompt.level === "danger" ? "!! " : "! ") + prompt.msg); }
         body.push("", base.demoPass ? t("app.pass.hint_own") : t("app.pass.hint", { pass: app.DEMO.pass, duress: app.DEMO.duress }));
-        return { info: app.label(base), body: body, keys: [key("Enter", t("tty.k.unlock")), key("Esc", t("tty.k.cancel"))] };
+        const blocks = [head3(t("app.pass.title", { name: app.label(base) })), { k: "p", text: t("app.pass.lead"), tone: "muted" }, { k: "gap" },
+            { k: "input", label: t("tty.pass.prompt"), text: rep("•", typed || 0), hint: "Enter" },
+            { k: "bar", label: t("tty.pass.counter"), frac: state(used, prompt.max), kind: used ? "danger" : "ok", text: t("app.pass.attempts", { used: used, max: prompt.max }) }];
+        if (prompt.msg) { blocks.push({ k: "callout", kind: prompt.level === "danger" ? "danger" : "warn", title: t("tty.alert"), text: prompt.msg }); }
+        blocks.push({ k: "p", text: base.demoPass ? t("app.pass.hint_own") : t("app.pass.hint", { pass: app.DEMO.pass, duress: app.DEMO.duress }), tone: "muted" });
+        return { info: app.label(base), body: body, keys: [key("Enter", t("tty.k.unlock")), key("Esc", t("tty.k.cancel"))], blocks: blocks };
     };
 
     /* failures countdown (the "N failures" scenario, run by itself) */
     tty.counting = function (c) {
         return { info: app.label(c.base), body: [t("app.countdown.title", { name: app.label(c.base) }), "", t("app.countdown.text", { max: c.max }), "",
             t("tty.pass.counter") + " " + bar(c.used, c.max) + " " + t("app.pass.attempts", { used: c.used, max: c.max }),
-            c.used ? app.tn("app.pass.wrong", c.max - c.used) : t("app.countdown.start")], keys: [key("Esc", t("tty.k.cancel"))] };
+            c.used ? app.tn("app.pass.wrong", c.max - c.used) : t("app.countdown.start")], keys: [key("Esc", t("tty.k.cancel"))],
+            blocks: [head3(t("app.countdown.title", { name: app.label(c.base) })), { k: "p", text: t("app.countdown.text", { max: c.max }), tone: "muted" }, { k: "gap" },
+                { k: "bar", label: t("tty.pass.counter"), frac: state(c.used, c.max), kind: c.used ? "danger" : "ok", text: t("app.pass.attempts", { used: c.used, max: c.max }) },
+                { k: "p", text: c.used ? app.tn("app.pass.wrong", c.max - c.used) : t("app.countdown.start") }] };
     };
 
     /* wipe screen, from the state the overlay hook publishes (app.shown) */
@@ -136,7 +158,9 @@
         const body = ["", "  ▓▓▓  " + t("app.wipe." + info.reason + ".title").toUpperCase() + "  ▓▓▓", ""]
             .concat(wrap(t("app.wipe." + info.reason + ".text", { name: app.label(target) }), tty.cols - 8), [""],
                 list.map(function (l) { return "  ✓ " + l; }), ["", "  " + t("tty.wipe.simulated")]);
-        return { info: app.label(target), body: body, keys: [key("Enter", primary)].concat(info.again ? [key("b", t("tty.k.bases"))] : []) };
+        return { info: app.label(target), body: body, keys: [key("Enter", primary)].concat(info.again ? [key("b", t("tty.k.bases"))] : []),
+            blocks: [{ k: "gap" }, { k: "callout", kind: "danger", title: t("app.wipe." + info.reason + ".title").toUpperCase(), text: t("app.wipe." + info.reason + ".text", { name: app.label(target) }) },
+                { k: "checks", items: list.map(function (l) { return { on: true, text: l }; }) }, { k: "gap" }, { k: "p", text: t("tty.wipe.simulated"), tone: "muted" }] };
     };
 
     /* neutral page after the panic key: an ordinary missing page, nothing says xnote (no frame, no hints) */
@@ -145,6 +169,10 @@
     };
 
     /* server lost: a banner above whatever screen is shown */
+    tty.heartbeatBlocks = function (hb) {
+        const left = Math.round((hb.max - hb.misses) * hb.every / 1000);
+        return [{ k: "callout", kind: "danger", title: t("tty.hb.banner"), text: t("app.hb.line", { n: hb.misses, max: hb.max, s: left }) }, { k: "bar", label: t("tty.pass.counter"), frac: state(hb.misses, hb.max), kind: "danger", text: hb.misses + "/" + hb.max }];
+    };
     tty.heartbeat = function (hb) {
         const left = Math.round((hb.max - hb.misses) * hb.every / 1000);
         return ["!! " + t("tty.hb.banner") + " " + bar(hb.misses, hb.max), "   " + t("app.hb.line", { n: hb.misses, max: hb.max, s: left }), ""];
@@ -153,7 +181,8 @@
     /* a dialog of the GUI (closed notice, sensitive base refused...): its title and text, as it would be printed */
     tty.dialog = function (info) {
         const body = [info.title, ""].concat(wrap(info.text, tty.cols - 6));
-        return { body: body, keys: (info.buttons || []).map(function (b, i) { return key(i === 0 && info.buttons.length > 1 ? "Esc" : "Enter", b); }).slice(0, 3) };
+        return { body: body, keys: (info.buttons || []).map(function (b, i) { return key(i === 0 && info.buttons.length > 1 ? "Esc" : "Enter", b); }).slice(0, 3),
+            blocks: [head3(info.title || t("tty.dialog")), { k: "gap" }, { k: "callout", kind: "info", title: t("tty.note"), text: String(info.text).split("\n") }] };
     };
 
     /* ---------- Home of each mode ---------- */
@@ -170,7 +199,16 @@
         pr.lib.recentChanges(d, 6).forEach(function (c) {
             body.push("  " + c.entity.name + " · " + pr.keyLabel(c.row.key) + ": " + pr.pick(c.row.value) + "  (" + pr.date(c.row.date) + ")");
         });
-        return { info: header(), body: body, keys: [key("e", XN.t("pr.home.entities")), key("g", XN.t("pr.nav.graph"))].concat(common(), [key("b", t("tty.k.bases"))]) };
+        const months = {};
+        d.timeline.forEach(function (x) { const m = String(x.date).slice(0, 4); months[m] = (months[m] || 0) + 1; });
+        const series = Object.keys(months).sort().map(function (m) { return months[m]; });
+        const blocks = [{ k: "stats", items: [stat(t("tty.stat.entities"), d.entities.length), stat(t("tty.stat.relations"), d.relations.length), stat(t("tty.stat.events"), d.timeline.length), stat(t("tty.stat.sources"), d.sources.length)] }, { k: "gap" },
+            { k: "hbars", title: t("tty.home.by_kind"), rows: Object.keys(types).map(function (k) { return { label: pr.typeLabel(k), value: types[k] }; }) },
+            { k: "person", name: person.name, summary: pr.pick(person.summary), rows: [[t("tty.home.person"), person.name], [t("tty.col.date"), person.born || "-"], [t("tty.col.info"), (person.tags || []).join(", ") || "-"]] },
+            { k: "spark", title: t("tty.home.activity"), rows: [{ label: t("tty.stat.events"), data: series.length > 4 ? series : [3, 5, 4, 8, 6, 9, 7, 11, 10], unit: "", tone: "accent" }] },
+            { k: "table", title: t("tty.home.changes"), cols: [{ h: t("tty.col.entity"), grow: true }, { h: t("tty.col.field") }, { h: t("tty.col.value"), grow: true }, { h: t("tty.col.date") }],
+                rows: pr.lib.recentChanges(d, 6).map(function (c) { return [c.entity.name, pr.keyLabel(c.row.key), pr.pick(c.row.value), pr.date(c.row.date)]; }) }];
+        return { info: header(), body: body, keys: [key("e", XN.t("pr.home.entities")), key("g", XN.t("pr.nav.graph"))].concat(common(), [key("b", t("tty.k.bases"))]), blocks: blocks };
     }
     function notebookHome() {
         const d = XN.data.get("notebook");
@@ -184,7 +222,16 @@
         due.forEach(function (x) { body.push("  [ ] " + x.title + "  (" + t("nb.task.state." + nb.taskState(x)) + ")"); });
         body.push("", rule(t("tty.home.pages")));
         recent.forEach(function (p) { body.push("  " + p.title + "  — " + p.folder + " · " + XN.i18n.date(p.updated, "short")); });
-        return { info: header(), body: body, keys: [key("p", t("tty.home.pages")), key("t", t("nb.nav.tasks"))].concat(common(), [key("b", t("tty.k.bases"))]) };
+        const perDay = {};
+        d.pages.forEach(function (pg) { perDay[pg.updated] = (perDay[pg.updated] || 0) + 1; });
+        const days = Object.keys(perDay).sort().map(function (k) { return perDay[k]; });
+        const blocks = [{ k: "stats", items: [stat(t("tty.stat.pages"), d.pages.length), stat(t("tty.stat.tasks"), open.length, due.length ? "warn" : "ok", due.length + " " + t("nb.task.state.today").toLowerCase()), stat(t("tty.stat.media"), d.media.length), stat(t("tty.stat.bookmarks"), d.bookmarks.length)] }, { k: "gap" },
+            due.length ? { k: "checks", items: due.map(function (x) { return { on: false, text: x.title + "  (" + t("nb.task.state." + nb.taskState(x)) + ")" }; }) } : { k: "p", text: t("tty.home.nothing"), tone: "muted" },
+            { k: "h", level: 2, text: t("tty.home.pages") },
+            { k: "table", cols: [{ h: t("tty.col.title"), grow: true }, { h: t("tty.col.folder") }, { h: t("tty.col.updated") }], rows: recent.map(function (pg) { return [pg.title, pg.folder, XN.i18n.date(pg.updated, "short")]; }) },
+            { k: "row", items: [{ k: "chart", id: "heat", seed: d.base.name, title: t("tty.chart.heat") }, { k: "model", shape: "graph", nodes: Math.min(14, d.pages.length), seed: "nb", title: t("tty.model.graph") }] },
+            { k: "spark", title: t("tty.home.activity"), rows: [{ label: t("tty.stat.pages"), data: days.length > 4 ? days : [2, 3, 1, 4, 3, 5, 2, 6], unit: "", tone: "accent" }] }];
+        return { info: header(), body: body, keys: [key("p", t("tty.home.pages")), key("t", t("nb.nav.tasks"))].concat(common(), [key("b", t("tty.k.bases"))]), blocks: blocks };
     }
     function vaultHome() {
         const d = XN.data.get("vault");
@@ -197,7 +244,15 @@
             if (pw) { clip = v.clipSecondsFor(e.id); }
         });
         body.push("", t("tty.home.clip", { n: clip }));
-        return { info: header(), body: body, keys: [key("c", t("tty.k.copy")), key("Enter", t("tty.k.open"))].concat(common(), [key("b", t("tty.k.bases"))]) };
+        const weak = d.entries.filter(function (e) { return (e.strength || 0) <= 1; }).length;
+        const levels = [0, 1, 2, 3, 4].map(function (n) { return { label: "★".repeat(n) || "·", value: d.entries.filter(function (e) { return (e.strength || 0) === n; }).length, tone: n <= 1 ? "danger" : n === 2 ? "warn" : "ok" }; });
+        const blocks = [{ k: "stats", items: [stat(t("tty.stat.entries"), d.entries.length), stat(t("tty.stat.weak"), weak, weak ? "warn" : "ok"), stat(t("tty.stat.totp"), d.entries.filter(function (e) { return e.fields.some(function (f) { return /totp|otp/i.test(f.key); }); }).length)] }, { k: "gap" },
+            { k: "table", title: t("tty.home.entries"), cols: [{ h: t("tty.col.title"), grow: true }, { h: t("tty.col.user"), grow: true }, { h: t("tty.col.secret") }, { h: t("tty.col.strength") }],
+                rows: d.entries.slice(0, 10).map(function (e) { const pw = e.fields.filter(function (f) { return f.key === "password" && f.secret; })[0]; return [e.title, e.user || v.typeLabel(e.type), pw ? MASK : "", "★".repeat(e.strength || 0) || "·"]; }) },
+            { k: "hbars", title: t("tty.home.strength"), rows: levels },
+            { k: "bar", label: t("tty.home.clip_bar"), frac: 1, kind: "warn", live: { total: clip } },
+            { k: "p", text: t("tty.home.masked"), tone: "muted" }];
+        return { info: header(), body: body, keys: [key("c", t("tty.k.copy")), key("Enter", t("tty.k.open"))].concat(common(), [key("b", t("tty.k.bases"))]), blocks: blocks };
     }
     tty.home = function (mode) {
         return mode === "vault" ? vaultHome() : mode === "notebook" ? notebookHome() : profilerHome();
@@ -231,7 +286,17 @@
                 if (g.items.length > 4) { body.push("  … +" + (g.items.length - 4)); }
             });
         }
-        return { info: header(), body: body, keys: [key("Enter", t("tty.k.open")), key("Tab", t("tty.k.tab")), key("Esc", t("tty.k.back"))] };
+        const blocks = [{ k: "input", label: t("tty.search.prompt"), text: q }];
+        if (!found) { blocks.push({ k: "p", text: t("tty.search.hint"), tone: "muted" }, { k: "p", text: t("search.stats", { docs: XN.search.engine(mode).size, terms: XN.search.engine(mode).vocabSize }), tone: "muted" }); } else if (!found.total) {
+            blocks.push({ k: "callout", kind: "warn", title: t("tty.alert"), text: t("search.none") });
+        } else {
+            blocks.push({ k: "p", text: t("tty.search.count", { n: found.total }), bold: true });
+            found.groups.forEach(function (g) {
+                blocks.push({ k: "table", title: g.label + " " + g.items.length, cols: [{ h: t("tty.col.title"), grow: true }, { h: t("tty.col.info"), grow: true }], rows: g.items.slice(0, 4).map(function (doc) { return [doc.title, doc.meta || ""]; }) });
+                if (g.items.length > 4) { blocks.push({ k: "p", text: "… +" + (g.items.length - 4), tone: "muted" }); }
+            });
+        }
+        return { info: header(), body: body, keys: [key("Enter", t("tty.k.open")), key("Tab", t("tty.k.tab")), key("Esc", t("tty.k.back"))], blocks: blocks };
     };
 
     /* ---------- Settings: server, MCP mode, protections of the current base ---------- */
@@ -254,7 +319,15 @@
             "  " + onoff(p.idle) + " " + t("tty.set.idle", { n: p.idleMin }),
             "  " + onoff(p.duress) + " " + t("tty.set.duress", { action: t(p.duressAction === "wipe" ? "tty.set.duress.wipe" : "tty.set.duress.decoy") }),
             "  " + t("tty.set.failures", { n: p.maxFailures })];
-        return { info: app.label(base), body: body, keys: [key("h", t("tty.k.home")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
+        const chk = function (v, text) { return { on: !!v, text: text }; };
+        const blocks = [head3(t("app.nav.settings") + " · " + app.label(base)), { k: "gap" },
+            { k: "kv", title: t("tty.set.server"), rows: [[t("app.srv.mode"), t("app.srv.mode." + s.server.mode) + (s.server.mode === "off" ? "" : " · " + t("app.srv.running")), s.server.mode === "off" ? "muted" : "ok"], [t("tty.stat.sources"), t("tty.set.devices", { n: s.server.devices.length })]] },
+            { k: "kv", title: t("tty.set.mcp"), rows: [[t("app.mcp.col.mode"), s.mcp.mode + " · " + (s.mcp.enabled ? t("app.mcp.running") : t("app.mcp.stopped")), s.mcp.enabled ? "ok" : "muted"], [t("tty.note"), t("app.mcp.mode." + s.mcp.mode)], [t("tty.col.status"), t("tty.set.pending", { n: app.pendingProposals(base) })]] },
+            { k: "h", level: 2, text: t("tty.set.prot") },
+            { k: "checks", items: [chk(p.panic, t("app.prot.panic")), chk(p.usb, t("app.prot.usb")), chk(p.serverLost, t("app.prot.server")), chk(p.screenLock, t("app.prot.screen")), chk(p.idle, t("tty.set.idle", { n: p.idleMin })),
+                chk(p.duress, t("tty.set.duress", { action: t(p.duressAction === "wipe" ? "tty.set.duress.wipe" : "tty.set.duress.decoy") }))] },
+            { k: "bar", label: t("tty.set.prot"), frac: Math.min(1, p.maxFailures / 10), kind: p.maxFailures <= 3 ? "warn" : "ok", text: t("tty.set.failures", { n: p.maxFailures }), labelW: 18 }];
+        return { info: app.label(base), body: body, keys: [key("h", t("tty.k.home")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))], blocks: blocks };
     };
 
     /* ---------- Sources & network: lookups, findings inbox, web search, settings tab (the same XN.net / XN.profiler / XN.web objects as the GUI) ---------- */
@@ -381,7 +454,63 @@
             body.push(rule(t("tty.limited.items", { n: d.media.length })));
             d.media.slice(0, 12).forEach(function (m) { body.push("  " + (m.title || m.id) + (m.kind ? "  [" + m.kind + "]" : "")); });
         }
-        return { info: header(), body: body, keys: [key("h", t("tty.k.home")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))] };
+        const blocks = [head3(t("tty.limited.title")), { k: "callout", kind: "info", title: t("tty.note"), text: [kind === "graph" ? t("tty.limited.graph") : kind === "media" ? t("tty.limited.media") : t("tty.limited.view", { view: title || viewId }), "→ " + t("tty.limited.gui")] }];
+        if (viewId === "profiler.graph") {
+            const d = XN.data.get("profiler");
+            const byId = {}, idx = {};
+            d.entities.forEach(function (e, i) { byId[e.id] = e; idx[e.id] = i; });
+            blocks.push({ k: "model", shape: "graph", nodes: Math.min(16, d.entities.length), edges: d.relations.map(function (r) { return [idx[r.from], idx[r.to]]; }).filter(function (e) { return e[0] !== undefined && e[1] !== undefined; }), seed: "pr", title: t("tty.limited.model") });
+            blocks.push({ k: "table", title: t("tty.limited.links", { n: d.relations.length }), cols: [{ h: t("tty.col.from"), grow: true }, { h: t("tty.col.link") }, { h: t("tty.col.to"), grow: true }], rows: d.relations.slice(0, 10).map(function (r) { return [byId[r.from] ? byId[r.from].name : r.from, XN.i18n.has("profiler.rel." + r.type) ? t("profiler.rel." + r.type) : r.type, byId[r.to] ? byId[r.to].name : r.to]; }) });
+        } else if (viewId === "notebook.graph") {
+            const g = XN.notebook.graph();
+            blocks.push({ k: "model", shape: "graph", nodes: Math.min(16, g.nodes.length), seed: "nbg", title: t("tty.limited.model") });
+            blocks.push({ k: "hbars", title: t("tty.limited.items", { n: g.nodes.length }), rows: g.nodes.slice().sort(function (a, b) { return b.deg - a.deg; }).slice(0, 8).map(function (n) { return { label: n.title, value: n.deg }; }) });
+        } else if (viewId === "notebook.media") {
+            const d = XN.data.get("notebook");
+            blocks.push({ k: "row", items: [{ k: "image", id: "scene" }, { k: "anim", id: "plasma" }, { k: "model", shape: "cube" }] });
+            blocks.push({ k: "table", title: t("tty.limited.items", { n: d.media.length }), cols: [{ h: t("tty.col.title"), grow: true }, { h: t("tty.col.info") }], rows: d.media.slice(0, 10).map(function (m) { return [m.title || m.id, m.kind || ""]; }) });
+        }
+        return { info: header(), body: body, keys: [key("h", t("tty.k.home")), key("b", t("tty.k.bases")), key("q", t("tty.k.quit"))], blocks: blocks };
+    };
+
+    /* ---------- The demo screen: one of every kind of block (text, tables, bars, images, animation, 3D, graphs) ---------- */
+    tty.demo = function () {
+        const bars = [["tty.bar.index", 1, "ok"], ["tty.bar.import", 0.64, "accent"], ["tty.bar.audit", 0.31, "warn"], ["tty.bar.export", 0.12, "danger"]];
+        const blocks = [{ k: "p", text: t("tty.demo.p") }, { k: "gap" },
+            { k: "callout", kind: "info", title: t("tty.note"), text: t("tty.demo.note.t") }, { k: "callout", kind: "warn", title: t("tty.alert"), text: t("tty.demo.warn.t") },
+            { k: "h", level: 2, text: t("tty.demo.h.text") },
+            { k: "kv", title: t("tty.demo.kv"), rows: [[t("tty.col.user"), "Alex Example"], ["e-mail", "alex@example.org"], ["host", "198.51.100.23"], [t("tty.col.level"), "restricted", "warn"], [t("tty.col.status"), "verified", "ok"]] },
+            { k: "badges", items: [{ t: "open", tone: "ok" }, { t: "restricted", tone: "warn" }, { t: "custom", tone: "accent" }, { t: "locked", tone: "danger" }] },
+            { k: "table", cols: [{ h: t("tty.demo.table.src"), grow: true }, { h: t("tty.demo.table.type") }, { h: t("tty.demo.table.value"), grow: true }, { h: "%", align: "right" }],
+                rows: [["directory.example", "email", "alex@example.org", "92"], ["social.example", "handle", "@alex_e", "81"], ["registry.example", "domain", "https://example.org", "77"], ["isp.example", "ip", "198.51.100.23", "64"]], sel: 0 },
+            { k: "tree", nodes: [{ n: "demo.xnote", d: true, kids: [{ n: "notebook", d: true, kids: [{ n: "pages.db", s: "184 KB" }, { n: "journal.db", s: "96 KB" }] }, { n: "vault.xv", s: "48 KB" }, { n: "base.toml", s: "1 KB" }] }] },
+            { k: "h", level: 2, text: t("tty.demo.h.bars") }]
+            .concat(bars.map(function (b) { return { k: "bar", label: t(b[0]), frac: b[1], kind: b[2] }; }), [{ k: "bar", label: t("tty.bar.sync"), frac: 0, kind: "accent", live: "wave" },
+                { k: "h", level: 2, text: t("tty.demo.h.images") }, { k: "row", items: [{ k: "image", id: "logo" }, { k: "image", id: "scene" }, { k: "image", id: "avatar", seed: "demo" }] },
+                { k: "h", level: 2, text: t("tty.demo.h.anim") }, { k: "row", items: [{ k: "anim", id: "plasma" }, { k: "anim", id: "spin" }] },
+                { k: "h", level: 2, text: t("tty.demo.h.model") }, { k: "row", items: [{ k: "model", shape: "cube" }, { k: "model", shape: "ico" }, { k: "model", shape: "graph", nodes: 12, seed: "demo" }] },
+                { k: "h", level: 2, text: t("tty.demo.h.graphs") },
+                { k: "spark", title: t("tty.chart.spark"), rows: [{ label: t("tty.chart.req"), data: demoSeries("req", 90, 40, 26), unit: "req/s", tone: "accent" }, { label: t("tty.chart.lat"), data: demoSeries("lat", 90, 24, 12), unit: "ms", tone: "warn" }, { label: t("tty.chart.err"), data: demoSeries("err", 90, 6, 7), unit: "%", tone: "danger" }, { label: t("tty.chart.mem"), data: demoSeries("mem", 90, 62, 8), unit: "MB", tone: "info" }] },
+                { k: "row", items: [{ k: "chart", id: "line" }, { k: "chart", id: "hist" }] }, { k: "row", items: [{ k: "chart", id: "bars" }, { k: "chart", id: "heat" }] }]);
+        return { title: t("tty.demo.title"), info: t("tty.demo.sub"), body: [t("tty.demo.title"), "", t("tty.demo.sub")], keys: [key("d", t("tty.k.back")), key("q", t("tty.k.quit"))], blocks: blocks };
+    };
+    function demoSeries(seed, n, base, amp) { return XN.tty && XN.tty.art ? XN.tty.art.series(seed, n, base, amp) : []; }
+
+    /* ---------- Any screen as blocks: its own `blocks`, else its text lines turned into headings, checks, callouts and paragraphs ---------- */
+    tty.blocksOf = function (screen) {
+        if (screen.blocks) { return screen.blocks; }
+        const out = [];
+        let checks = null;
+        let first = true;
+        (screen.body || []).forEach(function (line) {
+            const m = /^── (.*?) ─{2,}$/.exec(line);
+            const c = /^\s*\[([ x])\] (.*)$/.exec(line);
+            if (c) { if (!checks) { checks = { k: "checks", items: [] }; out.push(checks); } checks.items.push({ on: c[1] === "x", text: c[2] }); return; }
+            checks = null;
+            if (m) { out.push({ k: "h", level: 2, text: m[1] }); } else if (/^\s*!! /.test(line)) { out.push({ k: "callout", kind: "warn", title: t("tty.alert"), text: line.replace(/^\s*!! /, "") }); } else if (!line.trim()) { if (out.length && out[out.length - 1].k !== "gap") { out.push({ k: "gap" }); } } else if (first) { out.push(head3(line.trim())); } else { out.push({ k: "p", text: line.trim() }); }
+            first = false;
+        });
+        return out;
     };
 
     /* ---------- What is on screen now: overlay > passphrase / countdown / dialog > route ---------- */
@@ -394,7 +523,7 @@
         let screen;
         const pass = app.passPrompt();
         const count = app.counting();
-        if (ctx.search !== undefined && ctx.search !== null) { screen = tty.search(ctx.search); } else if (pass) { screen = tty.passphrase(pass, ctx.typed); } else if (count) { screen = tty.counting(count); } else if (ctx.dialog) { screen = tty.dialog(ctx.dialog); } else {
+        if (ctx.demo) { screen = tty.demo(); } else if (ctx.search !== undefined && ctx.search !== null) { screen = tty.search(ctx.search); } else if (pass) { screen = tty.passphrase(pass, ctx.typed); } else if (count) { screen = tty.counting(count); } else if (ctx.dialog) { screen = tty.dialog(ctx.dialog); } else {
             const route = XN.router.current || { viewId: "app.picker" };
             const id = route.viewId;
             if (id === "app.picker") { screen = tty.picker({ sel: ctx.sel }); } else if (id === "app.settings") { const sb = (route.params && route.params[2] && app.findBase(route.params[2])) || null; screen = route.params && route.params[0] === "sources" ? tty.sources(sb) : tty.settings(sb); } else if (id === "profiler.lookups") { screen = tty.lookups(route.params); } else if (id === "notebook.web" || id === "profiler.web") { screen = tty.web(route.params); } else if (/\.home$/.test(id) || id === "vault.entries") { screen = tty.home(XN.state.get("mode")); } else if (tty.LIMITED[id]) { screen = tty.limited(id); } else {
@@ -402,7 +531,7 @@
                 screen = tty.limited(id, view && view.titleKey ? XN.t(view.titleKey) : id);
             }
         }
-        if (hb) { screen = Object.assign({}, screen, { body: tty.heartbeat(hb).concat(screen.body) }); }
+        if (hb) { screen = Object.assign({}, screen, { body: tty.heartbeat(hb).concat(screen.body), blocks: tty.heartbeatBlocks(hb).concat(tty.blocksOf(screen)) }); }
         return screen;
     };
     tty.text = function (ctx) { return tty.frame(tty.current(ctx)); };
