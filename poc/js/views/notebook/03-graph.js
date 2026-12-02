@@ -1,7 +1,8 @@
 /* xnote POC - Notebook > Graph: the wiki as three depth layers (pages / sections / tags and media) drawn by the shared graph
-   renderer (XN.graphview, js/views/profiler/05a-graph-renderer.js), flat or layered. A click or the focus selects a node
-   (neighbours highlighted, side panel), double click or Enter opens it. Route: #/notebook/graph[/<page id>] shows a page and its
-   neighbours. Model: XN.notebook.graphModel(hiddenKinds). View id: notebook.graph */
+   renderer (XN.graphview, js/views/profiler/05a-graph-renderer.js) with its toolbar, options panel, forces, categories and
+   fullscreen. A click or the focus selects a node (neighbours highlighted, side panel), double click or Enter opens it.
+   Route: #/notebook/graph[/<page id>] shows a page and its neighbours. Model: XN.notebook.graphModel(hiddenKinds).
+   View id: notebook.graph */
 (function () {
     "use strict";
 
@@ -13,12 +14,7 @@
     const nb = XN.notebook;
     const LAYERS = [0, 1, 2];
     /* the wiki has many links: seen from higher than by default, its three planes stay apart */
-    const CAMERA = { mode: "layers", yaw: -10, tilt: 56, zoom: 1, panX: 0, panY: 0, fitted: false };
-    /* wide planes, and the whole graph a little flattened with its layers further apart (the width limits its zoom, the height
-       is free); a few neighbours get the depth back; on a phone the planes are narrower so that the nodes stay big */
-    const WHOLE = { spread: { x: 1.2, z: 0.85 }, gap: 460 };
-    const AROUND = { spread: { x: 1.2, z: 1.2 }, gap: 360 };
-    const PHONE = 0.6; // factor on the width of the spread
+    const CAMERA = { mode: "layers", yaw: 10, tilt: 56, zoom: 1, panX: 0, panY: 0, fitted: false };
     const LABELS = 10; // labels of the fitted view, besides the selection and its neighbours
     /* node kinds, each one a legend filter: [kind, shape, icon] */
     const KINDS = [["page", "circle", "wiki"], ["orphan", "circle", "wiki"], ["missing", "circle", "plus"],
@@ -131,26 +127,38 @@
             st.camera = st.camera || Object.assign({}, CAMERA);
             st.hidden = st.hidden || {};
             st.layers = st.layers || {};
-            /* the nodes moved by hand, kept per shown graph (whole or around a node) until "re-arrange" */
+            st.physics = st.physics || {};
+            st.categories = st.categories || {};
+            st.controls = st.controls || {};
+            /* the nodes moved by hand and the places of the forces, kept per shown graph (whole or around a node) until "re-arrange" */
             st.pins = st.pins || {};
-            if (ctx.params[0] !== st.appliedParam) {
-                st.appliedParam = ctx.params[0];
-                if (ctx.params[0]) { st.selected = ctx.params[0]; st.focus = ctx.params[0]; }
-            }
+            st.places = st.places || {};
             const full = nb.graphModel(st.hidden);
+            if (ctx.params[0] !== st.appliedParam) {
+                const asked = ctx.params[0];
+                st.appliedParam = asked;
+                if (asked) {
+                    st.selected = asked;
+                    st.focus = asked;
+                    /* a linked page is never hidden inside its category */
+                    if (st.categories.on && full.byId[asked]) { st.categories.open = Object.assign({}, st.categories.open, { [full.byId[asked].kind]: true }); }
+                }
+            }
             const m = st.focus && full.byId[st.focus] ? around(full, st.focus) : full;
             const narrow = window.innerWidth < 600;
             const width = narrow ? Math.max(320, Math.min(window.innerWidth - 28, 560)) : 1000;
             const height = narrow ? 460 : 720;
             const shown = m === full ? "" : st.focus;
-            const shape = shown ? AROUND : WHOLE;
             const pins = (st.pins[shown] = st.pins[shown] || {});
+            st.physics.at = (st.places[shown] = st.places[shown] || {});
             const key = m.nodes.map(function (n) { return n.id; }).join(",");
             if (st.key !== key) { st.key = key; st.positions = XN.graphview.layout(m.nodes, m.edges, "xnote-notebook"); st.camera.fitted = false; }
 
             const info = h("div.stack-l.nb-ginfo");
             let view = null;
             function go(to) {
+                /* leaving the view leaves its fullscreen */
+                if (st.controls.full) { view.setFullscreen(false); }
                 if (to.state) { XN.state.set(to.state); }
                 ctx.go(to.href);
             }
@@ -158,6 +166,12 @@
             function open(id) {
                 const node = m.nodes.filter(function (n) { return n.id === id; })[0];
                 if (node && node.kind !== "missing") { go(target(node)); }
+            }
+            /* selects a node from the side panel, opening its category first */
+            function reveal(node) {
+                if (st.categories.on && !st.categories.open[node.kind]) { view.toggleCategory(node.kind); }
+                view.select(node.id, true);
+                view.focusSelected();
             }
             function drawInfo(id) {
                 st.selected = id;
@@ -178,44 +192,33 @@
                     ui.action({ label: to.create ? t("ui.create") : t("ui.open"), icon: to.create ? "plus" : ICON[node.kind], primary: true, href: to.state ? null : to.href, onClick: to.state ? function () { go(to); } : null }),
                     ui.action({ label: st.focus ? t("nb.graph.show_all") : t("nb.graph.local"), icon: "filter", onClick: function () { st.focus = st.focus ? "" : id; ctx.refresh(); } })));
                 info.appendChild(ui.list(near.map(function (n) {
-                    return { title: n.label, sub: t("nb.graph.legend." + n.kind), icon: n.icon, onClick: function () { view.select(n.id, true); view.focusSelected(); } };
+                    return { title: n.label, sub: t("nb.graph.legend." + n.kind), icon: n.icon, onClick: function () { reveal(n); } };
                 }), { dense: true }));
             }
 
-            view = XN.graphview.create({
-                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
-                spread: { x: shape.spread.x * (narrow ? PHONE : 1), z: shape.spread.z }, layerGap: shape.gap, maxLabels: LABELS, edgeFade: true,
-                layerNames: LAYERS.map(function (i) { return t("nb.graph.layer." + i); }), ariaLabel: t("nb.graph.aria"), onSelect: drawInfo, onOpen: open,
-            });
-            drawInfo(st.selected);
-
-            const modeBox = h("span");
-            function drawMode(focus) {
-                XN.clear(modeBox);
-                modeBox.appendChild(ui.seg([{ value: "layers", label: t("nb.graph.mode.layers") }, { value: "flat", label: t("nb.graph.mode.flat") }], st.camera.mode,
-                    function (v) { view.setMode(v); drawMode(true); }, t("nb.graph.mode")));
-                if (focus) { const on = modeBox.querySelector("button.on"); if (on) { on.focus(); } }
-            }
-            drawMode(false);
-            function tool(icon, label, onClick) { return h("button.icon-btn.sq", { type: "button", "aria-label": t(label), title: t(label), onclick: onClick }, XN.icon(icon)); }
-            const layers = h("fieldset.nb-glayers", h("legend.sr", t("nb.graph.layers")), LAYERS.map(function (i) {
-                return h("label.nb-check", h("input", { type: "checkbox", checked: !st.layers[i], onchange: function (ev) { view.setLayer(i, ev.target.checked); } }), h("span", t("nb.graph.layer." + i)));
-            }));
-            const bar = h("div.nb-gbar", modeBox, layers, h("span.grow"),
-                tool("left", "nb.graph.turn_left", function () { view.rotate(-15, 0); }), tool("right", "nb.graph.turn_right", function () { view.rotate(15, 0); }),
-                tool("up", "nb.graph.tilt_up", function () { view.rotate(0, 8); }), tool("down", "nb.graph.tilt_down", function () { view.rotate(0, -8); }),
-                tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
-                tool("fullscreen", "viewer.fit", function () { view.fit(); }),
-                tool("refresh", "nb.graph.relayout", function () { st.pins = {}; st.camera.fitted = false; ctx.refresh(); }));
+            /* legend: the kinds, each one a filter; part of the display options, so it stays in fullscreen */
             const legend = h("div.nb-glegend", { role: "group", "aria-label": t("nb.graph.legend") }, KINDS.map(function (k) {
                 return h("button.chip" + (st.hidden[k[0]] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[k[0]] ? "false" : "true", "data-kind": k[0],
                     onclick: function () { st.hidden[k[0]] = !st.hidden[k[0]]; ctx.refresh(); } }, h("span.nb-key." + k[1] + ".k-" + k[0], { "aria-hidden": "true" }), t("nb.graph.legend." + k[0]));
             }), h("span.small.muted.nb-gcount", t("nb.graph.count", { n: m.nodes.length, e: m.edges.length })));
+            const categoryNames = {};
+            KINDS.forEach(function (k) { categoryNames[k[0]] = t("nb.graph.legend." + k[0]); });
+            /* "re-arrange" also forgets the moves of the other shown graphs */
+            function forget() {
+                [st.pins, st.places].forEach(function (kept) { Object.keys(kept).forEach(function (k) { if (k !== shown) { delete kept[k]; } }); });
+            }
+
+            view = XN.graphview.create({
+                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                maxLabels: LABELS, edgeFade: true,
+                physics: st.physics, categories: st.categories, categoryNames: categoryNames, controls: st.controls, filters: [legend], onRearrange: forget,
+                layerNames: LAYERS.map(function (i) { return t("nb.graph.layer." + i); }), ariaLabel: t("nb.graph.aria"), onSelect: drawInfo, onOpen: open,
+            });
+            drawInfo(st.selected);
 
             view.el.classList.add("nb-gv");
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.graph"), lead: t("nb.graph.lead"), wide: true },
-                bar,
-                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "320px", main: ui.panel({ flush: true, title: t("nb.nav.graph"), icon: "graph", footer: t("nb.graph.gesture") }, view.el, legend),
+                ui.split({ sidePosition: "right", sideBox: false, sideWidth: "320px", main: ui.panel({ flush: true, title: t("nb.nav.graph"), icon: "graph", footer: t("nb.graph.gesture") }, view.el),
                     side: [ui.panel({ title: t("nb.graph.selection"), icon: "wiki" }, info)] }));
         },
     });
