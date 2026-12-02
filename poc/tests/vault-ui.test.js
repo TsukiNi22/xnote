@@ -129,3 +129,26 @@ check("generator: modes, presets, history on copy, wiped on lock", function () {
     env.go("#/vault/generator");
     assert.ok(env.text(env.root).indexOf("Copied and replaced values show here.") >= 0, "history wiped");
 });
+check("export: the shared archive dialog, a sensitive base refuses clear formats", function () {
+    env.go("#/vault/transfer");
+    env.click("Export", env.one(".tabs", env.root));
+    env.click("Export…", env.root);
+    const dialog = env.one(".modal", env.document.body);
+    assert.ok(env.text(dialog).indexOf("Vault data (") >= 0 && env.text(dialog).indexOf("Attachments") >= 0);
+    env.click("Export", env.one(".modal-foot", dialog));
+    assert.ok(env.text(dialog).indexOf("personal-vault-2026-12-02.zip") >= 0);
+    env.click("Close", env.one(".modal-foot", dialog));
+    assert.ok(env.text(env.root).indexOf("Export simulated.") >= 0);
+});
+check("export: a clear format in an archive without password asks twice", function () {
+    XN.state.set({ level: "custom", custom: { encrypted: true, sensitive: false } });
+    env.go("#/vault/home");
+    env.go("#/vault/transfer");
+    env.all("input[type=radio]", env.root)[2].dispatchEvent({ type: "change" });
+    env.flush();
+    env.click("Export in clear text", env.root);
+    const dialog = env.all(".modal", env.document.body)[0];
+    env.click("Export", env.one(".modal-foot", dialog));
+    assert.ok(env.text(env.document.body).indexOf("Export in clear text?") >= 0, "first confirmation");
+    assert.ok(env.text(dialog).indexOf("SHA-256") < 0, "not exported yet");
+});
