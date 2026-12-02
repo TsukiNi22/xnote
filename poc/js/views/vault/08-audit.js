@@ -51,7 +51,7 @@
                 section("old", "clock", a.old, function (it) { return XN.t("vault.audit.old_row", { n: it.days }); }, function (e) { return [change(e), open(e), snooze("old", e)]; }),
             ];
 
-            return h("div", vault.header(XN.t("vault.nav.audit"), XN.t("vault.audit.lead")),
+            return h("div", vault.header(XN.t("vault.nav.audit"), XN.t("vault.audit.lead"), h("a.btn", { href: XN.router.href("vault.leaks"), title: XN.t("vault.lk.link_help") }, XN.icon("fingerprint"), XN.t("vault.lk.link"))),
                 h("section.card.vault-audit-top", h("div.vault-score." + tone, ring.svg, h("div.num", String(a.score)),
                     h("div", h("b", XN.t("vault.home.score_" + tone)), h("div.muted.small", vault.scoreNote(a)))),
                     h("div.grid", { style: { "--min": "172px" } },

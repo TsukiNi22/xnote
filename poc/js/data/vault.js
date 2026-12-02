@@ -42,6 +42,15 @@
         { id: "acc-forum", type: "account", title: "Maker forum", folder: "accounts", tags: ["hobby"], created: "2019-09-01", updated: "2024-04-03", strength: 3, user: "tinkerer_demo", url: "https://forum.example.org",
             fields: [f("password", "Password", "Mot de passe", "password123", true)], expires: "2026-12-20",
             notes: L("The account must be renewed before the expiry date. Same weak password as the social network.", "Le compte doit être renouvelé avant la date d'expiration. Même mot de passe faible que le réseau social.") },
+        { id: "acc-travel", type: "account", title: "Travel booking", folder: "accounts", tags: ["travel"], created: "2022-03-02", updated: "2026-07-14", strength: 3, user: "alex.demo@example.org", url: "https://travel.example.com",
+            fields: [f("password", "Password", "Mot de passe", "Summer2024!", true)],
+            notes: L("Looks fine to a strength meter but the password is in the leaked lists.", "Semble correct pour un indicateur de force, mais le mot de passe figure dans les listes de fuites.") },
+        { id: "acc-news", type: "account", title: "News reader", folder: "accounts", tags: ["news"], created: "2023-01-20", updated: "2026-09-02", strength: 3, user: "alexdemo", url: "https://news.example.org",
+            fields: [f("password", "Password", "Mot de passe", "Passw0rd2025", true)],
+            notes: L("A common word with leet speak and a year: not leaked as it is, but one step away from the lists.", "Un mot courant en leet speak avec une année : pas dans les fuites tel quel, mais à un pas des listes.") },
+        { id: "acc-music", type: "account", title: "Music player", folder: "accounts", tags: ["media"], created: "2021-08-09", updated: "2026-10-11", strength: 3, user: "alexdemo", url: "https://music.example.net",
+            fields: [f("password", "Password", "Mot de passe", "Dragonfly1987", true)],
+            notes: L("A list word inside a longer password.", "Un mot de liste au milieu d'un mot de passe plus long.") },
 
         /* ----- TOTP only ----- */
         { id: "totp-registrar", type: "totp", title: "Domain registrar (2FA)", folder: "accounts", tags: ["2fa", "domains"], created: "2021-04-10", updated: "2026-01-11", user: "alex.demo", url: "https://registrar.example.com",

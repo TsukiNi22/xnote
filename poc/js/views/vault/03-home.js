@@ -40,7 +40,8 @@
                     tile("clock", audit.old.length, XN.t("vault.audit.old"), XN.router.href("vault.audit"), ""),
                     tile("key", audit.expired.length, XN.t("vault.audit.expired"), XN.router.href("vault.audit"), audit.expired.length ? "warn" : ""),
                     tile("calendar", audit.soon.length, XN.t("vault.audit.soon"), XN.router.href("vault.audit"), "")),
-                h("a.btn", { href: XN.router.href("vault.audit") }, XN.icon("shield"), XN.t("vault.home.open_audit"))));
+                h("div.cluster", h("a.btn", { href: XN.router.href("vault.audit") }, XN.icon("shield"), XN.t("vault.home.open_audit")),
+                    h("a.btn", { href: XN.router.href("vault.leaks"), title: XN.t("vault.lk.link_help") }, XN.icon("fingerprint"), XN.t("vault.lk.link")))));
 
             const typeGrid = XN.ui.card(XN.t("vault.home.by_type"), h("div.grid", { style: { "--min": "150px" } },
                 tile("key", d.entries.length, XN.t("vault.home.all"), XN.router.href("vault.entries")),

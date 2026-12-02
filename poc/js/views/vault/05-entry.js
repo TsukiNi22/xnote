@@ -201,13 +201,18 @@
 
             const side = [info];
             if (e.totp && vault.totpWidget) { side.push(XN.ui.card(XN.t("vault.totp.title"), vault.totpWidget(e))); }
+            const leak = vault.leaks ? vault.leaks.result(e.id) : null;
+            if (leak) {
+                side.push(XN.ui.card(XN.t("vault.lk.entry.title"), h("div.stack-l", vault.leakResult(leak, { max: 4 }),
+                    h("button.btn", { type: "button", onclick: function () { vault.leaks.run("manual"); ctx.refresh(); } }, XN.icon("refresh"), XN.t("vault.lk.entry.recheck")))));
+            }
             side.push(clip);
             if (e.notes && e.type !== "note") { side.push(XN.ui.card(XN.t("vault.entry.notes"), h("p", XN.i18n.pick(e.notes)))); }
 
             const actions = [
                 h("a.btn", { href: XN.router.href("vault.entries") }, XN.icon("left"), XN.t("vault.entry.back")),
                 h("button.btn" + (e.favorite ? ".on" : ""), { type: "button", "aria-pressed": e.favorite ? "true" : "false", onclick: function () { e.favorite = !e.favorite; ctx.refresh(); } }, XN.icon("star"), XN.t("vault.entry.favorite")),
-                h("button.btn", { type: "button", onclick: function () { XN.ui.toast(XN.t("ui.simulated")); } }, XN.icon("edit"), XN.t("ui.edit")),
+                h("a.btn", { href: XN.router.href("vault.form", e.id) }, XN.icon("edit"), XN.t("ui.edit")),
                 h("button.btn", { type: "button", onclick: function () { XN.ui.confirm(XN.t("vault.entry.delete_title"), XN.t("vault.entry.delete_text", { title: e.title }), function () { XN.ui.toast(XN.t("ui.simulated")); }); } }, XN.icon("trash"), XN.t("ui.delete")),
             ];
             return h("div", XN.ui.pageHeader({ eyebrow: vault.typeLabel(e.type), title: e.title, lead: flags.length ? h("span.cluster", flags.map(vault.flagBadge)) : null, actions: actions.concat([vault.lockButton()]) }),

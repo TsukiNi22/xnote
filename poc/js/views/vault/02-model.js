@@ -108,6 +108,8 @@
         if (exp) { out.push({ kind: "expired", cls: "warn", days: exp.days }); }
         const soon = has(a.soon);
         if (soon) { out.push({ kind: "soon", cls: "accent", days: soon.days }); }
+        const leak = vault.leaks ? vault.leaks.flagOf(entry.id) : null; // leaked / common / near a list word (see 11-leaks.js)
+        if (leak) { out.push(leak); }
         if (has(a.old)) { out.push({ kind: "old", cls: "" }); }
         const rot = has(a.rotation);
         if (rot) { out.push({ kind: "rotation", cls: "warn", days: rot.days }); }

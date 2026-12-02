@@ -168,3 +168,12 @@
 @media (prefers-reduced-motion: reduce) {
     .vault-ring-fg { transition: none; }
 }
+
+/* ---------- Password audit (leaked / common lists) ---------- */
+.vault-lk-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.vault-lk-head .vault-score .num { width: 72px; height: 72px; font-size: 20px; }
+.vault-lk-scroll { overflow-x: auto; }
+.vault-lk-matches code { overflow-wrap: anywhere; }
+.vault-lk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.vault-lk-out:empty { display: none; }
+.vault-tile.on { border-color: var(--accent); background: var(--accent-soft); }
