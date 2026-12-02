@@ -175,7 +175,7 @@
             }
         }
         vault.seal(data);
-        if (!entry) { e.history[0].author = String(note.author || "").trim() || vault.defaultAuthor(); }
+        if (!entry) { e.history[0].author = XN.author.stamp(note.author).author; }
         if (note.text !== undefined || note.hidden !== undefined) {
             if (entry) { vault.saveNote(e, note); } else {
                 e.notes = String(note.text || "").trim() || null;
@@ -237,7 +237,7 @@
                 noteArea.focus();
             } });
             if (!noteLoaded) { noteArea.disabled = true; noteArea.setAttribute("disabled", ""); noteArea.setAttribute("placeholder", "••••••••••••"); }
-            const author = vault.authorControl();
+            const author = XN.ui.authorField();
             function finish(password) {
                 const e = saveEntry(entry, v, password, { text: noteLoaded ? noteArea.value : undefined, hidden: noteHidden.checked, author: author.value() });
                 pw.value = "";
@@ -265,7 +265,7 @@
                     ui.panel({ title: t("vault.entry.details"), icon: "key" }, h("div.stack-l", text("title", t("vault.lk.form.title"), "text", true), text("user", t("vault.lk.form.login")), text("url", t("vault.lk.form.site"), "url"))),
                     ui.panel({ title: t("vault.lk.form.password"), icon: "lock" }, h("div.stack-l", ui.field(t("vault.lk.form.password"), h("div.toolbar", pw, show, gen)), check)),
                     ui.panel({ title: t("vault.entry.notes"), icon: "text" }, h("div.stack-l", loadNote, noteArea,
-                        h("label.vault-check", noteHidden, h("span", t("vault.note.hidden"), h("span.muted.xs", " " + t("vault.note.hidden_help")))), author.node))));
+                        h("label.vault-check", noteHidden, h("span", t("vault.note.hidden"), h("span.muted.xs", " " + t("vault.note.hidden_help")))), author))));
         },
     });
 })();

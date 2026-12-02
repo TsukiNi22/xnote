@@ -8,7 +8,6 @@
     const vault = XN.vault;
     const ui = XN.ui;
     const t = XN.t;
-    const fold = XN.search.core.fold;
 
     XN.views.register("vault.entries", {
         titleKey: "vault.nav.entries", icon: "key", section: "main", order: 10, wide: true, count: function (ctx) { return ctx.data.entries.length; },
@@ -22,16 +21,16 @@
             const side = h("div");
             const main = h("div.stack-l.vault-detail");
 
-            /* the entries that pass the search, the type and the favorites filters, in the chosen order */
+            /* the entries that pass the type and the favorites filters and the search, in the chosen order */
             function rows() {
-                const key = fold(st.q || "");
-                return d.entries.filter(function (e) {
-                    return (st.type === "all" || e.type === st.type) && (!st.fav || e.favorite) && (!key || fold(e.title + " " + (e.user || "") + " " + (e.url || "") + " " + e.tags.join(" ")).indexOf(key) >= 0);
+                const sorted = d.entries.filter(function (e) {
+                    return (st.type === "all" || e.type === st.type) && (!st.fav || e.favorite);
                 }).sort(function (a, b) {
                     if (st.sort === "updated") { return a.updated < b.updated ? 1 : -1; }
                     if (st.sort === "type") { return a.type === b.type ? a.title.localeCompare(b.title) : (a.type < b.type ? -1 : 1); }
                     return a.title.localeCompare(b.title);
                 });
+                return XN.search.filter(sorted, st.q || "", { fields: ["title", "user", { key: "url", weight: 0.7 }, "tags"], keepOrder: true });
             }
             function item(e) {
                 const flag = vault.flagsOf(e, audit)[0];
