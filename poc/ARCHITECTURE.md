@@ -72,6 +72,24 @@ typo tolerance (Damerau-Levenshtein behind a trigram index); French phonetic key
 prefix completion (ghost text, Right arrow); AND with an OR fallback; facets per section and tag; `#tag` and `section:`
 filters; "did you mean"; related items. A provider never indexes a secret (Vault: fields marked `secret` are skipped).
 
+### `XN.net` (`js/data/net.js`, DOM-free, tested by `tests/net.test.js`)
+
+Shared contract of the OSINT lookups (Profiler) and the web search (Notebook, Profiler). No UI and no fake results: only the
+catalogue, the policy and the helpers. Views call it at render time (never at load) and listen to `XN.bus` `"net"`.
+
+| API | Use |
+|---|---|
+| `XN.net.catalogue`, `sources({use, seed, tab, enabled})`, `get(id)` | entries `{id, name, license, kind builtin/external, access offline/keyless/key/links, use [lookup/web/pwned], seeds, tab, host (plain text), rate, enabledDefault}`; external tools add `bin, installed, version, path` (fake detection) |
+| `enabled(id)`, `setEnabled(id, on)` | on / off; a tool not found, or a keyed source without its key, is off |
+| `route()`, `setRoute(r)`, `defaultRoute()`, `proxy(route?)` | `direct` / `tor` / `socks`; Tor is the default on a sensitive base; proxy `{type, label, host, port}` or `null` |
+| `allowed()`, `sensitiveOn()`, `setSensitiveOn(on)` | `{ok, reason}`; on a sensitive base lookups and web search are off (`reason: "sensitive-off"`) until enabled |
+| `searxng()`, `setSearxng(url)`, `isPublicSearx()` | the user's instance (default `https://searx.example/`), public instances get a warning |
+| `hasKey(id)`, `keyMask(id)`, `setKey(id, value)`, `clearKey(id)` | only a masked marker is kept |
+| `log(kind?)`, `addRun({kind, seedType, seed, tools, route, findings})` | run log, newest first, 3 fake past runs; date = `XN.util.today()` |
+| `fingerprint(text)`, `argv(toolId, seed)`, `legalSeen()`, `setLegalSeen()` | fake 64-hex SHA-256, argument array of an external tool (no shell), first-use notice |
+
+State keys in `XN.state` (in memory is fine): `netRoute`, `netSensitiveOn`, `netSearxng`, `netEnabled`, `netKeys`, `netRuns`, `netLegal`.
+
 ### Level, sensitive and encrypted
 
 `XN.state.get("level")` is `open | restricted | custom`; `XN.state.flags()` gives `{encrypted, sensitive}`. Notebook is open
