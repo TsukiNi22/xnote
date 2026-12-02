@@ -156,7 +156,7 @@
     XN.pocbar.add({
         id: "app-screens", order: 60,
         build: function () {
-            const btn = h("button.btn.sm", { type: "button", "aria-haspopup": "menu", onclick: function () {
+            const btn = app.pocButton("settings", XN.t("app.pocbar"), function () {
                 const menu = XN.ui.menu(btn, [
                     { label: XN.t("app.nav.launch"), icon: "home", onClick: function () { XN.router.go(XN.router.href("app.launch")); } },
                     { label: XN.t("app.nav.install"), icon: "plus", onClick: function () { XN.router.go(XN.router.href("app.install")); } },
@@ -165,7 +165,7 @@
                     { label: XN.t("app.nav.migration"), icon: "refresh", onClick: function () { XN.router.go(XN.router.href("app.migration")); } },
                 ]);
                 menu.style.top = Math.max(8, btn.getBoundingClientRect().top + window.scrollY - menu.offsetHeight - 6) + "px";
-            } }, XN.icon("settings"), XN.t("app.pocbar"));
+            }, { "aria-haspopup": "menu" });
             return btn;
         },
     });

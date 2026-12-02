@@ -152,7 +152,8 @@ body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
 }
 /* ---------- phone: tabs on several rows, tables as stacked cards ---------- */
 @media (max-width: 600px) {
-    .app-settings .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+    .app-settings .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+    .app-settings .tabs::-webkit-scrollbar { display: none; }
     .app-settings .tabs button { padding: 7px 8px; flex: none; }
     :root:not([data-style="dense"]) .app-settings .page-head h1 { font-size: 22px; }
     .app-stack thead { display: none; }

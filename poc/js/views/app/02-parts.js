@@ -25,6 +25,11 @@
         return h("span.app-clear", { title: XN.t("app.clear.title"), "aria-label": XN.t("app.clear.title") }, XN.icon("eye"), h("span", XN.t("app.clear.short")));
     };
 
+    /* button of the POC toolbar: icon + label; the label gives way (CSS) when the bar would need a second row */
+    app.pocButton = function (icon, label, onClick, extra) {
+        return h("button.btn.sm", Object.assign({ type: "button", title: label, "aria-label": label, onclick: onClick }, extra || {}), XN.icon(icon), h("span.poc-btn-label", label));
+    };
+
     /* choice tile (radio-like): app.optTile({icon, title, text, on, disabled, reason, onClick}) */
     app.optTile = function (o) {
         return h("button.app-opt" + (o.on ? ".on" : ""), { type: "button", disabled: o.disabled, role: "radio", "aria-checked": o.on ? "true" : "false", title: o.disabled ? o.reason || "" : "", onclick: o.onClick },

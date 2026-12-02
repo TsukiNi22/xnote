@@ -55,13 +55,13 @@
     XN.pocbar.add({
         id: "app-demo", order: 61,
         build: function () {
-            const btn = h("button.btn.sm", { type: "button", "aria-haspopup": "menu", onclick: function () {
+            const btn = app.pocButton("bolt", XN.t("app.demo.menu"), function () {
                 const items = REASONS.map(function (r) { return { label: XN.t("app.demo.wipe") + ": " + r, icon: "alert", onClick: function () { XN.router.go(XN.router.href("app.demo", "wipe", r)); } }; });
                 items.push("-");
                 OTHERS.forEach(function (o) { items.push({ label: XN.t("app.demo." + o.id), icon: o.icon, onClick: function () { XN.router.go(XN.router.href("app.demo", o.id)); } }); });
                 const menu = XN.ui.menu(btn, items);
                 menu.style.top = Math.max(8, btn.getBoundingClientRect().top + window.scrollY - menu.offsetHeight - 6) + "px";
-            } }, XN.icon("bolt"), XN.t("app.demo.menu"));
+            }, { "aria-haspopup": "menu" });
             return btn;
         },
     });

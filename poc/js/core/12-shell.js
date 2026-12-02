@@ -122,7 +122,6 @@
         const lang = h("div.lang-switch", { role: "group", "aria-label": XN.t("poc.lang") },
             ["en", "fr"].map(function (l) { return h("button" + (prefs.lang === l ? ".on" : ""), { type: "button", "aria-pressed": prefs.lang === l ? "true" : "false", onclick: function () { XN.state.set({ lang: l }); } }, l.toUpperCase()); }));
         bar.appendChild(pocGroup(XN.t("poc.lang"), lang));
-        bar.appendChild(h("span.poc-sep"));
         bar.appendChild(pocGroup(XN.t("poc.mode"), XN.ui.seg(XN.modes.list().map(function (m) { return { value: m.id, label: XN.t(m.titleKey), icon: m.icon }; }), prefs.mode, function (v) { XN.router.goMode(v); }, XN.t("poc.mode"))));
         const levelGroup = pocGroup(XN.t("poc.level"), XN.ui.seg(["open", "restricted", "custom"].map(function (l) {
             return { value: l, label: XN.t("level." + l), disabled: allowed.indexOf(l) < 0, title: allowed.indexOf(l) < 0 ? XN.t("level.not_allowed", { mode: XN.t("mode." + mode) }) : XN.t("level.desc." + l) };
@@ -136,8 +135,7 @@
         }
         const extras = XN.pocbar.items();
         if (extras.length) {
-            bar.appendChild(h("span.poc-sep"));
-            bar.appendChild(h("div.poc-extra", extras.map(function (it) { return it.build(); })));
+                bar.appendChild(h("div.poc-extra", extras.map(function (it) { return it.build(); })));
         }
         return bar;
     }
@@ -200,7 +198,7 @@
     };
     /* the content keeps a free band as high as the (fixed) toolbar, whatever its height */
     shell.fitPocbar = function () {
-        if (refs.pocbar) { document.documentElement.style.setProperty("--poc-h", refs.pocbar.offsetHeight + (XN.state.get("style") === "dense" ? 0 : 20) + "px"); }
+        if (refs.pocbar) { document.documentElement.style.setProperty("--poc-h", refs.pocbar.offsetHeight + "px"); }
     };
 
     shell.mount = function (el) {
