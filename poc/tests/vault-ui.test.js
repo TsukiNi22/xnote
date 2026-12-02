@@ -129,12 +129,12 @@ check("generator: modes, presets, history on copy, wiped on lock", function () {
     env.go("#/vault/generator");
     assert.ok(env.text(env.root).indexOf("Copied and replaced values show here.") >= 0, "history wiped");
 });
-check("export: the shared archive dialog, a sensitive base refuses clear formats", function () {
+check("export: the shared archive dialog on a sensitive base", function () {
     env.go("#/vault/transfer");
     env.click("Export", env.one(".tabs", env.root));
     env.click("Export…", env.root);
     const dialog = env.one(".modal", env.document.body);
-    assert.ok(env.text(dialog).indexOf("Vault data (") >= 0 && env.text(dialog).indexOf("Attachments") >= 0);
+    assert.ok(env.text(dialog).indexOf("Vault data:") >= 0 && env.text(dialog).indexOf("Attachments") >= 0);
     env.click("Export", env.one(".modal-foot", dialog));
     assert.ok(env.text(dialog).indexOf("personal-vault-2026-12-02.zip") >= 0);
     env.click("Close", env.one(".modal-foot", dialog));
@@ -151,6 +151,47 @@ check("export: a clear format in an archive without password asks twice", functi
     env.click("Export", env.one(".modal-foot", dialog));
     assert.ok(env.text(env.document.body).indexOf("Export in clear text?") >= 0, "first confirmation");
     assert.ok(env.text(dialog).indexOf("SHA-256") < 0, "not exported yet");
+});
+const byName = function (name, value, root) { return env.all("input[type=radio]", root).filter(function (r) { return r.getAttribute("name") === name && r.value === value; })[0]; };
+const choose = function (name, value, root) { byName(name, value, root).dispatchEvent({ type: "change" }); env.flush(); };
+const openModals = function () { env.all(".modal-foot", env.document.body).forEach(function (f) { env.all("button", f).filter(function (b) { return b.textContent === "Close" || b.textContent === "Cancel"; }).forEach(function (b) { b.click(); }); }); env.flush(); };
+check("export: every format on the page and in the dialog, plain file or archive", function () {
+    openModals();
+    env.go("#/vault/home");
+    env.go("#/vault/transfer");
+    const ids = ["kdbx", "bitwarden-enc", "bitwarden-json", "1pux", "proton", "csv", "xnote"];
+    ids.forEach(function (id) { assert.ok(byName("vexp", id, env.root), "page: " + id); });
+    choose("vexp", "csv", env.root);
+    env.click("Export in clear text", env.root);
+    const dialog = env.one(".modal", env.document.body);
+    ids.forEach(function (id) { assert.ok(byName("arc-data", id, dialog), "dialog: " + id); });
+    assert.ok(byName("arc-data", "csv", dialog).checked, "the page choice is preselected");
+    assert.ok(byName("arc-format", "file", dialog), "plain file");
+    assert.ok(env.text(dialog).indexOf("whoever opens this file") >= 0, "danger warning");
+    choose("arc-format", "file", dialog);
+    env.click("Export", env.one(".modal-foot", dialog));
+    assert.ok(env.text(env.document.body).indexOf("Export in clear text?") >= 0, "first confirmation");
+    env.click("I understand, continue", env.document.body);
+    assert.ok(env.text(env.document.body).indexOf("Last confirmation") >= 0, "second confirmation");
+    const word = env.all("input", env.document.body).filter(function (x) { return x.getAttribute("aria-label") === "Type EXPORT"; })[0];
+    env.type(word, "export");
+    env.all("button", env.document.body).filter(function (b) { return b.textContent === "Export in clear text" && b.parentNode.className.indexOf("modal") >= 0; }).pop().click();
+    env.flush();
+    assert.ok(env.text(dialog).indexOf("Download .csv") >= 0, env.text(dialog));
+    openModals();
+});
+check("export: on a sensitive base a clear format only leaves with a password", function () {
+    openModals();
+    XN.state.set({ level: "restricted" });
+    env.go("#/vault/home");
+    env.go("#/vault/transfer");
+    choose("vexp", "1pux", env.root);
+    assert.ok(env.text(env.root).indexOf("password-protected export") >= 0);
+    env.click("Export…", env.root);
+    const dialog = env.one(".modal", env.document.body);
+    assert.ok(env.all("button", env.one(".modal-foot", dialog)).filter(function (b) { return b.textContent === "Export"; })[0].disabled);
+    assert.ok(env.text(dialog).indexOf("a password is required") >= 0);
+    openModals();
 });
 check("edits are signed with the default author of the app settings", function () {
     XN.state.set({ "author.default": "mira" });

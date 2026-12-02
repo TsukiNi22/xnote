@@ -239,13 +239,26 @@ check("duplicates: same site + login, or same title + login", function () {
 });
 
 /* ---------- export policy ---------- */
-check("export policy: clear text is a danger, refused on a sensitive base", function () {
-    assert.deepStrictEqual(V.exportPolicy("kdbx", { sensitive: true }), { allowed: true, clear: false, confirmations: 1, reason: null });
-    assert.deepStrictEqual(V.exportPolicy("csv", { sensitive: false }), { allowed: true, clear: true, confirmations: 2, reason: null });
-    assert.strictEqual(V.exportPolicy("csv", { sensitive: true }).allowed, false);
-    assert.strictEqual(V.exportPolicy("bitwarden-json", { sensitive: true }).reason, "sensitive");
-    assert.strictEqual(V.exportPolicy("bitwarden-enc", { sensitive: true }).allowed, true);
+check("export policy: clear text is a danger, only sealed by a password on a sensitive base", function () {
+    assert.deepStrictEqual(V.exportPolicy("kdbx", { sensitive: true }), { allowed: true, clear: false, confirmations: 1, password: false });
+    assert.deepStrictEqual(V.exportPolicy("csv", { sensitive: false }), { allowed: true, clear: true, confirmations: 2, password: false });
+    assert.deepStrictEqual(V.exportPolicy("1pux", { sensitive: true }), { allowed: true, clear: true, confirmations: 0, password: true });
     assert.strictEqual(V.exportPolicy("nope", {}).allowed, false);
+    assert.strictEqual(V.EXPORT_FORMATS.map(function (f) { return f.id; }).join(), "kdbx,bitwarden-enc,bitwarden-json,1pux,proton,csv,xnote");
+});
+check("export text: the real shapes, a placeholder instead of every password", function () {
+    const rows = [{ title: "Mail \"main\"", type: "account", folder: "Accounts", url: "https://mail.example.org", user: "alex.demo@example.org", note: "line one\nline two", favorite: true, password: "never-written" },
+        { title: "Plan", type: "note", folder: "Accounts", url: "", user: "", note: "", favorite: false }];
+    const csv = V.exportText("csv", rows);
+    assert.ok(csv.indexOf("\"folder\",\"type\",\"title\"") === 0 && csv.indexOf("\"Mail \"\"main\"\"\"") > 0);
+    const bw = JSON.parse(V.exportText("bitwarden-json", rows));
+    assert.ok(bw.encrypted === false && bw.folders.length === 1 && bw.items[0].type === 1 && bw.items[1].type === 2 && bw.items[1].folderId === bw.folders[0].id);
+    assert.strictEqual(bw.items[0].login.password, V.NO_SECRET);
+    const proton = JSON.parse(V.exportText("proton", rows));
+    assert.strictEqual(proton.vaults["vault-1"].items[0].data.content.password, V.NO_SECRET);
+    [csv, V.exportText("bitwarden-json", rows), V.exportText("proton", rows)].forEach(function (text) { assert.ok(text.indexOf("never-written") < 0); });
+    ["kdbx", "bitwarden-enc", "1pux", "xnote"].forEach(function (id) { assert.strictEqual(V.exportText(id, rows), null, id); });
+    V.EXPORT_FORMATS.forEach(function (f) { assert.strictEqual(V.exportText(f.id, rows) !== null, f.real, f.id); });
 });
 
 /* ---------- search: never a secret value ---------- */
