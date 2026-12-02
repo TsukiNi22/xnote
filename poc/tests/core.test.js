@@ -203,3 +203,32 @@ check("skip link, and the focus survives a redraw of the same screen", function 
     XN.shell.renderView();
     assert.ok(env.document.activeElement !== old && env.document.activeElement.textContent === "Second", env.document.activeElement.textContent);
 });
+
+/* ---------- scroll ---------- */
+check("scroll: same view kept (page and inner boxes), another view at the top, Back restores", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    const win = env.window;
+    win.scrollTo = function (x, y) { win.scrollX = x; win.scrollY = y; };
+    XN.views.register("notebook.zzlong", { titleKey: "ui.search", nav: false, render: function () { return XN.h("div.page", XN.h("div.box", "long")); } });
+    XN.views.register("notebook.zzother", { titleKey: "ui.search", nav: false, render: function () { return XN.h("div", "other"); } });
+    const box = function () { return env.one(".content-inner .box", env.root); };
+    win.history.state = null;
+    env.go("#/notebook/zzlong");
+    const first = "first-entry";
+    win.history.state = { xn: first };
+    env.go("#/notebook/zzlong/a");
+    win.scrollY = 300;
+    box().scrollTop = 40;
+    XN.shell.renderView();
+    env.flush();
+    assert.strictEqual(win.scrollY, 300);
+    assert.strictEqual(box().scrollTop, 40);
+    win.history.state = null;
+    env.go("#/notebook/zzother");
+    assert.strictEqual(win.scrollY, 0, "another view starts at the top");
+    win.history.state = { xn: first };
+    env.go("#/notebook/zzlong/a");
+    assert.strictEqual(win.scrollY, 300, "Back restores");
+    assert.strictEqual(box().scrollTop, 40);
+});
