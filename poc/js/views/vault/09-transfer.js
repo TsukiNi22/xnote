@@ -114,38 +114,76 @@
         return ui.panel({ title: t("vault.transfer.import"), icon: "download", footer: h("div.cluster", foot.map(function (a) { return ui.action(a); })) }, h("div.stack-l", w.done ? null : stepper, body));
     }
 
-    /* ---------- Export: the format and scope in a panel, the clear-text formats get a danger panel with the double confirmation ---------- */
+    /* ---------- Export: the data format and scope in a panel, then the shared archive dialog; readable formats get a danger panel and,
+       in an archive without password, the double confirmation ---------- */
+    function csvLine(cells) { return cells.map(function (c) { return "\"" + String(c).replace(/"/g, "\"\"") + "\""; }).join(",") + "\n"; }
+    /* the include list of the archive. The file contents are placeholders: no secret value ever goes in the POC's zip */
+    function archiveItems(entries, fmt, policy, sensitive) {
+        const files = entries.reduce(function (all, e) { return all.concat((e.attachments || []).map(function (f) { return { entry: e.title, name: f.name, size: f.size }; })); }, []);
+        const changes = entries.reduce(function (all, e) { return all.concat((e.history || []).map(function (r) { return [r.date, e.title, t("vault.hist." + r.what), r.author]; })); }, []);
+        const audit = vault.audit();
+        const items = [
+            { id: "data", label: t("vault.exp.item_data", { format: t("vault.fmt." + fmt.id) }), detail: t("vault.exp.item_entries", { n: entries.length }), size: 640 + entries.length * 910,
+                required: true, clear: policy.clear, path: "vault." + fmt.ext, data: "xnote POC demo export: " + entries.length + " entries, no secret value inside.\n" },
+        ];
+        if (files.length) {
+            items.push({ id: "attachments", label: t("vault.att.title"), detail: t("vault.exp.item_files", { n: files.length }), size: files.reduce(function (n, f) { return n + f.size; }, 0),
+                checked: !sensitive, clear: true, path: "attachments/index.txt", data: files.map(function (f) { return f.entry + ": " + f.name + "\n"; }).join("") });
+        }
+        items.push({ id: "audit", label: t("vault.exp.item_audit"), detail: t("vault.exp.item_audit_detail"), checked: false, clear: true, path: "audit-report.txt",
+            data: entries.map(function (e) { return e.title + ": " + (vault.flagsOf(e, audit).map(function (f) { return f.kind; }).join(", ") || "ok") + "\n"; }).join("") });
+        items.push({ id: "history", label: t("vault.hist.title"), detail: t("vault.exp.item_changes", { n: changes.length }), checked: false, clear: true, path: "history.csv",
+            data: csvLine(["date", "entry", "change", "author"]) + changes.map(csvLine).join("") });
+        items.push({ id: "manifest", label: t("vault.exp.item_manifest"), detail: t("vault.exp.item_manifest_detail"), path: "MANIFEST.txt",
+            data: "Personal Vault, " + XN.util.today() + ", " + entries.length + " entries, format " + fmt.id + ".\n" });
+        return items;
+    }
     function exportPanes(ctx) {
         const st = ctx.local;
         st.exp = st.exp || { format: "kdbx", scope: "all", done: null };
         const x = st.exp;
         const flags = XN.state.flags();
         const policy = L.exportPolicy(x.format, flags);
-        const count = x.scope === "all" ? ctx.data.entries.length : ctx.data.entries.filter(function (e) { return e.folder === x.scope; }).length;
+        const entries = ctx.data.entries.filter(function (e) { return x.scope === "all" || e.folder === x.scope; });
+        const count = entries.length;
         const fmt = L.EXPORT_FORMATS.filter(function (f) { return f.id === x.format; })[0];
-        function finish() {
-            const rnd = XN.util.rng("export" + x.format + count);
-            let sha = "";
-            for (let i = 0; i < 64; i += 1) { sha += Math.floor(rnd() * 16).toString(16); }
-            x.done = { name: "personal-vault-2026-12-02." + fmt.ext, n: count, sha: sha, clear: policy.clear };
-            ctx.refresh();
-        }
-        function confirmTwice() {
+        function confirmTwice(proceed) {
+            function second() {
+                const word = t("vault.exp.type_word");
+                const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
+                const err = h("p.small.warn-text", { hidden: true }, t("vault.exp.type_error", { word: word }));
+                ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
+                    actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
+                        if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
+                        m.close();
+                        proceed();
+                    } }] });
+            }
             ui.modal({ title: t("vault.exp.confirm1_title"), width: 520, body: h("div.stack-l", h("div.callout.warn", XN.icon("alert"), " ", t("vault.exp.confirm1_text", { n: count, format: t("vault.fmt." + x.format) }))),
                 actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.continue"), danger: true, close: true, onClick: function () { setTimeout(second, 0); } }] });
         }
-        function second() {
-            const word = t("vault.exp.type_word");
-            const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
-            const err = h("p.small.warn-text", { hidden: true }, t("vault.exp.type_error", { word: word }));
-            return ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
-                actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
-                    if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
-                    m.close();
-                    finish();
-                } }] });
+        function run() {
+            if (!policy.allowed || !count) { return; }
+            let done = null;
+            ui.archiveExport({
+                title: t("vault.exp.archive_title"), lead: t("vault.exp.count", { n: count }), fileName: "personal-vault-" + XN.util.today(),
+                items: archiveItems(entries, fmt, policy, flags.sensitive), sensitive: flags.sensitive,
+                confirm: function (r, proceed) { if (policy.clear && !r.encrypted) { confirmTwice(proceed); } else { proceed(); } },
+                onDone: function (r) { done = { name: r.name, n: count, sha: r.sha256, clear: policy.clear && !r.encrypted }; },
+                onClose: function () {
+                    if (!done) { return; }
+                    x.done = done;
+                    ctx.refresh();
+                    const again = document.getElementById("vaultExportGo");
+                    if (again && again.focus) { again.focus(); }
+                },
+            });
         }
-        function run() { if (policy.confirmations === 2) { confirmTwice(); } else { finish(); } }
+        function go(spec) {
+            const button = ui.action(Object.assign({ icon: "archive", onClick: run }, spec));
+            button.id = "vaultExportGo";
+            return button;
+        }
         const formats = L.EXPORT_FORMATS.map(function (f) {
             const p = L.exportPolicy(f.id, flags);
             return h("label.vault-radio" + (x.format === f.id ? ".on" : "") + (p.allowed ? "" : ".off"),
@@ -156,7 +194,7 @@
         const done = x.done ? h("div.callout.ok", XN.icon("check"), " ", h("b", t("vault.exp.done_title")), " ", t("vault.exp.done_text", { name: x.done.name, n: x.done.n }),
             h("div.small.mono.vault-sha", "sha256:" + x.done.sha), h("div.small", t(x.done.clear ? "vault.exp.done_clear" : "vault.exp.done_enc"))) : null;
         const main = ui.panel({ title: t("vault.transfer.export"), icon: "external",
-            footer: policy.clear ? null : h("div.cluster", ui.action({ label: t("vault.exp.export"), icon: "download", primary: true, onClick: run }), h("span.small.muted", t("vault.exp.count", { n: count }))) },
+            footer: policy.clear ? null : h("div.cluster", go({ label: t("vault.exp.export"), primary: true, disabled: !count }), h("span.small.muted", t("vault.exp.count", { n: count }))) },
             h("div.stack-l", h("div.vault-radios", formats), ui.field(t("vault.exp.scope"), h("select", { onchange: function (ev) { x.scope = ev.target.value; ctx.refresh(); } },
                 folders.map(function (f) { return h("option", { value: f.value, selected: x.scope === f.value }, f.label); }))),
                 policy.clear ? null : h("div.callout", XN.icon("shield"), " ", t("vault.exp.safe_text")), done));
@@ -164,7 +202,7 @@
         const warn = policy.allowed ? h("div.stack", h("p", h("b", t("vault.exp.danger_title")), " ", t("vault.exp.danger_text")), h("p.small.muted", t("vault.exp.count", { n: count })))
             : h("div.stack", h("p", XN.icon("lock"), " ", h("b", t("vault.exp.refused_title")), " ", t("vault.exp.refused_text")));
         return [main, ui.panel({ title: t("vault.exp.danger_zone"), icon: "alert", tone: "danger",
-            footer: h("div.cluster", ui.action({ label: t("vault.exp.export_clear"), icon: "download", danger: true, disabled: !policy.allowed, onClick: run })) }, warn)];
+            footer: h("div.cluster", go({ label: t("vault.exp.export_clear"), danger: true, disabled: !policy.allowed || !count })) }, warn)];
     }
 
     XN.views.register("vault.transfer", {

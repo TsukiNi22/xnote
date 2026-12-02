@@ -12,7 +12,7 @@
        formats: ["zip", "7z", "tar.gz", "tar.zst"], format: "zip", level: 5,
        sensitive,                           default: XN.state.flags().sensitive
        confirm(result, proceed),            optional guard run before the export; call proceed() to go on
-       onDone(result),
+       onDone(result), onClose(),
    }) -> {el, close(), result()}
 
    result = {name, fileName, format, level, encrypted, cipher: "AES-256" | null, items: [{id, label, path, size}], count,
@@ -179,7 +179,7 @@
         const radios = h("div.arc-formats", { role: "radiogroup", "aria-label": t("arc.format") }, formats.map(function (id) {
             return h("label.arc-format", h("input", { type: "radio", name: "arc-format", value: id, checked: id === st.format, onchange: function () { st.format = id; refresh(); } }), h("span.mono", "." + A.format(id).ext));
         }));
-        const levelText = h("span.small");
+        const levelText = h("span.xs.muted");
         const level = h("input", { type: "range", min: 0, max: 9, step: 1, value: st.level, "aria-label": t("arc.level"), oninput: function (ev) { st.level = Number(ev.target.value); refresh(); } });
         const boxes = [];
         const list = h("ul.arc-items", items.map(function (it) {
@@ -315,7 +315,7 @@
         }
 
         if (live) { live.close(); }
-        modal = ui.modal({ title: opts.title || t("arc.title"), width: 640, body: body, onClose: function () { wipe(); if (live === api) { live = null; } } });
+        modal = ui.modal({ title: opts.title || t("arc.title"), width: 640, body: body, onClose: function () { wipe(); if (live === api) { live = null; } if (opts.onClose) { opts.onClose(); } } });
         modal.el.appendChild(foot);
         const api = { el: modal.el, close: modal.close, result: function () { return st.result; } };
         live = api;
