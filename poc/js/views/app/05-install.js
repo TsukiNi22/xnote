@@ -246,7 +246,7 @@
     }
     function workView(ctx, st) {
         const items = WORK.filter(function (k) { return !((k === "linux" && st.os === "windows") || (k === "windows" && st.os === "linux") || (k === "key" && !flags(st).encrypted)); });
-        return XN.ui.card(XN.t("app.install.work.title"), h("div.stack-l",
+        return XN.ui.panel({ title: XN.t("app.install.work.title"), icon: "refresh", actions: [h("span.muted.xs", st.pct + " %")] }, h("div.stack-l",
             app.progress(st.pct, XN.t("app.install.work.title")),
             h("ul.app-work", items.map(function (k) {
                 const at = WORK.indexOf(k);
@@ -257,7 +257,7 @@
     }
     function doneView(ctx, st) {
         const base = st.created;
-        return XN.ui.card(null, h("div.stack-l", { style: { textAlign: "center", alignItems: "center" } },
+        return XN.ui.panel({ tone: "ok" }, h("div.stack-l", { style: { textAlign: "center", alignItems: "center" } },
             h("div.app-wipe-icon.ok", XN.icon("check")),
             h("h2", { style: { margin: 0 } }, XN.t("app.install.done.title")),
             h("p.muted", XN.t("app.install.done.text", { path: st.target.path })),
@@ -275,10 +275,10 @@
             const st = ctx.local.st;
             if (!st.alias && flags(st).encrypted) { newAlias(st); }
             const route = ctx.params[0];
-            const head = XN.ui.pageHeader({ eyebrow: XN.t("app.install.eyebrow"), title: XN.t("app.install.title"), lead: XN.t("app.install.lead") });
+            const spec = { eyebrow: XN.t("app.install.eyebrow"), title: XN.t("app.install.title"), lead: XN.t("app.install.lead"), secondary: [{ label: XN.t("ui.cancel"), icon: "close", href: XN.router.href("app.launch") }] };
             if (route === "progress") {
                 if (st.phase === "form") { XN.router.replace(XN.router.href("app.install", "summary")); return null; }
-                return h("div.app-screen", head, st.phase === "done" ? doneView(ctx, st) : workView(ctx, st));
+                return XN.ui.page(spec, st.phase === "done" ? doneView(ctx, st) : workView(ctx, st));
             }
             const ids = stepsFor(st);
             const id = ids.indexOf(route) >= 0 ? route : ids[0];
@@ -301,8 +301,9 @@
                 target: stepTarget, os: stepOs, mode: stepMode, level: stepLevel, name: stepName, pass: stepPass, duress: stepDuress, failures: stepFailures, summary: stepSummary,
             }[id](st, drawFoot, function () { ctx.refresh(); });
             drawFoot();
-            return h("div.app-screen", head, stepper,
-                XN.ui.card(XN.t("app.install.step." + id), h("div.stack-l", h("p.muted", XN.t("app.install.help." + id)), body)), foot);
+            return XN.ui.page(spec, stepper,
+                XN.ui.panel({ title: XN.t("app.install.step." + id), actions: [h("span.muted.xs", XN.t("app.install.stepof", { n: at + 1, total: ids.length }))], footer: foot },
+                    h("div.stack-l", h("p.muted", XN.t("app.install.help." + id)), body)));
         },
     });
 })();

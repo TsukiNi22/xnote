@@ -10,7 +10,9 @@ function check(name, fn) {
 }
 function fresh(lang) { return boot({ lang: lang || "en" }); }
 function settings(env, base) { env.go("#/app/settings/sources/-/" + (base || env.XN.app.currentBase().id)); }
-function card(env, title) { return env.all(".app-settings .card").filter(function (c) { return c.querySelector("h2") && c.querySelector("h2").textContent.indexOf(title) === 0; })[0]; }
+function card(env, title) { return env.all(".app-settings .panel").filter(function (c) { return c.querySelector("h2") && c.querySelector("h2").textContent.indexOf(title) === 0; })[0]; }
+/* the settings categories are the rows of the sidebar */
+function categories(env) { return env.all(".app-settings .split2-side .row").map(function (t) { return t.textContent.trim(); }); }
 function confirmYes(env) { env.click("Confirm", env.one(".modal")); }
 function ttyText(env) { return env.XN.app.tty.text({}); }
 function key(env, k) { env.window.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: k })); env.flush(); }
@@ -18,7 +20,7 @@ function key(env, k) { env.window.dispatchEvent(new env.window.KeyboardEvent("ke
 check("settings: the tab exists, in order, with every card", function () {
     const env = fresh();
     settings(env);
-    const tabs = env.all("[role=\"tab\"]").map(function (t) { return t.textContent.trim(); });
+    const tabs = categories(env);
     assert.ok(tabs.indexOf("Sources & network") > tabs.indexOf("Protections"), tabs.join("|"));
     ["Default route", "Sensitive bases", "SearXNG instance", "Sources (", "API keys", "External tools", "Vault: Pwned Passwords", "Run log", "Legal notice"].forEach(function (t) { assert.ok(card(env, t), t); });
 });
@@ -266,7 +268,7 @@ check("legal notice: shown until acknowledged", function () {
 check("French: the tab and its cards", function () {
     const env = fresh("fr");
     settings(env);
-    assert.ok(env.all("[role=\"tab\"]").some(function (t) { return t.textContent.trim() === "Sources et réseau"; }));
+    assert.ok(categories(env).indexOf("Sources et réseau") >= 0);
     ["Route par défaut", "Bases sensibles", "Instance SearXNG", "Clés d'API", "Outils externes", "Coffre : Pwned Passwords", "Journal des exécutions", "Mentions légales"].forEach(function (t) { assert.ok(card(env, t), t); });
     env.XN.state.set({ lang: "en" });
     assert.ok(card(env, "Default route"), "back to English");

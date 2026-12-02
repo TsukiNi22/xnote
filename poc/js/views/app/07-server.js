@@ -58,6 +58,9 @@
         })();
     }
 
+    /* the host of the "other" mode: an IPv4 address or a host name, checked while typing */
+    function validHost(v) { return /^(\d{1,3}\.){3}\d{1,3}$/.test(v) ? v.split(".").every(function (n) { return Number(n) <= 255; }) : /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v); }
+
     app.sections.server = function (ctx, base, set) {
         const srv = set.server;
         const flags = app.baseFlags(base);
@@ -66,32 +69,47 @@
         const modeTiles = h("div.app-opts", { role: "radiogroup", "aria-label": XN.t("app.srv.mode") }, MODES.map(function (m) {
             return app.optTile({ icon: m.icon, title: XN.t("app.srv.mode." + m.id), text: XN.t("app.srv.mode." + m.id + "_text"), on: srv.mode === m.id, onClick: function () { srv.mode = m.id; ctx.refresh(); } });
         }));
-        const cards = [];
-        cards.push(XN.ui.card(XN.t("app.srv.title"), h("div.stack-l",
-            h("p.muted", XN.t("app.srv.lead")), modeTiles,
-            on && srv.mode !== "localhost" ? h("div.callout.warn", h("b", XN.t("app.srv.discouraged")), h("p", XN.t("app.srv.discouraged_text")), flags.sensitive ? h("p", h("b", XN.t("app.srv.sensitive_warn"))) : null) : null,
-            srv.mode === "other" ? XN.ui.field(XN.t("app.srv.host"), h("input", { type: "text", value: srv.host || "198.51.100.9", "aria-label": XN.t("app.srv.host"), oninput: function (ev) { srv.host = ev.target.value; } })) : null,
-            on ? h("div.cluster",
-                h("span.badge.ok", XN.icon("check"), XN.t("app.srv.running")), h("code", address(srv)),
-                h("button.btn.sm", { type: "button", onclick: function () { XN.util.copyText(address(srv)); XN.ui.toast(XN.t("ui.copied")); } }, XN.icon("copy"), XN.t("ui.copy")))
-                : h("div.cluster", h("span.badge", XN.t("app.srv.stopped"))))));
-        if (on) {
-            cards.push(XN.ui.card(XN.t("app.srv.pairing"), h("div.stack-l",
-                h("div.cols-2", h("div", h("div.eyebrow", XN.t("app.srv.code")), h("div.app-code", { "aria-label": XN.t("app.srv.code") }, srv.code), h("p.muted.small", XN.t("app.srv.code_note")),
-                    h("div.cluster", h("button.btn", { type: "button", onclick: function () { srv.code = newCode(); ctx.refresh(); } }, XN.icon("refresh"), XN.t("app.srv.new_code")),
-                        h("button.btn.primary", { type: "button", onclick: function () { pairDemo(ctx, srv); } }, XN.icon("plus"), XN.t("app.srv.pair")))),
-                    h("ol.app-pake", ["1", "2", "3", "4", "5"].map(function (n) { return h("li", XN.t("app.srv.pake." + n)); }))))));
-            const rows = srv.devices.map(function (d) {
-                const lab = function (k) { return { "data-label": XN.t("app.srv.col." + k) }; };
-                return h("tr", h("td", lab("name"), h("span.cluster", XN.icon(d.kind === "phone" ? "pin" : d.kind === "tablet" ? "cards" : "terminal"), h("b", d.name))), h("td", lab("net"), XN.ui.badge(XN.t("app.srv.net." + d.net))),
-                    h("td", lab("addr"), h("code", d.addr)), h("td.nowrap", lab("paired"), XN.i18n.date(d.paired, "short")), h("td.nowrap", lab("seen"), d.seen),
-                    h("td", h("button.btn.sm", { type: "button", onclick: function () { XN.ui.confirm(XN.t("app.srv.revoke_title", { name: d.name }), XN.t("app.srv.revoke_text"), function () { srv.devices = srv.devices.filter(function (x) { return x.id !== d.id; }); XN.ui.toast(XN.t("app.srv.revoked", { name: d.name })); ctx.refresh(); }); } }, XN.icon("close"), XN.t("app.srv.revoke"))));
+        let hostField = null;
+        if (srv.mode === "other") {
+            const input = h("input", { type: "text", value: srv.host || "198.51.100.9", autocomplete: "off", spellcheck: "false" });
+            hostField = app.liveField(XN.t("app.srv.host"), input, { help: XN.t("app.srv.host_help"), required: true });
+            input.addEventListener("input", function () {
+                const ok = validHost(input.value.trim());
+                hostField.set(ok ? "" : XN.t("app.srv.host_bad"));
+                if (ok) { srv.host = input.value.trim(); }
             });
-            cards.push(XN.ui.card(XN.t("app.srv.devices"), srv.devices.length
-                ? h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["name", "net", "addr", "paired", "seen", ""].map(function (k) { return h("th", { scope: "col" }, k ? XN.t("app.srv.col." + k) : ""); }))), h("tbody", rows)))
-                : XN.ui.empty(XN.t("app.srv.no_devices"), "globe")));
         }
-        cards.push(h("div.callout", XN.icon("alert"), " ", h("b", XN.t("app.srv.wipe_title")), " ", XN.t("app.srv.wipe_text")));
-        return h("div", cards);
+        const panels = [XN.ui.panel({ title: XN.t("app.srv.title"), icon: "globe", footer: on ? [XN.ui.dot("ok", XN.t("app.srv.running")), h("code.grow", address(srv)), XN.ui.copyButton(address(srv), XN.t("app.srv.address"))] : [XN.ui.dot("", XN.t("app.srv.stopped"))] },
+            h("div.stack-l",
+                h("p.muted", XN.t("app.srv.lead")), modeTiles,
+                on && srv.mode !== "localhost" ? h("div.callout.warn", h("b", XN.t("app.srv.discouraged")), h("p", XN.t("app.srv.discouraged_text")), flags.sensitive ? h("p", h("b", XN.t("app.srv.sensitive_warn"))) : null) : null,
+                hostField ? hostField.el : null))];
+        if (on) {
+            panels.push(XN.ui.panel({ title: XN.t("app.srv.pairing"), icon: "link",
+                actions: [{ label: XN.t("app.srv.new_code"), icon: "refresh", onClick: function () { srv.code = newCode(); ctx.refresh(); } },
+                    { label: XN.t("app.srv.pair"), icon: "plus", primary: true, onClick: function () { pairDemo(ctx, srv); } }] },
+                h("div.app-two",
+                    h("div", XN.ui.props([{ k: XN.t("app.srv.code"), v: h("span.app-code", { "aria-label": XN.t("app.srv.code") }, srv.code), copy: srv.code }]), h("p.muted.small", XN.t("app.srv.code_note"))),
+                    h("ol.app-pake", ["1", "2", "3", "4", "5"].map(function (n) { return h("li", XN.t("app.srv.pake." + n)); })))));
+            panels.push(XN.ui.panel({ title: XN.t("app.srv.devices"), icon: "users", flush: true },
+                XN.ui.table({
+                    caption: XN.t("app.srv.devices"), rows: srv.devices, rowId: function (d) { return d.id; },
+                    empty: XN.ui.state({ kind: "empty", icon: "globe", title: XN.t("app.srv.no_devices"), text: XN.t("app.srv.no_devices_text"), action: { label: XN.t("app.srv.pair"), icon: "plus", onClick: function () { pairDemo(ctx, srv); } } }),
+                    cols: [
+                        { key: "name", label: XN.t("app.srv.col.name"), render: function (d) { return h("span.cluster", XN.icon(d.kind === "phone" ? "pin" : d.kind === "tablet" ? "cards" : "terminal"), h("b", d.name)); } },
+                        { key: "net", label: XN.t("app.srv.col.net"), render: function (d) { return XN.ui.tag(XN.t("app.srv.net." + d.net)); } },
+                        { key: "addr", label: XN.t("app.srv.col.addr"), mono: true },
+                        { key: "paired", label: XN.t("app.srv.col.paired"), render: function (d) { return XN.i18n.date(d.paired, "short"); } },
+                        { key: "seen", label: XN.t("app.srv.col.seen") },
+                    ],
+                    actions: function (d) {
+                        return [{ label: XN.t("app.srv.revoke"), icon: "close", danger: true, onClick: function () {
+                            XN.ui.confirmDanger(XN.t("app.srv.revoke_title", { name: d.name }), XN.t("app.srv.revoke_text"), function () { srv.devices = srv.devices.filter(function (x) { return x.id !== d.id; }); XN.ui.toast(XN.t("app.srv.revoked", { name: d.name })); ctx.refresh(); }, XN.t("app.srv.revoke"));
+                        } }];
+                    },
+                })));
+        }
+        panels.push(h("div.callout", XN.icon("alert"), " ", h("b", XN.t("app.srv.wipe_title")), " ", XN.t("app.srv.wipe_text")));
+        return h("div.stack-l", panels);
     };
 })();

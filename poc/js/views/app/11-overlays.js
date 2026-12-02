@@ -162,7 +162,7 @@
                 h("div.cluster", XN.icon("lock"), h("b", app.label(base)), app.clearMark(base), XN.ui.levelBadge(base.level)),
                 h("div.callout.warn", h("p", XN.t("app.found." + why + ".text"))),
                 h("p.small", XN.t("app.found.what")),
-                h("pre", h("code", (app.installOf(base) ? app.installOf(base).path : "/home/demo/xnote") + "/" + base.folder + "/")),
+                XN.ui.props([{ k: XN.t("app.set.about.folder"), v: (app.installOf(base) ? app.installOf(base).path : "/home/demo/xnote") + "/" + base.folder + "/", mono: true, copy: true }]),
                 openBases.length ? h("div.stack-s", h("p.small", XN.t("app.found.open_ones")), h("div.cluster", openBases.map(function (b) {
                     return h("button.btn.sm", { type: "button", onclick: function () { api.close(); app.openBase(b); } }, XN.icon(app.modeIcon(b.mode)), b.name);
                 }))) : null),

@@ -49,14 +49,18 @@
                 ctx.local.fired = key;
                 setTimeout(function () { app.demo(name, arg); }, 0);
             }
-            const link = function (label, icon, a, b) { return h("a.btn", { href: XN.router.href("app.demo", a, b) }, XN.icon(icon), label); };
-            return h("div.app-screen",
-                XN.ui.pageHeader({ eyebrow: XN.t("app.demo.eyebrow"), title: XN.t("app.demo.title"), lead: XN.t("app.demo.lead") }),
-                XN.ui.card(XN.t("app.demo.wipe"), h("div.cluster", REASONS.map(function (r) { return link(XN.t("app.wipe." + r + ".title"), "alert", "wipe", r); }))),
-                XN.ui.card(XN.t("app.demo.others"), h("div.cluster", OTHERS.map(function (o) { return link(XN.t("app.demo." + o.id), o.icon, o.id); }))),
-                (app.GROUPS || []).map(function (g) {
-                    return XN.ui.card(XN.t("app.sc.group." + g), h("div.cluster", app.SCENARIOS.filter(function (sc) { return sc.group === g; }).map(function (sc) { return link(XN.t("app.sc." + sc.id + ".title"), sc.icon, sc.id); })));
-                }),
+            /* one dense list per group: a row opens the overlay or the scenario */
+            const rows = function (items) {
+                return XN.ui.list(items.map(function (it) { return { id: it.id, icon: it.icon, title: it.label, href: XN.router.href("app.demo", it.a, it.b), selected: key === it.a + "/" + (it.b || "") }; }), { dense: true });
+            };
+            const panel = function (title, icon, items) { return XN.ui.panel({ title: title, icon: icon, flush: true }, rows(items)); };
+            return XN.ui.page({ eyebrow: XN.t("app.demo.eyebrow"), title: XN.t("app.demo.title"), lead: XN.t("app.demo.lead"), secondary: [{ label: XN.t("app.nav.bases"), icon: "database", href: XN.router.href("app.picker") }] },
+                h("div.app-two",
+                    panel(XN.t("app.demo.wipe"), "alert", REASONS.map(function (r) { return { id: "wipe-" + r, label: XN.t("app.wipe." + r + ".title"), icon: "alert", a: "wipe", b: r }; })),
+                    panel(XN.t("app.demo.others"), "bolt", OTHERS.map(function (o) { return { id: o.id, label: XN.t("app.demo." + o.id), icon: o.icon, a: o.id }; }))),
+                h("div.app-two", (app.GROUPS || []).map(function (g) {
+                    return panel(XN.t("app.sc.group." + g), "bolt", app.SCENARIOS.filter(function (sc) { return sc.group === g; }).map(function (sc) { return { id: sc.id, label: XN.t("app.sc." + sc.id + ".title"), icon: sc.icon, a: sc.id }; }));
+                })),
                 h("div.callout", XN.t("app.demo.note")));
         },
     });
