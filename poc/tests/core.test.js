@@ -87,3 +87,51 @@ check("list and table: filter ranks and highlights, query only highlights, a sor
     assert.deepStrictEqual(first(XN.ui.table({ cols: cols, rows: rows, filter: "sensor" })), ["Sensor", "Old sensor"]);
     assert.deepStrictEqual(first(XN.ui.table({ cols: cols, rows: rows, filter: "sensor", sort: { key: "size", dir: "asc" } })), ["Old sensor", "Sensor"]);
 });
+
+/* ---------- global palette ---------- */
+check("palette: every base, grouped, vault entry names, settings; recents and views when empty", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    env.go("#/notebook/home");
+    const groups = function (q) { return Array.from(new Set(XN.palette.search(q).map(function (r) { return r.group; }))); };
+    assert.ok(groups("sensor").indexOf("pages") >= 0, groups("sensor").join());
+    assert.ok(XN.palette.search(XN.data.get("profiler").entities[0].name).some(function (r) { return r.group === "entities"; }), "profiler entities from the notebook");
+    const entry = XN.data.get("vault").entries[0];
+    const found = XN.palette.search(entry.title).filter(function (r) { return r.group === "vault"; });
+    assert.ok(found.length, "vault entry names");
+    assert.ok(XN.palette.search("appearance").some(function (r) { return r.group === "settings"; }));
+    assert.ok(XN.palette.search("calender").some(function (r) { return r.group === "views"; }), "typo in a view name");
+    XN.palette.open();
+    assert.ok(env.all(".pal-item").length > 3, "views and commands when the field is empty");
+    const input = env.one(".pal input");
+    env.type(input, "calendar");
+    key(input, "Enter");
+    env.flush();
+    assert.ok(!XN.palette.isOpen() && XN.router.current.viewId === "notebook.calendar", XN.router.current.viewId);
+    XN.palette.open();
+    assert.strictEqual(env.one(".pal-group span").textContent, XN.t("search.recent_group"));
+    XN.palette.close();
+});
+check("\"/\" opens the palette outside a text field; a view can claim it; Ctrl+K always opens", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    env.go("#/notebook/tasks");
+    const doc = env.document;
+    const press = function (name, target, extra) {
+        const ev = Object.assign({ type: "keydown", key: name, target: target || doc.body, defaultPrevented: false, preventDefault: function () { this.defaultPrevented = true; } }, extra || {});
+        (doc.listeners.keydown || []).slice().forEach(function (f) { f(ev); });
+        return ev;
+    };
+    press("/", XN.h("input", { type: "text" }));
+    assert.ok(!XN.palette.isOpen());
+    press("/", XN.h("input", { type: "checkbox" }));
+    assert.ok(XN.palette.isOpen());
+    XN.palette.close();
+    let claimed = 0;
+    XN.palette.claimSlash("notebook.tasks", function () { claimed += 1; });
+    press("/");
+    assert.ok(claimed === 1 && !XN.palette.isOpen());
+    press("k", doc.body, { ctrlKey: true });
+    assert.ok(XN.palette.isOpen());
+    XN.palette.close();
+});
