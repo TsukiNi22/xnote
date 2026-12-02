@@ -59,7 +59,7 @@ check("arrows go to the closest node in that direction", function () {
     assert.strictEqual(gv.toward(points, "o", "ArrowUp"), "up");
     assert.strictEqual(gv.toward(points, "o", "ArrowLeft"), null);
 });
-check("the view draws three layers, selects with the arrows and shows the 3D preview", function () {
+check("the view draws three layers, the arrows move the view and a node shows the 3D preview", function () {
     env.go("#/profiler/graph/warehouse-12");
     env.flush();
     const all = env.all(".gv-node");
@@ -69,31 +69,41 @@ check("the view draws three layers, selects with the arrows and shows the 3D pre
     assert.ok(env.all(".gv-node.dim").length > 0);
     const me = env.one(".gv-node.sel");
     assert.strictEqual(me.getAttribute("data-id"), "warehouse-12");
-    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].some(function (k) { key(me, k); return env.one(".gv-node.sel") !== me; });
-    assert.notStrictEqual(env.one(".gv-node.sel").getAttribute("data-id"), "warehouse-12");
+    const x = function () { return Number(me.getAttribute("transform").match(/-?[\d.]+/)[0]); };
+    const before = x();
+    key(me, "ArrowRight");
+    me.dispatchEvent({ type: "keyup", key: "ArrowRight", target: me });
+    assert.ok(x() < before - 10, "the view goes right, so the scene goes left");
+    assert.strictEqual(env.one(".gv-node.sel"), me);
 });
 check("a hidden layer and the flat mode", function () {
     env.go("#/profiler/graph");
     env.flush();
-    const box = env.one(".pr-glayers input");
+    const box = env.one("[data-layer=\"0\"]");
     box.checked = false;
     box.dispatchEvent({ type: "change", target: box });
     assert.ok(env.all(".gv-node").some(function (n) { return n.getAttribute("display") === "none"; }));
-    env.click("Flat (2D)");
+    env.click("2D", env.one(".gv-bar"));
     assert.ok(env.all(".gv-plane").every(function (p) { return p.getAttribute("display") === "none"; }));
+    env.click("3D", env.one(".gv-bar"));
 });
 check("a moved node stays until re-arrange", function () {
     env.go("#/profiler/graph");
     env.flush();
-    const node = env.one(".gv-node");
-    const at = node.getAttribute("transform");
-    key(node, "ArrowRight", { ctrlKey: true });
-    assert.notStrictEqual(node.getAttribute("transform"), at);
-    const button = env.all(".pr-gbar button").filter(function (b) { return /Re-arrange/.test(b.getAttribute("title") || b.getAttribute("aria-label") || b.textContent); })[0];
-    assert.ok(button, "no re-arrange button");
-    button.dispatchEvent({ type: "click", target: button, preventDefault: function () {}, stopPropagation: function () {} });
+    const where = function () { return env.one(".gv-node").getAttribute("transform").match(/-?[\d.]+/g).slice(0, 2).map(Number); };
+    env.one("[data-act=rearrange]").click();
     env.flush();
-    assert.strictEqual(env.one(".gv-node").getAttribute("transform").replace(/translate\([^)]*\)/, ""), at.replace(/translate\([^)]*\)/, ""));
+    const start = where();
+    for (let i = 0; i < 4; i += 1) { key(env.one(".gv-node"), "ArrowRight", { ctrlKey: true }); }
+    env.flush();
+    const moved = where();
+    assert.ok(moved[0] > start[0] + 30, JSON.stringify([start, moved]));
+    env.go("#/profiler/entities");
+    env.go("#/profiler/graph");
+    assert.ok(Math.abs(where()[0] - moved[0]) < 6, "the pin is lost: " + JSON.stringify([moved, where()]));
+    env.one("[data-act=rearrange]").click();
+    env.flush();
+    assert.ok(Math.abs(where()[0] - start[0]) < 6, JSON.stringify([start, where()]));
 });
 
 check("with limits every label stays inside, sliding under its node; a node outside has none", function () {
@@ -171,6 +181,162 @@ check("on a phone every neighbour of a notebook page has a label, and no plane n
             nodes.forEach(function (c) { assert.ok(!(x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + 14 > c.y - c.r), id + ": " + p.textContent + " under a node"); });
         });
     });
+});
+
+function pointer(view, type, x, y, extra) { view.svg.dispatchEvent(Object.assign({ type: type, target: view.svg, pointerId: 1, button: 0, clientX: x, clientY: y, preventDefault: function () {}, stopPropagation: function () {} }, extra || {})); }
+function drag(view, dx, dy, extra) { pointer(view, "pointerdown", 0, 0, extra); pointer(view, "pointermove", dx, dy, extra); pointer(view, "pointerup", dx, dy, extra); }
+/* one node in front of the middle of the planes, one behind */
+const depth = { a: { x: 0, z: 150 }, b: { x: 0, z: 0 }, c: { x: 0, z: -150 } };
+function turned(extra) { return gv.create(Object.assign({ nodes: few, edges: edges, positions: depth, layerGap: 0, camera: { mode: "layers", yaw: 0, tilt: 50, zoom: 1, panX: 0, panY: 0, fitted: true } }, extra)); }
+check("rotation: a drag to the right turns the front to the right, a drag down shows more from above", function () {
+    let view = turned();
+    let before = Object.assign({}, view.points().a);
+    drag(view, 40, 0);
+    assert.ok(view.camera.yaw > 0 && view.points().a.x > before.x + 5, "yaw " + view.camera.yaw + " " + before.x + " -> " + view.points().a.x);
+    view = turned();
+    before = Object.assign({}, view.points().a);
+    drag(view, 0, 40);
+    assert.ok(view.camera.tilt < 50 && view.points().a.y > before.y + 5, "tilt " + view.camera.tilt + " " + before.y + " -> " + view.points().a.y);
+    drag(view, 0, -2000);
+    assert.strictEqual(view.camera.tilt, gv.TILT.max);
+    view.rotate(15, 0);
+    assert.ok(view.camera.yaw > 0, "the turn right button goes the same way as the drag");
+});
+check("rotation turns round the middle of the view; Shift or the right button pans, with the pointer", function () {
+    const view = turned();
+    view.pan(80, -30);
+    const middle = Object.assign({}, view.camera);
+    view.rotate(50, 20);
+    assert.ok(view.camera.panX !== middle.panX || view.camera.panY !== middle.panY);
+    view.rotate(-50, -20);
+    assert.ok(Math.abs(view.camera.panX - middle.panX) < 0.5 && Math.abs(view.camera.panY - middle.panY) < 0.5, JSON.stringify([middle, view.camera]));
+    const before = view.points().b.x;
+    drag(view, 30, 0, { shiftKey: true });
+    assert.ok(Math.abs(view.points().b.x - before - 30) < 0.5 && view.camera.yaw === 0);
+});
+check("keys move the view as in /doc, R goes back to the start view, the wheel zooms towards the pointer", function () {
+    const view = turned();
+    const press = function (name, extra) { key(view.svg, name, extra); view.svg.dispatchEvent(Object.assign({ type: "keyup", key: name, target: view.svg }, extra || {})); };
+    let before = Object.assign({}, view.camera);
+    press("d", { code: "KeyD" });
+    assert.ok(view.camera.panX < before.panX);
+    press("e", { code: "KeyE" });
+    assert.ok(view.camera.panY > before.panY, "up: the scene goes down");
+    press("w", { code: "KeyW" });
+    assert.ok(view.camera.zoom > before.zoom, "forward");
+    view.rotate(60, 10);
+    key(view.svg, "r");
+    env.flush();
+    assert.ok(Math.abs(view.camera.yaw) < 0.01 && Math.abs(view.camera.tilt - 50) < 0.01, JSON.stringify(view.camera));
+    before = Object.assign({}, view.points().a);
+    view.svg.dispatchEvent({ type: "wheel", target: view.svg, deltaY: -100, deltaMode: 0, clientX: before.x, clientY: before.y, preventDefault: function () {} });
+    assert.ok(view.camera.zoom > 1 && Math.abs(view.points().a.x - before.x) < 1 && Math.abs(view.points().a.y - before.y) < 1, "the point under the pointer stays");
+});
+check("separate: circles never overlap, a fixed one stays", function () {
+    const circles = [];
+    for (let i = 0; i < 40; i += 1) { circles.push({ x: i % 3, y: i % 2, r: 12, fixed: i === 0 }); }
+    gv.separate(circles, 2);
+    circles.forEach(function (a, i) { circles.slice(i + 1).forEach(function (b) { assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 0.5, i + " " + Math.hypot(a.x - b.x, a.y - b.y)); }); });
+    assert.deepStrictEqual([circles[0].x, circles[0].y].join(), "0,0");
+});
+/* the drawn nodes of a view as circles, from their transforms (smallest radius of the layers) */
+function drawn(scope) {
+    return scope.all(".gv-node").filter(function (n) { return n.getAttribute("display") !== "none"; }).map(function (n) {
+        const v = n.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+        return { id: n.getAttribute("data-id"), x: v[0], y: v[1], r: 11 * v[2] };
+    });
+}
+function apart(scope, what) {
+    const list = drawn(scope);
+    assert.ok(list.length > 3);
+    list.forEach(function (a, i) { list.slice(i + 1).forEach(function (b) { assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 1, what + ": " + a.id + " over " + b.id); }); });
+}
+check("no node covers another in the Profiler graph: wide, phone, flat and turned", function () {
+    [1280, 390].forEach(function (width) {
+        const one = boot({ lang: "en" });
+        one.window.innerWidth = width;
+        one.go("#/profiler/graph");
+        apart(one, width + " 3D");
+        assert.ok(one.one(".gv-label.focus"), width + ": the selected node keeps its name");
+        one.click("2D", one.one(".gv-bar"));
+        apart(one, width + " 2D");
+        one.click("3D", one.one(".gv-bar"));
+        for (let i = 0; i < 6; i += 1) { one.all("button", one.one(".gv-bar")).filter(function (b) { return b.getAttribute("aria-label") === "Turn right"; })[0].click(); }
+        apart(one, width + " turned");
+    });
+});
+check("the live forces: links pull, nodes push each other away, a pinned node stays", function () {
+    const sim = { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }], edges: [{ from: "a", to: "b" }], alpha: 1, strength: 1, distance: 100, fixed: { a: true },
+        at: { a: { x: 0, z: 0 }, b: { x: 600, z: 0 }, c: { x: 0, z: 300 }, d: { x: 6, z: 300 } } };
+    for (let i = 0; i < 200; i += 1) { gv.tick(sim); }
+    assert.ok(sim.at.b.x < 300, "pulled: " + sim.at.b.x);
+    assert.ok(Math.hypot(sim.at.c.x - sim.at.d.x, sim.at.c.z - sim.at.d.z) > 40, "pushed");
+    assert.deepStrictEqual([sim.at.a.x, sim.at.a.z].join(), "0,0");
+});
+check("physics of the view: off keeps the still layout, frozen stops, a dragged node pulls its neighbour", function () {
+    const physics = {};
+    const view = build({ physics: physics, pins: {} });
+    assert.strictEqual(physics.on, true);
+    view.setPhysics({ frozen: true });
+    assert.ok(!view.step(5));
+    view.setPhysics({ frozen: false });
+    const before = physics.at.b.x;
+    view.moveNode("a", -900, 0);
+    view.step(60);
+    assert.ok(physics.at.b.x < before - 10, before + " -> " + physics.at.b.x);
+    view.setPhysics({ on: false });
+    assert.strictEqual(physics.at.b.x, far.b.x);
+});
+const kinds = [{ id: "p1", layer: 0, kind: "person", label: "One" }, { id: "p2", layer: 0, kind: "person", label: "Two" }, { id: "s1", layer: 2, kind: "source", label: "S1" }, { id: "s2", layer: 2, kind: "source", label: "S2" }];
+const cites = [{ from: "p1", to: "s1" }, { from: "p2", to: "s1" }, { from: "p2", to: "s2" }, { from: "p1", to: "p2" }];
+check("categories: one node per kind with its count and the links between them, a click opens one", function () {
+    const m = gv.categorize(kinds, cites, {}, { person: "People", source: "Sources" });
+    assert.deepStrictEqual(m.nodes.map(function (n) { return n.label; }).join(), "People (2),Sources (2)");
+    assert.deepStrictEqual(m.edges.length, 1);
+    assert.strictEqual(m.edges[0].count, 3);
+    const open = gv.categorize(kinds, cites, { person: true }, {});
+    assert.deepStrictEqual(open.nodes.map(function (n) { return n.id; }).join(), "p1,p2,cat:source");
+    assert.strictEqual(open.edges.length, 3);
+    const state = { on: true };
+    const view = gv.create({ nodes: kinds, edges: cites, categories: state, categoryNames: { person: "People" }, pins: {} });
+    const ids = function () { return view.model().nodes.map(function (n) { return n.id; }).join(); };
+    assert.strictEqual(ids(), "cat:person,cat:source");
+    const node = view.el.querySelectorAll(".gv-node").filter(function (n) { return n.getAttribute("data-id") === "cat:person"; })[0];
+    node.dispatchEvent({ type: "click", target: node });
+    assert.strictEqual(ids(), "p1,p2,cat:source");
+    const member = view.el.querySelectorAll(".gv-node").filter(function (n) { return n.getAttribute("data-id") === "p1"; })[0];
+    key(member, "Backspace");
+    assert.strictEqual(ids(), "cat:person,cat:source");
+    view.setCategories(false);
+    assert.strictEqual(view.model().nodes.length, 4);
+});
+check("the Profiler graph: categories only from the display options", function () {
+    const one = boot({ lang: "en" });
+    one.go("#/profiler/graph");
+    const all = one.all(".gv-node").length;
+    const box = one.one("[data-opt=\"gv.cats_only\"]");
+    box.checked = true;
+    box.dispatchEvent({ type: "change", target: box });
+    assert.ok(one.all(".gv-node").length <= 6 && one.all(".gv-node.gv-cat").length === one.all(".gv-node").length);
+    one.one("[data-category=person]").click();
+    assert.ok(one.all(".gv-node").length > 6 && one.all(".gv-node").length < all);
+});
+check("fullscreen keeps the plane names, the axes and the options; Escape leaves it; a redraw keeps it", function () {
+    const one = boot({ lang: "en" });
+    one.go("#/profiler/graph");
+    one.one("[data-act=fullscreen]").click();
+    one.flush();
+    const frame = one.one(".gv-frame");
+    assert.ok(frame.classList.contains("full") && frame.getAttribute("aria-modal") === "true");
+    [".gv-axes", ".gv-options [data-layer=\"0\"]", ".gv-options [data-opt=\"gv.cats_only\"]", ".gv-options [data-opt=\"gv.strength\"]", ".gv-options .pr-glegend", ".gv-plane-name", ".gv-bar .seg"].forEach(function (sel) {
+        assert.ok(one.one(sel, frame), sel);
+    });
+    one.one(".gv-options .pr-glegend button").click();
+    one.flush();
+    assert.ok(one.one(".gv-frame").classList.contains("full"), "lost by the redraw of a filter");
+    key(one.one(".gv-frame"), "Escape");
+    one.flush();
+    assert.ok(!one.one(".gv-frame").classList.contains("full") && !one.one(".gv-frame").getAttribute("aria-modal"));
 });
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }
