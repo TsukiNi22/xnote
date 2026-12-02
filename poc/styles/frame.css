@@ -12,3 +12,6 @@
 .cmp-links dd { margin: 0; min-width: 0; }
 .cmp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .cmp-row > .is-gold { display: inline-flex; align-items: center; gap: 5px; }
+.cmp-graphs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; }
+.cmp-graphs .cmp-block > .gv { align-self: stretch; border: 1px solid var(--border); border-radius: var(--radius); }
+.cmp-block > .gv-model { margin: 0; }

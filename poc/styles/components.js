@@ -17,6 +17,7 @@
         { id: "author", height: 460, api: "XN.ui.authorField · XN.ui.editedBy" },
         { id: "archive", height: 880, api: "XN.ui.archiveExport" },
         { id: "rating", height: 250, api: ".rating .star.on · --star" },
+        { id: "graph", height: 780, api: "XN.graphview.create · XN.graphview.turntable · .gv-*" },
     ];
     C.IDS = C.LIST.map(function (c) { return c.id; });
 
