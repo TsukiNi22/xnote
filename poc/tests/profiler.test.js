@@ -274,7 +274,7 @@ check("exportMarkdown: uses the translator and picks the language of the data", 
     const t = lib.exportMarkdown(d, { scope: "elena-voss", lang: "fr", today: TODAY, t: function (k) { return k === "pr.md.fields" ? "Champs" : k; } });
     assert.ok(/### Champs|## Champs/.test(t));
     const keyed = lib.exportMarkdown(d, { scope: "elena-voss", lang: "fr", today: TODAY, t: function (k) { return k === "pr.key.job" ? "Poste" : k; } });
-    assert.ok(/\| Poste \| Operations director \|/.test(keyed), "field label translated");
+    assert.ok(/\| Poste \| Directrice des opérations \|/.test(keyed), "field label translated");
     assert.ok(/\| residence \|/.test(keyed), "fallback to the raw key");
     assert.ok(/Directrice des opérations/.test(t));
     const all = lib.exportMarkdown(d, { scope: "case", lang: "en", today: TODAY });
@@ -335,4 +335,53 @@ check("data: the extension is idempotent", function () {
     const before = JSON.stringify(d);
     vm.runInContext(fs.readFileSync(path.join(ROOT, "views/profiler/00-extra-data.js"), "utf8"), context, { filename: "extra-again" });
     assert.strictEqual(JSON.stringify(d), before);
+});
+
+/* ---------- free-text values are bilingual: no English value is shown on a French screen ---------- */
+const PLAIN_KEYS = ["residence", "phone", "vessel", "email", "badge", "outlet", "registration", "employees", "cameras", "address", "followers", "posts", "operator", "registrar", "nameserver", "seat"];
+function bilingualEn() {
+    const out = [];
+    d.entities.forEach(function (e) { e.attrs.forEach(function (a) { if (a.value && typeof a.value === "object") { out.push(a.value.en); } }); });
+    d.relations.forEach(function (r) { if (r.note && typeof r.note === "object") { out.push(r.note.en); } });
+    d.sources.forEach(function (s) { if (typeof s.title === "object") { out.push(s.title.en); } });
+    return out.filter(function (t) { return t.length > 3; });
+}
+check("i18n data: free-text values, notes and source titles are {en, fr}; only names, codes and numbers stay plain", function () {
+    d.entities.forEach(function (e) {
+        e.attrs.forEach(function (a) {
+            if (typeof a.value === "string") { assert.ok(PLAIN_KEYS.indexOf(a.key) >= 0, e.id + " " + a.key + " = " + a.value + " should be {en, fr}"); }
+            else { assert.ok(a.value.en && a.value.fr && a.value.en !== a.value.fr, e.id + " " + a.key); }
+        });
+    });
+    d.relations.forEach(function (r) { if (r.note) { assert.ok(typeof r.note === "object" && r.note.en && r.note.fr, r.id + " note"); } });
+    d.sources.forEach(function (s) { assert.ok(s.title && s.title.en && s.title.fr, s.id + " title"); });
+    assert.ok(bilingualEn().length > 30);
+});
+check("i18n data: in FR no English value is shown in the fields, the recent changes, the exports or the media", function () {
+    XN.i18n.lang = "fr";
+    lib.setLangSource(function () { return XN.i18n.lang; });
+    const en = bilingualEn();
+    function noEnglish(text, where) { en.forEach(function (t) { assert.ok(text.indexOf(t) < 0, where + ": '" + t + "' is shown in French"); }); }
+    d.entities.forEach(function (e) {
+        lib.fields(d, e).forEach(function (f) { f.rows.forEach(function (r) { noEnglish(String(r.value), e.id + "/" + f.key); }); });
+    });
+    lib.recentChanges(d, 12).forEach(function (c) { noEnglish(String(lib.text(c.row.value)), "recent " + c.entity.id); });
+    ["case", "elena-voss"].forEach(function (scope) {
+        noEnglish(lib.exportCompact(d, { scope: scope, lang: "fr", today: TODAY, sources: true }), "compact " + scope);
+        noEnglish(lib.exportMarkdown(d, { scope: scope, lang: "fr", today: TODAY, sources: true }), "markdown " + scope);
+    });
+    d.media.forEach(function (m) { assert.ok(m.title !== undefined); });
+    const enMedia = d.media.map(function (m) { return m.title; });
+    XN.i18n.lang = "en";
+    d.media.forEach(function (m, i) { assert.notStrictEqual(m.title, enMedia[i], m.id + " title follows the language"); });
+    assert.strictEqual(lib.fields(d, elena).filter(function (f) { return f.key === "job"; })[0].current.value, "Operations director");
+    XN.i18n.lang = "fr";
+    assert.strictEqual(lib.fields(d, elena).filter(function (f) { return f.key === "job"; })[0].current.value, "Directrice des opérations");
+    XN.i18n.lang = "en";
+});
+check("i18n data: the exports keep the language they were asked for, whatever the interface language", function () {
+    XN.i18n.lang = "en";
+    assert.ok(lib.exportCompact(d, { scope: "elena-voss", lang: "fr", today: TODAY }).indexOf("Directrice des opérations") >= 0);
+    assert.ok(lib.exportCompact(d, { scope: "elena-voss", lang: "en", today: TODAY }).indexOf("Operations director") >= 0);
+    assert.strictEqual(lib.text({ en: "a", fr: "b" }), "a");
 });

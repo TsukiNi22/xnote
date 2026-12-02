@@ -25,14 +25,14 @@
         const list = h("div");
         function draw() {
             XN.clear(list);
-            const found = d.sources.filter(function (s) { return (!st.rel || s.reliability === st.rel) && (!st.kind || s.kind === st.kind) && (!st.q || lib.fold(s.title + " " + (s.url || s.file) + " " + pr.pick(s.note)).indexOf(lib.fold(st.q)) >= 0); })
+            const found = d.sources.filter(function (s) { return (!st.rel || s.reliability === st.rel) && (!st.kind || s.kind === st.kind) && (!st.q || lib.fold(pr.pick(s.title) + " " + (s.url || s.file) + " " + pr.pick(s.note)).indexOf(lib.fold(st.q)) >= 0); })
                 .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
             if (!found.length) { list.appendChild(XN.ui.empty(XN.t("pr.src.none"), "archive")); return; }
             list.appendChild(h("div.card.pr-listcard", h("div.table-wrap", h("table.tbl",
                 h("thead", h("tr", h("th", "ID"), h("th", XN.t("pr.src.title")), h("th", XN.t("pr.src.kind")), h("th", XN.t("pr.sheet.date")), h("th", XN.t("pr.sheet.reliability")), h("th", XN.t("pr.src.fingerprint")), h("th", XN.t("pr.src.cited")))),
                 h("tbody", found.map(function (s) {
                     return h("tr.pr-click", { tabindex: "0", onclick: function () { ctx.go(XN.router.href("profiler.sources", s.id)); }, onkeydown: function (ev) { if (ev.key === "Enter") { ctx.go(XN.router.href("profiler.sources", s.id)); } } },
-                        h("td", h("b", s.id)), h("td", h("div", s.title), h("div.muted.xs", s.url || s.file)), h("td", XN.t("profiler.source.kind." + s.kind)), h("td.nowrap", pr.date(s.date)),
+                        h("td", h("b", s.id)), h("td", h("div", pr.pick(s.title)), h("div.muted.xs", s.url || s.file)), h("td", XN.t("profiler.source.kind." + s.kind)), h("td.nowrap", pr.date(s.date)),
                         h("td", pr.relBadge(s.reliability)), h("td.mono.xs", lib.shortHash(s.sha256)), h("td.num", String(lib.citationCount(d, s.id))));
                 }))))));
         }
@@ -50,7 +50,7 @@
     function citedCard(d, s) {
         const c = lib.citations(d, s.id);
         const rows = [];
-        c.attrs.forEach(function (x) { rows.push(h("li", h("a.row", { href: XN.router.href("profiler.entity", x.entity.id) }, XN.icon(pr.typeIcon(x.entity.type)), h("span.text", h("div.title", x.entity.name), h("div.sub", pr.keyLabel(x.row.key) + ": " + x.row.value)), h("span.meta", pr.date(x.row.date))))); });
+        c.attrs.forEach(function (x) { rows.push(h("li", h("a.row", { href: XN.router.href("profiler.entity", x.entity.id) }, XN.icon(pr.typeIcon(x.entity.type)), h("span.text", h("div.title", x.entity.name), h("div.sub", pr.keyLabel(x.row.key) + ": " + pr.pick(x.row.value))), h("span.meta", pr.date(x.row.date))))); });
         c.relations.forEach(function (r) {
             const a = pr.entity(r.from);
             const b = pr.entity(r.to);
@@ -79,7 +79,7 @@
             kids.push(h("div.callout.warn", XN.t("pr.src.not_archived")));
         }
         const canRead = isLink && s.reader && (s.archive || !flags.sensitive || st.preview);
-        const bm = { title: s.title, site: s.site, saved: s.archive ? s.archive.date : pr.today(), reader: pr.pick(s.reader) || [], blocked: s.blocked };
+        const bm = { title: pr.pick(s.title), site: s.site, saved: s.archive ? s.archive.date : pr.today(), reader: pr.pick(s.reader) || [], blocked: s.blocked };
         if (isLink) {
             if (flags.sensitive && !st.preview) {
                 kids.push(h("div.callout.warn", XN.icon("fingerprint"), " " + XN.t("pr.src.preview_off"), h("div", { style: { marginTop: "8px" } },
@@ -107,7 +107,7 @@
             h("dt", XN.t("pr.sheet.reliability")), h("dd", pr.relBadge(s.reliability)),
             s.size ? [h("dt", XN.t("pr.src.size")), h("dd", pr.fmtSize(s.size))] : null,
             h("dt", XN.t("pr.src.fingerprint")), h("dd", h("span.mono.xs.pr-hash", s.sha256), " ", h("button.btn.sm.ghost", { type: "button", "aria-label": XN.t("ui.copy"), onclick: function () { XN.util.copyText(s.sha256); XN.ui.toast(XN.t("ui.copied")); } }, XN.icon("copy")), h("div.muted.xs", XN.t("pr.src.fake_hash"))));
-        return h("div", pr.head({ eyebrow: XN.t("pr.nav.sources") + " · " + s.id, title: s.title, lead: pr.pick(s.note),
+        return h("div", pr.head({ eyebrow: XN.t("pr.nav.sources") + " · " + s.id, title: pr.pick(s.title), lead: pr.pick(s.note),
             actions: h("a.btn", { href: XN.router.href("profiler.sources") }, XN.icon("left"), XN.t("pr.src.back")) }), pr.sensBanner(),
             h("div.pr-sheet-grid", h("div.pr-col", XN.ui.card(XN.t("pr.src.details"), meta), evidenceCard(ctx, s)), h("div.pr-col", citedCard(d, s))));
     }

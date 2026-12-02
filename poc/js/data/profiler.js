@@ -253,7 +253,34 @@
         },
     });
 
-    const TYPE_ICON = { person: "user", org: "building", place: "pin", account: "fingerprint", email: "inbox", phone: "volume", domain: "globe", ip: "database" };
+    /* ---------- free-text values: bilingual {en, fr} (names, e-mails, phones, URLs, codes and numbers stay as they are) ---------- */
+    const FR = {
+        "Dispatcher": "Répartiteur", "Operations director": "Directrice des opérations", "Marlovian": "Marlovienne", "Founder and CEO": "Fondateur et PDG",
+        "English, Swedish": "Anglais, suédois", "Crane operator": "Grutière", "Night shift": "Équipe de nuit", "Ship captain": "Capitaine de navire",
+        "Claims adjuster": "Experte sinistres", "Customs inspector": "Inspecteur des douanes", "Senior customs inspector": "Inspecteur principal des douanes",
+        "Reporter": "Journaliste", "Warehouse supervisor": "Chef d'entrepôt", "Active": "Actif", "Public body": "Organisme public",
+        "51.0000, -1.0000 (fictional)": "51,0000, -1,0000 (fictif)", "12 East Quay, Marlowe Harbour": "12 quai Est, Marlowe Harbour",
+        "40 km from Marlowe Harbour": "40 km de Marlowe Harbour", "Chirp (fictional)": "Chirp (fictif)", "Dockside forum": "Forum Dockside", "Unknown": "Inconnu",
+        "Ship-supply portal": "Portail d'avitaillement", "Heron Logistics mail": "Messagerie Heron Logistics", "Northgate mail": "Messagerie Northgate",
+        "Landline": "Ligne fixe", "Parked": "Parqué", "AS64500 (example)": "AS64500 (exemple)", "Marlovia (fictional)": "Marlovie (fictive)", "Commercial VPN": "VPN commercial",
+        "Operations director since 2023-09": "Directrice des opérations depuis 2023-09", "100%": "100 %", "70%": "70 %", "Cargo insurance policy": "Police d'assurance cargaison",
+        "Frequent calls": "Appels fréquents", "Seen together at the customs office": "Vus ensemble au bureau des douanes", "Shared profile photo": "Photo de profil partagée",
+        "Style analysis only, unconfirmed": "Analyse de style uniquement, non confirmée", "Transfer of 18,500 (invoice copy)": "Virement de 18 500 (copie de facture)",
+        "Company registry extract (Heron Logistics, Northgate Holdings)": "Extrait du registre des sociétés (Heron Logistics, Northgate Holdings)",
+        "Heron Logistics staff list and key log": "Liste du personnel de Heron Logistics et registre des clés", "Invoice and bank transfer copies": "Copies de factures et de virements bancaires",
+        "Statement of Yara Okonkwo and camera log": "Déclaration de Yara Okonkwo et journal des caméras", "Municipal residence records": "Registres municipaux de résidence",
+        "Customs office register": "Registre du bureau des douanes", "Ship tracking export (AIS) of the Blue Heron II": "Export de suivi (AIS) du Blue Heron II",
+        "Tidewater Insurance claim file": "Dossier de sinistre Tidewater Insurance", "Articles of The Marlowe Courier": "Articles de The Marlowe Courier",
+        "Social and forum posts (archived pages)": "Messages de réseaux et de forums (pages archivées)", "Email headers of three messages": "En-têtes de trois e-mails",
+        "Telephone call detail records": "Relevés détaillés d'appels téléphoniques", "DNS and hosting history of the two domains": "Historique DNS et hébergement des deux domaines",
+        "Anonymous tips and street rumours": "Signalements anonymes et rumeurs de quartier",
+    };
+    function bi(value) { return typeof value === "string" && FR[value] ? { en: value, fr: FR[value] } : value; }
+    entities.forEach(function (e) { e.attrs.forEach(function (a) { a.value = bi(a.value); }); });
+    relations.forEach(function (r) { if (r.note) { r.note = bi(r.note); } });
+    sources.forEach(function (x) { x.title = bi(x.title); });
+
+    const TYPE_ICON = { person: "user", org: "building", place: "pin", account: "fingerprint", email: "inbox", phone: "phone", domain: "globe", ip: "database" };
 
     XN.data.register("profiler", {
         base: { name: "Case Blue Heron", owner: "Investigation desk", created: "2025-10-03" },
@@ -266,7 +293,7 @@
         const byId = XN.util.byId;
         data.entities.forEach(function (e) {
             docs.push({ id: "entity:" + e.id, section: "entities", title: e.name, tags: e.tags.concat([e.type]), route: XN.router.href("profiler.entity", e.id), icon: TYPE_ICON[e.type] || "user",
-                meta: XN.t("profiler.type." + e.type), fields: { alias: e.aliases.join(" "), subtitle: XN.t("profiler.type." + e.type), body: XN.i18n.pick(e.summary) + " " + e.attrs.map(function (a) { return a.key + " " + a.value; }).join(" ") } });
+                meta: XN.t("profiler.type." + e.type), fields: { alias: e.aliases.join(" "), subtitle: XN.t("profiler.type." + e.type), body: XN.i18n.pick(e.summary) + " " + e.attrs.map(function (a) { return a.key + " " + XN.i18n.pick(a.value); }).join(" ") } });
         });
         data.timeline.forEach(function (t) {
             const names = t.entities.map(function (id) { const e = byId(data.entities, id); return e ? e.name : id; });
@@ -274,7 +301,7 @@
                 fields: { alias: t.date, body: names.join(" ") } });
         });
         data.sources.forEach(function (s) {
-            docs.push({ id: "source:" + s.id, section: "sources", title: s.title, tags: [s.kind, s.reliability], route: XN.router.href("profiler.sources", s.id), icon: "archive", meta: XN.t("profiler.reliability." + s.reliability),
+            docs.push({ id: "source:" + s.id, section: "sources", title: XN.i18n.pick(s.title), tags: [s.kind, s.reliability], route: XN.router.href("profiler.sources", s.id), icon: "archive", meta: XN.t("profiler.reliability." + s.reliability),
                 fields: { body: XN.i18n.pick(s.note) + " " + s.date } });
         });
         return docs;

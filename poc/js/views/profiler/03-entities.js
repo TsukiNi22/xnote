@@ -15,7 +15,7 @@
         if (st.tag && e.tags.indexOf(st.tag) < 0) { return false; }
         if (st.media && !lib.mediaOf(d, e.id).length) { return false; }
         if (st.q) {
-            const hay = lib.fold(e.name + " " + e.aliases.join(" ") + " " + e.tags.join(" ") + " " + pr.pick(e.summary) + " " + e.attrs.map(function (a) { return a.value; }).join(" "));
+            const hay = lib.fold(e.name + " " + e.aliases.join(" ") + " " + e.tags.join(" ") + " " + pr.pick(e.summary) + " " + e.attrs.map(function (a) { return pr.pick(a.value); }).join(" "));
             return lib.fold(st.q).split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
         }
         return true;
