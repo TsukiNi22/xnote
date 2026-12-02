@@ -6,7 +6,7 @@
 @media (max-width: 600px) { .topbar-slot select { max-width: 14ch; } }
 
 /* ---------- Matched characters ---------- */
-.xs-pop mark, .pal-item mark, .list mark, .dt mark { background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.xs-pop mark, .pal-item mark, .list mark, .dt mark { padding: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- Completion popup of the search fields (a child of body, placed with ui.placeMenu) ---------- */
 .xs-pop { position: absolute; z-index: 160; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: 340px; overflow: hidden; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font-size: var(--fs-s); }

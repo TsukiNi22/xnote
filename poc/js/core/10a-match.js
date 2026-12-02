@@ -19,7 +19,7 @@
     const THRESHOLD = 0.3;
     const FUZZY_MIN = 0.38;   // c2dmp similarity under which two words are not "a typo of each other"
     const COMMON_MIN = 0.75;  // share of the characters of the query that must exist in the word
-    const FUZZY_WORDS = 400;  // words of one field compared with c2dmp (long bodies are only searched literally beyond)
+    const FUZZY_WORDS = 80;   // a light field (weight < 0.65: bodies) longer than this is only searched literally
     const TIERS = ["fuzzy", "substring", "word", "prefix", "exact"];
     const WEIGHTS = { title: 1, label: 1, name: 1, alias: 0.92, tags: 0.85, keywords: 0.85, sub: 0.8, subtitle: 0.8, heading: 0.75, meta: 0.7, body: 0.62 };
 
@@ -146,14 +146,13 @@
         if (q.length < 3 || q.indexOf(" ") >= 0 || /^\d+$/.test(q)) { return null; } // a number is never "a typo" of another
         let best = null;
         let bestSim = FUZZY_MIN;
-        const n = Math.min(p.words.length, FUZZY_WORDS);
-        for (let i = 0; i < n; i += 1) {
+        for (let i = 0; i < p.words.length; i += 1) {
             const sim = similarity(q, p.words[i].w);
             if (sim >= bestSim) { bestSim = sim + 1e-9; best = { sim: sim, word: p.words[i] }; }
         }
         return best ? hit("fuzzy", 0.2 + 0.35 * best.sim, subsequence(q, p, best.word)) : null;
     }
-    function part(q, p) { return literal(q, p) || fuzzy(q, p); }
+    function part(q, p, weight) { return literal(q, p) || (weight < 0.65 && p.words.length > FUZZY_WORDS ? null : fuzzy(q, p)); }
 
     /* ---------- Records ---------- */
     function textOf(value) {
@@ -198,7 +197,7 @@
         for (let i = 0; i < q.words.length && complete; i += 1) {
             let best = null;
             prepared.forEach(function (f) {
-                const m = part(q.words[i], f.p);
+                const m = part(q.words[i], f.p, f.weight);
                 if (!m || m.score * f.weight < threshold) { return; }
                 if (!best || m.score * f.weight > best.score) { best = { score: m.score * f.weight, tier: m.tier, field: f.key }; }
                 parts.push({ key: f.key, ranges: m.ranges });

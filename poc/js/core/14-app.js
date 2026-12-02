@@ -14,6 +14,9 @@
         const holes = XN.i18n.check();
         if (holes.missingFr.length || holes.missingEn.length) { console.warn("[xnote POC] i18n holes", holes); }
         XN.ready = true;
+        /* ?palette=<query> opens the palette (demo and screenshots) */
+        const asked = /[?&]palette=([^&#]*)/.exec(location.search || "");
+        if (asked) { XN.palette.open(decodeURIComponent(asked[1])); }
     }
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
 })();
