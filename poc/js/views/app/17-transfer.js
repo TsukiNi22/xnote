@@ -21,27 +21,6 @@
     };
 
     /* ---------- Export ---------- */
-    function formatOf(kind, id) {
-        const list = app.dataFormats(kind);
-        return XN.util.byId(list, id) || list[0];
-    }
-    /* the vault's two steps before a readable file leaves without password: a warning, then a typed word */
-    function confirmTwice(count, format, proceed) {
-        const t = XN.t;
-        function second() {
-            const word = t("vault.exp.type_word");
-            const input = h("input", { type: "text", autocomplete: "off", "aria-label": t("vault.exp.type_label", { word: word }), placeholder: word });
-            const err = h("p.small.warn-text", { hidden: true, role: "alert" }, t("vault.exp.type_error", { word: word }));
-            XN.ui.modal({ title: t("vault.exp.confirm2_title"), width: 520, body: h("div.stack-l", h("p", t("vault.exp.confirm2_text", { word: word })), input, err),
-                actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.export_clear"), danger: true, close: false, onClick: function (m) {
-                    if (input.value.trim().toUpperCase() !== word.toUpperCase()) { err.hidden = false; input.focus(); return; }
-                    m.close();
-                    proceed();
-                } }] });
-        }
-        XN.ui.modal({ title: t("vault.exp.confirm1_title"), width: 520, body: h("div.callout.warn", XN.icon("alert"), " ", t("vault.exp.confirm1_text", { n: count, format: format })),
-            actions: [{ label: t("ui.cancel") }, { label: t("vault.exp.continue"), danger: true, onClick: function () { setTimeout(second, 0); } }] });
-    }
     /* o: {kind: content kind ("base"), format: data format preselected, only: base id of a whole-base export, base: base id of
        another kind, onDone(result), onClose()}. A locked base is unlocked first: nothing is returned then, the dialog follows */
     app.exportArchive = function (inst, o) {
@@ -64,7 +43,7 @@
                 items: function (id) { return kind === "base" ? app.exportItems(inst, o.only, id) : app.contentItems(kind, base, id, name); },
                 confirm: function (r, proceed) {
                     const policy = kind === "vault" ? XN.vaultLogic.exportPolicy(r.dataFormat, app.baseFlags(base)) : null;
-                    if (policy && policy.clear && policy.confirmations && !r.encrypted) { confirmTwice(XN.data.get("vault").entries.length, formatOf(kind, r.dataFormat).label, proceed); } else { proceed(); }
+                    if (policy && policy.clear && policy.confirmations && !r.encrypted) { XN.vault.confirmTwice(XN.data.get("vault").entries.length, r.dataFormat, proceed); } else { proceed(); }
                 },
                 onDone: o.onDone, onClose: o.onClose,
             });

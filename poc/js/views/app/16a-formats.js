@@ -28,13 +28,7 @@
     /* the data formats of a kind, as the shared dialog takes them */
     app.dataFormats = function (kind) {
         const t = XN.t;
-        const logic = XN.vaultLogic;
-        if (kind === "vault") {
-            return logic.EXPORT_FORMATS.map(function (f) {
-                return { id: f.id, ext: f.ext, label: t("vault.fmt." + f.id), detail: t("vault.exp.desc_" + f.id) + (f.real ? " " + t("vault.exp.no_secret") : ""),
-                    real: f.real, encrypted: !f.clear, warn: f.clear ? t("vault.exp.warn_clear") : null };
-            });
-        }
+        if (kind === "vault") { return XN.vault.dataFormats(); }
         return OWN[app.contentKind(kind).id].map(function (f) {
             const key = kind + "_" + f[0];
             return { id: f[0], ext: f[1], label: t("app.tx.fmt." + key), detail: t("app.tx.fmtd." + key), real: f[2] === "real", encrypted: f[2] === "enc",
@@ -138,14 +132,6 @@
         return XN.profiler.lib.exportMarkdown(data, options); /* markdown, and the text a PDF report would hold */
     }
 
-    /* the readable fields of the vault entries: no secret, no hidden note */
-    function vaultRows(data) {
-        return data.entries.map(function (e) {
-            const folder = XN.util.byId(data.folders, e.folder);
-            return { title: e.title, type: e.type, folder: folder ? pick(folder.name) : "", url: e.url || "", user: e.user || "", note: e.noteHidden ? "" : XN.vault.noteText(e), favorite: !!e.favorite };
-        });
-    }
-
     /* ---------- Items of the export dialog ---------- */
     app.bytesOf = function (size) {
         const m = /^([\d.]+)\s*([KMG]?B)$/.exec(String(size));
@@ -202,7 +188,7 @@
             const data = XN.data.get("vault");
             const files = data.entries.reduce(function (all, e) { return all.concat((e.attachments || []).map(function (f) { return { entry: e.title, name: f.name, size: f.size }; })); }, []);
             const items = [item("data", t("vault.exp.item_data", { format: format.label }), t("vault.exp.item_entries", { n: data.entries.length }), "vault." + format.ext,
-                function () { return XN.vaultLogic.exportText(format.id, vaultRows(data)) || placeholder(label, format.label); }, true)];
+                function () { return XN.vaultLogic.exportText(format.id, XN.vault.exportRows(data.entries, data.folders)) || placeholder(label, format.label); }, true)];
             if (files.length) {
                 items.push({ id: "attachments", label: t("vault.att.title"), detail: t("vault.exp.item_files", { n: files.length }), size: files.reduce(function (n, f) { return n + f.size; }, 0),
                     checked: false, clear: true, path: "attachments/index.txt", data: files.map(function (f) { return f.entry + ": " + f.name + "\n"; }).join("") });
