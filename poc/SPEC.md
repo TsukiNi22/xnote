@@ -10,8 +10,10 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 - **Fake data only, invented and neutral** (fictional people / companies / places). Never reuse any data of a USB key or of
   the older QuickN app, not even a name.
 - UI in English and French (switch), light and dark themes.
-- **4 styles to compare** (a switch in the POC, page `styles.html`): `graphite` (the Qt theme of xdesk / xmouse), `console` (terminal-first),
-  `cluster` (the xcluster web look), `ops` (dense). The look comes ONLY from the xsuite apps (never the html-style skills).
+- **One look in the app: `graphite`** (the Qt theme of xdesk / xmouse), light and dark only; there is no style switch in
+  `index.html`. The **4 styles to compare** live on the separate page `styles.html` (link "Styles" in the POC bar): `graphite`,
+  `console` (terminal-first), `cluster` (the xcluster web look), `ops` (dense), plus the 5 TTY styles and a **Components** tab
+  that shows every shared widget live in light and dark. The look comes ONLY from the xsuite apps (never the html-style skills).
 
 ## Product decisions
 | Topic | Decision |
@@ -25,6 +27,9 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 | Storage | SQLite compiled in, one file per base. An encrypted base is decrypted only in RAM and saved encrypted at once (atomic), never in clear on disk. Versions like git: history, author, revert, restore, purge |
 | Crypto | vetted primitives only (AES-256-GCM of libutils / OpenSSL, Argon2id KDF): no homemade crypto |
 | UI languages | EN / FR |
+| Content languages | added in round 3: any value can hold one text per language (`{en, fr, ...}`) or be **universal** (one value for every language: media, numbers, dates, URLs). Settings give the default content language, the languages offered and the fallback; a value missing in the shown language falls back and gets a greyed **"not translated"** tag (can be turned off) |
+| Author / editor | added in round 3: every edit form has an author field, default **"Anonymous"** (set in Settings, known names offered); histories show **"edited by <name> · <date>"**. MCP changes add the `ai` tag (below) |
+| Read-only open | added in round 3: a base can be opened read-only from the picker (passphrase first when encrypted): a mark in the bar, every add / edit / delete refused, drag and inline edits off |
 
 ## Modes (fixed per base after the install; changed only by a migration from the main app)
 | Mode | Content |
@@ -34,6 +39,45 @@ global style, the screens and the flows quickly: no real server, no real crypto,
 | **Vault** | encrypted at least (Restricted by default). Accounts (site, login, password, URL, recovery codes), TOTP 2FA codes, password / passphrase generator, strength and reuse; API keys (service, scope, created / expiry, rotation reminder, expired ones highlighted, last use); secure copy (masked, reveal while held, clipboard cleared after N s, per-entry expiry, lock after inactivity); documents, SSH / GPG keys, seed phrases, cards, Wi-Fi, secure notes; import / export KeePass `.kdbx`, Bitwarden, CSV |
 
 Viewers in every mode: PDF, video, audio, GIF / images, 3D models, links (below).
+
+### Round 3 additions per mode
+- **Profiler**
+  - **person selector** in the top bar (avatar, kind, searchable list driven by the keyboard);
+  - **2.5D layered graph**: one layer per kind of entity, photos or 3D models on the nodes, labels never overlap, and the
+    renderer is shared with the Notebook graph;
+  - **timeline**: zoomable axis, lanes, clusters, brush selection, filters, grouped list and an event panel;
+  - **OSINT tools page**: a catalogue with the command line of each tool, its license, its install per OS (Linux /
+    Windows / macOS) and a run, linked from Lookups;
+  - **person profile**: life events (multi-language), photos, links with notes, accounts, passwords and API keys masked like
+    in the Vault, custom values, way of speaking, and display options for the parts shown;
+  - **text style tool**: ordered rule sets (a person's way of speaking among them), an inline diff of the rewrite, and the
+    reason of every hit (which rule matched); the rule sets are kept across reloads;
+  - **Markdown / PDF export** fixed: autolinks, table alignment, escapes, footnotes, long tokens, light paper in both themes;
+  - **archive export** through the shared dialog (below).
+- **Notebook**
+  - **wiki** rework: page tree, page header, table of contents, backlinks;
+  - **editor completion**: `[[` pages (and `[[page#` headings), `#` tags, `@` people, `/` commands; the `/` commands also
+    insert embeds in the middle of a page (media, table, ...);
+  - journal, calendar (key hints for each view) and tables reworked on DOM-free logic libraries, the shared search in their
+    four views;
+  - **link graph** on the shared layered renderer: pages, sections, tags and media.
+- **Vault**
+  - **notes**: plain by default, **"hidden"** (masked like a secret) as an option, still editable after they are stored;
+  - **generator**: custom character sets, exclusions, minimums per set, PIN and pronounceable modes, presets, estimated
+    crack times, history of the generated values;
+  - **entry page** in two columns: fields on one side; security, history and attachments on the other;
+  - export through the shared archive dialog.
+- **App**
+  - **base picker and launch lists** reworked: selection, details pane, search marks, full keyboard; the install wizard
+    uses keyboard selection lists and radio groups;
+  - **settings**: author and content languages, and a **`/` filter** over every setting.
+
+### Archive export (shared dialog)
+One dialog for every export: an include list (sizes, required items), the format **zip / 7z / tar.gz / tar.zst**, a level,
+and an optional password. With a password the archive is **AES-256**, with a warning that a lost password cannot be
+recovered and a hint when it is weak. Without a password the archive is **plain**, with a warning that anyone holding the
+file can read it. A sensitive base refuses an archive without password when the selection holds readable data. The
+password is never kept after the dialog closes.
 
 ## Levels
 - Presets **Open** (not encrypted, not sensitive) / **Restricted** (encrypted + sensitive) / **Custom** (two switches:
@@ -57,11 +101,27 @@ French phonetic key + glued words split + completion + auto classification (sect
 related items + spelling suggestions. Command palette (`Ctrl+K`, `/`), keyboard first (nvim-like keys optional), results
 grouped by section with facets.
 
+Built in round 3 (one engine for every search of the app, no view-local filter):
+- **Ranking tiers**: exact > prefix > word > substring > c2dmp fuzzy; the words of a query are ANDed, fields are weighted,
+  and a **score threshold** (0.3 in the POC) drops weak fuzzy matches. Matches are highlighted.
+- **Completion like nvim** under every search field and every list / table filter: a popup, Up / Down or `Ctrl+N` /
+  `Ctrl+P`, `Tab` / `Enter` to accept, `Esc` to close. A list or table filter either filters and highlights, or only
+  highlights.
+- **Palette**: `Ctrl+K` always opens it; results over every base, grouped, with recents and actions. **`/`** opens it too,
+  unless the current view claims `/` for its own field (for example the settings filter).
+- **Keyboard**: every list, table, menu, tab bar, segmented control and side navigation works with the arrows (type-ahead,
+  `PageUp` / `PageDown`); menus and dialogs take and give back the focus; a skip link; the focus is kept across redraws.
+- **Scroll**: the page and the inner scroll boxes keep their position on a redraw, a reload and Back.
+
 ## Links
 Cleaned reader through xnote: xnote fetches the page itself, strips scripts, pixels, ads and trackers (filter lists), shows a
 reader view in a sandboxed frame and can archive it (date + fingerprint = evidence in the Profiler). Preview off by default on
 a sensitive base (the site sees the IP); proxy Tor by default (SOCKS optional), scripts always stripped unless the JS toggle of
 Settings > Sources & network is on (off by default).
+
+Every link of the app is one component (round 3): a **status tag** (ok, redirect, slow, gone, dead, archived), a **preview
+card** on hover or focus (`Tab` or `ArrowDown` enters it), and for a dead link that has a snapshot an **Internet Archive
+fallback**: the archived address is offered, and accepting it replaces the link.
 
 ## OSINT lookups (Profiler)
 Decided 2026-12-02 (user request): from a seed typed in the app or from an entity (name, username, e-mail, phone, domain,
@@ -149,6 +209,33 @@ double confirmation; Profiler -> Notebook = flattened, relations become links; i
 backup first; dry-run report; several validations. Settings of an install change only when it is launched from its own place
 (passphrase when encrypted).
 
+## Look and focus rules (round 3)
+- **Focus never resizes or clips**: one focus ring, drawn inside the element, so no card or scroll box cuts it; a focused or
+  selected state changes colors, background or an inset shadow only, never a border width, padding, size or font weight
+  (checked by `tests/layout.test.js`). Popovers are placed at the `body` level and kept inside the window.
+- **Stepper**: the lines join the dots. **Stars**: outlined, filled gold when on (favorite, rating).
+- **Components tab** of `styles.html`: every shared widget (search field, completion, palette, link, language tag,
+  author field, archive dialog, graph, 3D turntable, ...) shown live, one frame per theme.
+
+## Simulated in the mockup / done by the real app
+| Feature | POC (mockup) | Real C++ app |
+|---|---|---|
+| Search | `XN.search` in JS on the fake data: tiers + c2dmp port, threshold 0.3 | libutils `c2dmp` + BM25, trigrams, phonetic key, glued words, classification, on the SQLite base (FTS5) |
+| Links | status, preview card and archive snapshot are **fixtures**; no request is sent | xnote checks the link itself through the route (Tor by default), builds the preview, queries the Internet Archive, cleans and archives the page |
+| OSINT tools | catalogue, commands and per-OS installs shown; runs and installs **simulated** (fake output, short delay) | detects the tools on `PATH`, runs them as a child process (rules of "OSINT lookups"), never installs anything by itself |
+| 3D models on nodes / viewer | a **simulated** turntable | a real glTF / OBJ / STL viewer |
+| Archive export | only a **zip without password** is really written (stored, no compression, demo content); 7z, tar.gz, tar.zst and AES-256 are **never written** | writes every format, AES-256 when a password is given, from the decrypted data in RAM only |
+| Read-only open | a session flag in the page | the server refuses every write of that session |
+| Author / edited by | kept in the page state | stored with each version in the base (history, blame) |
+| Content languages | per-language values in the fake data | one column per language in SQLite, universal values stored once |
+| Preferences, text rule sets | `localStorage` of the page | stored in the base (encrypted with it) |
+| Palette recents, scroll positions | `sessionStorage` of the page | kept in RAM by the server for the session only |
+| Sensitive base | flags only change what is shown (masked values, no preview) | RAM only, zeroing, wipes, no browser storage at all (section "Levels") |
+
+> The mockup writes preferences and text rule sets to `localStorage`, and palette recents and scroll positions to
+> `sessionStorage`, **even on a sensitive base**. That is accepted for a mockup only. The real app writes nothing to the
+> browser storage on a sensitive base (rule of "Levels").
+
 ## POC scope (everything below)
 1. **3 modes + views + search**: every view of the table above on fake data; the search palette really works (typo
    tolerant, on the fake data).
@@ -159,12 +246,16 @@ backup first; dry-run report; several validations. Settings of an install change
    log, inbox), Restricted protections (panic, duress, self-destruct N).
 4. **Scenarios + TTY**: a panel simulating USB unplugged, server lost, sensitive base found by the main app, duress
    passphrase, N failures, incoming MCP call; a monospace preview of the same screens in `--tty`.
-5. **3 styles** + light / dark + EN / FR.
+5. **`graphite`** in light / dark + EN / FR in the app; the 4 styles, the 5 TTY styles and the Components tab on
+   `styles.html`.
 6. **OSINT lookups + web search** (added 2026-12-02), all simulated: no network call, fixed fake answers with a short
    delay. Tool and service names are the real catalogue; every result value is invented and uses reserved ranges only
    (`*.example`, `example.org`, 192.0.2.0/24, 198.51.100.0/24, 555 numbers), and no link opens a real site. Profiler
    Lookups view + findings inbox + run log; Web search view (Notebook, Profiler) and the palette web scope; settings
    "Sources & network"; a scenario "lookup on a sensitive base"; the TTY preview of these screens.
+7. **Round 3**: the shared search, completion, palette and `/` claim, keyboard and scroll; the link component; content
+   languages; author and edited by; read-only open; the shared archive dialog; the per-mode additions and the look rules
+   above (what is simulated: section "Simulated in the mockup / done by the real app").
 
 ## After the POC (not now)
 Validation of the POC by the user, then the real C++ (`Notebook` core, embedded HTTP server, SQLite, crypto, search) in
