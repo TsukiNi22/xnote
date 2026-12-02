@@ -14,8 +14,12 @@
     const LAYERS = [0, 1, 2];
     /* the wiki has many links: seen from higher than by default, its three planes stay apart */
     const CAMERA = { mode: "layers", yaw: -10, tilt: 56, zoom: 1, panX: 0, panY: 0, fitted: false };
-    /* wide planes (narrow ones on a phone); the whole graph is also flattened a little, a few neighbours get the depth back */
-    const SPREAD = { wide: 1.2, narrow: 0.75, whole: 0.85, around: 1.2 };
+    /* wide planes, and the whole graph a little flattened with its layers further apart (the width limits its zoom, the height
+       is free); a few neighbours get the depth back; on a phone the planes are narrower so that the nodes stay big */
+    const WHOLE = { spread: { x: 1.2, z: 0.85 }, gap: 460 };
+    const AROUND = { spread: { x: 1.2, z: 1.2 }, gap: 360 };
+    const PHONE = 0.6; // factor on the width of the spread
+    const LABELS = 10; // labels of the fitted view, besides the selection and its neighbours
     /* node kinds, each one a legend filter: [kind, shape, icon] */
     const KINDS = [["page", "circle", "wiki"], ["orphan", "circle", "wiki"], ["missing", "circle", "plus"],
         ["section", "hex", "folder"], ["tag", "diamond", "tag"], ["media", "square", "image"]];
@@ -120,12 +124,6 @@
         return { href: XN.router.href("notebook.wiki", "new", node.label), create: true };
     }
 
-    function positions(m, round, width, depth) {
-        const out = XN.graphview.layout(m.nodes, m.edges, "xnote-notebook-" + round);
-        Object.keys(out).forEach(function (id) { out[id].x *= width; out[id].z *= depth; });
-        return out;
-    }
-
     XN.views.register("notebook.graph", {
         titleKey: "nb.nav.graph", icon: "graph", section: "main", order: 20, wide: true,
         render: function (ctx) {
@@ -133,7 +131,8 @@
             st.camera = st.camera || Object.assign({}, CAMERA);
             st.hidden = st.hidden || {};
             st.layers = st.layers || {};
-            st.round = st.round || 0;
+            /* the nodes moved by hand, kept per shown graph (whole or around a node) until "re-arrange" */
+            st.pins = st.pins || {};
             if (ctx.params[0] !== st.appliedParam) {
                 st.appliedParam = ctx.params[0];
                 if (ctx.params[0]) { st.selected = ctx.params[0]; st.focus = ctx.params[0]; }
@@ -143,8 +142,11 @@
             const narrow = window.innerWidth < 600;
             const width = narrow ? Math.max(320, Math.min(window.innerWidth - 28, 560)) : 1000;
             const height = narrow ? 460 : 720;
-            const key = st.round + ":" + m.nodes.map(function (n) { return n.id; }).join(",");
-            if (st.key !== key) { st.key = key; st.positions = positions(m, st.round, narrow ? SPREAD.narrow : SPREAD.wide, m === full ? SPREAD.whole : SPREAD.around); st.camera.fitted = false; }
+            const shown = m === full ? "" : st.focus;
+            const shape = shown ? AROUND : WHOLE;
+            const pins = (st.pins[shown] = st.pins[shown] || {});
+            const key = m.nodes.map(function (n) { return n.id; }).join(",");
+            if (st.key !== key) { st.key = key; st.positions = XN.graphview.layout(m.nodes, m.edges, "xnote-notebook"); st.camera.fitted = false; }
 
             const info = h("div.stack-l.nb-ginfo");
             let view = null;
@@ -181,7 +183,8 @@
             }
 
             view = XN.graphview.create({
-                nodes: m.nodes, edges: m.edges, positions: st.positions, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                nodes: m.nodes, edges: m.edges, positions: st.positions, pins: pins, camera: st.camera, hidden: st.layers, selected: st.selected, width: width, height: height,
+                spread: { x: shape.spread.x * (narrow ? PHONE : 1), z: shape.spread.z }, layerGap: shape.gap, maxLabels: LABELS, edgeFade: true,
                 layerNames: LAYERS.map(function (i) { return t("nb.graph.layer." + i); }), ariaLabel: t("nb.graph.aria"), onSelect: drawInfo, onOpen: open,
             });
             drawInfo(st.selected);
@@ -203,7 +206,7 @@
                 tool("up", "nb.graph.tilt_up", function () { view.rotate(0, 8); }), tool("down", "nb.graph.tilt_down", function () { view.rotate(0, -8); }),
                 tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
                 tool("fullscreen", "viewer.fit", function () { view.fit(); }),
-                tool("refresh", "nb.graph.relayout", function () { st.round += 1; ctx.refresh(); }));
+                tool("refresh", "nb.graph.relayout", function () { st.pins = {}; st.camera.fitted = false; ctx.refresh(); }));
             const legend = h("div.nb-glegend", { role: "group", "aria-label": t("nb.graph.legend") }, KINDS.map(function (k) {
                 return h("button.chip" + (st.hidden[k[0]] ? "" : ".on"), { type: "button", "aria-pressed": st.hidden[k[0]] ? "false" : "true", "data-kind": k[0],
                     onclick: function () { st.hidden[k[0]] = !st.hidden[k[0]]; ctx.refresh(); } }, h("span.nb-key." + k[1] + ".k-" + k[0], { "aria-hidden": "true" }), t("nb.graph.legend." + k[0]));

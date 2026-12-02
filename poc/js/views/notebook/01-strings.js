@@ -17,7 +17,7 @@
             "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags and media",
             "nb.graph.turn_left": "Turn left", "nb.graph.turn_right": "Turn right", "nb.graph.tilt_up": "Tilt more", "nb.graph.tilt_down": "Tilt less",
             "nb.graph.legend": "Kinds of nodes shown", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Orphan page", "nb.graph.legend.missing": "Missing page", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Media",
-            "nb.graph.gesture": "Drag to turn, Shift + drag to pan, wheel to zoom. On a node: arrows move, + and - zoom, 0 fits, q e w s turn and tilt.",
+            "nb.graph.gesture": "Drag to turn (Shift + drag to pan), drag a node to move it, wheel to zoom. On a node: arrows go to the next one, Ctrl + arrows move it, Enter opens, + and - zoom, 0 fits, q e w s turn and tilt.",
             "nb.graph.selection": "Selection", "nb.graph.kind": "Kind", "nb.graph.pick": "Nothing selected", "nb.graph.links_k": "Links", "nb.graph.count": "{n} nodes, {e} links",
 
             "nb.tpl.lead": "Start a page from a template: the variables are filled in for you.", "nb.tpl.use": "Use the template \"{name}\"", "nb.tpl.use_btn": "Use", "nb.tpl.page_title": "Title of the new page",
@@ -74,7 +74,7 @@
             "nb.graph.layer.0": "Pages", "nb.graph.layer.1": "Sections", "nb.graph.layer.2": "Tags et médias",
             "nb.graph.turn_left": "Tourner à gauche", "nb.graph.turn_right": "Tourner à droite", "nb.graph.tilt_up": "Incliner plus", "nb.graph.tilt_down": "Incliner moins",
             "nb.graph.legend": "Types de nœuds affichés", "nb.graph.legend.page": "Page", "nb.graph.legend.orphan": "Page orpheline", "nb.graph.legend.missing": "Page manquante", "nb.graph.legend.section": "Section", "nb.graph.legend.tag": "Tag", "nb.graph.legend.media": "Média",
-            "nb.graph.gesture": "Glisser pour tourner, Maj + glisser pour déplacer, molette pour zoomer. Sur un nœud : flèches pour se déplacer, + et - pour zoomer, 0 pour recadrer, q e w s pour tourner et incliner.",
+            "nb.graph.gesture": "Glisser pour tourner (Maj + glisser pour déplacer la vue), glisser un nœud pour le déplacer, molette pour zoomer. Sur un nœud : flèches pour passer à un autre, Ctrl + flèches pour le déplacer, Entrée l'ouvre, + et - zooment, 0 recadre, q e w s tournent et inclinent.",
             "nb.graph.selection": "Sélection", "nb.graph.kind": "Type", "nb.graph.pick": "Rien de sélectionné", "nb.graph.links_k": "Liens", "nb.graph.count": "{n} nœuds, {e} liens",
 
             "nb.tpl.lead": "Démarrez une page depuis un modèle : les variables sont remplies pour vous.", "nb.tpl.use": "Utiliser le modèle « {name} »", "nb.tpl.use_btn": "Utiliser", "nb.tpl.page_title": "Titre de la nouvelle page",
