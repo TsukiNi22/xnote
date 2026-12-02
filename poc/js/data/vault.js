@@ -1,11 +1,12 @@
 /* xnote POC - FAKE DATA of the Vault demo base ("Personal Vault"). Everything is invented and every secret is an obvious
    placeholder: example domains, test card numbers, the public "abandon ... about" test mnemonic, TOTP seeds that open nothing.
-   Documented in ARCHITECTURE.md ("Fake data"). The search provider NEVER indexes a field marked secret.
+   Documented in ARCHITECTURE.md ("Fake data"). The Vault search provider (js/views/vault/02-model.js) indexes titles, sites, logins and tags only, never a secret.
 
    Shape: {base, entries[], folders[], typeIcon}
      entry {id, type, title, folder, tags[], favorite?, created, updated, expires?, strength?, user?, url?,
             fields:[{key, label:{en,fr}, value, secret?}], totp?:{secret, digits, period, algo, issuer}, notes?:{en,fr}}
      type: account | totp | apikey | document | ssh | gpg | seed | card | wifi | note
+     apikey extras: service, rotateEvery (days), lastUse (iso date)
    Routes for the Vault screens: #/vault/entry/<id>, #/vault/generator, #/vault/audit, ... */
 (function () {
     "use strict";
@@ -23,10 +24,10 @@
     const entries = [
         /* ----- accounts ----- */
         { id: "acc-mail", type: "account", title: "Mailbox (main)", folder: "accounts", tags: ["mail", "important"], favorite: true, created: "2019-02-11", updated: "2026-09-14", strength: 4, user: "alex.demo@example.org", url: "https://mail.example.org",
-            fields: [f("password", "Password", "Mot de passe", "Demo-Only-9f3K!x2Qm7", true), f("recovery", "Recovery email", "E-mail de secours", "recovery.demo@example.net")], totp: { secret: "JBSWY3DPEHPK3PXP", digits: 6, period: 30, algo: "SHA1", issuer: "Example Mail" },
+            fields: [f("password", "Password", "Mot de passe", "Demo-Only-9f3K!x2Qm7", true), f("recovery", "Recovery email", "E-mail de secours", "recovery.demo@example.net"), f("recovery_codes", "Recovery codes", "Codes de secours", "mail-1111 mail-2222 mail-3333 mail-4444 mail-5555 mail-6666", true)], totp: { secret: "JBSWY3DPEHPK3PXP", digits: 6, period: 30, algo: "SHA1", issuer: "Example Mail" },
             notes: L("Main mailbox. The recovery address is checked every quarter.", "Boîte principale. L'adresse de secours est vérifiée chaque trimestre.") },
         { id: "acc-bank", type: "account", title: "Online bank", folder: "finance", tags: ["bank", "important"], favorite: true, created: "2018-05-02", updated: "2026-10-01", strength: 5, user: "client-4471-demo", url: "https://bank.example.com",
-            fields: [f("password", "Password", "Mot de passe", "Fake-Bank-Pass-7731#Zq", true), f("pin", "Phone PIN", "Code téléphone", "0000", true)], totp: { secret: "GEZDGNBVGY3TQOJQ", digits: 6, period: 30, algo: "SHA1", issuer: "Example Bank" },
+            fields: [f("password", "Password", "Mot de passe", "Fake-Bank-Pass-7731#Zq", true), f("pin", "Phone PIN", "Code téléphone", "0000", true), f("recovery_codes", "Recovery codes", "Codes de secours", "bank-7001 bank-7002 bank-7003 bank-7004", true)], totp: { secret: "GEZDGNBVGY3TQOJQ", digits: 6, period: 30, algo: "SHA1", issuer: "Example Bank" },
             notes: L("Never open from a link in a message.", "Ne jamais ouvrir depuis un lien reçu par message.") },
         { id: "acc-social", type: "account", title: "Social network", folder: "accounts", tags: ["social"], created: "2020-03-19", updated: "2025-12-12", strength: 2, user: "alexdemo", url: "https://social.example.com",
             fields: [f("password", "Password", "Mot de passe", "password123", true)],
@@ -39,8 +40,8 @@
         { id: "acc-streaming", type: "account", title: "Streaming service", folder: "accounts", tags: ["media", "family"], created: "2022-06-14", updated: "2026-05-20", strength: 3, user: "famille.demo@example.org", url: "https://watch.example.com",
             fields: [f("password", "Password", "Mot de passe", "Stream-Demo-8812", true), f("profile_pin", "Kids profile PIN", "Code profil enfants", "1234", true)] },
         { id: "acc-forum", type: "account", title: "Maker forum", folder: "accounts", tags: ["hobby"], created: "2019-09-01", updated: "2024-04-03", strength: 3, user: "tinkerer_demo", url: "https://forum.example.org",
-            fields: [f("password", "Password", "Mot de passe", "Forum-Demo-3321", true)], expires: "2026-12-20",
-            notes: L("The account must be renewed before the expiry date.", "Le compte doit être renouvelé avant la date d'expiration.") },
+            fields: [f("password", "Password", "Mot de passe", "password123", true)], expires: "2026-12-20",
+            notes: L("The account must be renewed before the expiry date. Same weak password as the social network.", "Le compte doit être renouvelé avant la date d'expiration. Même mot de passe faible que le réseau social.") },
 
         /* ----- TOTP only ----- */
         { id: "totp-registrar", type: "totp", title: "Domain registrar (2FA)", folder: "accounts", tags: ["2fa", "domains"], created: "2021-04-10", updated: "2026-01-11", user: "alex.demo", url: "https://registrar.example.com",
@@ -51,12 +52,12 @@
             fields: [f("recovery_codes", "Recovery codes", "Codes de secours", "abcd-1234 efgh-5678 ijkl-9012 mnop-3456", true)], totp: { secret: "KRSXG5CTMVRXEZLU", digits: 6, period: 30, algo: "SHA1", issuer: "Example Code" } },
 
         /* ----- API keys, SSH, GPG ----- */
-        { id: "api-maps", type: "apikey", title: "Maps API (production)", folder: "dev", tags: ["api", "prod"], created: "2024-02-12", updated: "2026-06-18", strength: 5, url: "https://api.example.dev/maps", expires: "2027-02-12",
+        { id: "api-maps", type: "apikey", title: "Maps API (production)", folder: "dev", tags: ["api", "prod"], created: "2024-02-12", updated: "2026-06-18", strength: 5, url: "https://api.example.dev/maps", expires: "2027-02-12", service: "Example Maps", rotateEvery: 365, lastUse: "2026-12-01",
             fields: [f("key", "API key", "Clé d'API", "pk_demo_51Hq0000EXAMPLEKEY0000maps", true), f("scope", "Scope", "Portée", "read:tiles read:geocode")],
             notes: L("Quota 100k requests / month. Rotate every 12 months.", "Quota de 100 k requêtes par mois. À renouveler tous les 12 mois.") },
-        { id: "api-payments", type: "apikey", title: "Payments API (test mode)", folder: "dev", tags: ["api", "test"], created: "2025-05-01", updated: "2026-05-01", strength: 5, url: "https://api.example.com/payments",
+        { id: "api-payments", type: "apikey", title: "Payments API (test mode)", folder: "dev", tags: ["api", "test"], created: "2025-05-01", updated: "2026-05-01", strength: 5, url: "https://api.example.com/payments", service: "Example Payments", rotateEvery: 90, lastUse: "2026-11-28",
             fields: [f("key", "API key", "Clé d'API", "sk_test_EXAMPLE0000000000000000", true), f("webhook", "Webhook secret", "Secret du webhook", "whsec_EXAMPLE00000000", true)] },
-        { id: "api-mail", type: "apikey", title: "Transactional mail API", folder: "dev", tags: ["api", "mail"], created: "2023-10-10", updated: "2025-01-30", strength: 4, expires: "2026-11-10",
+        { id: "api-mail", type: "apikey", title: "Transactional mail API", folder: "dev", tags: ["api", "mail"], created: "2023-10-10", updated: "2025-01-30", strength: 4, expires: "2026-11-10", service: "Example Mail API", rotateEvery: 180, lastUse: "2026-11-09",
             fields: [f("key", "API key", "Clé d'API", "mk_demo_EXAMPLE00000000mail", true)],
             notes: L("Expired: create a new key before the next newsletter.", "Expirée : créer une nouvelle clé avant la prochaine lettre d'information.") },
         { id: "ssh-main", type: "ssh", title: "SSH key (laptop)", folder: "dev", tags: ["ssh", "key"], favorite: true, created: "2023-01-04", updated: "2026-01-04", strength: 5,
@@ -112,16 +113,4 @@
     });
 
     XN.data.register("vault", { base: { name: "Personal Vault", owner: "Demo user", created: "2018-05-02" }, entries: entries, folders: folders, typeIcon: TYPE_ICON });
-
-    /* Search provider: title, tags, user name, host and the NON secret fields only. A field with secret:true is never indexed. */
-    XN.search.register("vault", function (data) {
-        return data.entries.map(function (e) {
-            const folder = data.folders.filter(function (x) { return x.id === e.folder; })[0];
-            const open = e.fields.filter(function (x) { return !x.secret; }).map(function (x) { return XN.i18n.pick(x.label) + " " + x.value; }).join(" ");
-            const host = e.url ? e.url.replace(/^https?:\/\//, "") : "";
-            return { id: "entry:" + e.id, section: "entries", title: e.title, tags: e.tags.concat([e.type]), route: XN.router.href("vault.entry", e.id), icon: TYPE_ICON[e.type] || "key",
-                meta: XN.t("vault.type." + e.type) + (folder ? " · " + XN.i18n.pick(folder.name) : ""),
-                fields: { alias: (e.user || "") + " " + host, subtitle: XN.t("vault.type." + e.type), body: open + " " + (e.notes ? XN.i18n.pick(e.notes) : "") } };
-        });
-    });
 })();
