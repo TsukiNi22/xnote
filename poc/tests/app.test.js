@@ -409,3 +409,161 @@ check("scenarios: the panel lists every scenario, runs one and restores", functi
     assert.strictEqual(env.one(".poc-panel"), null, "the panel closes");
     assert.ok(env.one(".app-wipe"));
 });
+
+/* ---------- --tty preview (14-tty-model.js, 15-tty.js) ---------- */
+function ttyKeys(env, keys) { Array.from(keys).forEach(function (k) { env.window.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: k })); }); }
+function ttyKey(env, k) { env.window.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: k })); env.flush(); }
+function lines(text) { return text.split("\n"); }
+
+check("tty: every screen is a fixed-width frame (80x24 and 100x30) with box-drawing characters and key hints", function () {
+    const env = fresh();
+    const XN = env.XN;
+    const tty = XN.app.tty;
+    [[80, 24], [100, 30]].forEach(function (sz) {
+        tty.setSize(sz[0], sz[1]);
+        const screens = [tty.picker(), tty.settings(XN.app.findBase("blue-heron")), tty.search("lantern"), tty.search(""), tty.limited("profiler.graph"), tty.limited("notebook.media"),
+            tty.passphrase({ base: XN.app.findBase("grey-lantern"), max: 5, msg: "", level: "" }, 3),
+            tty.wipe({ reason: "usb", base: XN.app.findBase("usb-secret") }), tty.dialog({ title: "T", text: "x".repeat(300), buttons: ["OK"] })];
+        ["profiler", "notebook", "vault"].forEach(function (m) { screens.push(tty.home(m)); });
+        screens.forEach(function (sc, i) {
+            const rows = lines(tty.frame(sc));
+            assert.strictEqual(rows.length, sz[1], "screen " + i + " rows at " + sz[0]);
+            rows.forEach(function (r, j) { assert.strictEqual(Array.from(r).length, sz[0], "screen " + i + " line " + j + " width " + Array.from(r).length + ": " + r); });
+            assert.ok(/^┌/.test(rows[0]) && /┘$/.test(rows[rows.length - 1]) && rows[rows.length - 3].charAt(0) === "├", "box drawing");
+            assert.ok(/\[[^\]]+\]/.test(rows[rows.length - 2]), "key hints on screen " + i);
+        });
+    });
+    tty.setSize(100, 30);
+});
+check("tty: the picker never shows the real name of a restricted base, in EN and FR, with the clear-text mark where it applies", function () {
+    ["en", "fr"].forEach(function (lang) {
+        const env = fresh(lang);
+        const app = env.XN.app;
+        const check1 = function () {
+            const text = app.tty.text();
+            app.installs().forEach(function (inst) {
+                inst.bases.forEach(function (b) {
+                    if (app.isEncrypted(b)) { assert.ok(text.indexOf(b.name) < 0, lang + ": real name leaked: " + b.name); }
+                });
+            });
+            return text;
+        };
+        env.go("#/app/picker");
+        const text = check1();
+        ["Otter", "Otter (2)", "Fern", "Shopping lists", "Quartz", "Harbour Notes"].forEach(function (w) { assert.ok(text.indexOf(w) >= 0, w); });
+        assert.ok(text.indexOf(env.XN.t("app.clear.short")) >= 0, "readable-without-passphrase mark");
+        assert.ok(text.indexOf(env.XN.t("tty.picker.state.locked")) >= 0);
+        app.session.destroyed["grey-lantern"] = true;
+        const after = check1();
+        assert.ok(after.indexOf("Otter (2)") < 0, "a destroyed base leaves the list");
+        env.go("#/app/picker");
+        assert.ok(env.XN.router.current.viewId === "app.picker");
+    });
+});
+check("tty: the search returns the same documents as XN.search, grouped by section", function () {
+    const env = fresh();
+    const XN = env.XN;
+    [["notebook", "lantern"], ["notebook", "mooring permit"], ["profiler", "voss"], ["vault", "mail"], ["notebook", "zzzzqx"]].forEach(function (c) {
+        XN.state.set({ mode: c[0] });
+        const real = XN.search.engine(c[0]).query(c[1]).results;
+        const found = XN.app.tty.searchResults(c[1], c[0]);
+        assert.strictEqual(found.total, real.length, c.join(": ") + " count");
+        const flat = [];
+        found.groups.forEach(function (g) { g.items.forEach(function (d) { flat.push(d.id); assert.strictEqual(d.section, g.section); }); });
+        assert.strictEqual(JSON.stringify(flat.slice().sort()), JSON.stringify(real.map(function (r) { return r.doc.id; }).sort()), c.join(": ") + " ids");
+        const text = XN.app.tty.text({ search: c[1] });
+        if (real.length) { assert.ok(text.indexOf(real[0].doc.title.slice(0, 20)) >= 0 || text.indexOf("… +") >= 0, "first result shown"); } else { assert.ok(text.indexOf(XN.t("search.none")) >= 0); }
+    });
+});
+check("tty: home screens read the data objects (counts, recent changes, tasks, masked secrets)", function () {
+    const env = fresh();
+    const XN = env.XN;
+    const tty = XN.app.tty;
+    const pr = XN.data.get("profiler");
+    const text = tty.frame(tty.home("profiler"));
+    assert.ok(text.indexOf("Entities " + pr.entities.length) >= 0 && text.indexOf(XN.profiler.lib.recentChanges(pr, 1)[0].entity.name) >= 0);
+    const nb = XN.data.get("notebook");
+    const nbText = tty.frame(tty.home("notebook"));
+    assert.ok(nbText.indexOf("Tasks of the day") >= 0 && nbText.indexOf("Pages " + nb.pages.length) >= 0);
+    const v = tty.frame(tty.home("vault"));
+    assert.ok(v.indexOf("••••••") >= 0, "masked secrets");
+    assert.ok(/clipboard cleared in \d+ s/.test(v) && v.indexOf("[c] copy") >= 0, "copy hint");
+    XN.data.get("vault").entries.forEach(function (e) { e.fields.forEach(function (f) { if (f.secret && typeof f.value === "string" && f.value) { assert.ok(v.indexOf(f.value) < 0); } }); });
+    ["profiler.graph", "notebook.graph", "notebook.media"].forEach(function (id) { const s = tty.frame(tty.limited(id)); assert.ok(/Limited in --tty/.test(s) && /open in GUI/.test(s), id); });
+    XN.state.set({ lang: "fr" });
+    assert.ok(tty.frame(tty.home("vault")).indexOf("presse-papiers vidé dans") >= 0, "French follows the switch");
+});
+check("tty: settings show the server, the MCP mode and the protections of the base", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    const b = app.findBase("blue-heron");
+    app.settingsOf(b).mcp.mode = "full-propose";
+    app.settingsOf(b).prot.duress = true;
+    const text = app.tty.frame(app.tty.settings(b));
+    ["Server", "MCP", "Protections", "Panic key", "Duress passphrase", "Failed attempts allowed: 5"].forEach(function (w) { assert.ok(text.indexOf(w) >= 0, w); });
+    assert.ok(text.indexOf("full-propose") >= 0 && text.indexOf("sends proposals") >= 0, "MCP mode and what it allows");
+    assert.ok(text.indexOf("[x] Duress passphrase: opens a decoy") >= 0);
+});
+check("tty: scenario screens - wipe, countdown banner, neutral page without any sign of xnote", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    run(env, "usb");
+    let text = app.tty.text();
+    assert.ok(/USB KEY UNPLUGGED/.test(text) && /Clipboard cleared/.test(text) && /\[Enter\]/.test(text), text);
+    run(env, "panic");
+    text = app.tty.text();
+    assert.ok(/404 Not Found/.test(text), "neutral page");
+    assert.ok(!/xnote/i.test(text) && text.indexOf("┌") < 0 && text.indexOf("[") < 0, "no frame, no hint, no xnote");
+    app.restoreDemo();
+    const b = app.findBase("blue-heron");
+    app.openBase(b, true);
+    app.settingsOf(b).prot.serverLost = true;
+    const hb = app.serverLost();
+    env.step(1);
+    assert.ok(/SERVER NOT ANSWERING/.test(app.tty.text()) && /1 of 3/.test(app.tty.text()), "banner above the screen");
+    app.heartbeatStop();
+    app.restoreDemo();
+    app.countdown(app.findBase("grey-lantern"));
+    assert.ok(/Attempts \[□□□□□\]/.test(app.tty.text()));
+    env.step(2);
+    assert.ok(/\[■□□□□\]/.test(app.tty.text()) || /\[■■□□□\]/.test(app.tty.text()));
+    env.flush();
+    assert.ok(/SELF-DESTRUCT|Self-destruct/i.test(app.tty.text()));
+});
+check("tty: the TTY switch draws the screen, takes the keys (passphrase, search, wipe) and ?tty=1 turns it on", function () {
+    const env = fresh();
+    const app = env.XN.app;
+    assert.ok(env.all(".pocbar button").some(function (b) { return /TTY/.test(b.textContent); }), "TTY button in the POC bar");
+    app.ttyOn(true);
+    assert.ok(app.ttyActive() && env.one(".tty") && env.document.body.classList.contains("tty-on"));
+    assert.ok(env.text(env.one(".tty-screen")).indexOf("Choose a base") >= 0 || env.text(env.one(".tty-screen")).indexOf("Harbour Notes") >= 0);
+    /* passphrase typed in the terminal drives the real prompt */
+    env.go("#/app/picker");
+    ttyKey(env, "3");
+    ttyKey(env, "Enter");
+    assert.ok(app.passPrompt(), "the passphrase prompt is up");
+    ttyKeys(env, "wrong");
+    ttyKey(env, "Enter");
+    assert.strictEqual(app.session.failures["blue-heron"], 1);
+    assert.ok(/Wrong passphrase/.test(env.text(env.one(".tty-screen"))));
+    ttyKeys(env, "demo-pass");
+    ttyKey(env, "Enter");
+    assert.strictEqual(app.session.unlockedId, "blue-heron");
+    assert.ok(env.text(env.one(".tty-screen")).indexOf("Entities") >= 0, "home of the profiler");
+    /* search prompt */
+    ttyKey(env, "/");
+    ttyKeys(env, "voss");
+    assert.ok(/Search: voss/.test(env.text(env.one(".tty-screen"))));
+    ttyKey(env, "Escape");
+    /* a wipe is followed in the terminal */
+    run(env, "usb");
+    app.ttyRender();
+    assert.ok(/USB KEY UNPLUGGED/.test(env.text(env.one(".tty-screen"))));
+    ttyKey(env, "Enter");
+    assert.strictEqual(app.shown(), null);
+    assert.strictEqual(env.XN.router.current.viewId, "app.picker");
+    ttyKey(env, "q");
+    assert.ok(!app.ttyActive() && !env.document.body.classList.contains("tty-on"));
+    const url = boot({ lang: "en", search: "?tty=1" });
+    assert.ok(url.XN.app.ttyActive(), "?tty=1");
+});

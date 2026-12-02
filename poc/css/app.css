@@ -208,3 +208,20 @@ body.has-poc-note .app-wipe { padding-bottom: 150px; }
     .app-hb { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .app-attempts i.used:last-of-type { animation: none; } }
+
+/* ---------- --tty preview (15-tty.js): a fixed-width terminal screen over the app, the POC toolbar stays below ---------- */
+.tty { --tty-bg: #0a0e0b; --tty-fg: #b9f3c6; --tty-dim: #6a9a77; --tty-key: #f0d878; --tty-warn: #ffa070; --tty-line: #1d2b21;
+    position: fixed; z-index: 90; left: 0; right: 0; top: 0; bottom: var(--poc-h, 40px); display: flex; flex-direction: column;
+    background: var(--tty-bg); color: var(--tty-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+:root[data-theme="light"] .tty { --tty-bg: #f3f1e8; --tty-fg: #1d4a2c; --tty-dim: #5b7a64; --tty-key: #7a5a00; --tty-warn: #a8400a; --tty-line: #d4d0c0; }
+.tty[hidden], .tty.bare .tty-bar { display: none; }
+.tty-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--tty-line); font-size: 13px; flex: none; }
+.tty-bar .btn { font-family: inherit; }
+.tty-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.tty-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 12px; }
+.tty-screen { margin: 0; font: inherit; font-size: 14px; line-height: 1.12; white-space: pre; color: inherit; background: transparent; border: 0; padding: 0; width: max-content; outline: none; }
+.tty-line { white-space: pre; min-height: 1.12em; }
+.tty-key { color: var(--tty-key); }
+.tty-warn { color: var(--tty-warn); font-weight: 700; }
+body.tty-on #app, body.tty-on .modal-back, body.tty-on .app-wipe, body.tty-on .app-neutral, body.tty-on .app-hb, body.tty-on .menu, body.tty-on .pal-back { visibility: hidden; }
+@media (max-width: 600px) { .tty-screen { font-size: 10px; } .tty-scroll { padding: 8px 6px; justify-content: flex-start; } .tty-bar { padding: 6px 8px; gap: 6px; white-space: nowrap; } .tty-bar .muted { display: none; } }
