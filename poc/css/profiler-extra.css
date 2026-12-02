@@ -194,3 +194,20 @@
 @media print {
     .pr-gbar, .pr-glegend { display: none; }
 }
+
+/* ===== OSINT tools ===== */
+.pr-os-types, .pr-os-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--gap); }
+.pr-os-types .chip { display: inline-flex; align-items: center; gap: 5px; }
+.pr-os-types svg, .pr-os-value > svg { width: 13px; height: 13px; }
+.pr-os-bar .grow { flex: 1 1 auto; }
+.pr-os-value { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pr-os-value input { width: 260px; max-width: 100%; font-family: var(--mono); }
+.pr-cmd { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); }
+.pr-cmd code { flex: 1 1 auto; min-width: 0; align-self: center; overflow-wrap: anywhere; white-space: pre-wrap; font-size: var(--fs-s); }
+.pr-console { max-height: 260px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pr-installs { margin: 0; }
+.pr-installs dt { margin: 8px 0 3px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.pr-installs dd { margin: 0; }
+@media print {
+    .pr-os-types, .pr-os-bar { display: none; }
+}
