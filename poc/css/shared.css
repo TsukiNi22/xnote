@@ -4,6 +4,8 @@
 .topbar-slot { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .topbar-slot select { max-width: 28ch; min-width: 0; text-overflow: ellipsis; }
 @media (max-width: 600px) { .topbar-slot select { max-width: 14ch; } }
+/* on a narrow screen the slot keeps the size of its control and the breadcrumb gives way: squeezed, its buttons would overlap */
+@media (max-width: 860px) { .topbar-slot { flex: none; } }
 
 /* ---------- Matched characters ---------- */
 .xs-pop mark, .pal-item mark, .list mark, .dt mark { padding: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

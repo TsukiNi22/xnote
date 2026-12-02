@@ -9,9 +9,9 @@
 .pr-initials { font-size: calc(var(--av, 32px) * .38); font-weight: 700; line-height: 1; }
 
 /* ===== Person selector (top bar) ===== */
-.pr-who { display: inline-flex; align-items: center; gap: 2px; min-width: 0; padding: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); }
-.pr-who-step { flex: none; width: 28px; height: 32px; border: 0; background: transparent; }
-.pr-who-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 8px 0 4px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.pr-who { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: var(--ctl-h); padding: 0 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); }
+.pr-who-step { flex: none; width: 28px; height: calc(var(--ctl-h) - 2px); border: 0; background: transparent; }
+.pr-who-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: calc(var(--ctl-h) - 2px); padding: 0 8px 0 4px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
 .pr-who-main:hover, .pr-who-main[aria-expanded="true"] { background: var(--accent-soft); }
 .pr-who-main > svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
 .pr-who-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.2; }
@@ -37,7 +37,8 @@
     .pr-who-main { padding: 0 4px; gap: 2px; }
 }
 @media (pointer: coarse) {
-    .pr-who-step, .pr-who-main { min-height: 44px; }
+    .pr-who { height: 44px; }
+    .pr-who-step, .pr-who-main { height: 44px; margin-block: -1px; } /* over the border of the pill: 44 px in all, as the room of the bar */
     .pr-who-list li { min-height: 44px; }
 }
 @media print {
