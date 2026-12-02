@@ -1,6 +1,7 @@
-/* xnote POC - controls of the graph renderer (option `controls` of XN.graphview.create): a toolbar, a display options panel
-   (layers, names, isolation, search, categories, forces, the caller's filters), the axes and a fullscreen that keeps them all
-   next to the graph (Escape leaves it). Everything sits beside the canvas, nothing over the nodes. Reusable by any mode. */
+/* xnote POC - controls of the graph renderer (option `controls` of XN.graphview.create): a one-row toolbar (turn, tilt, reset,
+   re-arrange and freeze under "More"), a display options drawer over the left of the canvas, which never moves it (layers, names,
+   isolation, search, categories, forces, the caller's filters), the axes and a fullscreen where the options stay beside the graph.
+   Escape closes the menu, then the drawer, then leaves the fullscreen. Reusable by any mode. */
 (function () {
     "use strict";
 
@@ -95,7 +96,9 @@
     gv.controls = function (view, opts) {
         const state = opts.controls;
         const svg = view.svg;
-        if (state.panel === undefined) { state.panel = (window.innerWidth || 1000) >= 600; }
+        /* the drawer covers part of the canvas: closed until asked; the fullscreen has room for it beside the graph */
+        if (state.panel === undefined) { state.panel = false; }
+        if (state.fullPanel === undefined) { state.fullPanel = (window.innerWidth || 1000) >= 600; }
         const home = { width: opts.width || 1000, height: opts.height || 640 };
         const stage = h("div.gv-stage", view.el);
 
@@ -126,22 +129,48 @@
         const panel = h("div.gv-options", { role: "group", "aria-label": t("gv.options") },
             layersSection(view, opts), displaySection(view), categoriesSection(view, opts), forcesSection(view),
             opts.filters && opts.filters.length ? section(t("gv.filters"), opts.filters) : null);
-        panel.hidden = !state.panel;
-        const panelButton = h("button.btn.sm", { type: "button", "aria-pressed": state.panel ? "true" : "false", "data-act": "panel", onclick: function () {
-            state.panel = !state.panel;
-            panel.hidden = !state.panel;
-            panelButton.setAttribute("aria-pressed", state.panel ? "true" : "false");
-        } }, XN.icon("filter"), t("gv.options"));
-        const fullLabel = h("span", t("gv.fullscreen"));
-        const fullButton = h("button.btn.sm", { type: "button", "data-act": "fullscreen", "aria-pressed": "false", onclick: function () { view.setFullscreen(!state.full); } }, XN.icon("fullscreen"), fullLabel);
+        function wide(text) { return h("span.gv-wide", text); }
+        const panelButton = h("button.btn.sm", { type: "button", "data-act": "panel", title: t("gv.options"), "aria-label": t("gv.options"), onclick: function () {
+            showPanel(!panelOpen());
+        } }, XN.icon("filter"), wide(t("gv.options")));
+        function panelOpen() { return state.full ? state.fullPanel : state.panel; }
+        function paintPanel() {
+            panel.hidden = !panelOpen();
+            panelButton.setAttribute("aria-expanded", panelOpen() ? "true" : "false");
+        }
+        function showPanel(on) {
+            if (state.full) { state.fullPanel = on; } else { state.panel = on; }
+            paintPanel();
+        }
+        const fullLabel = wide(t("gv.fullscreen"));
+        const fullButton = h("button.btn.sm", { type: "button", "data-act": "fullscreen", "aria-pressed": "false", title: t("gv.fullscreen"), "aria-label": t("gv.fullscreen"),
+            onclick: function () { view.setFullscreen(!state.full); } }, XN.icon("fullscreen"), fullLabel);
 
-        const bar = h("div.gv-bar", { role: "group", "aria-label": t("gv.toolbar") }, modeBox, turns,
-            tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); }),
+        function zoom(cls) { return h("span." + cls, tool("zoomout", "viewer.zoom_out", function () { view.zoom(1 / 1.25); }), tool("zoomin", "viewer.zoom_in", function () { view.zoom(1.25); })); }
+        /* the less used buttons, and the zoom where the bar is too narrow for it */
+        const more = h("div.gv-more", { role: "group", "aria-label": t("gv.more") },
+            h("div.gv-more-turns", turns), zoom("gv-more-zoom"),
+            h("button.btn.sm", { type: "button", "data-act": "reset", title: t("gv.reset_key"), onclick: function () { showMore(false); view.reset(); } }, t("gv.reset")),
+            h("button.btn.sm", { type: "button", "data-act": "rearrange", onclick: function () { showMore(false); view.rearrange(); } }, XN.icon("refresh"), t("gv.rearrange")),
+            freeze);
+        more.hidden = true;
+        const moreButton = h("button.btn.sm", { type: "button", "data-act": "more", "aria-expanded": "false", onclick: function () { showMore(more.hidden); } }, XN.icon("menu"), t("gv.more"));
+        function showMore(on) {
+            more.hidden = !on;
+            moreButton.setAttribute("aria-expanded", on ? "true" : "false");
+        }
+
+        const bar = h("div.gv-bar", { role: "group", "aria-label": t("gv.toolbar") }, modeBox,
+            zoom("gv-zoom"),
             h("button.btn.sm", { type: "button", "data-act": "fit", title: t("gv.fit_key"), onclick: function () { view.fit(); } }, t("gv.fit")),
-            h("button.btn.sm", { type: "button", "data-act": "reset", title: t("gv.reset_key"), onclick: function () { view.reset(); } }, t("gv.reset")),
-            h("button.btn.sm", { type: "button", "data-act": "rearrange", onclick: function () { view.rearrange(); } }, XN.icon("refresh"), t("gv.rearrange")),
-            freeze, panelButton, fullButton, h("span.grow"), gizmo(view));
+            moreButton, h("span.grow"), panelButton, fullButton, gizmo(view), more);
         const frame = h("div.gv-frame", bar, h("div.gv-body", panel, stage));
+        paintPanel();
+        stage.addEventListener("pointerdown", function () { showMore(false); });
+        bar.addEventListener("focusout", function (ev) {
+            const to = ev.relatedTarget;
+            if (to && to !== moreButton && !more.contains(to)) { showMore(false); }
+        });
 
         /* ---------- fullscreen: the frame covers the page; the browser goes fullscreen too when it can ---------- */
         let native = false;
@@ -164,6 +193,10 @@
             if (on) { frame.setAttribute("role", "dialog"); frame.setAttribute("aria-modal", "true"); frame.setAttribute("aria-label", opts.ariaLabel || t("gv.toolbar")); }
             else { frame.removeAttribute("role"); frame.removeAttribute("aria-modal"); frame.removeAttribute("aria-label"); }
             fullLabel.textContent = t(on ? "gv.exit_full" : "gv.fullscreen");
+            fullButton.setAttribute("title", fullLabel.textContent);
+            fullButton.setAttribute("aria-label", fullLabel.textContent);
+            showMore(false);
+            paintPanel();
             fullButton.setAttribute("aria-pressed", on ? "true" : "false");
         }
         view.setFullscreen = function (on) {
@@ -186,10 +219,13 @@
             if (window.requestAnimationFrame) { window.requestAnimationFrame(shape); } else { shape(); }
         };
         frame.addEventListener("keydown", function (ev) {
-            if (ev.key !== "Escape" || !state.full) { return; }
+            if (ev.key !== "Escape") { return; }
+            if (!more.hidden) { showMore(false); moreButton.focus(); }
+            else if (!state.full && state.panel && panel.contains(ev.target)) { showPanel(false); panelButton.focus(); }
+            else if (state.full) { view.setFullscreen(false); }
+            else { return; }
             ev.preventDefault();
             ev.stopPropagation();
-            view.setFullscreen(false);
         });
         view.el = frame;
         /* a redraw of the caller keeps the fullscreen */
