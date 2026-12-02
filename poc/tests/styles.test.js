@@ -1,7 +1,8 @@
 /* Styles page test (node, no dependency): node poc/tests/styles.test.js
    check.js only covers js/ and css/, so the styles page (poc/styles.html + poc/styles/) is checked here: syntax of every file, EN / FR parity
    of its strings, every literal key it uses exists, every file of styles.html exists, and the TTY engine (palette helpers, 3D projection,
-   bars) plus every TTY style in both themes builds a grid with single-character cells that fits its columns. */
+   bars) plus every TTY style in both themes builds a grid with single-character cells that fits its columns. The component frames
+   (styles/components.html) load existing POC files, and every component builds with the real shared code and the tiny DOM of dom-stub.js. */
 "use strict";
 
 const assert = require("assert");
@@ -9,6 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const cp = require("child_process");
+const stub = require("./dom-stub.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR = path.join(ROOT, "styles");
@@ -36,12 +38,26 @@ check("every file of styles/ parses", function () {
     files.forEach(function (f) { cp.execFileSync(process.execPath, ["--check", path.join(DIR, f)]); });
 });
 
-check("styles.html references only existing files, and every styles/ file is used", function () {
-    const html = fs.readFileSync(path.join(ROOT, "styles.html"), "utf8");
-    const refs = [];
-    html.replace(/(?:src|href)="([^"#]+)"/g, function (all, p) { refs.push(p); return all; });
-    refs.forEach(function (p) { if (/^(https?:)?\/\//.test(p)) { assert.fail("external reference: " + p); } if (!/^index\.html$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, p)), "missing " + p); } });
-    fs.readdirSync(DIR).forEach(function (f) { assert.ok(refs.indexOf("styles/" + f) >= 0, "styles/" + f + " is not referenced by styles.html"); });
+/* the src / href of a page, as paths relative to poc/ */
+function refsOf(page) {
+    const html = fs.readFileSync(path.join(ROOT, page), "utf8");
+    const out = [];
+    html.replace(/(?:src|href)="([^"#]+)"/g, function (all, p) {
+        if (/^(https?:)?\/\//.test(p)) { assert.fail("external reference in " + page + ": " + p); }
+        out.push(path.posix.join(path.posix.dirname(page), p));
+        return p;
+    });
+    return out;
+}
+
+check("styles.html and the component frame reference only existing files, and every styles/ file is used", function () {
+    const refs = refsOf("styles.html").concat(refsOf("styles/components.html"));
+    refs.forEach(function (p) { if (p !== "index.html") { assert.ok(fs.existsSync(path.join(ROOT, p)), "missing " + p); } });
+    const frameUrl = /"(styles\/components\.html)\?/.exec(fs.readFileSync(path.join(DIR, "components.js"), "utf8"));
+    assert.ok(frameUrl, "components.js opens the frame page");
+    refs.push(frameUrl[1]);
+    fs.readdirSync(DIR).forEach(function (f) { assert.ok(refs.indexOf("styles/" + f) >= 0, "styles/" + f + " is not referenced"); });
+    const html = fs.readFileSync(path.join(ROOT, "styles.html"), "utf8") + fs.readFileSync(path.join(DIR, "components.html"), "utf8");
     assert.ok(!/eval\(|new Function|import\s*\(|type="module"/.test(files.map(function (f) { return fs.readFileSync(path.join(DIR, f), "utf8"); }).join("\n") + html), "no eval / module");
 });
 
@@ -173,4 +189,77 @@ check("the GUI palettes: the four styles x two themes are defined in styles.css"
         ["dark", "light"].forEach(function (th) { assert.ok(css.indexOf("[data-sty=\"" + id + "\"][data-th=\"" + th + "\"]") >= 0, id + " " + th); });
     });
     assert.ok(!/@import|url\(http|https?:\/\//.test(css), "no external resource");
+});
+
+/* ---- the component frames ---- */
+/* one frame: the scripts of components.html in their own vm, then the boot with the query string of the iframe */
+function frame(query) {
+    const doc = stub.makeDocument();
+    const host = doc.createElement("main");
+    host.id = "demo";
+    doc.body.appendChild(host);
+    doc.addEventListener = function (type, fn) { stub.Element.prototype.addEventListener.call(doc, type, fn); };
+    const store = {};
+    const queue = [];
+    const moved = { count: 0 };
+    class FrameElement extends stub.Element {}
+    FrameElement.prototype.scrollIntoView = function () { moved.count += 1; };
+    ["createElement", "createElementNS"].forEach(function (name) {
+        const make = doc[name];
+        doc[name] = function () { const e = make.apply(doc, arguments); Object.setPrototypeOf(e, FrameElement.prototype); return e; };
+    });
+    const win = {
+        document: doc, console: console, Date: Date, Math: Math, JSON: JSON, Intl: Intl, URLSearchParams: URLSearchParams, Uint8Array: Uint8Array, Uint32Array: Uint32Array, TextEncoder: TextEncoder,
+        Node: stub.Node, Element: FrameElement, HTMLElement: FrameElement, Text: stub.Text,
+        location: { search: query, hash: "" }, navigator: { language: "en" }, innerWidth: 1140, innerHeight: 800, scrollX: 0, scrollY: 0,
+        localStorage: { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } },
+        sessionStorage: { getItem: function () { return null; }, setItem: function () {} },
+        matchMedia: function () { return { matches: false, addEventListener: function () {} }; },
+        setTimeout: function (f) { queue.push(f); return queue.length; }, clearTimeout: function () {}, requestAnimationFrame: function () { return 0; },
+        addEventListener: function () {}, removeEventListener: function () {},
+        Event: function Event(type, init) { Object.assign(this, { type: type, preventDefault: function () {}, stopPropagation: function () {} }, init || {}); },
+    };
+    win.window = win;
+    vm.createContext(win);
+    refsOf("styles/components.html").filter(function (p) { return /\.js$/.test(p); }).forEach(function (p) { vm.runInContext(fs.readFileSync(path.join(ROOT, p), "utf8"), win, { filename: p }); });
+    return { XN: win.XN, doc: doc, moved: moved, all: function (sel) { return doc.body.querySelectorAll(sel); }, text: function () { return doc.body.textContent; } };
+}
+
+check("the component list of the styles page is the one of the frame, with a name and a text each", function () {
+    const sandbox = { window: { XN: { h: function () {}, t: function () {} } } };
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(DIR, "components.js"), "utf8"), sandbox);
+    const C = sandbox.window.XN.components;
+    const ids = frame("?c=rating").XN.cmpDemo.IDS;
+    assert.strictEqual(C.IDS.join(","), ids.join(","));
+    ids.forEach(function (id) { assert.ok(XN.i18n.has("cmp." + id + ".name") && XN.i18n.has("cmp." + id + ".desc"), "texts of " + id); });
+    C.LIST.forEach(function (c) { assert.ok(c.height >= 200 && c.api, "height and API of " + c.id); });
+    assert.strictEqual(C.src("link", "dark", "fr"), "styles/components.html?c=link&theme=dark&lang=fr&mode=notebook&level=open");
+});
+
+/* what each frame must show once booted */
+const SHOWN = {
+    search: [".searchfield input", ".xs-pop .xs-item", ".xs-item mark", ".list .row"],
+    palette: [".pal-back .pal-item", ".pal-preview h3", ".pal-facets .chip", ".cmp-block .btn"],
+    link: [".xl-tag[data-state=ok]", ".xl-tag[data-state=redirect]", ".xl-tag[data-state=slow]", ".xl-tag[data-state=gone]", ".xl-tag[data-state=dead]", ".xl-tag[data-state=archived]", ".xl-card .btn"],
+    content: [".ml .lang-tag", ".ml-editor .ml-tabs", ".ml-editor textarea", ".ml-universal input"],
+    author: [".field input", ".edited-by", ".xs-pop .xs-item"],
+    archive: [".modal-back .arc", ".arc-items li", ".arc-notice.warn", ".modal-foot .btn.primary"],
+    rating: [".rating button.star.on", ".rating[role=img] span.star", "button[aria-pressed=true]", ".is-gold"],
+};
+
+["en", "fr"].forEach(function (lang) {
+    ["light", "dark"].forEach(function (theme) {
+        check("component frames build in " + lang + " / " + theme + " with the shared code, without taking the focus or scrolling", function () {
+            Object.keys(SHOWN).forEach(function (id) {
+                const f = frame("?c=" + id + "&theme=" + theme + "&lang=" + lang + "&mode=notebook&level=open");
+                assert.strictEqual(f.doc.documentElement.getAttribute("data-theme"), theme, id + " theme");
+                assert.strictEqual(f.XN.i18n.lang, lang, id + " language");
+                SHOWN[id].forEach(function (sel) { assert.ok(f.all(sel).length, id + " (" + lang + "): nothing matches " + sel); });
+                assert.ok(!/⟦/.test(f.text()), id + " has a missing string: " + (/⟦[^⟧]*⟧/.exec(f.text()) || [""])[0]);
+                assert.strictEqual(f.doc.activeElement, f.doc.body, id + " moved the focus at load");
+                assert.strictEqual(f.moved.count, 0, id + " scrolled at load");
+            });
+        });
+    });
 });

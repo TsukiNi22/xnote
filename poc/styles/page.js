@@ -1,6 +1,6 @@
-/* xnote POC - styles page: the boot. Two tabs (graphical styles / terminal styles), the page theme (Auto / Light / Dark), the language, the
+/* xnote POC - styles page: the boot. Three tabs (graphical styles / terminal styles / shared components), the page theme (Auto / Light / Dark), the language, the
    animations switch (off by default when the system asks for reduced motion) and the TTY style tabs. The state lives in the URL hash
-   (#gui, #tty, #tty-powerline) so a view can be linked. Everything is re-rendered when the language or the theme changes. */
+   (#gui, #tty, #tty-powerline, #components, #components-link) so a view can be linked. Everything is re-rendered when the language or the theme changes. */
 (function () {
     "use strict";
 
@@ -9,20 +9,22 @@
     const t = function (k, p) { return XN.t(k, p); };
     const T = XN.tty;
     const G = XN.gui;
+    const C = XN.components;
     const root = document.documentElement;
     const dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-    const state = { tab: "gui", style: "rounded", theme: "auto", lang: "en", anim: T.motion.on };
+    const state = { tab: "gui", style: "rounded", part: "", theme: "auto", lang: "en", anim: T.motion.on };
     let screen = null;
 
     function readHash() {
-        const m = /^#(gui|tty)(?:-([a-z]+))?$/.exec(window.location.hash || "");
+        const m = /^#(gui|tty|components)(?:-([a-z]+))?$/.exec(window.location.hash || "");
         if (!m) { return; }
         state.tab = m[1];
-        if (m[2] && T.STYLE_IDS.indexOf(m[2]) >= 0) { state.style = m[2]; }
+        if (m[1] === "tty" && m[2] && T.STYLE_IDS.indexOf(m[2]) >= 0) { state.style = m[2]; }
+        state.part = m[1] === "components" && C.IDS.indexOf(m[2]) >= 0 ? m[2] : "";
     }
     function writeHash() {
-        const want = state.tab === "tty" ? "#tty-" + state.style : "#gui";
+        const want = state.tab === "tty" ? "#tty-" + state.style : state.tab === "components" ? "#components" + (state.part ? "-" + state.part : "") : "#gui";
         if (window.location.hash !== want && window.history && window.history.replaceState) { window.history.replaceState(null, "", want); }
     }
     function resolved() { return state.theme === "auto" ? (dark && dark.matches ? "dark" : "light") : state.theme; }
@@ -47,7 +49,7 @@
     }
 
     function tabs() {
-        return h("div.page-tabs", { role: "tablist" }, [["gui", t("pg.tab.gui")], ["tty", t("pg.tab.tty")]].map(function (it) {
+        return h("div.page-tabs", { role: "tablist" }, [["gui", t("pg.tab.gui")], ["tty", t("pg.tab.tty")], ["components", t("pg.tab.cmp")]].map(function (it) {
             return h("button", { type: "button", role: "tab", "aria-selected": state.tab === it[0] ? "true" : "false", onclick: function () { state.tab = it[0]; render(); } }, it[1]);
         }));
     }
@@ -72,6 +74,17 @@
         return main;
     }
 
+    /* jump to one component: the section is scrolled into view, and the link keeps it */
+    function jump() {
+        const target = state.part ? document.getElementById("cmp-" + state.part) : null;
+        if (target && target.scrollIntoView) { target.scrollIntoView(); }
+    }
+    function componentsTab() {
+        return h("main.page", h("p.hint", t("pg.cmp.hint")),
+            h("div.tty-bar", group(t("pg.cmp.jump"), seg(C.IDS.map(function (id) { return [id, t("cmp." + id + ".name")]; }), state.part, function (v) { state.part = v; render(); }, t("pg.cmp.jump")))),
+            C.IDS.map(function (id) { return C.section(id); }));
+    }
+
     function render() {
         if (screen) { T.unmount(screen); screen = null; }
         root.setAttribute("data-th", resolved());
@@ -81,9 +94,10 @@
         app.appendChild(bar());
         app.appendChild(h("div.page-head", h("h1", t("pg.title")), h("p", t("pg.sub"))));
         app.appendChild(tabs());
-        app.appendChild(state.tab === "gui" ? guiTab() : ttyTab());
+        app.appendChild(state.tab === "gui" ? guiTab() : state.tab === "tty" ? ttyTab() : componentsTab());
         app.appendChild(h("footer.page-foot", t("pg.footer")));
         writeHash();
+        jump();
     }
 
     if (dark && dark.addEventListener) { dark.addEventListener("change", function () { if (state.theme === "auto") { render(); } }); }
