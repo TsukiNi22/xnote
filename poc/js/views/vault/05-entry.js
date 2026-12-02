@@ -48,7 +48,7 @@
         const x = L.expiryState(e.expires, XN.util.today());
         if (x.state === "none") { return null; }
         const text = XN.t("vault.expiry." + x.state, { n: Math.abs(x.days) });
-        return XN.ui.badge(text, x.state === "expired" ? "warn" : (x.state === "soon" ? "accent" : "ok"));
+        return XN.ui.tag(text, x.state === "expired" ? "danger" : (x.state === "soon" ? "warn" : "ok"));
     }
     function strengthBlock(e) {
         if (!e._pw) { return null; }
@@ -78,16 +78,18 @@
             const notes = [];
             if (ex.state === "expired") { notes.push(h("div.callout.warn.vault-expired", XN.icon("alert"), " ", h("b", XN.t("vault.key.expired_title")), " ", XN.t("vault.key.expired_text", { n: Math.abs(ex.days), date: vault.fmtDate(e.expires) }))); }
             if (rot.state === "overdue") { notes.push(h("div.callout.warn", XN.t("vault.key.rotation_overdue", { n: Math.abs(rot.days) }))); }
-            const dl = h("dl.kv.vault-kv",
-                h("dt", XN.t("vault.key.service")), h("dd", e.service || e.title),
-                scope ? [h("dt", XN.t("vault.key.scope")), h("dd", h("span.cluster", scope.value.split(/\s+/).map(function (s) { return h("code", s); })))] : null,
-                h("dt", XN.t("vault.key.created")), h("dd", vault.fmtDate(e.created)),
-                h("dt", XN.t("vault.key.expires")), h("dd", e.expires ? [vault.fmtDate(e.expires), " ", expiryBadge(e)] : XN.t("vault.key.no_expiry")),
-                h("dt", XN.t("vault.key.rotation")), h("dd", e.rotateEvery ? [XN.t("vault.key.rotate_every", { n: e.rotateEvery }), " · ", XN.t("vault.key.rotate_due", { date: vault.fmtDate(rot.due) }), " ",
-                    XN.ui.badge(XN.t("vault.rotation." + rot.state), rot.state === "overdue" ? "warn" : (rot.state === "soon" ? "accent" : "ok"))] : XN.t("vault.key.no_rotation")),
-                h("dt", XN.t("vault.key.last_use")), h("dd", e.lastUse ? [vault.fmtDate(e.lastUse), " · ", vault.rel(L.daysBetween(today, e.lastUse))] : XN.t("vault.key.never_used")));
+            const rotNode = e.rotateEvery ? h("span.cluster", XN.t("vault.key.rotate_every", { n: e.rotateEvery }) + " · " + XN.t("vault.key.rotate_due", { date: vault.fmtDate(rot.due) }),
+                XN.ui.tag(XN.t("vault.rotation." + rot.state), rot.state === "overdue" ? "danger" : (rot.state === "soon" ? "warn" : "ok"))) : XN.t("vault.key.no_rotation");
+            const dl = XN.ui.props([
+                { k: XN.t("vault.key.service"), v: e.service || e.title },
+                scope ? { k: XN.t("vault.key.scope"), v: h("span.cluster", scope.value.split(/\s+/).map(function (s) { return XN.ui.tag(s); })) } : null,
+                { k: XN.t("vault.key.created"), v: vault.fmtDate(e.created) },
+                { k: XN.t("vault.key.expires"), v: e.expires ? h("span.cluster", vault.fmtDate(e.expires), expiryBadge(e)) : XN.t("vault.key.no_expiry") },
+                { k: XN.t("vault.key.rotation"), v: rotNode },
+                { k: XN.t("vault.key.last_use"), v: e.lastUse ? vault.fmtDate(e.lastUse) + " · " + vault.rel(L.daysBetween(today, e.lastUse)) : XN.t("vault.key.never_used") },
+            ]);
             return [notes, dl, siteRow(e), fieldRows(e, ["scope"]),
-                h("div.cluster.vault-rotate", h("button.btn", { type: "button", onclick: function () { vault.rotateKey(e); ctx.refresh(); } }, XN.icon("refresh"), XN.t("vault.key.rotate_now")))];
+                h("div.cluster.vault-rotate", XN.ui.action({ label: XN.t("vault.key.rotate_now"), icon: "refresh", onClick: function () { vault.rotateKey(e); ctx.refresh(); } }))];
         },
         document: function (e, ctx) {
             const file = vault.field(e, "file");
@@ -134,7 +136,7 @@
             const cardArt = h("div.vault-cardart", h("div.top", h("span.chip-ic", XN.icon("database")), h("b", info.brand)),
                 h("div.number", "•••• •••• •••• ••••"), h("div.bottom", h("span", holder ? holder.value : ""), h("span", expiry ? expiry.value : "")));
             const extra = { render: function (text, box) { box.appendChild(h("span.mono", L.groupCard(text))); } };
-            return [cardArt, h("div.cluster.small", XN.ui.badge(info.brand), XN.ui.badge(info.luhn ? XN.t("vault.card.luhn_ok") : XN.t("vault.card.luhn_bad"), info.luhn ? "ok" : "warn")),
+            return [cardArt, h("div.cluster.small", XN.ui.tag(info.brand), XN.ui.tag(info.luhn ? XN.t("vault.card.luhn_ok") : XN.t("vault.card.luhn_bad"), info.luhn ? "ok" : "warn")),
                 holder ? vault.plain({ label: XN.i18n.pick(holder.label), value: holder.value, entry: e.id }) : null, num ? vault.secretField(e, num, extra) : null, fieldRows(e, ["holder", "number"])];
         },
         wifi: function (e) {
@@ -165,58 +167,83 @@
         st.openDoc = null;
     }
     let lastLocal = null; // the per-view state, to wipe an opened document when the page is left or the vault locks
-    XN.bus.on("route", function () { if (lastLocal && XN.router.current.viewId !== "vault.entry") { closeDoc(lastLocal); } });
+    XN.bus.on("route", function () { if (lastLocal && ["vault.entry", "vault.entries"].indexOf(XN.router.current.viewId) < 0) { closeDoc(lastLocal); } });
     XN.bus.on("vault:lock", function () { if (lastLocal) { closeDoc(lastLocal); } });
+
+    function favoriteButton(e, ctx) {
+        return h("button.btn.ghost.sm" + (e.favorite ? ".on" : ""), { type: "button", "aria-pressed": e.favorite ? "true" : "false", title: XN.t("vault.entry.favorite"),
+            onclick: function () { e.favorite = !e.favorite; ctx.refresh(); } }, XN.icon("star"), h("span", XN.t("vault.entry.favorite")));
+    }
+    /* the delete is always confirmed, in red; opts.onDeleted() runs after (leave the page, clear the selection) */
+    function askDelete(e, ctx, opts) {
+        XN.ui.confirmDanger(XN.t("vault.entry.delete_title"), XN.t("vault.entry.delete_text", { title: e.title }), function () {
+            if (ctx.local.openDoc === e.id) { closeDoc(ctx.local); }
+            vault.deleteEntry(e);
+            XN.ui.toast(XN.t("vault.entry.deleted", { title: e.title }));
+            if (opts.onDeleted) { opts.onDeleted(); } else { ctx.refresh(); }
+        }, XN.t("vault.entry.delete_go"));
+    }
+
+    /* The detail of an entry as panels, shared by the split of the list (opts.split) and the entry page:
+       the fields (secrets masked, held to reveal), the facts, the TOTP code, the password audit result, the notes, then the danger zone. */
+    vault.entryPanels = function (e, ctx, opts) {
+        opts = opts || {};
+        lastLocal = ctx.local;
+        if (ctx.local.openDoc && ctx.local.openDoc !== e.id) { closeDoc(ctx.local); }
+        const ui = XN.ui;
+        const audit = vault.audit();
+        const flags = vault.flagsOf(e, audit);
+        const today = XN.util.today();
+        const body = h("div.vault-fields", opts.split && flags.length ? h("div.cluster.vault-flags-row", flags.map(vault.flagBadge)) : null, (renderers[e.type] || renderers.note)(e, ctx));
+        const detail = ui.panel({ title: opts.split ? e.title : XN.t("vault.entry.details"), icon: vault.typeIcon(e.type),
+            actions: opts.split ? [favoriteButton(e, ctx), { label: XN.t("ui.edit"), icon: "edit", ghost: true, sm: true, href: XN.router.href("vault.form", e.id) },
+                { label: XN.t("vault.entry.open_page"), icon: "external", ghost: true, sm: true, href: vault.href(e.id) }] : [] }, body);
+
+        const clipSel = h("select", { "aria-label": XN.t("vault.entry.clip"), onchange: function (ev) {
+            const v = Number(ev.target.value);
+            if (v) { vault.entryClip[e.id] = v; } else { delete vault.entryClip[e.id]; }
+            ui.toast(XN.t("vault.entry.clip_saved", { n: vault.clipSecondsFor(e.id) }));
+        } }, [h("option", { value: 0, selected: !vault.entryClip[e.id] }, XN.t("vault.entry.clip_default", { n: vault.settings.clipSeconds }))].concat(vault.CLIP_CHOICES.map(function (n) {
+            return h("option", { value: n, selected: vault.entryClip[e.id] === n }, XN.t("vault.seconds", { n: n }));
+        })));
+        const info = ui.panel({ title: XN.t("vault.entry.info"), icon: "info" }, ui.props([
+            { k: XN.t("vault.entry.type"), v: vault.typeLabel(e.type) },
+            { k: XN.t("vault.entry.folder"), v: vault.folderName(e.folder) },
+            { k: XN.t("vault.entry.created"), v: vault.fmtDate(e.created) },
+            { k: XN.t("vault.entry.updated"), v: vault.fmtDate(e.updated) + " · " + vault.rel(-L.daysBetween(e.updated, today)) },
+            e.expires && e.type !== "apikey" ? { k: XN.t("vault.entry.expires"), v: h("span.cluster", vault.fmtDate(e.expires), expiryBadge(e)) } : null,
+            e.tags.length ? { k: XN.t("vault.entry.tags"), v: h("span.cluster", e.tags.map(function (tg) { return ui.tag("#" + tg); })) } : null,
+            { k: XN.t("vault.entry.clip_title"), v: clipSel }]));
+
+        const out = [detail, info];
+        if (e.totp && vault.totpWidget) { out.push(ui.panel({ title: XN.t("vault.totp.title"), icon: "clock" }, vault.totpWidget(e))); }
+        const leak = vault.leaks ? vault.leaks.result(e.id) : null;
+        if (leak) {
+            out.push(ui.panel({ title: XN.t("vault.lk.entry.title"), icon: "fingerprint", actions: [{ label: XN.t("vault.lk.entry.recheck"), icon: "refresh", ghost: true, sm: true,
+                onClick: function () { vault.leaks.run("manual"); ctx.refresh(); } }] }, vault.leakResult(leak, { max: 4 })));
+        }
+        if (e.notes && e.type !== "note") { out.push(ui.panel({ title: XN.t("vault.entry.notes"), icon: "text" }, h("p", XN.i18n.pick(e.notes)))); }
+        out.push(ui.panel({ title: XN.t("vault.entry.danger"), icon: "trash", tone: "danger",
+            footer: h("div.cluster", ui.action({ label: XN.t("ui.delete"), icon: "trash", danger: true, onClick: function () { askDelete(e, ctx, opts); } })) },
+            h("p.small.muted", XN.t("vault.entry.danger_text"))));
+        return out;
+    };
 
     XN.views.register("vault.entry", {
         titleKey: "vault.nav.entry", icon: "key", section: "main", order: 5, nav: false,
         render: function (ctx) {
             const e = XN.util.byId(ctx.data.entries, ctx.params[0]);
             lastLocal = ctx.local;
+            const back = { label: XN.t("vault.entry.back"), icon: "left", ghost: true, href: XN.router.href("vault.entries") };
             if (!e) {
-                return h("div", vault.header(XN.t("vault.entry.not_found"), null), XN.ui.empty(XN.t("vault.entry.not_found_text"), "key"), h("a.btn", { href: XN.router.href("vault.entries") }, XN.icon("left"), XN.t("vault.entry.back")));
+                return vault.page({ title: XN.t("vault.entry.not_found"), secondary: [back] }, XN.ui.state({ kind: "empty", icon: "key", title: XN.t("vault.entry.not_found"), text: XN.t("vault.entry.not_found_text"),
+                    action: { label: XN.t("vault.entry.back"), icon: "left", href: XN.router.href("vault.entries") } }));
             }
-            if (ctx.local.openDoc && ctx.local.openDoc !== e.id) { closeDoc(ctx.local); }
-            const audit = vault.audit();
-            const flags = vault.flagsOf(e, audit);
-            const today = XN.util.today();
-            const main = XN.ui.card(XN.t("vault.entry.details"), h("div.vault-fields", (renderers[e.type] || renderers.note)(e, ctx)));
-
-            const info = XN.ui.card(XN.t("vault.entry.info"), h("dl.kv.vault-kv",
-                h("dt", XN.t("vault.entry.type")), h("dd", vault.typeLabel(e.type)),
-                h("dt", XN.t("vault.entry.folder")), h("dd", vault.folderName(e.folder)),
-                h("dt", XN.t("vault.entry.created")), h("dd", vault.fmtDate(e.created)),
-                h("dt", XN.t("vault.entry.updated")), h("dd", vault.fmtDate(e.updated) + " · " + vault.rel(-L.daysBetween(e.updated, today))),
-                e.expires && e.type !== "apikey" ? [h("dt", XN.t("vault.entry.expires")), h("dd", [vault.fmtDate(e.expires), " ", expiryBadge(e)])] : null),
-                h("div.cluster", { style: { marginTop: "10px" } }, e.tags.map(function (t) { return XN.ui.chip("#" + t); })));
-
-            const clipSel = h("select", { "aria-label": XN.t("vault.entry.clip"), onchange: function (ev) {
-                const v = Number(ev.target.value);
-                if (v) { vault.entryClip[e.id] = v; } else { delete vault.entryClip[e.id]; }
-                XN.ui.toast(XN.t("vault.entry.clip_saved", { n: vault.clipSecondsFor(e.id) }));
-            } }, [h("option", { value: 0, selected: !vault.entryClip[e.id] }, XN.t("vault.entry.clip_default", { n: vault.settings.clipSeconds }))].concat(vault.CLIP_CHOICES.map(function (n) {
-                return h("option", { value: n, selected: vault.entryClip[e.id] === n }, XN.t("vault.seconds", { n: n }));
-            })));
-            const clip = XN.ui.card(XN.t("vault.entry.clip_title"), h("div.stack", h("p.small.muted", XN.t("vault.entry.clip_text")), XN.ui.field(XN.t("vault.entry.clip"), clipSel)));
-
-            const side = [info];
-            if (e.totp && vault.totpWidget) { side.push(XN.ui.card(XN.t("vault.totp.title"), vault.totpWidget(e))); }
-            const leak = vault.leaks ? vault.leaks.result(e.id) : null;
-            if (leak) {
-                side.push(XN.ui.card(XN.t("vault.lk.entry.title"), h("div.stack-l", vault.leakResult(leak, { max: 4 }),
-                    h("button.btn", { type: "button", onclick: function () { vault.leaks.run("manual"); ctx.refresh(); } }, XN.icon("refresh"), XN.t("vault.lk.entry.recheck")))));
-            }
-            side.push(clip);
-            if (e.notes && e.type !== "note") { side.push(XN.ui.card(XN.t("vault.entry.notes"), h("p", XN.i18n.pick(e.notes)))); }
-
-            const actions = [
-                h("a.btn", { href: XN.router.href("vault.entries") }, XN.icon("left"), XN.t("vault.entry.back")),
-                h("button.btn" + (e.favorite ? ".on" : ""), { type: "button", "aria-pressed": e.favorite ? "true" : "false", onclick: function () { e.favorite = !e.favorite; ctx.refresh(); } }, XN.icon("star"), XN.t("vault.entry.favorite")),
-                h("a.btn", { href: XN.router.href("vault.form", e.id) }, XN.icon("edit"), XN.t("ui.edit")),
-                h("button.btn", { type: "button", onclick: function () { XN.ui.confirm(XN.t("vault.entry.delete_title"), XN.t("vault.entry.delete_text", { title: e.title }), function () { XN.ui.toast(XN.t("ui.simulated")); }); } }, XN.icon("trash"), XN.t("ui.delete")),
-            ];
-            return h("div", XN.ui.pageHeader({ eyebrow: vault.typeLabel(e.type), title: e.title, lead: flags.length ? h("span.cluster", flags.map(vault.flagBadge)) : null, actions: actions.concat([vault.lockButton()]) }),
-                h("div.vault-entry", h("div.vault-entry-main", main), h("div.vault-entry-side", side)));
+            const flags = vault.flagsOf(e, vault.audit());
+            const panels = vault.entryPanels(e, ctx, { onDeleted: function () { XN.router.go(XN.router.href("vault.entries")); } });
+            return vault.page({ eyebrow: vault.typeLabel(e.type), title: e.title, lead: flags.length ? h("span.cluster", flags.map(vault.flagBadge)) : null,
+                primary: { label: XN.t("ui.edit"), icon: "edit", href: XN.router.href("vault.form", e.id) }, secondary: [back, favoriteButton(e, ctx)] },
+                h("div.vault-entry", h("div.vault-entry-main", panels[0]), h("div.vault-entry-side", panels.slice(1))));
         },
     });
 })();

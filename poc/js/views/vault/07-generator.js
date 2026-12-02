@@ -40,10 +40,8 @@
             const crack = L.crackTime(bits);
             const fresh = L.strength(value);
 
-            const out = h("div.vault-gen-out", h("code.vault-gen-value", { "aria-live": "polite" }, value),
-                h("div.cluster", h("button.btn.primary", { type: "button", onclick: function () { vault.copyBytes(L.toBytes(vault.decode(st.bytes)), XN.t(st.mode === "password" ? "vault.gen.password" : "vault.gen.passphrase")); } }, XN.icon("copy"), XN.t("ui.copy")),
-                    h("button.btn", { type: "button", onclick: function () { generate(); ctx.refresh(); } }, XN.icon("refresh"), XN.t("vault.gen.regenerate")),
-                    h("button.btn", { type: "button", onclick: function () { XN.ui.toast(XN.t("ui.simulated")); } }, XN.icon("plus"), XN.t("vault.gen.save"))));
+            const out = h("div.vault-gen-out", h("code.vault-gen-value", { "aria-live": "polite" }, value));
+            const label = XN.t(st.mode === "password" ? "vault.gen.password" : "vault.gen.passphrase");
 
             const meter = h("div.vault-gen-meter", vault.meter({ score: score, label: LABELS[score], bits: bits }),
                 h("div.small.muted", crack.unit === "forever" ? XN.t("vault.crack.forever") : XN.t("vault.crack." + crack.unit, { n: vault.num(crack.n) })),
@@ -74,9 +72,13 @@
                     h("p.small.muted", XN.t("vault.gen.wordlist", { n: L.WORDS.length })));
             }
 
-            return h("div", vault.header(XN.t("vault.nav.generator"), XN.t("vault.gen.lead")),
-                XN.ui.tabs([{ value: "password", label: XN.t("vault.gen.password"), icon: "key" }, { value: "passphrase", label: XN.t("vault.gen.passphrase"), icon: "text" }], st.mode, function (v) { st.mode = v; generate(); ctx.refresh(); }),
-                h("div.cols-2", XN.ui.card(XN.t("vault.gen.result"), h("div.stack-l", out, meter)), XN.ui.card(XN.t("vault.gen.options"), controls)),
+            return vault.page({ title: XN.t("vault.nav.generator"), lead: XN.t("vault.gen.lead"),
+                primary: { label: XN.t("ui.copy"), icon: "copy", onClick: function () { vault.copyBytes(L.toBytes(vault.decode(st.bytes)), label); } },
+                secondary: [{ label: XN.t("vault.gen.regenerate"), icon: "refresh", onClick: function () { generate(); ctx.refresh(); } },
+                    { label: XN.t("vault.gen.save"), icon: "plus", ghost: true, onClick: function () { XN.ui.toast(XN.t("ui.simulated")); } }],
+                tabs: { options: [{ value: "password", label: XN.t("vault.gen.password"), icon: "key" }, { value: "passphrase", label: XN.t("vault.gen.passphrase"), icon: "text" }], value: st.mode,
+                    onChange: function (v) { st.mode = v; generate(); ctx.refresh(); } } },
+                h("div.cols-2", XN.ui.panel({ title: XN.t("vault.gen.result"), icon: "wand" }, h("div.stack-l", out, meter)), XN.ui.panel({ title: XN.t("vault.gen.options"), icon: "settings" }, controls)),
                 h("div.callout.small", XN.t("vault.gen.note")));
         },
     });
