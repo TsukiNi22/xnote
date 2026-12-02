@@ -194,15 +194,15 @@
         };
     }
     shell.renderView = function () {
-        const same = XN.router.current && XN.router.current.viewId === lastViewId;
-        if (same && XN.ui.keepFocus) { XN.ui.keepFocus(drawView); } else { drawView(); }
+        if (!XN.router.current || !refs.inner) { return; }
+        const viewId = XN.router.current.viewId;
+        const same = viewId === lastViewId;
+        XN.scroll.around(viewId, function () { if (same) { XN.ui.keepFocus(drawView); } else { drawView(); } });
     };
     function drawView() {
         const route = XN.router.current;
-        if (!route || !refs.inner) { return; }
         const view = XN.views.get(route.viewId);
         const inner = refs.inner;
-        const scroll = refs.content.scrollTop;
         if (lastViewId !== route.viewId) { shell.setTopbarSlot(null); }
         XN.clear(inner);
         root.setAttribute("data-layout", view && view.layout === "full" ? "full" : "normal");
@@ -216,14 +216,13 @@
             console.error(e);
             inner.appendChild(h("div.callout.warn", h("b", XN.t("ui.view_error", { view: view.id })), h("pre", String(e && e.stack ? e.stack : e))));
         }
-        if (lastViewId !== route.viewId) { window.scrollTo(0, 0); } else { window.scrollTo(0, scroll); }
         lastViewId = route.viewId;
     }
 
     /* ---------- Chrome (everything but the view) ---------- */
     shell.renderChrome = function () {
         if (!root) { return; }
-        if (XN.ui.keepFocus) { XN.ui.keepFocus(drawChrome); } else { drawChrome(); }
+        XN.scroll.keep(".sidebar-scroll", function () { XN.ui.keepFocus(drawChrome); });
     };
     function drawChrome() {
         const flags = XN.state.flags();
