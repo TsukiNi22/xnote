@@ -123,6 +123,15 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 - Automatic: roving focus in `.menu`, tabs, `.seg`, `ul.list`, `table.dt`, side navigations; menu and dialog focus; skip link; focus kept across redraws.
 - `XN.ui.roving(container, {items, axis: "v" | "h" | "both", typeahead, page, wrap})`, `XN.ui.keepFocus(fn)`; attributes `data-label` (type-ahead), `data-focus-key`.
 
+### Archive export (`06c-archive.js`)
+- `XN.ui.archiveExport({title, lead, fileName, formats, dataFormat, containers, format, level, items, sensitive, confirm(result, proceed), onDone(result), onClose})` -> `{el, close(), result()}`.
+- `formats: [{id, label, ext, detail, warn, real, encrypted}]` = data formats ("Data format" choice), `dataFormat` = the initial one. `warn`: shown while chosen. `real: true`: the plain file is written, else tagged "Simulated". `encrypted: true`: the format protects itself. A list of strings is the container list (older callers).
+- `containers: ["zip", "7z", "tar.gz", "tar.zst", "file"]` (default: all), `format` = the initial one. `"file"` = plain file, no archive: the single checked item, under the extension of its `path`; several checked items fall back to zip with a note.
+- `items`: array or `(dataFormatId) => array` of `{id, label, detail, size, checked, required, clear, path, data}`; `data` = string | bytes | `(dataFormatId) => either`.
+- Written for real only without password: a .zip, or a plain file of a `real` data format (MIME from the extension).
+- `result`: `{name, fileName, dataFormat, container, format, fallback, level, encrypted, cipher, readable, items, count, size, outSize, sha256, date, downloadable}`.
+- `XN.archive`: `FORMATS` (archives only), `PLAIN`, `format, estimate, outName(name, container, encrypted, ext), extOf, mime, bytes, crc32, zip, strength`.
+
 ### Scroll (`11a-scroll.js`)
 - Automatic on redraw, reload and Back. `XN.scroll.around(viewId, draw)`, `XN.scroll.keep(selector, fn)`, `XN.scroll.snapshot()`; attributes `data-scroll-key` (inner scroll box), `data-scroll-top` (links that start at the top).
 

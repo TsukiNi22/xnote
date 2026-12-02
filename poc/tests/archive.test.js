@@ -78,3 +78,85 @@ check("dialog: the confirm guard runs before the export", function () {
     assert.strictEqual(dlg.result().count, 2);
     dlg.close();
 });
+
+/* ---------- data formats and the plain file ---------- */
+const KINDS = [{ id: "csv", label: "CSV", ext: "csv", real: true, warn: "Readable by anyone." }, { id: "box", label: "Box", ext: "box", encrypted: true }];
+function openKinds(extra) {
+    return open(Object.assign({ formats: KINDS, items: function (kind) {
+        return [{ id: "data", label: "Data " + kind, required: true, clear: kind === "csv", path: "data." + kind, data: function (k) { return "title\n" + k + "\n"; } },
+            { id: "more", label: "More", checked: false, data: "x" }];
+    } }, extra || {}));
+}
+const radio = function (dlg, name, value) { return env.all("input[type=radio]", dlg.el).filter(function (r) { return r.getAttribute("name") === name && r.value === value; })[0]; };
+const pick = function (dlg, name, value) { const r = radio(dlg, name, value); r.dispatchEvent({ type: "change", target: r }); };
+const tick = function (dlg, index, on) { const b = env.all("input[type=checkbox]", dlg.el)[index]; b.checked = on; b.dispatchEvent({ type: "change", target: b }); };
+
+check("plain file: names, sizes and types", function () {
+    assert.strictEqual(A.outName("vault", "file", false, "csv"), "vault.csv");
+    assert.strictEqual(A.outName("vault.csv", "file", true, "csv"), "vault.csv.enc");
+    assert.strictEqual(A.estimate(1000, 3, "file", 9), 1000);
+    assert.strictEqual(["a.csv", "a.json", "a.md", "a.html", "a.zip", "a.kdbx"].map(function (n) { return A.mime(n); }).join(), "text/csv,application/json,text/markdown,text/html,application/zip,application/octet-stream");
+    assert.strictEqual(A.FORMATS.map(function (f) { return f.id; }).join(), "zip,7z,tar.gz,tar.zst");
+});
+check("data formats: a real format is downloaded as one plain file", function () {
+    const blobs = [];
+    /* the test vm has no Blob nor URL: record what the download builds */
+    env.window.Blob = function Blob(parts, o) { this.size = parts[0].length; this.type = o.type; };
+    env.window.URL = { createObjectURL: function (blob) { blobs.push(blob); return "blob:demo"; }, revokeObjectURL: function () {} };
+    {
+        const dlg = openKinds({ format: "file" });
+        assert.ok(env.text(dlg.el).indexOf("Readable by anyone.") >= 0 && env.text(dlg.el).indexOf("Simulated") >= 0);
+        assert.ok(env.text(dlg.el).indexOf("the file is not encrypted") >= 0);
+        exportButton(dlg).click();
+        const r = dlg.result();
+        assert.ok(r.name === "demo.csv" && r.container === "file" && r.dataFormat === "csv" && r.downloadable && r.readable && !r.fallback && r.level === 0, JSON.stringify(r));
+        env.click("Download .csv", dlg.el);
+        assert.strictEqual(blobs.length, 1);
+        assert.strictEqual(blobs[0].type, "text/csv");
+        assert.strictEqual(blobs[0].size, "title\ncsv\n".length);
+        dlg.close();
+    }
+});
+check("data formats: changing the format rebuilds the list, a simulated one is not downloaded", function () {
+    const dlg = openKinds({ format: "file" });
+    tick(dlg, 1, true);
+    pick(dlg, "arc-data", "box");
+    assert.ok(env.text(dlg.el).indexOf("Data box") >= 0);
+    assert.ok(env.all("input[type=checkbox]", dlg.el)[1].checked, "the checked state is kept");
+    tick(dlg, 1, false);
+    assert.ok(env.text(dlg.el).indexOf("encryption of its own format") >= 0);
+    exportButton(dlg).click();
+    assert.ok(dlg.result().name === "demo.box" && !dlg.result().downloadable);
+    assert.ok(env.text(dlg.el).indexOf("Download") < 0);
+    dlg.close();
+});
+check("plain file: several checked items fall back to a zip", function () {
+    const dlg = openKinds({ format: "file" });
+    const note = env.one(".arc-fallback", dlg.el);
+    assert.ok(note.hidden);
+    tick(dlg, 1, true);
+    assert.ok(!note.hidden);
+    exportButton(dlg).click();
+    const r = dlg.result();
+    assert.ok(r.name === "demo.zip" && r.container === "zip" && r.format === "zip" && r.fallback && r.downloadable, JSON.stringify(r));
+    dlg.close();
+});
+check("plain file: encrypted is simulated, and a sensitive base needs the password", function () {
+    const dlg = openKinds({ format: "file", sensitive: true });
+    assert.ok(exportButton(dlg).disabled);
+    env.type(input(dlg, "Password"), "Demo-Only-Arch1ve!pass");
+    env.type(input(dlg, "Repeat the password"), "Demo-Only-Arch1ve!pass");
+    exportButton(dlg).click();
+    const r = dlg.result();
+    assert.ok(r.name === "demo.csv.enc" && r.encrypted && !r.readable && !r.downloadable, JSON.stringify(r));
+    dlg.close();
+});
+check("older callers: a list of strings stays the container list", function () {
+    const dlg = open({ formats: ["zip", "7z"] });
+    assert.strictEqual(env.all("input[type=radio]", dlg.el).map(function (r) { return r.value; }).join(), "zip,7z");
+    dlg.close();
+    const all = open({});
+    assert.ok(radio(all, "arc-format", "file"), "plain file offered by default");
+    assert.ok(env.text(all.el).indexOf("Data format") < 0);
+    all.close();
+});
