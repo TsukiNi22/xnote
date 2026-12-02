@@ -13,12 +13,13 @@
 
     /* ---------- Author of a change: the shared field of the core when it exists ---------- */
     vault.authorControl = function () {
-        const who = XN.state.get("author") || vault.DEFAULT_AUTHOR;
+        const who = vault.defaultAuthor();
+        let picked = who;
         if (XN.ui.authorField) {
-            const field = XN.ui.authorField({ value: who });
+            const field = XN.ui.authorField({ value: who, onChange: function (v) { picked = v || who; } });
             const node = field.el || field;
             const input = field.input || node.querySelector("input, select");
-            return { node: node, value: function () { return typeof field.value === "function" ? field.value() : (input ? input.value : who); } };
+            return { node: node, value: function () { return typeof field.value === "function" ? field.value() : (input ? input.value : picked); } };
         }
         const input = h("input", { type: "text", value: who, autocomplete: "off", spellcheck: "false", maxlength: 24 });
         return { node: h("label.field", h("span", XN.t("vault.note.author")), input), value: function () { return input.value; } };
