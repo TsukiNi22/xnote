@@ -425,3 +425,15 @@ check("read-only base: mark in the top bar, edit buttons refused, zoom and other
     XN.app.session.readOnly = null;
     assert.ok(badge().hidden && !refused(add));
 });
+check("completion without items: the title alone, not the tags of the same cell", function () {
+    const env = boot({ lang: "en" });
+    const h = env.XN.h;
+    const field = env.XN.ui.searchField({});
+    const cell = h("td", h("a", h("span", "Tide ", h("mark", "gau"), "ge")), h("span", h("span.tag", "#sensor")));
+    const row = h("div.row", h("span.title", "Tide tables", h("span.tag", "#harbour")));
+    env.document.body.appendChild(h("div.content-inner", field, h("table.dt", h("tbody", h("tr", cell))), h("ul.list", h("li", row))));
+    env.type(field.querySelector("input"), "tide");
+    const labels = env.all(".xs-label").map(function (n) { return env.text(n); }).join("|");
+    assert.ok(labels.indexOf("#") < 0, labels);
+    assert.strictEqual(env.all(".xs-item").length, 2, labels);
+});
