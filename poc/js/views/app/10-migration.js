@@ -34,7 +34,7 @@
                         : h("span.badge.warn", { title: XN.t("app.mig.no." + c.from + "_" + c.to) }, XN.icon("close"), XN.t("app.mig.matrix.impossible")));
             }));
         });
-        return XN.ui.card(XN.t("app.mig.matrix.title"), h("div.stack-l", h("p.muted.small", XN.t("app.mig.matrix.note")),
+        return XN.ui.panel({ title: XN.t("app.mig.matrix.title") }, h("div.stack-l", h("p.muted.small", XN.t("app.mig.matrix.note")),
             h("div.table-wrap", h("table.tbl.app-matrix", h("thead", head), h("tbody", rows)))));
     }
 
@@ -61,7 +61,7 @@
             const pick = app.installs().filter(function (i) { return i.id === ev.target.value; })[0];
             if (pick && pick.bases.length) { XN.router.go(XN.router.href("app.migration", pick.bases[0].id)); }
         } }, app.installs().map(function (i) { return h("option", { value: i.id, selected: i.id === inst.id }, i.name + " - " + i.path); }));
-        return XN.ui.card(XN.t("app.mig.src.title"), h("div.stack-l",
+        return XN.ui.panel({ title: XN.t("app.mig.src.title") }, h("div.stack-l",
             XN.ui.field(XN.t("app.mig.install"), installs),
             h("div.cluster", XN.icon(app.modeIcon(base.mode)), XN.ui.levelBadge(base.level), h("span.muted.small", XN.t("app.mig.src.note"))),
             XN.ui.field(XN.t("app.mig.src.field"), select),
@@ -71,10 +71,10 @@
 
     function planCard(ctx, st, base, plan) {
         if (plan.kind === "impossible") {
-            return XN.ui.card(XN.t("app.mig.plan.title"), h("div.callout.warn", h("b", XN.t("app.mig.no.title")), h("p", XN.t(plan.reasonKey))));
+            return XN.ui.panel({ title: XN.t("app.mig.plan.title") }, h("div.callout.warn", h("b", XN.t("app.mig.no.title")), h("p", XN.t(plan.reasonKey))));
         }
         const out = app.flagsOf(plan.to, plan.level, st.custom);
-        return XN.ui.card(XN.t("app.mig.plan.title"), h("div.stack-l",
+        return XN.ui.panel({ title: XN.t("app.mig.plan.title") }, h("div.stack-l",
             h("div.cluster", h("span.chip", XN.icon(app.modeIcon(base.mode)), app.modeName(base.mode)), XN.icon("right"), h("span.chip.on", XN.icon(app.modeIcon(plan.to)), app.modeName(plan.to)), XN.ui.levelBadge(plan.level),
                 plan.lossy ? h("span.badge.warn", XN.icon("alert"), XN.t("app.mig.lossy")) : h("span.badge.ok", XN.icon("check"), XN.t("app.mig.lossless"))),
             h("p.muted.small", XN.t("app.install.level.eff", { encrypted: XN.t(out.encrypted ? "app.yes" : "app.no"), sensitive: XN.t(out.sensitive ? "app.yes" : "app.no") })),
@@ -85,7 +85,7 @@
     function dryCard(ctx, st, base, plan) {
         if (plan.kind !== "possible" || plan.blocked) { return null; }
         const items = DRY[base.mode + ">" + plan.to] || [];
-        return XN.ui.card(XN.t("app.mig.dry.title"), h("div.stack-l",
+        return XN.ui.panel({ title: XN.t("app.mig.dry.title") }, h("div.stack-l",
             h("p.muted.small", XN.t("app.mig.dry.lead")),
             h("div.cluster", h("button.btn", { type: "button", onclick: function () { st.dry = { items: items }; ctx.refresh(); } }, XN.icon("search"), XN.t(st.dry ? "app.mig.dry.again" : "app.mig.dry.run")),
                 st.dry ? h("span.badge.ok", XN.icon("check"), XN.t("app.mig.dry.done")) : h("span.badge", XN.t("app.mig.dry.need"))),
@@ -123,7 +123,7 @@
     }
 
     function workView(st) {
-        return XN.ui.card(XN.t("app.mig.work.title"), h("div.stack-l",
+        return XN.ui.panel({ title: XN.t("app.mig.work.title") }, h("div.stack-l",
             app.progress(st.pct, XN.t("app.mig.work.title")),
             h("ul.app-work", WORK.map(function (k, at) {
                 const state = st.stage > at ? "done" : st.stage === at ? "now" : "todo";
@@ -133,7 +133,7 @@
     }
     function doneView(ctx, st, base) {
         const made = st.created;
-        return XN.ui.card(null, h("div.stack-l", { style: { textAlign: "center", alignItems: "center" } },
+        return XN.ui.panel({ tone: "ok" }, h("div.stack-l", { style: { textAlign: "center", alignItems: "center" } },
             h("div.app-wipe-icon.ok", XN.icon("check")),
             h("h2", { style: { margin: 0 } }, XN.t("app.mig.done.title")),
             h("p.muted", XN.t("app.mig.done.text", { from: app.label(base), to: app.label(made) })),
@@ -161,7 +161,7 @@
 
     function actionCard(ctx, st, base, plan) {
         if (plan.kind !== "possible") { return null; }
-        if (plan.blocked) { return XN.ui.card(XN.t("app.mig.blocked.title"), h("div.callout.warn", h("p", XN.t("app.mig.blocked.text")))); }
+        if (plan.blocked) { return XN.ui.panel({ title: XN.t("app.mig.blocked.title") }, h("div.callout.warn", h("p", XN.t("app.mig.blocked.text")))); }
         const foot = h("div.cluster");
         function drawFoot() {
             const bad = problem(st, base, plan);
@@ -189,7 +189,18 @@
                 h("span", h("b", XN.t("app.mig.conf." + (plan.decrypt ? "decrypt" + (idx + 1) : "one"))))));
         }
         drawFoot();
-        return XN.ui.card(XN.t("app.mig.go.title"), h("div.stack-l", parts, foot));
+        return XN.ui.panel({ title: XN.t("app.mig.go.title") }, h("div.stack-l", parts, foot));
+    }
+
+    /* the four stages of a migration, read from the state of the form: source and target, plan, dry run, confirmation */
+    function stepper(st, plan) {
+        const stages = ["source", "plan", "dry", "go"];
+        const done = [true, !plan.blocked, !!st.dry, false];
+        const at = done.indexOf(false);
+        return h("ol.app-steps", { "aria-label": XN.t("app.mig.steps") }, stages.map(function (k, i) {
+            const cls = i === at ? "now" : done[i] ? "done" : "";
+            return h("li", { class: cls, "aria-current": i === at ? "step" : null }, h("span.app-step", h("span.n", done[i] ? XN.icon("check") : String(i + 1)), h("span.t", XN.t("app.mig.step." + k))));
+        }));
     }
 
     XN.views.register("app.migration", {
@@ -199,14 +210,14 @@
             const base = (ctx.params[0] && app.findBase(ctx.params[0])) || inst.bases[0];
             if (!ctx.local.st || ctx.local.st.baseId !== base.id) { ctx.local.st = freshState(base); }
             const st = ctx.local.st;
-            const head = XN.ui.pageHeader({ eyebrow: XN.t("app.mig.eyebrow"), title: XN.t("app.mig.title"), lead: XN.t("app.mig.lead") });
+            const spec = { eyebrow: XN.t("app.mig.eyebrow"), title: XN.t("app.mig.title"), lead: XN.t("app.mig.lead"), secondary: [{ label: XN.t("ui.cancel"), icon: "close", href: XN.router.href("app.launch") }] };
             if (ctx.params[1] === "progress") {
                 if (st.phase === "form") { XN.router.replace(XN.router.href("app.migration", base.id)); return null; }
-                return h("div.app-screen", head, st.phase === "done" ? doneView(ctx, st, base) : workView(st));
+                return XN.ui.page(spec, st.phase === "done" ? doneView(ctx, st, base) : workView(st));
             }
             const plan = planOf(st, base);
             if (st.level !== plan.level) { st.level = plan.level; }
-            return h("div.app-screen", head, h("div.callout", h("b", XN.t("app.mig.intro_title")), h("p", XN.t("app.mig.intro_text"))),
+            return XN.ui.page(spec, stepper(st, plan), h("div.callout", h("b", XN.t("app.mig.intro_title")), h("p", XN.t("app.mig.intro_text"))),
                 matrixCard(base), formCard(ctx, st, base, plan), planCard(ctx, st, base, plan), dryCard(ctx, st, base, plan), actionCard(ctx, st, base, plan));
         },
     });

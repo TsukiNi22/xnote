@@ -12,57 +12,84 @@
     function setup(ctx, base, set) {
         const mcp = set.mcp;
         const flags = app.baseFlags(base);
-        const rows = app.MCP_MODES.map(function (m) {
-            const picked = mcp.mode === m.id;
-            const lab = function (k) { return { "data-label": XN.t("app.mcp.col." + k) }; };
-            return h("tr", { class: picked ? "sel" : "" },
-                h("td.nowrap", lab("mode"), h("label.cluster.app-radio", h("input", { type: "radio", name: "mcp-mode", checked: picked, "aria-label": XN.t("app.mcp.mode." + m.id), onchange: function () { mcp.mode = m.id; ctx.refresh(); } }), h("code", m.id))),
-                h("td", lab("reads"), XN.t(m.reads ? "app.yes" : "app.no")),
-                h("td.nowrap", lab("writes"), XN.t("app.mcp.writes." + m.writes)),
-                h("td.nowrap", lab("warning"), m.warn ? h("span.badge.warn", XN.icon("alert"), XN.t("app.mcp.warn." + m.warn)) : h("span.muted", "-")),
-                h("td.small.app-what", lab("what"), XN.t("app.mcp.mode." + m.id)));
-        });
-        const portInput = h("input", { type: "number", min: "1024", max: "65535", value: String(mcp.portValue), disabled: mcp.port === "auto", "aria-label": XN.t("app.mcp.port"), style: { width: "7em" }, oninput: function (ev) { mcp.portValue = Number(ev.target.value) || mcp.portValue; } });
-        const authorTag = h("span.chip.on", XN.icon("bolt"), app.authorTag(mcp.author));
-        const author = h("input", { type: "text", value: mcp.author, "aria-label": XN.t("app.mcp.author"), style: { width: "100%" }, oninput: function (ev) { mcp.author = ev.target.value; authorTag.lastChild.textContent = app.authorTag(mcp.author); } });
         const endpoint = "http://127.0.0.1:" + (mcp.port === "auto" ? 41902 : mcp.portValue) + "/mcp";
-        return h("div",
-            XN.ui.card(XN.t("app.mcp.title"), h("div.stack-l",
+
+        /* port: automatic or chosen (1024 to 65535, checked while typing) */
+        const portInput = h("input", { type: "number", min: "1024", max: "65535", value: String(mcp.portValue), disabled: mcp.port === "auto", style: { width: "8em" } });
+        const portField = app.liveField(XN.t("app.mcp.port"), portInput, { help: XN.t("app.mcp.port_help") });
+        portInput.addEventListener("input", function () {
+            const n = Number(portInput.value);
+            const bad = !isFinite(n) || n < 1024 || n > 65535 || Math.floor(n) !== n;
+            portField.set(bad ? XN.t("app.set.err.range", { min: 1024, max: 65535 }) : "");
+            if (!bad) { mcp.portValue = n; }
+        });
+
+        const server = XN.ui.panel({ title: XN.t("app.mcp.title"), icon: "bolt",
+            footer: mcp.enabled ? [XN.ui.dot("ok", XN.t("app.mcp.running")), h("code.grow", endpoint), XN.ui.copyButton(endpoint, XN.t("app.mcp.endpoint"))] : [XN.ui.dot("", XN.t("app.mcp.stopped"))] },
+            h("div.stack-l",
                 h("p.muted", XN.t("app.mcp.lead")),
                 h("label.app-switch", h("input", { type: "checkbox", checked: mcp.enabled, onchange: function (ev) { mcp.enabled = ev.target.checked; ctx.refresh(); } }),
                     h("span", h("b", XN.t("app.mcp.enable")), h("small", XN.t("app.mcp.enable_note")))),
-                mcp.enabled ? h("div.cluster", h("span.badge.ok", XN.icon("check"), XN.t("app.mcp.running")), h("code", endpoint), h("button.btn.sm", { type: "button", onclick: function () { XN.util.copyText(endpoint); XN.ui.toast(XN.t("ui.copied")); } }, XN.icon("copy"), XN.t("ui.copy"))) : h("div.cluster", h("span.badge", XN.t("app.mcp.stopped"))),
-                h("div.cluster", { style: { alignItems: "flex-end" } },
+                h("div.cluster", { style: { alignItems: "flex-start" } },
                     XN.ui.field(XN.t("app.mcp.port"), XN.ui.seg([{ value: "auto", label: XN.t("app.mcp.port_auto") }, { value: "chosen", label: XN.t("app.mcp.port_chosen") }], mcp.port, function (v) { mcp.port = v; ctx.refresh(); }, XN.t("app.mcp.port"))),
-                    portInput))),
-            XN.ui.card(XN.t("app.mcp.modes"), h("div.stack-l",
-                h("p.muted.small", XN.t("app.mcp.modes_note")),
-                h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["mode", "reads", "writes", "warning", "what"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows))),
-                h("div.callout", XN.t("app.mcp.refused_note")))),
-            XN.ui.card(XN.t("app.mcp.signature"), h("div.stack-l",
-                h("p.muted.small", XN.t("app.mcp.signature_note")),
-                XN.ui.field(XN.t("app.mcp.author"), author),
-                h("div.cluster", h("span.muted.small", XN.t("app.mcp.tag_preview")), authorTag))),
-            XN.ui.card(XN.t("app.mcp.notice"), h("div.stack-l",
-                h("div.cluster", h("p.muted.small", { style: { margin: 0 } }, XN.t("app.mcp.notice_note")), flags.sensitive ? h("span.badge.warn", XN.icon("fingerprint"), XN.t("app.mcp.notice_on")) : h("span.badge", XN.t("app.mcp.notice_off"))),
-                h("pre.app-wrap", h("code", XN.t("app.mcp.notice_text"))))));
+                    mcp.port === "chosen" ? portField.el : null)));
+
+        /* the 5 modes: one row each, the chosen one selected, the warnings in a column of its own */
+        const modes = XN.ui.panel({ title: XN.t("app.mcp.modes"), icon: "shield", flush: true },
+            h("div.app-pad", h("p.muted.small", XN.t("app.mcp.modes_note"))),
+            XN.ui.table({
+                caption: XN.t("app.mcp.modes"), rows: app.MCP_MODES, rowId: function (m) { return m.id; }, selected: mcp.mode,
+                cols: [
+                    { key: "mode", label: XN.t("app.mcp.col.mode"), render: function (m) {
+                        return h("label.cluster.app-radio", h("input", { type: "radio", name: "mcp-mode", checked: mcp.mode === m.id, "aria-label": XN.t("app.mcp.mode." + m.id), onchange: function () { mcp.mode = m.id; ctx.refresh(); } }), h("code", m.id));
+                    } },
+                    { key: "reads", label: XN.t("app.mcp.col.reads"), render: function (m) { return XN.t(m.reads ? "app.yes" : "app.no"); } },
+                    { key: "writes", label: XN.t("app.mcp.col.writes"), render: function (m) { return XN.t("app.mcp.writes." + m.writes); } },
+                    { key: "warning", label: XN.t("app.mcp.col.warning"), render: function (m) { return m.warn ? XN.ui.tag(XN.t("app.mcp.warn." + m.warn), "warn") : "-"; } },
+                    { key: "what", label: XN.t("app.mcp.col.what"), render: function (m) { return h("span.small.app-what", XN.t("app.mcp.mode." + m.id)); } },
+                ],
+            }),
+            h("div.app-pad", h("div.callout", XN.t("app.mcp.refused_note"))));
+
+        /* signature: the author name (1 to 24 characters), with the tag the base will show */
+        const authorTag = h("span.chip.on", XN.icon("bolt"), app.authorTag(mcp.author));
+        const author = h("input", { type: "text", value: mcp.author, maxlength: "40", autocomplete: "off" });
+        const authorField = app.liveField(XN.t("app.mcp.author"), author, { help: XN.t("app.mcp.author_help"), required: true });
+        author.addEventListener("input", function () {
+            const v = author.value.trim();
+            authorField.set(!v ? XN.t("app.mcp.author_empty") : v.length > 24 ? XN.t("app.set.err.alias_long") : "");
+            if (v && v.length <= 24) { mcp.author = author.value; authorTag.lastChild.textContent = app.authorTag(mcp.author); }
+        });
+        const signature = XN.ui.panel({ title: XN.t("app.mcp.signature"), icon: "edit", footer: [h("span.muted.small", XN.t("app.mcp.tag_preview")), authorTag] },
+            h("div.stack-l", h("p.muted.small", XN.t("app.mcp.signature_note")), authorField.el));
+
+        const notice = XN.ui.panel({ title: XN.t("app.mcp.notice"), icon: "fingerprint",
+            actions: flags.sensitive ? [h("span.badge.warn", XN.icon("fingerprint"), XN.t("app.mcp.notice_on"))] : [] },
+            h("div.stack-l", h("p.muted.small", XN.t("app.mcp.notice_note")), h("pre.app-wrap", h("code", XN.t("app.mcp.notice_text")))));
+        return h("div.stack-l", server, modes, signature, notice);
     }
 
     function log(ctx, base, set) {
         const mcp = set.mcp;
         const tool = h("select", { "aria-label": XN.t("app.mcp.sim_tool") }, Object.keys(app.MCP_TOOLS).map(function (t) { return h("option", { value: t }, t); }));
         tool.value = "propose_edit";
-        const rows = mcp.log.map(function (c) {
-            const lab = function (k) { return { "data-label": XN.t("app.mcp.col." + k) }; };
-            return h("tr", h("td.nowrap.num", lab("time"), c.at), h("td", lab("tool"), h("code", c.tool)), h("td", lab("args"), c.args || "-"), h("td", lab("mode"), h("code", c.mode)),
-                h("td", lab("result"), h("span.badge" + (c.result === "refused" ? ".warn" : c.result === "inbox" ? ".accent" : ".ok"), XN.t("app.mcp.result." + c.result))), h("td.small", lab("note"), c.note));
-        });
-        return XN.ui.card(XN.t("app.mcp.log"), h("div.stack-l",
-            h("p.muted.small", XN.t("app.mcp.log_note")),
-            h("div.cluster", { style: { alignItems: "flex-end" } }, XN.ui.field(XN.t("app.mcp.sim_tool"), tool),
-                h("button.btn", { type: "button", onclick: function () { app.mcpIncoming({ tool: tool.value, args: "Mooring checklist" }); ctx.refresh(); } }, XN.icon("bolt"), XN.t("app.mcp.sim"))),
-            !mcp.enabled ? h("div.callout.warn", XN.t("app.mcp.sim_off")) : null,
-            h("div.table-wrap", h("table.tbl.app-stack", h("thead", h("tr", ["time", "tool", "args", "mode", "result", "note"].map(function (k) { return h("th", { scope: "col" }, XN.t("app.mcp.col." + k)); }))), h("tbody", rows)))));
+        return XN.ui.panel({ title: XN.t("app.mcp.log"), icon: "list", flush: true },
+            h("div.app-pad.stack-l", h("p.muted.small", XN.t("app.mcp.log_note")),
+                !mcp.enabled ? h("div.callout.warn", XN.t("app.mcp.sim_off")) : null,
+                XN.ui.toolbar({ filters: [XN.ui.field(XN.t("app.mcp.sim_tool"), tool)], count: app.tn("app.mcp.calls", mcp.log.length),
+                    actions: [{ label: XN.t("app.mcp.sim"), icon: "bolt", onClick: function () { app.mcpIncoming({ tool: tool.value, args: "Mooring checklist" }); ctx.refresh(); } }] })),
+            XN.ui.table({
+                caption: XN.t("app.mcp.log"), rows: mcp.log, rowId: function (c, i) { return i; },
+                empty: XN.ui.state({ kind: "empty", icon: "list", title: XN.t("app.mcp.log_empty"), text: XN.t("app.mcp.log_empty_text") }),
+                cols: [
+                    { key: "at", label: XN.t("app.mcp.col.time"), align: "num" },
+                    { key: "tool", label: XN.t("app.mcp.col.tool"), mono: true },
+                    { key: "args", label: XN.t("app.mcp.col.args") },
+                    { key: "mode", label: XN.t("app.mcp.col.mode"), mono: true },
+                    { key: "result", label: XN.t("app.mcp.col.result"), render: function (c) { return XN.ui.dot(c.result === "refused" ? "warn" : c.result === "inbox" ? "info" : "ok", XN.t("app.mcp.result." + c.result)); } },
+                    { key: "note", label: XN.t("app.mcp.col.note"), render: function (c) { return h("span.small", c.note); } },
+                ],
+            }));
     }
 
     function diffBlock(p) {
@@ -82,19 +109,18 @@
         const done = mcp.inbox.filter(function (p) { return p.status !== "pending"; });
         function card(p) {
             const open = p.status === "pending";
-            return h("section.card.app-proposal", { class: open ? "" : "done" },
-                h("div.card-head", h("h2", p.target), XN.ui.badge(XN.t("app.mcp.kind." + p.kind), "accent"), h("span.chip", XN.icon("bolt"), app.authorTag(p.author)), h("span.muted.xs.nowrap", p.at)),
-                diffBlock(p),
-                open ? h("div.cluster",
-                    h("button.btn.primary", { type: "button", onclick: function () { p.status = "accepted"; XN.ui.toast(XN.t("app.mcp.accepted", { tag: app.authorTag(p.author) })); ctx.refresh(); } }, XN.icon("check"), XN.t("app.mcp.accept")),
-                    h("button.btn", { type: "button", onclick: function () { editProposal(ctx, p); } }, XN.icon("edit"), XN.t("ui.edit")),
-                    h("button.btn", { type: "button", onclick: function () { p.status = "refused"; XN.ui.toast(XN.t("app.mcp.refused_toast")); ctx.refresh(); } }, XN.icon("close"), XN.t("app.mcp.refuse")))
-                    : h("div.cluster", XN.ui.badge(XN.t("app.mcp.status." + p.status), p.status === "accepted" ? "ok" : "warn")));
+            return XN.ui.panel({ title: p.target, icon: "edit", actions: [XN.ui.tag(XN.t("app.mcp.kind." + p.kind), "accent"), h("span.chip", XN.icon("bolt"), app.authorTag(p.author)), h("span.muted.xs.nowrap", p.at)],
+                footer: open ? [h("span.grow"),
+                    XN.ui.action({ label: XN.t("app.mcp.refuse"), icon: "close", onClick: function () { p.status = "refused"; XN.ui.toast(XN.t("app.mcp.refused_toast")); ctx.refresh(); } }),
+                    XN.ui.action({ label: XN.t("ui.edit"), icon: "edit", onClick: function () { editProposal(ctx, p); } }),
+                    XN.ui.action({ label: XN.t("app.mcp.accept"), icon: "check", primary: true, onClick: function () { p.status = "accepted"; XN.ui.toast(XN.t("app.mcp.accepted", { tag: app.authorTag(p.author) })); ctx.refresh(); } })]
+                    : [XN.ui.dot(p.status === "accepted" ? "ok" : "warn", XN.t("app.mcp.status." + p.status))] },
+                diffBlock(p));
         }
-        return h("div",
+        return h("div.stack-l",
             h("p.muted", XN.t("app.mcp.inbox_lead")),
-            pending.length ? pending.map(card) : XN.ui.empty(XN.t("app.mcp.inbox_empty"), "inbox"),
-            done.length ? h("h3", XN.t("app.mcp.inbox_done")) : null, done.map(card));
+            pending.length ? pending.map(card) : XN.ui.state({ kind: "empty", icon: "inbox", title: XN.t("app.mcp.inbox_empty"), text: XN.t("app.mcp.inbox_empty_text") }),
+            done.length ? XN.ui.section(XN.t("app.mcp.inbox_done"), null, done.map(card)) : null);
     }
 
     app.sections.mcp = function (ctx, base, set) {
@@ -104,6 +130,6 @@
             { value: "setup", label: XN.t("app.mcp.tab.setup"), icon: "settings" }, { value: "log", label: XN.t("app.mcp.tab.log"), icon: "list" },
             { value: "inbox", label: XN.t("app.mcp.tab.inbox") + (pending ? " (" + pending + ")" : ""), icon: "inbox" },
         ], sub, function (v) { XN.router.go(XN.router.href("app.settings", "mcp", v, base.id)); });
-        return h("div", tabs, { setup: setup, log: log, inbox: inbox }[sub](ctx, base, set));
+        return h("div.stack-l", tabs, { setup: setup, log: log, inbox: inbox }[sub](ctx, base, set));
     };
 })();

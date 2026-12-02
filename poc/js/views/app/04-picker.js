@@ -10,29 +10,36 @@
     const app = XN.app;
     const session = app.session;
 
-    function lockedTile(base, label) {
-        const destroyed = session.destroyed[base.id];
-        const used = session.failures[base.id] !== undefined ? session.failures[base.id] : base.failures || 0;
-        const max = app.settingsOf(base).prot.maxFailures;
-        return h("div.tile.app-base" + (destroyed ? ".destroyed" : ""), { style: { cursor: "default" } },
-            h("div.app-base-head", XN.icon(destroyed ? "alert" : "lock"), h("span.title.app-base-name", label, " ", app.clearMark(base))),
-            h("div.cluster", XN.ui.levelBadge(base.level), base.alias && base.display ? XN.ui.badge(XN.t("app.picker.alias", { alias: base.alias })) : null),
-            h("p.muted.small.app-hidden", { style: { margin: 0 } }, destroyed ? XN.t("app.picker.destroyed") : XN.t("app.picker.hidden")),
-            used > 0 && !destroyed ? h("p.small.app-fails", XN.icon("alert"), XN.t("app.picker.fails", { used: used, max: max })) : null,
-            h("div.cluster",
-                destroyed
-                    ? h("button.btn.sm", { type: "button", onclick: function () { app.restoreDemo(); XN.router.go(XN.router.href("app.picker")); } }, XN.icon("refresh"), XN.t("app.picker.restore"))
-                    : h("button.btn.primary.sm", { type: "button", onclick: function () { app.requestOpen(base); } }, XN.icon("unlock"), XN.t("app.pass.unlock")),
-                h("button.btn.sm", { type: "button", onclick: function () { XN.router.go(XN.router.href("app.settings", "general", "-", base.id)); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
-    }
-    function openTile(base) {
-        return h("div.tile.app-base", { style: { cursor: "default" } },
-            h("div.app-base-head", XN.icon(app.modeIcon(base.mode)), h("span.title.app-base-name", base.name)),
-            h("div.cluster", XN.ui.levelBadge(base.level), XN.ui.badge(app.modeName(base.mode))),
-            h("p.muted.small", { style: { margin: 0 } }, base.size + " · " + XN.t("app.picker.opened", { date: XN.i18n.date(base.opened, "short") })),
-            h("div.cluster",
-                h("button.btn.primary.sm", { type: "button", onclick: function () { app.requestOpen(base); } }, XN.icon("unlock"), XN.t("ui.open")),
-                h("button.btn.sm", { type: "button", onclick: function () { XN.router.go(XN.router.href("app.settings", "general", "-", base.id)); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
+    function settingsHref(base) { return XN.router.href("app.settings", "general", "-", base.id); }
+
+    /* one row per base of the install: Open bases by name; locked ones only by alias, with the failed attempts */
+    function basesTable(inst, labels, q) {
+        const rows = inst.bases.filter(function (b) {
+            return !session.destroyed[b.id] && (!q || XN.search.core.fold(labels[b.id]).indexOf(XN.search.core.fold(q)) >= 0);
+        });
+        return XN.ui.table({
+            caption: XN.t("app.picker.title"), rows: rows, rowId: function (b) { return b.id; },
+            empty: XN.ui.state({ kind: "empty", icon: "search", title: q ? XN.t("ui.no_results") : XN.t("app.picker.none"), text: q ? XN.t("ui.no_results_text") : XN.t("app.picker.none_text"),
+                action: q ? null : { label: XN.t("app.picker.new"), icon: "plus", href: XN.router.href("app.install") } }),
+            cols: [
+                { key: "name", label: XN.t("app.picker.col.base"), render: function (b) {
+                    const enc = app.isEncrypted(b);
+                    const used = session.failures[b.id] !== undefined ? session.failures[b.id] : b.failures || 0;
+                    return h("span.stack", h("span.cluster", XN.icon(enc ? "lock" : app.modeIcon(b.mode)), h("b.app-base-name", enc ? labels[b.id] : b.name), enc ? app.clearMark(b) : null,
+                        enc && b.alias && b.display ? XN.ui.tag(XN.t("app.picker.alias", { alias: b.alias })) : null),
+                        enc ? h("span.muted.xs.app-hidden", XN.t("app.picker.hidden")) : null,
+                        enc && used > 0 ? h("span.xs.app-fails", XN.icon("alert"), XN.t("app.picker.fails", { used: used, max: app.settingsOf(b).prot.maxFailures })) : null);
+                } },
+                { key: "mode", label: XN.t("app.picker.col.mode"), render: function (b) { return app.isEncrypted(b) ? XN.ui.dot("warn", XN.t("app.picker.locked")) : XN.ui.dot("ok", app.modeName(b.mode)); } },
+                { key: "level", label: XN.t("app.picker.col.level"), render: function (b) { return XN.ui.levelBadge(b.level); } },
+                { key: "size", label: XN.t("app.picker.col.size"), align: "num", render: function (b) { return b.size; } },
+                { key: "opened", label: XN.t("app.picker.col.opened"), render: function (b) { return XN.i18n.date(b.opened, "short"); } },
+            ],
+            actions: function (b) {
+                return [{ label: app.isEncrypted(b) ? XN.t("app.pass.unlock") : XN.t("ui.open"), icon: app.isEncrypted(b) ? "unlock" : "right", ghost: false, primary: true, onClick: function () { app.requestOpen(b); } },
+                    { title: XN.t("app.nav.settings"), icon: "settings", href: settingsHref(b) }];
+            },
+        });
     }
 
     XN.views.register("app.picker", {
@@ -41,19 +48,24 @@
             const inst = app.install();
             const labels = app.baseLabels(inst.bases);
             const gone = inst.bases.filter(function (b) { return session.destroyed[b.id]; });
+            const shown = inst.bases.length - gone.length;
+            const holder = h("div.app-bases");
+            function draw() { XN.clear(holder); holder.appendChild(basesTable(inst, labels, ctx.local.q || "")); }
+            draw();
             const select = h("select", { "aria-label": XN.t("app.picker.install"), onchange: function (ev) { session.installId = ev.target.value; ctx.refresh(); } },
                 app.installs().map(function (i) { return h("option", { value: i.id, selected: i.id === inst.id }, i.name + " - " + i.path); }));
-            return h("div.app-screen",
-                XN.ui.pageHeader({ eyebrow: XN.t("app.picker.eyebrow"), title: XN.t("app.picker.title"), lead: XN.t("app.picker.lead"),
-                    actions: [h("a.btn.primary", { href: XN.router.href("app.install") }, XN.icon("plus"), XN.t("app.picker.new"))] }),
-                h("div.card", h("div.toolbar", { style: { marginBottom: 0 } }, XN.icon(app.kindIcon(inst.kind)), h("code", inst.path), XN.ui.badge(app.osLabel(inst.os)),
-                    h("span.grow"), XN.ui.field(XN.t("app.picker.install"), select))),
-                inst.bases.length === 1 ? h("div.callout", XN.t("app.picker.single")) : null,
+            return XN.ui.page({ eyebrow: XN.t("app.picker.eyebrow"), title: XN.t("app.picker.title"), lead: XN.t("app.picker.lead"),
+                primary: { label: XN.t("app.picker.new"), icon: "plus", href: XN.router.href("app.install") },
+                secondary: [{ label: XN.t("app.nav.settings"), icon: "settings", href: XN.router.href("app.settings") }] },
                 /* a destroyed base is gone from the picker until the demo is restored */
                 gone.length ? h("div.callout.warn.app-gone", XN.icon("alert"), " ", h("span", app.tn("app.picker.gone", gone.length)), " ",
                     h("button.btn.sm", { type: "button", onclick: function () { app.restoreDemo(); XN.router.go(XN.router.href("app.picker")); } }, XN.icon("refresh"), XN.t("app.picker.restore"))) : null,
-                h("div.grid.app-bases", { style: { "--min": "250px" } }, inst.bases.filter(function (b) { return !session.destroyed[b.id]; }).map(function (b) { return app.isEncrypted(b) ? lockedTile(b, labels[b.id]) : openTile(b); })),
-                h("div.callout", h("b", XN.t("app.picker.legend_title")), h("p", XN.icon("lock"), " ", XN.t("app.picker.legend_locked")), h("p", app.clearMark(), " ", XN.t("app.picker.legend_clear"))));
+                XN.ui.panel({ title: XN.t("app.picker.bases"), icon: "database", flush: true },
+                    h("div.app-pad", XN.ui.toolbar({ search: { value: ctx.local.q || "", placeholder: XN.t("app.picker.search"), onInput: function (v) { ctx.local.q = v; draw(); } },
+                        filters: [h("span.cluster.xs", XN.icon(app.kindIcon(inst.kind)), h("code", inst.path), XN.ui.copyButton(inst.path, XN.t("app.picker.path")), XN.ui.tag(app.osLabel(inst.os))), app.installs().length > 1 ? select : null],
+                        count: app.tn("app.launch.bases", shown) })),
+                    holder),
+                h("p.muted.xs", XN.icon("lock"), " ", XN.t("app.picker.legend_locked"), " ", app.clearMark(), " ", XN.t("app.picker.legend_clear")));
         },
     });
 
