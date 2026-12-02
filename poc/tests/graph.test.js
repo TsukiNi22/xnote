@@ -419,13 +419,19 @@ check("the toolbar is one row: less used buttons under More, the options a drawe
 
 check("the options drawer and the canvas never share room: one width for the drawer and the margin of the canvas", function () {
     const css = require("fs").readFileSync(require("path").join(__dirname, "../css/profiler-extra.css"), "utf8");
-    const rules = css.match(/[^{}]+\{[^{}]*\}/g);
+    const rules = css.slice(0, css.indexOf("@container")).match(/[^{}]+\{[^{}]*\}/g);
     const of = function (re) { return rules.filter(function (r) { return re.test(r.split("{")[0]); }).map(function (r) { return r.split("{")[1]; }).join(" "); };
     assert.ok(/--gv-drawer: min\(290px, 50%\)/.test(of(/\.gv-body/)));
     assert.ok(/\.gv-body\.gv-open \.gv-stage \{ margin-left: var\(--gv-drawer\); \}/.test(css));
     const drawer = of(/\.gv-options(?![\w-])(?! \.)/);
     assert.deepStrictEqual(drawer.match(/(^|[ ;])width: [^;]+/g).map(function (w) { return w.replace(/^[ ;]/, ""); }), ["width: var(--gv-drawer)"], "no other width of the drawer");
     assert.ok(/left: 0/.test(drawer));
+    /* below 600px: under the canvas, which keeps its width; in fullscreen a sheet of at most 45% of the height */
+    const narrow = css.slice(css.indexOf("@container (max-width: 599.98px)"), css.indexOf("@container (max-width: 420px)"));
+    assert.ok(narrow.indexOf(".gv-body.gv-open .gv-stage { margin-left: 0; }") > 0, "the canvas keeps the full width");
+    assert.ok(/\.gv-options \{ position: static; order: 1; width: auto;/.test(narrow), "in the flow, after the canvas");
+    assert.ok(/\.gv-frame\.full \.gv-options \{ flex: 0 0 auto; max-height: 45%; overflow-y: auto; \}/.test(narrow), "bottom sheet");
+    assert.ok(css.indexOf("@container (max-width: 599.98px)") > css.indexOf(".gv-body.gv-open .gv-stage { margin-left: var(--gv-drawer); }"), "the narrow rules win");
     /* the state class must not be one that a component of the app already styles (".drawer" is the side sheet, 420px wide) */
     const dir = require("path").join(__dirname, "../css");
     require("fs").readdirSync(dir).forEach(function (f) {
@@ -435,48 +441,74 @@ check("the options drawer and the canvas never share room: one width for the dra
     assert.strictEqual(view.el.querySelector(".gv-body").className.trim(), "gv-body gv-open");
 });
 check("opening the drawer narrows the canvas at the same height and fits again, in fullscreen too", function () {
-    [[810, 583, 290], [354, 460, 177]].forEach(function (room) {
-        const wide = room[0];
-        const high = room[1];
-        const one = boot({ lang: "en" });
-        one.window.innerWidth = wide < 600 ? 390 : 1440;
-        one.go("#/notebook/graph");
-        one.flush();
-        const body = one.one(".gv-body");
-        const svg = one.one(".gv-svg");
-        const width = function () { return body.classList.contains("gv-open") ? wide - room[2] : wide; };
-        one.one(".gv-stage").getBoundingClientRect = function () { return { width: width(), height: high }; };
-        svg.getBoundingClientRect = function () { return { width: width(), height: high, left: 0, top: 0 }; };
-        const box = function () { return svg.getAttribute("viewBox").split(" ").map(Number); };
-        const closed = box();
-        const inside = function (what) {
-            const v = box();
-            drawn(one).forEach(function (c) { assert.ok(Math.abs(c.x) <= v[2] / 2 && Math.abs(c.y) <= v[3] / 2, what + ": " + c.id + " out"); });
-        };
-        one.one("[data-act=panel]").click();
-        one.flush();
-        assert.ok(body.classList.contains("gv-open") && !one.one(".gv-options").hidden);
-        assert.strictEqual(svg.style.height, high + "px", "the same height");
-        assert.ok(Math.abs(box()[2] / box()[3] - (wide - room[2]) / high) < 0.01, "the shape of the room left: " + box().join(" "));
-        inside("drawer");
-        one.one("[data-kind=tag]").click();
-        one.flush();
-        assert.ok(one.one(".gv-body").classList.contains("gv-open") && one.one(".gv-svg").style.height === high + "px", "kept by a redraw");
-        assert.ok(Number(one.one(".gv-svg").getAttribute("viewBox").split(" ")[2]) < closed[2]);
-        one.go("#/notebook/wiki");
-        one.go("#/notebook/graph");
-        one.flush();
-        const again = one.one(".gv-body");
-        one.one(".gv-stage").getBoundingClientRect = function () { return { width: again.classList.contains("gv-open") ? wide - room[2] : wide, height: high }; };
-        one.one("[data-act=fullscreen]").click();
-        one.flush();
-        const full = one.one(".gv-svg").getAttribute("viewBox").split(" ").map(Number);
-        assert.ok(Math.abs(full[2] / full[3] - (again.classList.contains("gv-open") ? wide - room[2] : wide) / high) < 0.01, "fullscreen: " + full.join(" "));
-        assert.strictEqual(again.classList.contains("gv-open"), wide >= 600);
-        one.one("[data-act=panel]").click();
-        one.flush();
-        assert.strictEqual(again.classList.contains("gv-open"), wide < 600);
-    });
+    const room = [810, 583, 290];
+    const wide = room[0];
+    const high = room[1];
+    const one = boot({ lang: "en" });
+    one.window.innerWidth = 1440;
+    one.go("#/notebook/graph");
+    one.flush();
+    const body = one.one(".gv-body");
+    const svg = one.one(".gv-svg");
+    const width = function () { return body.classList.contains("gv-open") ? wide - room[2] : wide; };
+    one.one(".gv-stage").getBoundingClientRect = function () { return { width: width(), height: high }; };
+    svg.getBoundingClientRect = function () { return { width: width(), height: high, left: 0, top: 0 }; };
+    const box = function () { return svg.getAttribute("viewBox").split(" ").map(Number); };
+    const closed = box();
+    const inside = function (what) {
+        const v = box();
+        drawn(one).forEach(function (c) { assert.ok(Math.abs(c.x) <= v[2] / 2 && Math.abs(c.y) <= v[3] / 2, what + ": " + c.id + " out"); });
+    };
+    one.one("[data-act=panel]").click();
+    one.flush();
+    assert.ok(body.classList.contains("gv-open") && !one.one(".gv-options").hidden);
+    assert.strictEqual(svg.style.height, high + "px", "the same height");
+    assert.ok(Math.abs(box()[2] / box()[3] - (wide - room[2]) / high) < 0.01, "the shape of the room left: " + box().join(" "));
+    inside("drawer");
+    one.one("[data-kind=tag]").click();
+    one.flush();
+    assert.ok(one.one(".gv-body").classList.contains("gv-open") && one.one(".gv-svg").style.height === high + "px", "kept by a redraw");
+    assert.ok(Number(one.one(".gv-svg").getAttribute("viewBox").split(" ")[2]) < closed[2]);
+    one.go("#/notebook/wiki");
+    one.go("#/notebook/graph");
+    one.flush();
+    const again = one.one(".gv-body");
+    one.one(".gv-stage").getBoundingClientRect = function () { return { width: again.classList.contains("gv-open") ? wide - room[2] : wide, height: high }; };
+    one.one("[data-act=fullscreen]").click();
+    one.flush();
+    const full = one.one(".gv-svg").getAttribute("viewBox").split(" ").map(Number);
+    assert.ok(Math.abs(full[2] / full[3] - (again.classList.contains("gv-open") ? wide - room[2] : wide) / high) < 0.01, "fullscreen: " + full.join(" "));
+    assert.ok(again.classList.contains("gv-open"), "open in a wide fullscreen");
+    one.one("[data-act=panel]").click();
+    one.flush();
+    assert.ok(!again.classList.contains("gv-open"));
+});
+check("on a phone the drawer goes under the canvas, which keeps its shape; in fullscreen the canvas shrinks above the sheet", function () {
+    const one = boot({ lang: "en" });
+    one.window.innerWidth = 390;
+    one.go("#/notebook/graph");
+    one.flush();
+    const body = one.one(".gv-body");
+    const svg = one.one(".gv-svg");
+    const sheet = function () { return body.classList.contains("gv-open") && one.one(".gv-frame").classList.contains("full") ? 0.45 : 0; };
+    one.one(".gv-stage").getBoundingClientRect = function () { return { width: 354, height: 700 * (1 - sheet()) }; };
+    svg.getBoundingClientRect = function () { return { width: 354, height: 460, left: 0, top: 0 }; };
+    const closed = svg.getAttribute("viewBox");
+    one.one("[data-act=panel]").click();
+    one.flush();
+    assert.ok(body.classList.contains("gv-open"));
+    assert.strictEqual(svg.getAttribute("viewBox"), closed, "same canvas with the drawer open");
+    assert.ok(!svg.style.height, "no height forced");
+    one.one("[data-act=panel]").click();
+    one.flush();
+    one.one("[data-act=fullscreen]").click();
+    one.flush();
+    const shape = function () { const v = svg.getAttribute("viewBox").split(" ").map(Number); return v[2] / v[3]; };
+    assert.ok(!body.classList.contains("gv-open") && Math.abs(shape() - 354 / 700) < 0.01, "closed at first in a narrow fullscreen: " + shape());
+    one.one("[data-act=panel]").click();
+    one.flush();
+    assert.ok(Math.abs(shape() - 354 / 385) < 0.01, "the canvas shrinks above the sheet: " + shape());
+    drawn(one).forEach(function (c) { const v = svg.getAttribute("viewBox").split(" ").map(Number); assert.ok(Math.abs(c.x) <= v[2] / 2 && Math.abs(c.y) <= v[3] / 2, c.id + " out"); });
 });
 check("the ? button lists every gesture in a popup, in both languages; Escape closes it", function () {
     ["en", "fr"].forEach(function (lang) {
