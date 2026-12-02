@@ -1,5 +1,5 @@
 /* xnote POC - graph geometry, pure (tests/graph.test.js): XN.graphview.layout / project / bounds / fit / placeLabels / toward.
-   A node is {id, layer}; a position is {x, z} on a plane, the layer gives the depth. A camera is {yaw, tilt (degrees), zoom,
+   XN.graphview.unproject turns a drag back into a move on a plane. A node is {id, layer}; a position is {x, z} on a plane, the layer gives the depth. A camera is {yaw, tilt (degrees), zoom,
    panX, panY, mode: "flat" | "layers"}. Reusable by any mode (nothing of the Profiler inside). */
 (function () {
     "use strict";
@@ -78,17 +78,26 @@
     };
 
     /* plane point -> {x, y, scale, depth} around (0, 0); deeper layers go down, the flat mode ignores layers and tilt */
-    gv.project = function (p, layer, cam) {
+    gv.project = function (p, layer, cam, gap) {
         const flat = cam.mode === "flat";
         const yaw = cam.yaw * RAD;
         const x1 = p.x * Math.cos(yaw) - p.z * Math.sin(yaw);
         const z1 = p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
         const tilt = flat ? 0 : cam.tilt * RAD;
-        const drop = flat ? 0 : (layer - 1) * gv.LAYER_GAP;
+        const drop = flat ? 0 : (layer - 1) * (gap === undefined ? gv.LAYER_GAP : gap);
         const up = z1 * Math.cos(tilt) + drop * Math.sin(tilt);
         const depth = flat ? 0 : z1 * Math.sin(tilt) - drop * Math.cos(tilt);
         const scale = FOCAL / Math.max(300, FOCAL - depth);
         return { x: cam.panX + x1 * scale * cam.zoom, y: cam.panY + up * scale * cam.zoom, scale: scale * cam.zoom, depth: depth };
+    };
+    /* a drag of (dx, dy) canvas units on a node drawn at `scale` -> the move on its plane {x, z} */
+    gv.unproject = function (dx, dy, cam, scale) {
+        const k = scale || cam.zoom || 1;
+        const tilt = cam.mode === "flat" ? 0 : cam.tilt * RAD;
+        const x1 = dx / k;
+        const z1 = dy / k / Math.max(0.2, Math.cos(tilt));
+        const yaw = cam.yaw * RAD;
+        return { x: x1 * Math.cos(yaw) + z1 * Math.sin(yaw), z: -x1 * Math.sin(yaw) + z1 * Math.cos(yaw) };
     };
     gv.bounds = function (points) {
         const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -96,30 +105,42 @@
         return points.length ? b : { x0: 0, y0: 0, x1: 0, y1: 0 };
     };
     /* the camera that frames `items` [{p, layer}] in a width x height canvas centred on (0, 0) */
-    gv.fit = function (items, cam, width, height, margin) {
+    gv.fit = function (items, cam, width, height, margin, gap) {
         const base = Object.assign({}, cam, { zoom: 1, panX: 0, panY: 0 });
-        const b = gv.bounds(items.map(function (it) { return gv.project(it.p, it.layer, base); }));
+        const b = gv.bounds(items.map(function (it) { return gv.project(it.p, it.layer, base, gap); }));
         const m = margin === undefined ? 70 : margin;
-        const zoom = XN.util.clamp(Math.min((width - 2 * m) / Math.max(1, b.x1 - b.x0), (height - 2 * m) / Math.max(1, b.y1 - b.y0)), 0.25, 1.8);
+        const zoom = XN.util.clamp(Math.min((width - 2 * m) / Math.max(1, b.x1 - b.x0), (height - 2 * m) / Math.max(1, b.y1 - b.y0)), 0.12, 1.8);
         return Object.assign(base, { zoom: zoom, panX: -((b.x0 + b.x1) / 2) * zoom, panY: -((b.y0 + b.y1) / 2) * zoom });
     };
 
     function hits(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
     /* labels that never overlap: items [{id, x, y, r, w, h, priority}] (r = 0: a label of an edge, centred only).
        Highest priority first, below / above / right / left of its node; a label that fits nowhere is left out.
-       `circles` are the nodes, no label covers one. -> {id: {x, y, box}} */
-    gv.placeLabels = function (items, circles) {
+       `circles` are the nodes, no label covers one. With `limits` {x0, y0, x1, y1} every label stays inside: below / above its node
+       it slides sideways, and a node outside the limits has none. -> {id: {x, y, box}} */
+    gv.placeLabels = function (items, circles, limits) {
         /* an obstacle is a node {id, x, y, r} or a box {x0, y0, x1, y1} */
         const taken = (circles || []).map(function (c) { return c.x0 !== undefined ? c : { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
         const out = {};
         items.slice().sort(function (a, b) { return b.priority - a.priority; }).forEach(function (it) {
             const w = it.w / 2;
             const spots = it.r ? [[it.x, it.y + it.r + it.h / 2 + 2], [it.x, it.y - it.r - it.h / 2 - 2], [it.x + it.r + w + 3, it.y], [it.x - it.r - w - 3, it.y]] : [[it.x, it.y]];
+            if (limits && (it.x < limits.x0 || it.x > limits.x1 || it.y < limits.y0 || it.y > limits.y1)) { return; }
             for (let i = 0; i < spots.length; i += 1) {
-                const box = { x0: spots[i][0] - w, y0: spots[i][1] - it.h / 2, x1: spots[i][0] + w, y1: spots[i][1] + it.h / 2 };
+                let x = spots[i][0];
+                let y = spots[i][1];
+                if (limits) {
+                    const cx = Math.max(limits.x0 + w, Math.min(limits.x1 - w, x));
+                    const cy = Math.max(limits.y0 + it.h / 2, Math.min(limits.y1 - it.h / 2, y));
+                    /* sliding any other way would put the label over its own node */
+                    if (it.r && (cy !== y || (i > 1 && cx !== x))) { continue; }
+                    x = cx;
+                    y = cy;
+                }
+                const box = { x0: x - w, y0: y - it.h / 2, x1: x + w, y1: y + it.h / 2 };
                 if (!taken.some(function (t) { return t.id !== it.id && hits(box, t); })) {
                     taken.push({ id: "label:" + it.id, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
-                    out[it.id] = { x: spots[i][0], y: spots[i][1], box: box };
+                    out[it.id] = { x: x, y: y, box: box };
                     break;
                 }
             }

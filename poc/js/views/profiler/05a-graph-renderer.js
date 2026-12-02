@@ -2,10 +2,15 @@
    XN.graphview.create({
        nodes: [{id, label, layer: 0 | 1 | 2, kind (css class), shape: circle | square | diamond | hex, icon, image() -> svg 40x40, badge, title}],
        edges: [{from, to, label, weak}], layerNames: [..], camera (kept by the caller, changed in place), selected, width, height,
-       hidden: {layer: true}, ariaLabel, onSelect(id), onOpen(id) })
-   -> {el, select(id, centre), fit(), setMode("flat" | "layers"), rotate(dYaw, dTilt), zoom(factor), setLayer(i, visible), points()}
+       hidden: {layer: true}, ariaLabel, onSelect(id), onOpen(id), positions: {id: {x, z}},
+       layerGap: 360 (depth between two layers), spread: 1 | {x, z} (scales the positions inside a layer),
+       pins: {} (kept by the caller: nodes can be dragged, a moved one stays there; empty it to re-arrange), onMove(id, {x, z}),
+       maxLabels (labels at the fitted view besides the focused node and its neighbours, by degree; more appear on zoom),
+       edgeFade: true (light edges, except those of the focused node) })
+   Plane names and labels always stay inside the canvas.
+   -> {el, select(id, centre), fit(), setMode("flat" | "layers"), rotate(dYaw, dTilt), zoom(factor), setLayer(i, visible), moveNode(id, dx, dy), points()}
    Pointer: drag turns the planes (pans in flat mode, or with Shift / right button), wheel and pinch zoom.
-   Keys on a node: Tab and arrows move between nodes, Enter opens; Shift+arrows pan, + / - zoom, 0 fits, q / e turn, w / s tilt.
+   Keys on a node: Tab and arrows move between nodes, Enter opens; Ctrl+arrows move it (with `pins`); Shift+arrows pan, + / - zoom, 0 fits, q / e turn, w / s tilt.
    XN.graphview.turntable(model, size) -> {el, turn(deg), toggle()}: a simulated 3D model preview (wireframe). */
 (function () {
     "use strict";
@@ -42,12 +47,22 @@
         const near = {};
         nodes.forEach(function (n) { near[n.id] = {}; });
         edges.forEach(function (e) { near[e.from][e.to] = true; near[e.to][e.from] = true; });
-        const pos = opts.positions || gv.layout(nodes, edges, "xnote-graph");
+        const laid = opts.positions || gv.layout(nodes, edges, "xnote-graph");
+        const gap = opts.layerGap === undefined ? gv.LAYER_GAP : opts.layerGap;
+        const spread = typeof opts.spread === "number" ? { x: opts.spread, z: opts.spread } : Object.assign({ x: 1, z: 1 }, opts.spread);
+        const pins = opts.pins || null;
+        const pos = {};
+        function place(id) {
+            const p = (pins && pins[id]) || laid[id];
+            pos[id] = { x: p.x * spread.x, z: p.z * spread.z };
+        }
+        nodes.forEach(function (n) { place(n.id); });
+        const limits = { x0: -W / 2 + 3, y0: -H / 2 + 3, x1: W / 2 - 3, y1: H / 2 - 3 };
         let selected = byId[opts.selected] ? opts.selected : "";
         let hover = "";
         const points = {};
 
-        const svg = s("svg", { class: "gv-svg", viewBox: (-W / 2) + " " + (-H / 2) + " " + W + " " + H, role: "group", "aria-label": opts.ariaLabel || "" });
+        const svg = s("svg", { class: "gv-svg" + (opts.edgeFade ? " gv-faded" : ""), viewBox: (-W / 2) + " " + (-H / 2) + " " + W + " " + H, role: "group", "aria-label": opts.ariaLabel || "" });
         const planeLayer = s("g", { class: "gv-planes", "aria-hidden": "true" });
         const edgeLayer = s("g", { "aria-hidden": "true" });
         /* one group per layer, deepest first: the order never changes, so the focused node keeps the focus */
@@ -105,7 +120,7 @@
             const m = 30;
             return [{ x: b.x0 - m, z: b.y0 - m }, { x: b.x1 + m, z: b.y0 - m }, { x: b.x1 + m, z: b.y1 + m }, { x: b.x0 - m, z: b.y1 + m }];
         }
-        const corners = planeCorners();
+        let corners = planeCorners();
 
         function draw() {
             const focus = hover || selected;
@@ -114,8 +129,9 @@
             order.forEach(function (n) {
                 const g = nodeEls[n.id];
                 if (!visible(n)) { g.setAttribute("display", "none"); return; }
-                const p = gv.project(pos[n.id], n.layer, cam);
-                const k = XN.util.clamp(Math.pow(p.scale, 0.35), 0.8, 1.5);
+                const p = gv.project(pos[n.id], n.layer, cam, gap);
+                /* a dense graph on a phone draws its nodes smaller, so they hide each other less */
+                const k = XN.util.clamp(Math.pow(p.scale, 0.35), opts.maxLabels && window.innerWidth <= 600 ? 0.6 : 0.8, 1.5);
                 points[n.id] = p;
                 g.removeAttribute("display");
                 g.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ") scale(" + k.toFixed(3) + ")");
@@ -140,34 +156,49 @@
                 pl.poly.setAttribute("display", show ? "inline" : "none");
                 pl.text.setAttribute("display", show ? "inline" : "none");
                 if (!show) { return; }
-                const q = corners.map(function (c) { return gv.project(c, pl.layer, cam); });
+                const q = corners.map(function (c) { return gv.project(c, pl.layer, cam, gap); });
                 pl.poly.setAttribute("points", q.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" "));
                 const left = q.slice().sort(function (a, b) { return a.x - b.x; })[0];
-                pl.text.setAttribute("x", (left.x + 8).toFixed(1));
-                pl.text.setAttribute("y", (left.y - 6).toFixed(1));
                 const width = String(pl.text.textContent || "").length * CHAR_W * 1.3;
-                names.push({ id: "plane:" + pl.layer, x0: left.x + 8, y0: left.y - 17, x1: left.x + 8 + width, y1: left.y - 3 });
+                const x = Math.max(limits.x0, Math.min(limits.x1 - width, left.x + 8));
+                const y = Math.max(limits.y0 + 11, Math.min(limits.y1 - 3, left.y - 6));
+                pl.text.setAttribute("x", x.toFixed(1));
+                pl.text.setAttribute("y", y.toFixed(1));
+                names.push({ id: "plane:" + pl.layer, x0: x, y0: y - 11, x1: x + width, y1: y + 3 });
             });
             drawLabels(focus, circles, names);
         }
         function drawLabels(focus, circles, names) {
+            /* the stylesheet draws bigger labels on a phone */
+            const small = window.innerWidth <= 600;
+            const charW = small ? CHAR_W * 14 / 11.5 : CHAR_W;
+            const lineH = small ? 17 : 14;
             const items = circles.map(function (c) {
                 const n = byId[c.id];
-                const text = clipped(n.label, c.id === focus ? 40 : 22);
-                const rank = c.id === focus ? 1000 : focus && near[focus][c.id] ? 500 : (2 - n.layer) * 50;
-                return { id: c.id, text: text, x: c.x, y: c.y, r: c.r, w: text.length * CHAR_W + 6, h: 14, priority: rank + Object.keys(near[c.id]).length, dim: !!focus && c.id !== focus && !near[focus][c.id] };
+                const text = clipped(n.label, c.id === focus ? (small ? 30 : 40) : 22);
+                const degree = Object.keys(near[c.id]).length;
+                const close = c.id === focus || (!!focus && near[focus][c.id]);
+                /* a dense graph ranks by degree, else the upper layers come first */
+                const rank = c.id === focus ? 10000 : close ? 5000 + degree : opts.maxLabels ? degree * 3 + 2 - n.layer : (2 - n.layer) * 50 + degree;
+                return { id: c.id, text: text, x: c.x, y: c.y, r: c.r, w: text.length * charW + 6, h: lineH, priority: rank, close: close, dim: !!focus && !close };
             });
             if (focus && points[focus]) {
                 edges.forEach(function (e, i) {
                     if (!e.label || (e.from !== focus && e.to !== focus) || !points[e.from] || !points[e.to]) { return; }
                     const a = points[e.from];
                     const b = points[e.to];
-                    items.push({ id: "edge:" + i, text: e.label, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 0, w: e.label.length * CHAR_W, h: 12, priority: 300, edge: true });
+                    items.push({ id: "edge:" + i, text: e.label, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 0, w: e.label.length * charW, h: lineH - 2, priority: 300, edge: true });
                 });
             }
             /* a dimmed node gets a label only where there is room left */
             items.forEach(function (it) { if (it.dim) { it.priority -= 2000; } });
-            const placed = gv.placeLabels(items, circles.concat(names));
+            const placed = gv.placeLabels(items, circles.concat(names), limits);
+            if (opts.maxLabels) {
+                const ratio = cam.zoom / (cam.fitZoom || cam.zoom);
+                /* counted on what found room: the best nodes of a packed cluster often have none */
+                items.filter(function (it) { return !it.close && !it.edge && placed[it.id]; }).sort(function (a, b) { return b.priority - a.priority; })
+                    .slice(Math.round(opts.maxLabels * ratio * ratio)).forEach(function (it) { delete placed[it.id]; });
+            }
             XN.clear(labelLayer);
             items.forEach(function (it) {
                 const at = placed[it.id];
@@ -186,17 +217,18 @@
         function fit() {
             const shown = nodes.filter(visible);
             let items = shown.map(function (n) { return { p: pos[n.id], layer: n.layer }; });
-            /* with the planes, their corners are framed too */
-            if (cam.mode === "layers") {
+            /* with the planes, their corners are framed too; a narrow canvas keeps that room for the nodes */
+            if (cam.mode === "layers" && W >= 600) {
                 [0, 1, 2].forEach(function (layer) {
                     if (shown.some(function (n) { return n.layer === layer; })) { items = items.concat(corners.map(function (c) { return { p: c, layer: layer }; })); }
                 });
             }
-            Object.assign(cam, gv.fit(items, cam, W, H, cam.mode === "layers" ? 20 : 70), { fitted: true });
+            Object.assign(cam, gv.fit(items, cam, W, H, cam.mode === "layers" ? 30 : Math.min(70, W / 10), gap), { fitted: true });
+            cam.fitZoom = cam.zoom;
             draw();
         }
         function zoom(factor, at) {
-            const next = XN.util.clamp(cam.zoom * factor, 0.25, 4);
+            const next = XN.util.clamp(cam.zoom * factor, 0.12, 4);
             const real = next / cam.zoom;
             const c = at || { x: 0, y: 0 };
             cam.panX = c.x - (c.x - cam.panX) * real;
@@ -210,10 +242,38 @@
             draw();
         }
         function pan(dx, dy) { cam.panX += dx; cam.panY += dy; draw(); }
+        /* a node moved by (dx, dy) canvas units on its plane; moved() once the move is over */
+        function moveNode(id, dx, dy) {
+            if (!pins || !points[id]) { return; }
+            const by = gv.unproject(dx, dy, cam, points[id].scale);
+            const from = pins[id] || laid[id];
+            pins[id] = { x: from.x + by.x / (spread.x || 1), z: from.z + by.z / (spread.z || 1) };
+            place(id);
+            draw();
+        }
+        function placed(id) {
+            if (!pins || !pins[id]) { return; }
+            corners = planeCorners();
+            draw();
+            if (opts.onMove) { opts.onMove(id, pins[id]); }
+        }
+        function nodeOf(target) {
+            for (let el = target; el && el !== svg; el = el.parentNode) {
+                const id = el.getAttribute ? el.getAttribute("data-id") : "";
+                if (id) { return id; }
+            }
+            return "";
+        }
 
         svg.addEventListener("keydown", function (ev) {
             const id = ev.target.getAttribute ? ev.target.getAttribute("data-id") : "";
             const arrow = ev.key.indexOf("Arrow") === 0;
+            if (ev.ctrlKey && !ev.metaKey && !ev.altKey && arrow && pins && id) {
+                moveNode(id, ev.key === "ArrowLeft" ? -20 : ev.key === "ArrowRight" ? 20 : 0, ev.key === "ArrowUp" ? -20 : ev.key === "ArrowDown" ? 20 : 0);
+                placed(id);
+                ev.preventDefault();
+                return;
+            }
             if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
             if (arrow && ev.shiftKey) { pan(ev.key === "ArrowLeft" ? 60 : ev.key === "ArrowRight" ? -60 : 0, ev.key === "ArrowUp" ? 60 : ev.key === "ArrowDown" ? -60 : 0); }
             else if (arrow) { const next = gv.toward(points, id, ev.key); if (next) { select(next); nodeEls[next].focus(); } }
@@ -230,6 +290,7 @@
         let pinch = 0;
         let moved = false;
         let travel = 0;
+        let dragged = "";
         function at(ev) {
             const box = svg.getBoundingClientRect();
             const k = Math.min((box.width || W) / W, (box.height || H) / H) || 1;
@@ -240,6 +301,7 @@
             pinch = 0;
             travel = 0;
             moved = false;
+            dragged = pins && !ev.button && !ev.shiftKey && Object.keys(pointers).length === 1 ? nodeOf(ev.target) : "";
         });
         svg.addEventListener("pointermove", function (ev) {
             const p = pointers[ev.pointerId];
@@ -260,12 +322,19 @@
                 const dist = Math.hypot(a.x - b.x, a.y - b.y);
                 if (pinch) { zoom(dist / pinch, at({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })); }
                 pinch = dist;
+                dragged = "";
                 return;
             }
+            if (dragged) { const k = at(ev).k; moveNode(dragged, dx / k, dy / k); return; }
             if (cam.mode === "flat" || ev.shiftKey || ev.buttons === 2 || ev.buttons === 4) { const k = at(ev).k; pan(dx / k, dy / k); }
             else { rotate(dx * 0.35, -dy * 0.25); }
         });
-        function release(ev) { delete pointers[ev.pointerId]; pinch = 0; }
+        function release(ev) {
+            delete pointers[ev.pointerId];
+            pinch = 0;
+            if (dragged && moved) { placed(dragged); }
+            dragged = "";
+        }
         svg.addEventListener("pointerup", release);
         svg.addEventListener("pointercancel", release);
         svg.addEventListener("pointerleave", release);
@@ -283,6 +352,7 @@
             setLayer: function (layer, show) { hidden[layer] = !show; draw(); },
             points: function () { return points; },
             focusSelected: function () { if (nodeEls[selected]) { nodeEls[selected].focus(); } },
+            moveNode: function (id, dx, dy) { moveNode(id, dx, dy); placed(id); },
         };
     };
 

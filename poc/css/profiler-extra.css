@@ -143,6 +143,8 @@
 .gv-edge.weak { stroke-dasharray: 3 4; opacity: .4; }
 .gv-edge.hot { stroke: var(--accent); stroke-width: 2.2; opacity: 1; }
 .gv-edge.dim { opacity: .08; }
+.gv-faded .gv-edge:not(.hot):not(.dim) { opacity: .28; }
+.gv-faded .gv-edge.weak:not(.hot):not(.dim) { opacity: .16; }
 .gv-node { cursor: pointer; }
 .gv-node .gv-shape { fill: var(--node-alt); stroke: var(--accent); stroke-width: 1.6; }
 .gv-k-org .gv-shape { fill: var(--ok-soft); stroke: var(--ok); }
