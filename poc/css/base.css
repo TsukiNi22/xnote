@@ -67,7 +67,7 @@ html { scroll-padding-top: calc(var(--topbar-h) + 8px); scroll-padding-bottom: c
 .topbar {
     grid-area: top; position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; gap: 14px;
-    padding: 0 20px;
+    padding: 0 20px var(--bar-line); /* nothing reaches the border or the accent line: the controls are 44 px high at most */
     background: var(--bg);
     border-bottom: 1px solid var(--border);
     min-width: 0;
@@ -159,7 +159,7 @@ html { scroll-padding-top: calc(var(--topbar-h) + 8px); scroll-padding-bottom: c
 .sens-badge { display: none; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--surface); background: var(--warn); white-space: nowrap; }
 .sens-badge svg { width: 12px; height: 12px; }
 .app[data-sensitive="1"] .sens-badge { display: inline-flex; }
-.app[data-sensitive="1"] .topbar { box-shadow: inset 0 -3px 0 var(--warn); }
+.app[data-sensitive="1"] .topbar { box-shadow: inset 0 calc(-1 * var(--bar-line)) 0 var(--warn); }
 
 /* ---------- POC toolbar (demo switches) ----------
    Docked at the bottom, full width and flush (no gap under it, the safe area included). One row from 1100 px, two rows at most
@@ -224,7 +224,7 @@ body { padding-bottom: var(--poc-h, 0px); }
     .sidebar-head, .nav-rail-toggle { display: none; }
     .app[data-rail="1"] .nav-item .grow, .app[data-rail="1"] .nav-title span { display: block; }
     .app[data-rail="1"] .nav-item { justify-content: flex-start; padding: 8px 14px 8px 13px; }
-    .topbar { gap: 8px; padding: 0 12px; }
+    .topbar { gap: 8px; padding: 0 12px var(--bar-line); }
     .base-block { display: none; }
     .search-entry { min-width: 0; }
     .search-entry kbd { display: none; }
