@@ -188,10 +188,11 @@
     /* a menu takes the focus; choosing, Esc or Tab give it back to the button that opened it */
     const baseMenu = ui.menu;
     ui.menu = function (anchor, items) {
-        const menu = baseMenu(anchor, items);
+        /* the focus goes back BEFORE the action runs: what the action opens (a dialog, a field) keeps it */
+        const menu = baseMenu(anchor, items.map(function (it) {
+            return it === "-" ? it : Object.assign({}, it, { onClick: function () { openMenu = null; focus(anchor); it.onClick(); } });
+        }));
         openMenu = { el: menu, anchor: anchor };
-        menu.addEventListener("click", function () { openMenu = null; });
-        all(menu, "button").forEach(function (b) { b.addEventListener("click", function () { focus(anchor); }); });
         focus(menu.querySelector("button"));
         return menu;
     };

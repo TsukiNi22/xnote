@@ -248,7 +248,7 @@
                 }
                 const doc = it.doc;
                 const where = it.mode !== mode && it.mode !== "app" ? XN.t("mode." + it.mode) : "";
-                const row = h("button.pal-item" + (i === st.sel ? ".sel" : ""), { type: "button", id: "pal-row-" + i, tabindex: "-1", role: "option", "aria-selected": i === st.sel ? "true" : "false", "data-i": i,
+                const row = h("button.pal-item" + (i === st.sel ? ".sel.kb-active" : ""), { type: "button", id: "pal-row-" + i, tabindex: "-1", role: "option", "aria-selected": i === st.sel ? "true" : "false", "data-i": i,
                     onclick: function () { choose(i); }, onmousemove: function () { if (st.sel !== i) { st.sel = i; markSel(false); } } },
                     XN.icon(doc.icon || "text"), h("div.text", h("div.t", { html: null }), h("div.s", [where, doc.meta].filter(Boolean).join(" · "))), h("kbd.go", { "aria-hidden": "true" }, "↵"));
                 row.querySelector(".t").innerHTML = XN.search.markHtml(doc.title, it.ranges.title);
@@ -262,6 +262,7 @@
             results.querySelectorAll(".pal-item").forEach(function (el) {
                 const on = Number(el.getAttribute("data-i")) === st.sel;
                 el.classList.toggle("sel", on);
+                el.classList.toggle("kb-active", on);
                 el.setAttribute("aria-selected", on ? "true" : "false");
                 if (on && scroll) { el.scrollIntoView({ block: "nearest" }); }
             });
