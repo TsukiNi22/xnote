@@ -361,6 +361,11 @@
             pw.value = "";
             pw2.value = "";
         }
+        /* the first control of the form, so that a long dialog opens at its top */
+        function focusStart() {
+            const kind = kindRadios ? Array.prototype.filter.call(kindRadios.querySelectorAll("input"), function (r) { return r.checked; })[0] : null;
+            (kind || nameInput).focus();
+        }
         function drawForm() {
             st.result = null;
             XN.clear(body);
@@ -396,9 +401,10 @@
                 if (plain) { download(content(selected()[0]), r.name); return; }
                 download(A.zip(selected().map(function (it) { return { path: it.path, data: content(it) }; })), r.name);
             } }) : null;
-            foot.appendChild(ui.action({ label: t("arc.back"), icon: "left", ghost: true, onClick: function () { drawForm(); nameInput.focus(); } }));
+            foot.appendChild(ui.action({ label: t("arc.back"), icon: "left", ghost: true, onClick: function () { drawForm(); focusStart(); } }));
             foot.appendChild(done);
             if (get) { foot.appendChild(get); }
+            if (modal.body) { modal.body.scrollTop = 0; }
             (get || done).focus();
         }
         function run() {
@@ -419,7 +425,7 @@
         const api = { el: modal.el, close: modal.close, result: function () { return st.result; } };
         live = api;
         drawForm();
-        nameInput.focus();
+        focusStart();
         return api;
     };
 })();

@@ -128,12 +128,13 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: var(--fs-s); }
 .tile .title { font-weight: 600; }
 
 /* ---------- Modal, toast, menu ---------- */
-.modal-back { position: fixed; inset: 0; z-index: 100; background: rgba(8, 10, 14, .55); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px 12px; overflow-y: auto; }
-.modal { width: min(var(--w, 720px), 100%); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow); }
-.modal-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.modal-back { position: fixed; inset: 0; z-index: 100; background: rgba(8, 10, 14, .55); display: flex; align-items: flex-start; justify-content: center; padding: calc(var(--topbar-h) + 8px) 12px calc(var(--poc-h, 0px) + var(--status-h) + 8px); }
+/* the box stays between the top bar and the bottom bars: the body scrolls, head and foot stay */
+.modal { display: flex; flex-direction: column; max-height: 100%; width: min(var(--w, 720px), 100%); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow); }
+.modal-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { margin: 0; font-size: var(--h3); flex: 1; }
-.modal-body { padding: 16px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.modal-body { min-height: 0; overflow-y: auto; scroll-padding: 8px; padding: 16px; }
+.modal-foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
 .toasts { position: fixed; z-index: 200; right: 16px; bottom: calc(var(--poc-h, 0px) + var(--status-h) + 12px); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
 .toast { padding: 9px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); font-size: var(--fs-s); box-shadow: var(--shadow); max-width: min(420px, 90vw); }
 .toast.warn { border-left-color: var(--warn); }
