@@ -9,6 +9,7 @@
 .pg-head { display: flex; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; }
 .pg-title { flex: 1 1 320px; min-width: 0; }
 .pg-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pg-actions > .btn.ghost:last-child { margin-right: -10px; }
 .page > .tabs { margin-top: -6px; }
 
 /* ---------- panel (card with a head strip, a body and an optional footer) ---------- */

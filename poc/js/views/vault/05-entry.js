@@ -241,7 +241,7 @@
             const flags = vault.flagsOf(e, vault.audit());
             const panels = vault.entryPanels(e, ctx, { onDeleted: function () { XN.router.go(XN.router.href("vault.entries")); } });
             return vault.page({ eyebrow: vault.typeLabel(e.type), title: e.title, lead: flags.length ? h("span.cluster", flags.map(vault.flagBadge)) : null,
-                primary: { label: XN.t("ui.edit"), icon: "edit", href: XN.router.href("vault.form", e.id) }, secondary: [back, favoriteButton(e, ctx)] },
+                primary: { label: XN.t("ui.edit"), icon: "edit", href: XN.router.href("vault.form", e.id) }, secondary: [back, Object.assign({}, favoriteButton(e, ctx), { sm: false })] },
                 h("div.vault-entry", h("div.vault-entry-main", panels[0]), h("div.vault-entry-side", panels.slice(1))));
         },
     });
