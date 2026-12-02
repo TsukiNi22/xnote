@@ -128,8 +128,8 @@
     });
 
     /* palette: "create a page" row when the query has no exact title match */
-    XN.palette.addAction("notebook", function (query) {
-        if (query.length < 2 || nb.pageByTarget(query)) { return []; }
+    XN.palette.addAction("notebook", function (query, scope) {
+        if (scope || query.length < 2 || nb.pageByTarget(query)) { return []; }
         return [{ title: XN.t("nb.palette.create", { title: query }), icon: "plus", meta: XN.t("nb.palette.create_meta"), run: function () { const p = nb.createPage(query, "blank"); XN.router.go(XN.router.href("notebook.wiki", p.id, "edit")); } }];
     });
 })();

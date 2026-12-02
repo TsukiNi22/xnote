@@ -1,21 +1,45 @@
 /* xnote POC - command palette (Ctrl+K and "/"). Searches the fake data of the CURRENT base with XN.search.
    Keyboard: arrows move, Enter opens, Tab cycles the section facets, Esc closes, Right arrow accepts the completion.
-   A mode can add rows: XN.palette.addAction(mode, (query) => [{title, icon, meta, run}]) (ex: "create page"). */
+   A mode can add rows: XN.palette.addAction(mode, (query, scope) => [{title, icon, meta, run, group?}]) (ex: "create page"); several
+   providers per mode are kept. A scope prefix: XN.palette.addPrefix(["?", "web:"], (mode) => bool): when the query starts with
+   one (and it is enabled for the mode) the local search and the providers get the query WITHOUT the prefix, and the providers
+   get scope = {prefix, q}; nothing is sent anywhere while typing. */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const h = XN.h;
     const actionProviders = {};
+    const prefixes = [];
     const recents = [];
     let overlay = null;
 
     const palette = (XN.palette = {
-        addAction: function (mode, fn) { actionProviders[mode] = fn; },
+        addAction: function (mode, fn) { (actionProviders[mode] = actionProviders[mode] || []).push(fn); },
+        addPrefix: function (list, enabled) { prefixes.push({ list: list, enabled: enabled || function () { return true; } }); },
+        scopeOf: scopeOf,
         isOpen: function () { return !!overlay; },
         close: close,
         open: open,
     });
+
+    /* {prefix, q} when the text starts with a registered scope prefix that is enabled for the mode, else null */
+    function scopeOf(text, mode) {
+        const t = String(text || "").replace(/^\s+/, "");
+        for (let i = 0; i < prefixes.length; i += 1) {
+            if (!prefixes[i].enabled(mode)) { continue; }
+            for (let k = 0; k < prefixes[i].list.length; k += 1) {
+                const p = prefixes[i].list[k];
+                if (t.slice(0, p.length).toLowerCase() === p) { return { prefix: p, q: t.slice(p.length).trim() }; }
+            }
+        }
+        return null;
+    }
+    function actionsFor(mode, q, scope) {
+        const out = [];
+        (actionProviders[mode] || []).concat(mode !== "app" ? actionProviders.app || [] : []).forEach(function (fn) { out.push.apply(out, fn(q, scope) || []); });
+        return out;
+    }
 
     function close() {
         if (!overlay) { return; }
@@ -50,24 +74,24 @@
         overlay.addEventListener("mousedown", function (ev) { if (ev.target === overlay) { close(); } });
         document.body.appendChild(overlay);
         input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
+        if (input.setSelectionRange) { input.setSelectionRange(input.value.length, input.value.length); }
 
         function sectionLabel(id) { return XN.i18n.has("search.section." + id) ? XN.t("search.section." + id) : id; }
 
         function run() {
             st.q = input.value;
-            const q = st.q.trim();
+            const scope = scopeOf(st.q, mode);
+            const q = (scope ? scope.q : st.q).trim();
             if (!q) {
                 st.res = null;
                 st.items = recents.map(function (r) { return { doc: r, titleHtml: XN.util.esc(r.title), snippet: { html: XN.util.esc(r.meta || "") } }; });
                 const cmds = engine.ix.docs.filter(function (d) { return d.section === "actions"; }).slice(0, 12);
                 cmds.forEach(function (d) { st.items.push({ doc: d, titleHtml: XN.util.esc(d.title), snippet: { html: XN.util.esc(d.meta || "") } }); });
             } else {
-                st.res = engine.query(st.q, { section: st.section });
+                st.res = engine.query(scope ? scope.q : st.q, { section: st.section });
                 st.items = st.res.results.slice();
                 /* the provider of the mode, plus the "app" provider (settings, switch base, lock, migration) in every mode */
-                const extra = (actionProviders[mode] ? actionProviders[mode](q) : []).concat(mode !== "app" && actionProviders.app ? actionProviders.app(q) : []);
-                extra.forEach(function (a) { st.items.push({ doc: { id: "act:" + a.title, section: "actions", title: a.title, icon: a.icon, meta: a.meta, run: a.run }, titleHtml: XN.util.esc(a.title), snippet: { html: XN.util.esc(a.meta || "") }, action: true }); });
+                actionsFor(mode, q, scope).forEach(function (a) { st.items.push({ doc: { id: "act:" + a.title, section: a.group || "actions", title: a.title, icon: a.icon, meta: a.meta, run: a.run }, titleHtml: XN.util.esc(a.title), snippet: { html: XN.util.esc(a.meta || "") }, action: true }); });
             }
             if (st.sel >= st.items.length) { st.sel = Math.max(0, st.items.length - 1); }
             draw();
@@ -107,7 +131,7 @@
             } else if (!res) {
                 note.hidden = false;
                 note.appendChild(document.createTextNode(XN.t("search.recent")));
-            } else if (res.results.length === 0 && st.q.trim().length > 14) {
+            } else if (res.results.length === 0 && st.q.trim().length > 14 && !scopeOf(st.q, mode)) {
                 const cls = engine.classify(st.q);
                 if (cls) { note.hidden = false; note.appendChild(document.createTextNode(XN.t("search.classify", { section: sectionLabel(cls.section), pct: Math.round(cls.confidence * 100) }))); }
             }
@@ -116,7 +140,7 @@
             if (!st.items.length) { results.appendChild(h("div.pal-empty", XN.t("search.none"))); }
             let lastSection = null;
             st.items.forEach(function (it, i) {
-                const sec = it.action ? "actions" : (it.doc.section || "other");
+                const sec = it.action ? (it.doc.section || "actions") : (it.doc.section || "other");
                 if (sec !== lastSection) {
                     lastSection = sec;
                     const count = res && res.facets[sec] && !st.section ? res.facets[sec] : null;
@@ -148,7 +172,7 @@
             if (!it) { return; }
             const doc = it.doc;
             preview.appendChild(h("h3", doc.title));
-            preview.appendChild(h("div.cluster", XN.ui.badge(it.action ? sectionLabel("actions") : sectionLabel(doc.section || "other")), doc.meta ? h("span.muted.xs", doc.meta) : null));
+            preview.appendChild(h("div.cluster", XN.ui.badge(sectionLabel(it.action ? doc.section || "actions" : doc.section || "other")), doc.meta ? h("span.muted.xs", doc.meta) : null));
             const fields = doc._fields || {};
             Object.keys(fields).filter(function (f) { return f !== "title" && f !== "tags" && fields[f]; }).slice(0, 3).forEach(function (f) {
                 const text = (Array.isArray(fields[f]) ? fields[f].join(", ") : String(fields[f])).replace(/\s+/g, " ");
