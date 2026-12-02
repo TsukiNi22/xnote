@@ -58,3 +58,28 @@ check("leaving the Profiler empties the slot", function () {
     assert.ok(env.one(".topbar .pr-who"));
     assert.strictEqual(viewError(), "");
 });
+check("the profile tab of a person shows its sections, secrets masked", function () {
+    env.go(XN.router.href("profiler.entity", "elena-voss", "profile"));
+    assert.strictEqual(viewError(), "");
+    assert.strictEqual(env.all(".pr-profile > .panel").length, XN.profiler.profile.SECTIONS.length);
+    assert.ok(env.text(env.one(".pr-profile")).indexOf("not-real") < 0, "a secret is on screen");
+    assert.ok(env.all(".pr-photo").length === 3);
+});
+check("hiding a section and saving an item through the drawer", function () {
+    const d = XN.data.get("profiler");
+    const p = XN.profiler.profile.of(d, "elena-voss");
+    XN.profiler.profile.toggle(p, "passwords");
+    env.go(XN.router.href("profiler.entity", "elena-voss"));
+    env.go(XN.router.href("profiler.entity", "elena-voss", "profile"));
+    assert.ok(!env.one("#pf-passwords"));
+    XN.profiler.profile.toggle(p, "passwords");
+    let saved = null;
+    XN.profiler.formDrawer({ title: "t", fields: [{ key: "label", label: "L", required: true }], values: {}, onSave: function (v, stamp) { saved = [v.label, stamp.author]; } });
+    env.click("Save", env.one(".drawer"));
+    assert.strictEqual(saved, null);
+    env.one(".drawer .pr-form input").value = "x";
+    env.click("Save", env.one(".drawer"));
+    assert.strictEqual(saved[0], "x");
+    assert.ok(saved[1].length > 0);
+    assert.ok(!env.one(".drawer"));
+});

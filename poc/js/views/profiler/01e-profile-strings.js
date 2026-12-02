@@ -1,0 +1,53 @@
+/* xnote POC - Profiler strings of the profile of a person and of the edit drawer. */
+(function () {
+    "use strict";
+
+    window.XN.i18n.register({
+        en: {
+            "profiler.kind.life": "Life event",
+            "pr.form.save": "Save", "pr.form.required": "Required", "pr.form.author": "Author", "pr.form.author_help": "Kept with the change",
+            "pr.pf.tab": "Profile", "pr.pf.display": "Display", "pr.pf.display_title": "Sections of this person", "pr.pf.show": "Show", "pr.pf.up": "Move up", "pr.pf.down": "Move down",
+            "pr.pf.density": "Density", "pr.pf.density.comfortable": "Comfortable", "pr.pf.density.compact": "Compact", "pr.pf.hidden_all": "Every section is hidden.",
+            "pr.pf.add": "Add", "pr.pf.edit": "Edit", "pr.pf.remove": "Remove", "pr.pf.remove_title": "Remove {name}?", "pr.pf.remove_text": "It leaves the profile of {person}.",
+            "pr.pf.empty": "Nothing here yet.", "pr.pf.by": "{author}, {date}",
+            "pr.pf.sec.life": "Life events", "pr.pf.sec.photos": "Photos", "pr.pf.sec.links": "Links", "pr.pf.sec.accounts": "Accounts", "pr.pf.sec.passwords": "Passwords",
+            "pr.pf.sec.apikeys": "API keys", "pr.pf.sec.speech": "Way of speaking", "pr.pf.sec.custom": "Custom fields",
+            "pr.pf.life.birth": "Birth", "pr.pf.life.school": "School", "pr.pf.life.diploma": "Diploma", "pr.pf.life.job": "Job", "pr.pf.life.move": "Move", "pr.pf.life.family": "Family", "pr.pf.life.other": "Other",
+            "pr.pf.kind": "Kind", "pr.pf.what": "What", "pr.pf.where": "Where", "pr.pf.with": "With", "pr.pf.date": "Date", "pr.pf.source": "Source", "pr.pf.no_source": "No source",
+            "pr.pf.title": "Title", "pr.pf.main": "Main photo", "pr.pf.set_main": "Set as main", "pr.pf.photo_sim": "Pictures are simulated: no file is read.", "pr.pf.open_photo": "Open {title}",
+            "pr.pf.label": "Label", "pr.pf.url": "URL", "pr.pf.note": "Note", "pr.pf.url_bad": "Start with https://",
+            "pr.pf.platform": "Platform", "pr.pf.handle": "Handle", "pr.pf.status": "Status",
+            "pr.pf.status.active": "Active", "pr.pf.status.private": "Private", "pr.pf.status.closed": "Closed", "pr.pf.status.unknown": "Unknown",
+            "pr.pf.service": "Service", "pr.pf.login": "Login", "pr.pf.secret": "Password", "pr.pf.hide": "Keep hidden (never revealed on screen)", "pr.pf.hidden_value": "Hidden", "pr.pf.unhide": "Unhide",
+            "pr.pf.secret_keep": "Empty keeps the current value", "pr.pf.key": "Key", "pr.pf.scope": "Scope", "pr.pf.created": "Created", "pr.pf.expires": "Expires", "pr.pf.expired": "Expired", "pr.pf.no_expiry": "No expiry",
+            "pr.pf.tone": "Tone", "pr.pf.tone.formal": "Formal", "pr.pf.tone.neutral": "Neutral", "pr.pf.tone.casual": "Casual", "pr.pf.formality": "Formality (1 to 5)",
+            "pr.pf.sentence": "Sentence length", "pr.pf.sentence.short": "Short", "pr.pf.sentence.medium": "Medium", "pr.pf.sentence.long": "Long",
+            "pr.pf.vocabulary": "Vocabulary", "pr.pf.expressions": "Expressions", "pr.pf.languages": "Languages", "pr.pf.emoji": "Emoji use", "pr.pf.emoji.none": "Never", "pr.pf.emoji.rare": "Rarely", "pr.pf.emoji.often": "Often",
+            "pr.pf.emoji_list": "Favourite emoji", "pr.pf.typos": "Typical typos", "pr.pf.typos_help": "One per line: correct = typed", "pr.pf.greeting": "Greeting", "pr.pf.signature": "Signature", "pr.pf.one_per_line": "One per line",
+            "pr.pf.text_tool": "Open the text tool", "pr.pf.value": "Value",
+        },
+        fr: {
+            "profiler.kind.life": "Vie",
+            "pr.form.save": "Enregistrer", "pr.form.required": "Obligatoire", "pr.form.author": "Auteur", "pr.form.author_help": "Conservé avec la modification",
+            "pr.pf.tab": "Profil", "pr.pf.display": "Affichage", "pr.pf.display_title": "Sections de cette personne", "pr.pf.show": "Afficher", "pr.pf.up": "Monter", "pr.pf.down": "Descendre",
+            "pr.pf.density": "Densité", "pr.pf.density.comfortable": "Aérée", "pr.pf.density.compact": "Compacte", "pr.pf.hidden_all": "Toutes les sections sont masquées.",
+            "pr.pf.add": "Ajouter", "pr.pf.edit": "Modifier", "pr.pf.remove": "Retirer", "pr.pf.remove_title": "Retirer {name} ?", "pr.pf.remove_text": "L'élément quitte le profil de {person}.",
+            "pr.pf.empty": "Rien pour l'instant.", "pr.pf.by": "{author}, {date}",
+            "pr.pf.sec.life": "Parcours de vie", "pr.pf.sec.photos": "Photos", "pr.pf.sec.links": "Liens", "pr.pf.sec.accounts": "Comptes", "pr.pf.sec.passwords": "Mots de passe",
+            "pr.pf.sec.apikeys": "Clés d'API", "pr.pf.sec.speech": "Façon de parler", "pr.pf.sec.custom": "Champs libres",
+            "pr.pf.life.birth": "Naissance", "pr.pf.life.school": "École", "pr.pf.life.diploma": "Diplôme", "pr.pf.life.job": "Emploi", "pr.pf.life.move": "Déménagement", "pr.pf.life.family": "Famille", "pr.pf.life.other": "Autre",
+            "pr.pf.kind": "Genre", "pr.pf.what": "Quoi", "pr.pf.where": "Où", "pr.pf.with": "Avec", "pr.pf.date": "Date", "pr.pf.source": "Source", "pr.pf.no_source": "Sans source",
+            "pr.pf.title": "Titre", "pr.pf.main": "Photo principale", "pr.pf.set_main": "Définir comme principale", "pr.pf.photo_sim": "Les images sont simulées : aucun fichier n'est lu.", "pr.pf.open_photo": "Ouvrir {title}",
+            "pr.pf.label": "Libellé", "pr.pf.url": "URL", "pr.pf.note": "Note", "pr.pf.url_bad": "Commencez par https://",
+            "pr.pf.platform": "Plateforme", "pr.pf.handle": "Identifiant", "pr.pf.status": "État",
+            "pr.pf.status.active": "Actif", "pr.pf.status.private": "Privé", "pr.pf.status.closed": "Fermé", "pr.pf.status.unknown": "Inconnu",
+            "pr.pf.service": "Service", "pr.pf.login": "Identifiant", "pr.pf.secret": "Mot de passe", "pr.pf.hide": "Garder masqué (jamais affiché à l'écran)", "pr.pf.hidden_value": "Masqué", "pr.pf.unhide": "Démasquer",
+            "pr.pf.secret_keep": "Vide : la valeur actuelle est gardée", "pr.pf.key": "Clé", "pr.pf.scope": "Portée", "pr.pf.created": "Créée le", "pr.pf.expires": "Expire le", "pr.pf.expired": "Expirée", "pr.pf.no_expiry": "Sans expiration",
+            "pr.pf.tone": "Ton", "pr.pf.tone.formal": "Soutenu", "pr.pf.tone.neutral": "Neutre", "pr.pf.tone.casual": "Familier", "pr.pf.formality": "Formalité (1 à 5)",
+            "pr.pf.sentence": "Longueur des phrases", "pr.pf.sentence.short": "Courtes", "pr.pf.sentence.medium": "Moyennes", "pr.pf.sentence.long": "Longues",
+            "pr.pf.vocabulary": "Vocabulaire", "pr.pf.expressions": "Expressions", "pr.pf.languages": "Langues", "pr.pf.emoji": "Usage des emoji", "pr.pf.emoji.none": "Jamais", "pr.pf.emoji.rare": "Rarement", "pr.pf.emoji.often": "Souvent",
+            "pr.pf.emoji_list": "Emoji favoris", "pr.pf.typos": "Fautes habituelles", "pr.pf.typos_help": "Une par ligne : correct = tapé", "pr.pf.greeting": "Salutation", "pr.pf.signature": "Signature", "pr.pf.one_per_line": "Une valeur par ligne",
+            "pr.pf.text_tool": "Ouvrir l'outil texte", "pr.pf.value": "Valeur",
+        },
+    });
+})();

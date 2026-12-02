@@ -77,7 +77,7 @@
 
     /* ---------- timeline, media, sources, history ---------- */
     function timelinePane(d, e, st) {
-        const events = lib.eventsOf(d, e.id);
+        const events = pr.profile.eventsOf(d, e.id);
         if (!events.length) { return ui.state({ kind: "empty", icon: "clock", title: XN.t("pr.sheet.no_events") }); }
         const shown = st.allEvents ? events : events.slice(-EVENT_LIMIT);
         const more = events.length > EVENT_LIMIT ? h("button.btn.sm", { type: "button", onclick: function () { st.allEvents = !st.allEvents; st.refresh(); } }, st.allEvents ? XN.t("pr.sheet.fewer") : XN.t("pr.sheet.all_events", { n: events.length })) : null;
@@ -85,9 +85,9 @@
             ui.table({ caption: XN.t("pr.sheet.events"), rows: shown, rowId: function (t) { return t.id; }, onRow: function (t) { st.go(XN.router.href("profiler.timeline", t.id)); },
                 cols: [
                     { key: "date", label: XN.t("pr.sheet.date"), render: function (t) { return h("span.nowrap", pr.date(t.date) + (t.time ? " " + t.time : "")); } },
-                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (t) { return h("div", h("span.pr-kindtag", ui.tag(XN.t("profiler.kind." + t.kind))), " ", pr.pick(t.title)); } },
+                    { key: "title", label: XN.t("pr.tl.col.event"), render: function (t) { return h("div", h("span.pr-kindtag", ui.tag(t.sub ? XN.t("pr.pf.life." + t.sub) : XN.t("profiler.kind." + t.kind))), " ", pr.pick(t.title)); } },
                     { key: "age", label: XN.t("pr.tl.col.age"), render: function (t) { return e.born ? pr.ageText(e.born, t.date) : ""; } },
-                    { key: "rel", label: XN.t("pr.sheet.reliability"), render: function (t) { return pr.relBadge(lib.reliabilityOfSource(d, t.source), false); } },
+                    { key: "rel", label: XN.t("pr.sheet.reliability"), render: function (t) { return t.source ? pr.relBadge(lib.reliabilityOfSource(d, t.source), false) : "-"; } },
                     { key: "src", label: XN.t("pr.sheet.source"), render: function (t) { return pr.sourceChip(t.source); } },
                 ] }));
     }
@@ -136,7 +136,8 @@
             last ? { k: XN.t("pr.sheet.last_change"), v: h("span", pr.date(last.date), " " + XN.t("pr.sheet.by") + " ", h("b", last.author), h("span.muted", " - " + pr.keyLabel(last.key)), " ", pr.sourceChip(last.source)) } : null,
             e.type === "person" ? { k: XN.t("pr.sheet.current"), v: isCurrent ? ui.dot("ok", XN.t("pr.sheet.is_current")) : h("button.btn.sm", { type: "button", onclick: function () { pr.switchTo(e.id); } }, XN.icon("user"), XN.t("pr.sheet.set_current")) } : null,
         ];
-        return ui.panel({ title: XN.t("pr.sheet.identity"), icon: pr.typeIcon(e.type) }, ui.props(rows));
+        const props = ui.props(rows);
+        return ui.panel({ title: XN.t("pr.sheet.identity"), icon: pr.typeIcon(e.type) }, e.type === "person" ? h("div.pr-identity", pr.avatar(e, 88), props) : props);
     }
 
     XN.views.register("profiler.entity", {
@@ -152,19 +153,22 @@
             const st = ctx.local;
             st.refresh = ctx.refresh;
             st.go = ctx.go;
-            if (st.for !== e.id) { st.for = e.id; st.tab = "fields"; st.open = {}; st.allEvents = false; }
+            if (st.for !== e.id) { st.for = e.id; st.tab = "fields"; st.open = {}; st.allEvents = false; st.appliedTab = ""; }
+            /* #/profiler/entity/<id>/<tab> opens a tab */
+            if (ctx.params[1] && st.appliedTab !== ctx.params[1]) { st.appliedTab = ctx.params[1]; st.tab = ctx.params[1]; }
             const isCurrent = e.type === "person" && pr.person().id === e.id;
             const rels = lib.relationsOf(d, e.id);
-            const events = lib.eventsOf(d, e.id);
+            const events = pr.profile.eventsOf(d, e.id);
             const media = lib.mediaOf(d, e.id);
             const fieldCount = lib.fields(d, e).length + (e.born ? 1 : 0);
             const sources = lib.sourcesOfEntity(d, e).length;
 
             const panes = [
                 { value: "fields", label: XN.t("pr.sheet.fields") + " " + fieldCount, icon: "list", node: function () { return fieldsTable(d, e, st); } },
+                e.type === "person" ? { value: "profile", label: XN.t("pr.pf.tab"), icon: "user", node: function () { return pr.profilePane(e, ctx.refresh); } } : null,
                 { value: "network", label: XN.t("pr.sheet.network") + " " + rels.length, icon: "graph", node: function () { return networkPane(d, e); } },
                 { value: "timeline", label: XN.t("pr.sheet.events") + " " + events.length, icon: "clock", node: function () { return timelinePane(d, e, st); } },
-            ].concat(media.length ? [{ value: "media", label: XN.t("pr.sheet.media") + " " + media.length, icon: "media", node: function () { return mediaPane(d, e); } }] : []).concat([
+            ].filter(Boolean).concat(media.length ? [{ value: "media", label: XN.t("pr.sheet.media") + " " + media.length, icon: "media", node: function () { return mediaPane(d, e); } }] : []).concat([
                 { value: "sources", label: XN.t("pr.sheet.sources") + " " + sources, icon: "archive", node: function () { return sourcesPane(d, e); } },
                 { value: "history", label: XN.t("pr.sheet.log"), icon: "refresh", node: function () { return historyPane(d, e); } },
             ]);
