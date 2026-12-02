@@ -85,7 +85,7 @@
         XN.ui.modal({
             title: XN.t("app.found." + why + ".title"), width: 520,
             body: h("div.stack-l",
-                h("div.cluster", XN.icon("lock"), h("b", app.label(base)), app.clearMark(), XN.ui.levelBadge(base.level)),
+                h("div.cluster", XN.icon("lock"), h("b", app.label(base)), app.clearMark(base), XN.ui.levelBadge(base.level)),
                 h("div.callout.warn", h("p", XN.t("app.found." + why + ".text"))),
                 h("p.small", XN.t("app.found.what")),
                 h("pre", h("code", (app.installOf(base) ? app.installOf(base).path : "/home/demo/xnote") + "/" + base.folder + "/"))),
@@ -161,7 +161,7 @@
                     { label: XN.t("app.nav.launch"), icon: "home", onClick: function () { XN.router.go(XN.router.href("app.launch")); } },
                     { label: XN.t("app.nav.install"), icon: "plus", onClick: function () { XN.router.go(XN.router.href("app.install")); } },
                     { label: XN.t("app.nav.bases"), icon: "database", onClick: function () { XN.router.go(XN.router.href("app.picker")); } },
-                    { label: XN.t("app.nav.settings"), icon: "settings", onClick: function () { session.settingsBaseId = null; XN.router.go(XN.router.href("app.settings")); } },
+                    { label: XN.t("app.nav.settings"), icon: "settings", onClick: function () { XN.router.go(XN.router.href("app.settings")); } },
                     { label: XN.t("app.nav.migration"), icon: "refresh", onClick: function () { XN.router.go(XN.router.href("app.migration")); } },
                 ]);
                 menu.style.top = Math.max(8, btn.getBoundingClientRect().top + window.scrollY - menu.offsetHeight - 6) + "px";

@@ -15,7 +15,7 @@
         const used = session.failures[base.id] !== undefined ? session.failures[base.id] : base.failures || 0;
         const max = app.settingsOf(base).prot.maxFailures;
         return h("div.tile.app-base" + (destroyed ? ".destroyed" : ""), { style: { cursor: "default" } },
-            h("div.app-base-head", XN.icon(destroyed ? "alert" : "lock"), h("span.title.app-base-name", label, " ", app.clearMark())),
+            h("div.app-base-head", XN.icon(destroyed ? "alert" : "lock"), h("span.title.app-base-name", label, " ", app.clearMark(base))),
             h("div.cluster", XN.ui.levelBadge(base.level), base.alias && base.display ? XN.ui.badge(XN.t("app.picker.alias", { alias: base.alias })) : null),
             h("p.muted.small.app-hidden", { style: { margin: 0 } }, destroyed ? XN.t("app.picker.destroyed") : XN.t("app.picker.hidden")),
             used > 0 && !destroyed ? h("p.small.app-fails", XN.icon("alert"), XN.t("app.picker.fails", { used: used, max: max })) : null,
@@ -23,7 +23,7 @@
                 destroyed
                     ? h("button.btn.sm", { type: "button", onclick: function () { app.restoreDemo(); XN.router.go(XN.router.href("app.picker")); } }, XN.icon("refresh"), XN.t("app.picker.restore"))
                     : h("button.btn.primary.sm", { type: "button", onclick: function () { app.requestOpen(base); } }, XN.icon("unlock"), XN.t("app.pass.unlock")),
-                h("button.btn.sm", { type: "button", onclick: function () { session.settingsBaseId = base.id; XN.router.go(XN.router.href("app.settings")); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
+                h("button.btn.sm", { type: "button", onclick: function () { XN.router.go(XN.router.href("app.settings", "general", "-", base.id)); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
     }
     function openTile(base) {
         return h("div.tile.app-base", { style: { cursor: "default" } },
@@ -32,7 +32,7 @@
             h("p.muted.small", { style: { margin: 0 } }, base.size + " · " + XN.t("app.picker.opened", { date: XN.i18n.date(base.opened, "short") })),
             h("div.cluster",
                 h("button.btn.primary.sm", { type: "button", onclick: function () { app.requestOpen(base); } }, XN.icon("unlock"), XN.t("ui.open")),
-                h("button.btn.sm", { type: "button", onclick: function () { session.settingsBaseId = base.id; XN.router.go(XN.router.href("app.settings")); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
+                h("button.btn.sm", { type: "button", onclick: function () { XN.router.go(XN.router.href("app.settings", "general", "-", base.id)); } }, XN.icon("settings"), XN.t("app.nav.settings"))));
     }
 
     XN.views.register("app.picker", {

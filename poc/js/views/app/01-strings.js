@@ -7,7 +7,7 @@
         en: {
             /* common */
             "app.nav.home": "Home", "app.nav.launch": "Launch", "app.nav.install": "Install", "app.nav.bases": "Bases", "app.nav.settings": "Settings", "app.nav.migration": "Migration",
-            "app.pocbar": "App screens", "app.search.neutral": "Search…", "app.status.main": "Main app",
+            "app.pocbar": "App screens", "app.status.main": "Main app",
             "app.os.linux": "Linux", "app.os.windows": "Windows", "app.os.both": "Linux + Windows",
             "app.clear.short": "clear text", "app.clear.title": "This label is stored in clear text: anyone can read it without the passphrase",
             "app.strength.0": "Very weak", "app.strength.1": "Weak", "app.strength.2": "Fair", "app.strength.3": "Strong", "app.strength.4": "Very strong", "app.strength.bits": "bits (estimate)", "app.strength.empty": "Type a passphrase",
@@ -114,10 +114,8 @@
             "app.install.work.simulated": "Simulated: nothing is written.",
             "app.install.done.title": "Installed", "app.install.done.text": "The base is ready in {path}.", "app.install.done.open": "Open the base", "app.install.done.picker": "See the bases", "app.install.done.another": "Install another",
             /* settings: general, server, MCP, protections */
-            "app.set.eyebrow": "Settings",
-            "app.set.title": "Settings of {name}",
+            "app.set.title": "Settings",
             "app.set.lead": "Everything here applies to this base only. It can only be changed while the base is unlocked.",
-            "app.set.title_locked": "Locked: {name}",
             "app.set.lead_locked": "Only what is allowed without the passphrase is shown. The rest is blurred until you unlock the base.",
             "app.set.unlock": "Unlock",
             "app.set.locked_title": "Settings are not readable",
@@ -313,7 +311,7 @@
         },
         fr: {
             "app.nav.home": "Accueil", "app.nav.launch": "Lancement", "app.nav.install": "Installation", "app.nav.bases": "Bases", "app.nav.settings": "Réglages", "app.nav.migration": "Migration",
-            "app.pocbar": "Écrans de l'app", "app.search.neutral": "Rechercher…", "app.status.main": "Application principale",
+            "app.pocbar": "Écrans de l'app", "app.status.main": "Application principale",
             "app.os.linux": "Linux", "app.os.windows": "Windows", "app.os.both": "Linux + Windows",
             "app.clear.short": "en clair", "app.clear.title": "Ce libellé est stocké en clair : n'importe qui peut le lire sans la phrase secrète",
             "app.strength.0": "Très faible", "app.strength.1": "Faible", "app.strength.2": "Moyenne", "app.strength.3": "Forte", "app.strength.4": "Très forte", "app.strength.bits": "bits (estimation)", "app.strength.empty": "Saisissez une phrase secrète",
@@ -413,10 +411,8 @@
             "app.install.work.simulated": "Simulé : rien n'est écrit.",
             "app.install.done.title": "Installée", "app.install.done.text": "La base est prête dans {path}.", "app.install.done.open": "Ouvrir la base", "app.install.done.picker": "Voir les bases", "app.install.done.another": "En installer une autre",
             /* settings: general, server, MCP, protections */
-            "app.set.eyebrow": "Réglages",
-            "app.set.title": "Réglages de {name}",
+            "app.set.title": "Réglages",
             "app.set.lead": "Tout ici ne concerne que cette base. On ne peut le modifier que base déverrouillée.",
-            "app.set.title_locked": "Verrouillée : {name}",
             "app.set.lead_locked": "Seul ce qui est permis sans la phrase secrète est montré. Le reste est flouté tant que la base n'est pas déverrouillée.",
             "app.set.unlock": "Déverrouiller",
             "app.set.locked_title": "Les réglages sont illisibles",

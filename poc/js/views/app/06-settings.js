@@ -43,9 +43,16 @@
         return XN.ui.card(XN.t("app.set.about.title"), h("div.stack-l", h("p.muted.small", XN.t("app.set.about.note")), dl));
     }
 
+    /* "Settings" stays the title; the base it applies to is a smaller subtitle */
+    function header(o) {
+        const head = XN.ui.pageHeader({ title: o.title, lead: o.lead, actions: o.actions });
+        head.querySelector("h1").after(h("p.app-sub", o.sub));
+        return head;
+    }
+
     function lockedView(ctx, base) {
         return h("div",
-            XN.ui.pageHeader({ eyebrow: XN.t("app.set.eyebrow"), title: XN.t("app.set.title_locked", { name: app.label(base) }), lead: XN.t("app.set.lead_locked"),
+            header({ title: XN.t("app.set.title"), sub: [XN.icon("lock"), app.label(base)], lead: XN.t("app.set.lead_locked"),
                 actions: [h("button.btn.primary", { type: "button", onclick: function () { unlockHere(base, ctx); } }, XN.icon("unlock"), XN.t("app.set.unlock")),
                     h("a.btn", { href: XN.router.href("app.picker") }, XN.icon("database"), XN.t("app.nav.bases"))] }),
             h("div.callout.warn", h("b", XN.t("app.set.locked_title")), h("p", XN.t("app.set.locked_text"))),
@@ -126,7 +133,7 @@
             }), id, function (v) { XN.router.go(XN.router.href("app.settings", v, "-", base.id)); });
             const flags = app.baseFlags(base);
             return h("div.app-settings",
-                XN.ui.pageHeader({ eyebrow: XN.t("app.set.eyebrow"), title: XN.t("app.set.title", { name: base.name }), lead: XN.t("app.set.lead"),
+                header({ title: XN.t("app.set.title"), sub: [base.name], lead: XN.t("app.set.lead"),
                     actions: [XN.ui.levelBadge(base.level), flags.sensitive ? h("span.badge.warn", XN.icon("fingerprint"), XN.t("level.sensitive_badge")) : null] }),
                 tabs, app.sections[id](Object.assign({}, ctx, { sub: sub }), base, app.settingsOf(base)));
         },

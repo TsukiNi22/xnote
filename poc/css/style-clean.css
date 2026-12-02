@@ -91,6 +91,9 @@
     :root[data-style="clean"] .topbar .brand { display: flex; }
     :root[data-style="clean"] .sidebar { position: fixed; grid-row: auto; top: var(--topbar-h); height: auto; background: var(--bg); padding-bottom: 100px; }
     :root[data-style="clean"] .sidebar-head { display: none; }
-    :root[data-style="clean"] .content-inner { padding: 24px 16px 100px; }
+    :root[data-style="clean"] .content-inner { padding: 24px 16px 28px; }
     :root[data-style="clean"] .page-head h1 { font-size: 30px; }
+}
+@media (max-width: 600px) {
+    :root[data-style="clean"] .topbar .search-entry { flex: none; width: var(--ctl-h); min-width: 0; padding: 0; justify-content: center; }
 }

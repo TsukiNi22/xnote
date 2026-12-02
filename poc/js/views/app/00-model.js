@@ -205,7 +205,7 @@
     if (typeof window === "undefined" || !XN.data || !XN.state) { return; }
 
     /* ---------- Session (browser only): installs, current base, unlocked base, per-base settings ---------- */
-    const session = (app.session = { installId: "marlowe", baseId: null, unlockedId: undefined, settingsBaseId: null, failures: {}, destroyed: {} });
+    const session = (app.session = { installId: "marlowe", baseId: null, unlockedId: undefined, failures: {}, destroyed: {} });
     app.data = function () { return XN.data.get("app"); };
     app.installs = function () { return app.data().installs; };
     app.install = function (id) { return XN.util.byId(app.installs(), id || session.installId) || app.installs()[0]; };
