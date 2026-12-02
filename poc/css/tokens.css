@@ -30,6 +30,7 @@
     --node: #fbfaf7;
     --node-alt: #ebe8e1;
     --line: #8a8e91;
+    --star: #9a6700;
     --shadow: 0 8px 24px rgba(27, 30, 32, .14);
 }
 @media (prefers-color-scheme: dark) {
@@ -58,6 +59,7 @@
         --node: #161a1d;
         --node-alt: #1d2226;
         --line: #5e676e;
+        --star: #f0b43c;
         --shadow: 0 8px 24px rgba(0, 0, 0, .45);
     }
 }
@@ -86,6 +88,7 @@
     --node: #161a1d;
     --node-alt: #1d2226;
     --line: #5e676e;
+    --star: #f0b43c;
     --shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 
