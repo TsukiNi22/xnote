@@ -260,10 +260,25 @@
 .pr-diff ins, .pr-hits ins { background: var(--ok-soft); color: var(--text); text-decoration: underline; text-decoration-color: var(--ok); }
 .pr-hits { margin: 0; padding-left: 22px; max-height: 340px; overflow-y: auto; }
 .pr-hits li { padding: 4px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.pr-sets { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 8px; }
+.pr-set-group { min-width: 86px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-xs); text-align: left; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.pr-set-group:hover { color: var(--text); text-decoration: underline; }
+.pr-set-list { display: flex; flex-wrap: wrap; flex: 1 1 200px; gap: 6px; }
+.pr-tx-search { margin-bottom: 6px; }
+.pr-tx-search input { width: 100%; }
+.pr-rule-cat { margin: 12px 0 2px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; }
 .pr-rules { margin: 0; padding: 0; list-style: none; }
-.pr-rules li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px 0; border-bottom: 1px solid var(--border); }
-.pr-rules li .pr-check { flex: 1 1 100%; align-items: flex-start; min-width: 0; }
-.pr-rules li.off b { color: var(--muted); }
+.pr-rules li { padding: 7px 0; border-bottom: 1px solid var(--border); }
+.pr-rules li .pr-check { display: flex; align-items: flex-start; }
+.pr-rules li .pr-check > span { min-width: 0; }
+.pr-rules li.off b, .pr-rules li.off .pr-ex { color: var(--muted); }
 .pr-rule-sum { display: block; overflow-wrap: anywhere; }
-.pr-rules li .icon-btn { width: 26px; height: 24px; min-height: 0; border-color: transparent; }
-.pr-rules li .icon-btn:first-of-type { margin-left: auto; }
+.pr-ex { display: block; margin-top: 2px; font-family: var(--mono); overflow-wrap: anywhere; }
+.pr-ex-b { color: var(--accent); }
+.pr-rules li.off .pr-ex-b { color: var(--muted); }
+.pr-rule-set { margin: 2px 0 0 24px; }
+.pr-rule-set summary { width: fit-content; color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
+.pr-rule-set .cluster { margin-top: 6px; gap: 4px; }
+.pr-level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.pr-level input { flex: 1 1 110px; min-width: 0; }
+.pr-flag { border-bottom: 2px dotted var(--warn); background: var(--warn-soft); color: var(--text); }
