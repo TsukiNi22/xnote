@@ -21,6 +21,10 @@
             return p;
         });
         const links = edges.filter(function (e) { return pos[e.from] && pos[e.to]; });
+        /* the main nodes (layer 0) are the biggest and the ones read first: they get more room */
+        const main = {};
+        nodes.forEach(function (n) { main[n.id] = n.layer === 0; });
+        function room(a, b) { return main[a.id] && main[b.id] ? 140 : main[a.id] || main[b.id] ? 80 : 62; }
         const total = iterations || 320;
         for (let it = 0; it < total; it += 1) {
             const alpha = 1 - (it / total) * 0.9;
@@ -32,7 +36,7 @@
                     const dz = a.z - b.z;
                     const d2 = Math.max(dx * dx + dz * dz, 100);
                     const d = Math.sqrt(d2);
-                    const f = Math.min(30, 26000 / d2) * alpha;
+                    const f = Math.min(30, (main[a.id] && main[b.id] ? 90000 : 26000) / d2) * alpha;
                     a.vx += (dx / d) * f; a.vz += (dz / d) * f; b.vx -= (dx / d) * f; b.vz -= (dz / d) * f;
                 }
             }
@@ -42,7 +46,7 @@
                 const dx = b.x - a.x;
                 const dz = b.z - a.z;
                 const d = Math.sqrt(dx * dx + dz * dz) || 1;
-                const f = (d - (e.weak ? 190 : 130)) * (e.weak ? 0.006 : 0.025) * alpha;
+                const f = (d - (e.weak ? 190 : main[a.id] && main[b.id] ? 210 : 130)) * (e.weak ? 0.006 : 0.025) * alpha;
                 a.vx += (dx / d) * f; a.vz += (dz / d) * f; b.vx -= (dx / d) * f; b.vz -= (dz / d) * f;
             });
             list.forEach(function (p) {
@@ -51,7 +55,7 @@
                 p.vx *= 0.75; p.vz *= 0.75;
             });
         }
-        /* last pass: no two nodes closer than 62 */
+        /* last pass: every pair keeps its room */
         for (let it = 0; it < 30; it += 1) {
             for (let i = 0; i < list.length; i += 1) {
                 for (let j = i + 1; j < list.length; j += 1) {
@@ -60,8 +64,9 @@
                     const dx = b.x - a.x || 0.1;
                     const dz = b.z - a.z;
                     const d = Math.sqrt(dx * dx + dz * dz);
-                    if (d < 62) {
-                        const push = (62 - d) / 2;
+                    const min = room(a, b);
+                    if (d < min) {
+                        const push = (min - d) / 2;
                         a.x -= (dx / d) * push; a.z -= (dz / d) * push; b.x += (dx / d) * push; b.z += (dz / d) * push;
                     }
                 }
@@ -104,7 +109,8 @@
        Highest priority first, below / above / right / left of its node; a label that fits nowhere is left out.
        `circles` are the nodes, no label covers one. -> {id: {x, y, box}} */
     gv.placeLabels = function (items, circles) {
-        const taken = (circles || []).map(function (c) { return { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
+        /* an obstacle is a node {id, x, y, r} or a box {x0, y0, x1, y1} */
+        const taken = (circles || []).map(function (c) { return c.x0 !== undefined ? c : { id: c.id, x0: c.x - c.r, y0: c.y - c.r, x1: c.x + c.r, y1: c.y + c.r }; });
         const out = {};
         items.slice().sort(function (a, b) { return b.priority - a.priority; }).forEach(function (it) {
             const w = it.w / 2;

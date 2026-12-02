@@ -21,6 +21,11 @@ check("layout is deterministic and keeps the nodes apart", function () {
         Object.keys(p).forEach(function (j) { if (i < j) { assert.ok(Math.hypot(p[i].x - p[j].x, p[i].z - p[j].z) >= 55, i + j); } });
     });
 });
+check("the main nodes keep more room between them", function () {
+    const mains = [{ id: "m1", layer: 0 }, { id: "m2", layer: 0 }, { id: "m3", layer: 0 }, { id: "leaf", layer: 2 }];
+    const p = gv.layout(mains, [{ from: "m1", to: "m2" }, { from: "m2", to: "m3" }, { from: "m1", to: "m3" }], "x");
+    [["m1", "m2"], ["m1", "m3"], ["m2", "m3"]].forEach(function (k) { assert.ok(Math.hypot(p[k[0]].x - p[k[1]].x, p[k[0]].z - p[k[1]].z) >= 125, k.join()); });
+});
 check("flat ignores the layers; layered puts a deeper layer lower and the camera zooms and pans", function () {
     const cam = { mode: "flat", yaw: 0, tilt: 50, zoom: 1, panX: 0, panY: 0 };
     assert.strictEqual(gv.project({ x: 10, z: 20 }, 0, cam).y, gv.project({ x: 10, z: 20 }, 2, cam).y);
