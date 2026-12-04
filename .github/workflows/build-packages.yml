@@ -58,10 +58,19 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-
 
+      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml in ci-web, gated like that job
+      - name: Restore static deps
+        if: vars.CI_WEB_READY == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: /github/home/.cache/xnote-deps/x86_64-linux-gnu
+          key: xnote-deps-x86_64-linux-gnu-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          fail-on-cache-miss: true
+
       - name: Build packages (Release)
         run: |
           set -e
-          cmake -S . -B build -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }}
+          cmake -S . -B build -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
           cmake --build build --target package_release --parallel $(nproc)
         timeout-minutes: 6
 
@@ -160,10 +169,19 @@ jobs:
           restore-keys: |
             ccache-mingw64-
 
+      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml in ci-web, gated like that job
+      - name: Restore static deps
+        if: vars.CI_WEB_READY == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: /github/home/.cache/xnote-deps/x86_64-w64-mingw32
+          key: xnote-deps-x86_64-w64-mingw32-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          fail-on-cache-miss: true
+
       - name: Build packages (Release, MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }}
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
           cmake --build build --target package_release --parallel $(nproc)
         timeout-minutes: 8
 
