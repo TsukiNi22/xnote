@@ -198,6 +198,8 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 |---|---|---|
 | 400 | `api.bad_request` | body not JSON or too deep, `data` missing or not an object, bad id, `If-Match`, `limit` or cursor |
 | 400 | `storage.invalid_kind`, `storage.invalid_id` | kind or id refused by the storage |
+| 400 | `storage.invalid_cursor` | `cursor` that is not the `next` of a previous page |
+| 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | Notebook data refused by its validation (shape, size, kind) |
 | 401 | `server.unauthorized` | no valid session cookie |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket` | `Host`, `Origin` / `Sec-Fetch-Site`, launch ticket refused |
 | 403 | `storage.read_only` | write on a read-only open |
@@ -212,6 +214,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | 428 | `api.precondition_required` | `PUT`, `PATCH` or `DELETE` without `If-Match` |
 | 503 | `server.too_many_streams` | a fourth `/events` stream |
 | 504 | `api.timeout` | the base worker did not answer in 15 s |
+| 500 | `storage.io` | the base folder cannot be read or written (no detail) |
 | 500 | `server.internal`, `storage.sql`, ... | nothing internal leaves the process: no detail |
 
 The web relies only on the HTTP status and on `storage.conflict` (409).
