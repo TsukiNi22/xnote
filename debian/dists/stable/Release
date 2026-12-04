@@ -1,0 +1,29 @@
+Origin: TsukiNi22
+Label: xnote
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Description: xnote APT repository
+Date: Fri, 04 Dec 2026 21:33:23 +0000
+Date: Fri, 04 Dec 2026 21:33:24 +0000
+MD5Sum:
+ accaaf0b0628c2e0b34aafb5130cb1ae              210 Release
+ 22d0adcd4f94cd624ffb475f996bcdfe             4191 main/binary-amd64/Packages
+ 28d80ecb05cbef34a684eea1853d5c5d             1233 main/binary-amd64/Packages.gz
+ 054d64faafede9ebe9b3da3091f9d178             1224 main/binary-amd64/Packages.xz
+SHA1:
+ 78cc08171d122ce07abc331147b191d56b2826e7              210 Release
+ a7bc036d415169ac39b2f35306a2794cb45ce31d             4191 main/binary-amd64/Packages
+ 49680dbbb13fbb3cc84d1247b52601383e403bdf             1233 main/binary-amd64/Packages.gz
+ 06ea24997b1f5bc3762d1f28ee1ecddb881cb04e             1224 main/binary-amd64/Packages.xz
+SHA256:
+ a49f855ebfd4a9c4f63acffa5f768fe7dd9abd9e516ee3b831e5a617b8741e72              210 Release
+ 58a8b0e6fc389e79fe06bef40ce69b04d981204e0b79908d972b4797b98b240a             4191 main/binary-amd64/Packages
+ d46e6d48bf1e462113fff79f32862dba321a2b3cfd268ef1c5e904250995bbdd             1233 main/binary-amd64/Packages.gz
+ 111102afe850bc7a8e25548a14e4d03a8ffb7c9064cace12254fa497493d50c2             1224 main/binary-amd64/Packages.xz
+SHA512:
+ 49b3d4ccd2ae78499c96a061123295300f586837a3e8f44633dcfdbaf575a70834866eb75f850a946b1a970ecfc4e8a2b4e8e43755cee14396539dc602392c7b              210 Release
+ ef2713182348e6e451d97cef41c7816d8821f047e3e6a789eb5221b6d321f55e5a31b2717817ac5ef46f6268f278289035f87be7251bb154178b13c824636b89             4191 main/binary-amd64/Packages
+ 0f322dc081fdc1326992b92d9686cf821236540897baeb6769500233a19f73f440f29a07513056e17375440bc38b09818d5eaf9f8db9da5141682ef338c1f686             1233 main/binary-amd64/Packages.gz
+ 727365327071d3dfc1da155081c24eb6b92b31c79d5c1bfdf64100ebfabb4f3be535d345c97681b01c31773a25b1dfb7adb18923361f2726f2b42448a201f65a             1224 main/binary-amd64/Packages.xz
