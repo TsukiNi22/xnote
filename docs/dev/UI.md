@@ -166,17 +166,12 @@ The data of the Notebook comes from the server; the other modes still read their
   arrive on `/events` (`change {base, kind, id, op, rev, author}`): the record is fetched again and replaced in place, unless the
   user edited it meanwhile (the next send then answers with the conflict). `lock`, `wipe` and `job` events go out on
   `XN.bus` as `api-event`.
-- Wire shapes the client relies on (ARCHITECTURE section 6 does not fix them yet): a record is `{id, rev, created, updated,
-  data}` (`data` = the JSON document without its id); a single answer is `{data: record, rev}`; a list is `{data: [record],
-  rev, next: cursor | null}` for `GET /b/{b}/{kind}?limit=&cursor=`; a write body is `{author, id?, data}` (`id` optional on
-  `POST`: the server keeps it when free); `GET /bases` lists `{id, mode, name, owner, created, locked, open}` and the store takes
-  the first unlocked base of the mode, the open one first; the journal is keyed by its `date`.
-  Kinds of the notebook base the server must accept on `/b/{b}/{kind}`: `pages`, `journal`, `tasks`, `media`, `bookmarks`,
-  `snippets`, `tables`, `templates`, `calendar`. A `calendar` record is one event, the same shape as a page record: `{id, rev,
-  created, updated, data}` with `data = {title, date, end?, time?, ...}` without its id (the data set list is `events`: the
-  route `/events` is the change stream). A `journal` record has `id` = its `date` (`YYYY-MM-DD`) and `data` holds `date` too.
-- `demo/fake-api.js` is the server in memory (`XN.fakeApi.create(sets)`: routes, revisions, `If-Match`, 409, 403 read-only, events,
-  `failNext`, `external`). A page that is not served over http(s), or `?api=fake`, uses it and adopts the demo data at once
+- The contract (routes, wire shapes, error codes, kinds, limits, events) is ARCHITECTURE section 6; `XN.api`, `XN.store` and
+  `demo/fake-api.js` follow it and nothing else is written here. What the web adds: the data set list of the `calendar` kind is
+  `events` (`XN.store.SET_KEY`), the journal is keyed by its `date`, and the web relies only on the HTTP status and on
+  `storage.conflict` (409).
+- `demo/fake-api.js` is the server in memory (`XN.fakeApi.create(sets)`: the routes, codes and limits of section 6, `If-Match`, merge patch, events with
+  heartbeat and 3 streams at most, `failNext`, `external`). A page that is not served over http(s), or `?api=fake`, uses it and adopts the demo data at once
   (`XN.store.attach`), so the screens read their data synchronously as before and every edit still goes through the same
   requests. `?api=real` forces the server. The node tests boot the same way (`tests/api.test.js`, `tests/store.test.js`).
 - Derived, not served: the lists `people` and `sections` (authors, folders of the pages).
