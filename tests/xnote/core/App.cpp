@@ -157,7 +157,7 @@ TEST_F(AppTest, VerboseLevel) {
 
 /* Init: errors */
 TEST_F(AppTest, InvalidPort) {
-    for (const std::string& port: {"65536", "abc", "80a", "99999999999"})
+    for (const char* port: {"65536", "abc", "80a", "99999999999"})
         EXPECT_EQ(initError({"--port", port}), utils::exception::InternalCode::FlagOption) << port;
 }
 

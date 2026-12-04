@@ -10,7 +10,11 @@ target_compile_options(xnote_httplib PRIVATE
     $<IF:$<CONFIG:Optimized>,-O2,-O1>
 )
 if(WIN32)
-    target_compile_definitions(xnote_httplib PUBLIC _WIN32_WINNT=0x0A00) # Windows 10 API, required by cpp-httplib
+    target_compile_definitions(xnote_httplib PUBLIC
+        _WIN32_WINNT=0x0A00 # Windows 10 API, required by cpp-httplib
+        WIN32_LEAN_AND_MEAN # no winioctl.h: its _unused member clashes with the libutils macro
+        NOMINMAX
+    )
     target_link_libraries(xnote_httplib PUBLIC ws2_32)
 else()
     find_package(Threads REQUIRED)
