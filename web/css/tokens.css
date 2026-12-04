@@ -1,0 +1,127 @@
+/* xnote POC - design tokens.
+   The POC has ONE look, "Graphite": the palette and the metrics of the Qt theme of xdesk / xmouse (graphite + signal green, flat surfaces,
+   hairlines, 3-4 px radii; see xdesk/src/xdesk/ui/gui/Theme.cpp and xdesk/web/style.css). The other styles (console, cluster, ops) exist only
+   on styles.html (styles/styles.css). Hard rule: the look comes ONLY from the xsuite apps.
+   A few light values are a touch darker than the Qt ones so that every text pair reaches WCAG AA (4.5:1), checked by tests/layout.test.js.
+   JS always writes data-theme on <html>; the media block is the no-JS fallback. */
+:root {
+    color-scheme: light;
+    accent-color: var(--accent);
+    --bg: #f2f0eb;
+    --sidebar: #e8e5de;
+    --surface: #fbfaf7;
+    --surface-head: #f6f5f1;
+    --text: #1b1e20;
+    --muted: #565b5f;
+    --border: #d3cec4;
+    --border-hover: #b3aea4;
+    --accent: #08704c;
+    --accent-hover: #065a3d;
+    --accent-soft: #e0eee7;
+    --accent-text: #ffffff;
+    --warn: #85500a;
+    --warn-soft: #f6ecdc;
+    --ok: #0b6a43;
+    --ok-soft: #e0eee7;
+    --danger: #b02b27;
+    --danger-soft: #f8e4e2;
+    --code-bg: #ebe8e1;
+    --row-hover: #f1efea;
+    --node: #fbfaf7;
+    --node-alt: #ebe8e1;
+    --line: #8a8e91;
+    --star: #9a6700;
+    --shadow: 0 8px 24px rgba(27, 30, 32, .14);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #101315;
+        --sidebar: #0b0d0f;
+        --surface: #161a1d;
+        --surface-head: #191d20;
+        --text: #e4e7e9;
+        --muted: #8d969d;
+        --border: #2a3035;
+        --border-hover: #3f474e;
+        --accent: #3ddc97;
+        --accent-hover: #5fe3ac;
+        --accent-soft: #14302a;
+        --accent-text: #07130d;
+        --warn: #f0a742;
+        --warn-soft: #33260f;
+        --ok: #3ddc97;
+        --ok-soft: #14302a;
+        --danger: #f2625f;
+        --danger-soft: #3a1c1b;
+        --code-bg: #1d2226;
+        --row-hover: #1a1f22;
+        --node: #161a1d;
+        --node-alt: #1d2226;
+        --line: #5e676e;
+        --star: #f0b43c;
+        --shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101315;
+    --sidebar: #0b0d0f;
+    --surface: #161a1d;
+    --surface-head: #191d20;
+    --text: #e4e7e9;
+    --muted: #8d969d;
+    --border: #2a3035;
+    --border-hover: #3f474e;
+    --accent: #3ddc97;
+    --accent-hover: #5fe3ac;
+    --accent-soft: #14302a;
+    --accent-text: #07130d;
+    --warn: #f0a742;
+    --warn-soft: #33260f;
+    --ok: #3ddc97;
+    --ok-soft: #14302a;
+    --danger: #f2625f;
+    --danger-soft: #3a1c1b;
+    --code-bg: #1d2226;
+    --row-hover: #1a1f22;
+    --node: #161a1d;
+    --node-alt: #1d2226;
+    --line: #5e676e;
+    --star: #f0b43c;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+
+/* Layout / density tokens: the contract every view relies on. Graphite metrics from Theme.cpp: buttons 6x14 padding, 3 px radius, inputs 5x8,
+   cards 4 px radius with a 40 px head strip, table cells 6x10 and heads 8x10 / 11 px, sidebar items 9x12 with a 3 px bar, tabs 7x16, title 22 px,
+   subtitle 11 px bold with 1 px letter spacing, status bar on the surface colour. */
+:root {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --fs: 14px;
+    --fs-s: 13px;
+    --fs-xs: 11px;
+    --lh: 1.5;
+    --h1: 22px;
+    --h2: 16px;
+    --h3: 14px;
+    --radius: 3px;
+    --radius-l: 4px;
+    --gap: 14px;
+    --gap-s: 8px;
+    --pad: 12px;
+    --card-pad: 14px 16px;
+    --card-bg: var(--surface);
+    --card-border: 1px solid var(--border);
+    --card-gap: 16px;
+    --row-pad: 6px 10px;
+    --ctl-h: 32px;
+    --topbar-h: 48px;
+    --bar-line: 3px; /* the accent line of a sensitive base, kept free at the bottom of the top bar */
+    --sidebar-w: 232px;
+    --content-max: 1280px;
+    --content-pad: 24px 28px 40px;
+    --status-h: 26px;
+    --head-h: 40px;
+    --focus: inset 0 0 0 1px var(--accent); /* with the accent border of a focused field: 2 px, inside */
+}

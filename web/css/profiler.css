@@ -1,0 +1,183 @@
+/* xnote POC - Profiler mode: the parts the shared layout primitives (layout.css) do not cover - reliability tags, source
+   chips, entity cells, the graph canvas, the timeline strip, the answer box, export preview + print, the Lookups grid.
+   Tokens only: the Graphite theme (light and dark) restyles this file through them. Pages, panels, tables, toolbars, props and states
+   come from XN.ui (layout.css), not from here. */
+
+/* ===== Reliability tags, source chips, entity cells, sensitive marks ===== */
+.tag.pr-rel svg { width: 12px; height: 12px; }
+.tag.pr-rel.verified { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.tag.pr-rel.probable { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.tag.pr-rel.rumor { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.pr-relgroup { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.tag.pr-mixed { border-style: dashed; text-transform: uppercase; letter-spacing: .04em; }
+.tag.pr-mixed svg { width: 11px; height: 11px; }
+.pr-src { text-decoration: none; font-family: var(--mono); border: 1px solid transparent; }
+.pr-src.verified { border-color: var(--ok); }
+.pr-src.probable { border-color: var(--accent); }
+.pr-src.rumor { border-color: var(--warn); border-style: dashed; }
+.pr-src:hover { background: var(--accent-soft); }
+.pr-ent { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+.pr-ent:hover { text-decoration: underline; }
+.pr-ent svg { width: 14px; height: 14px; flex: none; }
+.pr-ent.big { font-size: var(--h3); }
+.pr-sens { display: inline-flex; align-items: center; color: var(--warn); margin-left: 4px; vertical-align: middle; }
+.pr-sens svg { width: 13px; height: 13px; }
+.pr-sensbanner { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--gap); padding: 8px 12px; font-size: var(--fs-s); }
+.pr-sensbanner svg { flex: none; width: 16px; height: 16px; color: var(--warn); }
+.pr-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pr-name > svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.pr-name-line a { white-space: nowrap; }
+.pr-name-line { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.pr-name .text { display: flex; flex-direction: column; min-width: 0; }
+.pr-by { color: var(--muted); }
+.pr-valcell { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.pr-valcell .copy-btn { opacity: .55; }
+.pr-valcell:hover .copy-btn { opacity: 1; }
+.pr-kindtag { display: inline-flex; vertical-align: middle; }
+.pr-ref-line { overflow-wrap: anywhere; }
+.pr-hash { overflow-wrap: anywhere; word-break: break-all; }
+.pr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pr-pane[hidden] { display: none; }
+.pr-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.pr-col { min-width: 0; }
+
+/* ===== Home: reliability bar and its legend ===== */
+.pr-bar { display: flex; height: 14px; border-radius: 2px; overflow: hidden; background: var(--code-bg); border: 1px solid var(--border); }
+.pr-bar > span { display: block; min-width: 2px; overflow: hidden; color: var(--surface); font-size: 10px; font-weight: 700; line-height: 12px; text-align: center; }
+.pr-bar .verified { background: var(--ok); }
+.pr-bar .probable { background: var(--accent); }
+.pr-bar .rumor { background: var(--warn); }
+.pr-legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-decoration: none; }
+.pr-legend-item:hover { text-decoration: underline; }
+
+/* ===== Entity page ===== */
+.pr-media { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pr-media-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-bg); cursor: pointer; overflow: hidden; color: inherit; }
+.pr-media-btn:hover { border-color: var(--accent); }
+.pr-media-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-dir { display: inline-flex; color: var(--muted); }
+.pr-dir svg { width: 14px; height: 14px; }
+
+/* ===== Graph ===== */
+.pr-kind-person.on { border-color: var(--accent); }
+.pr-kind-org.on { border-color: var(--ok); }
+.pr-kind-place.on { border-color: var(--warn); }
+
+/* ===== Timeline ===== */
+.pr-goto { display: inline-flex; align-items: center; gap: 6px; }
+.pr-goto > svg { width: 15px; height: 15px; color: var(--muted); flex: none; }
+.pr-goto-input { width: 200px; min-width: 0; }
+.pr-goto-msg { color: var(--muted); }
+.pr-goto-msg.ok { color: var(--ok); }
+.pr-goto-msg.bad { color: var(--warn); font-weight: 600; }
+.pr-tl-range { min-width: 5ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pr-tl-ents { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--fs-s); }
+.pr-age { display: inline-block; padding: 0 7px; border-radius: 2px; background: var(--code-bg); color: var(--text); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ===== Answer ===== */
+.pr-ans-input { width: 100%; height: calc(var(--ctl-h) + 12px); padding: 0 14px; font-size: calc(var(--fs) + 3px); border: 2px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+.pr-ans-text { font-size: calc(var(--fs) + 3px); font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+
+/* ===== Export ===== */
+.pr-pre { margin: 0; padding: var(--pad); max-height: 62vh; overflow: auto; background: var(--code-bg); border: 0; font-family: var(--mono); font-size: var(--fs-s); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.pr-mdbox { max-height: 62vh; overflow: auto; padding: 14px 16px; }
+.pr-md table { display: block; max-width: 100%; overflow-x: auto; }
+/* the paper is light in BOTH themes: every token its content uses is redefined from the light system colors */
+.pr-paper {
+    --bg: Canvas; --surface: Canvas; --surface-head: Canvas; --text: CanvasText; --accent: LinkText;
+    --muted: color-mix(in srgb, CanvasText 68%, Canvas); --border: color-mix(in srgb, CanvasText 25%, Canvas);
+    --code-bg: color-mix(in srgb, CanvasText 7%, Canvas); --accent-soft: color-mix(in srgb, LinkText 10%, Canvas);
+    --ok: color-mix(in srgb, green 65%, CanvasText); --warn: color-mix(in srgb, darkorange 55%, CanvasText);
+    --ok-soft: color-mix(in srgb, CanvasText 6%, Canvas); --warn-soft: color-mix(in srgb, CanvasText 10%, Canvas);
+    background: Canvas; color: CanvasText; border: 1px solid var(--border); border-radius: var(--radius); padding: 32px 36px; box-shadow: 0 1px 6px rgb(0 0 0 / .12); color-scheme: light; max-width: 820px; margin: 0 auto; width: 100%;
+}
+.pr-paper .md { color: CanvasText; }
+.pr-paper .md a { color: LinkText; }
+.pr-paper .md code, .pr-paper .md pre { background: var(--code-bg); color: CanvasText; }
+.pr-paper .md pre code { background: none; }
+.pr-paper .md th { background: color-mix(in srgb, CanvasText 8%, Canvas); color: CanvasText; }
+.pr-paper .md th, .pr-paper .md td { border-color: color-mix(in srgb, CanvasText 25%, Canvas); }
+.pr-paper-foot { margin-top: 24px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); font-size: var(--fs-xs); color: color-mix(in srgb, CanvasText 65%, Canvas); }
+
+/* ===== Lookups: query bar, providers, what is sent, run, findings, log ===== */
+.pr-lk-seed { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) minmax(0, 260px); gap: var(--gap); align-items: end; }
+.pr-lk-seed input, .pr-lk-seed select { width: 100%; }
+.pr-lk-run-in { display: inline-flex; align-items: center; gap: 6px; }
+.pr-lk-route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.pr-lk-route-note { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.pr-lk-route-note svg { width: 14px; height: 14px; color: var(--ok); flex: none; }
+.pr-lk-policy { display: flex; gap: 10px; align-items: flex-start; margin-bottom: var(--gap); }
+.pr-lk-policy > svg { flex: none; margin-top: 2px; }
+.pr-lk-policy .stack-l > .btn { align-self: flex-start; }
+.pr-lk-masked { margin-bottom: var(--gap); }
+.pr-lk-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.pr-lk-grid > div { min-width: 0; }
+.pr-lk-sent, .pr-lk-progs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pr-lk-sent li { padding: 8px 10px; border: 1px dashed var(--border); border-radius: var(--radius); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.pr-lk-argv { display: block; padding: 6px 8px; white-space: pre-wrap; }
+.pr-lk-prog { display: grid; grid-template-columns: minmax(80px, 150px) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pr-lk-prog-name { font-weight: 600; overflow-wrap: anywhere; }
+.pr-lk-bar { display: block; height: 8px; border-radius: 2px; background: var(--code-bg); border: 1px solid var(--border); overflow: hidden; }
+.pr-lk-bar > span { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
+.pr-lk-valcell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.pr-lk-finds .pr-lk-val { min-width: 14em; }
+.pr-lk-finds .mono { word-break: break-all; }
+.pr-lk-val { overflow-wrap: anywhere; }
+.pr-lk-raw summary { cursor: pointer; color: var(--muted); }
+.pr-lk-raw .pr-pre { margin-top: 6px; max-height: 220px; border: 1px solid var(--border); border-radius: var(--radius); }
+.pr-lk-finds .ra .btn { flex: none; white-space: nowrap; }
+
+/* ===== Focus ===== */
+
+/* ===== Responsive ===== */
+@media (max-width: 1100px) {
+    .pr-lk-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+    .pr-cols { grid-template-columns: minmax(0, 1fr); }
+    .pr-lk-seed { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); }
+    .pr-lk-seed > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+    .pr-paper { padding: 20px 16px; }
+    .pr-lk-seed { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+    .pr-lk-prog { grid-template-columns: minmax(0, 1fr) auto; }
+    .pr-lk-prog .pr-lk-bar { grid-column: 1 / -1; order: 3; }
+    .pr-goto-input { width: 110px; }
+}
+@media (pointer: coarse) {
+    .pr-media-btn { min-height: 44px; }
+}
+
+/* ===== Print: the PDF export keeps only the paper, the entity sheet prints every tab on one page ===== */
+@page { margin: 16mm; }
+@media print {
+    :root[data-theme], :root { color-scheme: light; }
+    body, .app, .content { background: Canvas; color: CanvasText; }
+    .no-print, .pr-export .pg-head, .pr-export .tb, .pr-export .page > .tabs, .pr-export .callout, .pr-export .panel-head, .pr-sensbanner { display: none !important; }
+    .pr-export .panel { border: 0; background: none; }
+    .pr-paper { border: 0; box-shadow: none; padding: 0; max-width: none; margin: 0; background: Canvas; color: CanvasText; }
+    .pr-paper .md table { display: table; }
+    .pr-paper .md h1, .pr-paper .md h2, .pr-paper .md h3 { break-after: avoid; }
+    .pr-paper .md tr, .pr-paper .md li { break-inside: avoid; }
+    .content-inner { padding: 0 !important; max-width: none !important; }
+    .pr-paper-foot { color: CanvasText; }
+
+    /* one-page entity sheet: light tokens whatever the theme, every pane shown, no controls */
+    .pr-sheet, .pr-paper {
+        --bg: Canvas; --surface: Canvas; --surface-head: Canvas; --text: CanvasText; --accent: LinkText;
+        --muted: color-mix(in srgb, CanvasText 65%, Canvas); --border: color-mix(in srgb, CanvasText 25%, Canvas);
+        --code-bg: color-mix(in srgb, CanvasText 8%, Canvas); --accent-soft: color-mix(in srgb, LinkText 10%, Canvas);
+        --ok: CanvasText; --warn: CanvasText; --ok-soft: color-mix(in srgb, CanvasText 6%, Canvas); --warn-soft: color-mix(in srgb, CanvasText 12%, Canvas);
+        --card-bg: Canvas; --card-gap: 12px;
+        color: CanvasText; background: Canvas; color-scheme: light;
+    }
+    .pr-sheet .pg-actions, .pr-sheet .page > .tabs, .pr-sheet .btn, .pr-sheet .icon-btn, .pr-sheet .copy-btn, .pr-sheet .pr-dir, .pr-sheet .row-actions, .pr-sheet .row-actions-h { display: none !important; }
+    .pr-pane[hidden] { display: block !important; }
+    .pr-sheet .panel, .pr-sheet .pr-media, .pr-sheet tr { break-inside: avoid; }
+    .pr-sheet .panel { box-shadow: none; }
+    .pr-sheet a, .pr-sheet .pr-ent { color: inherit; text-decoration: none; }
+    .pr-sheet .pr-media { max-width: 150px; }
+}

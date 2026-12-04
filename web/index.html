@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>xnote - POC</title>
+<!-- xnote POC: open this file directly (file://). No server, no CDN, no web font, no ES module, no network.
+     A parallel session only ADDS files and ONE line in its own marked block below (see ARCHITECTURE.md). -->
+
+<!-- ===== CSS: core (do not edit) ===== -->
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/shared.css">
+<!-- ===== CSS: Notebook ===== -->
+<link rel="stylesheet" href="css/notebook.css">
+<link rel="stylesheet" href="css/notebook-views.css">
+<!-- ===== CSS: Profiler (add your css/profiler.css here) ===== -->
+<link rel="stylesheet" href="css/profiler.css">
+<link rel="stylesheet" href="css/profiler-extra.css">
+<!-- ===== CSS: Vault (add your css/vault.css here) ===== -->
+<link rel="stylesheet" href="css/vault.css">
+<!-- ===== CSS: Application screens (add your css/app.css here) ===== -->
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/baselist.css">
+</head>
+<body>
+<div id="app"><noscript>xnote POC needs JavaScript.</noscript></div>
+
+<!-- ===== JS: core (do not edit, order matters) ===== -->
+<script src="js/core/00-ns.js"></script>
+<script src="js/core/01-i18n.js"></script>
+<script src="js/core/02-state.js"></script>
+<script src="js/core/03-registry.js"></script>
+<script src="js/core/04-router.js"></script>
+<script src="js/core/05-icons.js"></script>
+<script src="js/core/06-ui.js"></script>
+<script src="js/core/06a-ui-layout.js"></script>
+<script src="js/core/06c-archive.js"></script>
+<script src="js/core/07-highlight.js"></script>
+<script src="js/core/08-markdown.js"></script>
+<script src="js/core/09-viewers.js"></script>
+<script src="js/core/09a-c2dmp.js"></script>
+<script src="js/core/10-search.js"></script>
+<script src="js/core/10a-match.js"></script>
+<script src="js/core/10b-search-ui.js"></script>
+<script src="js/core/10c-keyboard.js"></script>
+<script src="js/core/11-palette.js"></script>
+<script src="js/core/11a-scroll.js"></script>
+<script src="js/core/11b-link.js"></script>
+<script src="js/core/11c-content.js"></script>
+<script src="js/core/11d-author.js"></script>
+<script src="js/core/12-shell.js"></script>
+<script src="js/core/13-strings.js"></script>
+
+<!-- ===== JS: fake data (one file per mode: js/data/<mode>.js) ===== -->
+<script src="js/data/notebook.js"></script>
+<script src="js/data/profiler.js"></script>
+<script src="js/data/vault.js"></script>
+<script src="js/data/vault-lists.js"></script>
+<script src="js/data/net.js"></script>
+
+<!-- ===== JS: Notebook views (done in phase 1) ===== -->
+<script src="js/views/notebook/00-model.js"></script>
+<script src="js/views/notebook/00a-wiki-lib.js"></script>
+<script src="js/views/notebook/00b-time-lib.js"></script>
+<script src="js/views/notebook/00c-table-lib.js"></script>
+<script src="js/views/notebook/00d-extra-data.js"></script>
+<script src="js/views/notebook/00e-kit.js"></script>
+<script src="js/views/notebook/01-strings.js"></script>
+<script src="js/views/notebook/01a-strings-wiki.js"></script>
+<script src="js/views/notebook/01b-strings-time.js"></script>
+<script src="js/views/notebook/01c-strings-tables.js"></script>
+<script src="js/views/notebook/01-home.js"></script>
+<script src="js/views/notebook/02-wiki.js"></script>
+<script src="js/views/notebook/02a-wiki-editor.js"></script>
+<script src="js/views/notebook/03-graph.js"></script>
+<script src="js/views/notebook/04-templates.js"></script>
+<script src="js/views/notebook/05-journal.js"></script>
+<script src="js/views/notebook/06-tasks.js"></script>
+<script src="js/views/notebook/07-calendar.js"></script>
+<script src="js/views/notebook/08-media.js"></script>
+<script src="js/views/notebook/09-bookmarks.js"></script>
+<script src="js/views/notebook/10-snippets.js"></script>
+<script src="js/views/notebook/11a-table-cells.js"></script>
+<script src="js/views/notebook/11b-table-views.js"></script>
+<script src="js/views/notebook/11-tables.js"></script>
+<script src="js/views/notebook/12-web-strings.js"></script>
+<script src="js/views/notebook/13-web-model.js"></script>
+<script src="js/views/notebook/14-web.js"></script>
+
+<!-- ===== JS: Profiler views (add your js/views/profiler/*.js lines here, strings first) ===== -->
+<script src="js/views/profiler/00-lib.js"></script>
+<script src="js/views/profiler/00-extra-data.js"></script>
+<script src="js/views/profiler/00-profile-lib.js"></script>
+<script src="js/views/profiler/00-profile-data.js"></script>
+<script src="js/views/profiler/00-timeline-lib.js"></script>
+<script src="js/views/profiler/00-graph-lib.js"></script>
+<script src="js/views/profiler/00c-graph-physics.js"></script>
+<script src="js/views/profiler/00-osint-lib.js"></script>
+<script src="js/views/profiler/00-text-lib.js"></script>
+<script src="js/views/profiler/00-lookups-lib.js"></script>
+<script src="js/views/profiler/00-model.js"></script>
+<script src="js/views/profiler/00a-person-switch.js"></script>
+<script src="js/views/profiler/00b-forms.js"></script>
+<script src="js/views/profiler/01-strings.js"></script>
+<script src="js/views/profiler/01c-export-strings.js"></script>
+<script src="js/views/profiler/01d-person-strings.js"></script>
+<script src="js/views/profiler/01e-profile-strings.js"></script>
+<script src="js/views/profiler/01f-timeline-strings.js"></script>
+<script src="js/views/profiler/01g-graph-strings.js"></script>
+<script src="js/views/profiler/01h-tools-strings.js"></script>
+<script src="js/views/profiler/01i-text-strings.js"></script>
+<script src="js/views/profiler/02-home.js"></script>
+<script src="js/views/profiler/03-entities.js"></script>
+<script src="js/views/profiler/04-entity.js"></script>
+<script src="js/views/profiler/04a-profile.js"></script>
+<script src="js/views/profiler/05-graph.js"></script>
+<script src="js/views/profiler/05a-graph-renderer.js"></script>
+<script src="js/views/profiler/05b-graph-controls.js"></script>
+<script src="js/views/profiler/06-timeline.js"></script>
+<script src="js/views/profiler/07-sources.js"></script>
+<script src="js/views/profiler/08-answer.js"></script>
+<script src="js/views/profiler/09-export.js"></script>
+<script src="js/views/profiler/10-lookups.js"></script>
+<script src="js/views/profiler/10a-tools.js"></script>
+<script src="js/views/profiler/12-text.js"></script>
+
+<!-- ===== JS: Vault views (add your js/views/vault/*.js lines here, strings first) ===== -->
+<script src="js/views/vault/00-logic.js"></script>
+<script src="js/views/vault/00a-keys.js"></script>
+<script src="js/views/vault/00-c2dmp.js"></script>
+<script src="js/views/vault/00-leaks.js"></script>
+<script src="js/views/vault/01-strings.js"></script>
+<script src="js/views/vault/01a-strings-keys.js"></script>
+<script src="js/views/vault/01-strings-leaks.js"></script>
+<script src="js/views/vault/02-model.js"></script>
+<script src="js/views/vault/02a-notes.js"></script>
+<script src="js/views/vault/03-home.js"></script>
+<script src="js/views/vault/04-entries.js"></script>
+<script src="js/views/vault/05-entry.js"></script>
+<script src="js/views/vault/06-totp.js"></script>
+<script src="js/views/vault/07-generator.js"></script>
+<script src="js/views/vault/07a-gen-kit.js"></script>
+<script src="js/views/vault/07b-gen-ssh.js"></script>
+<script src="js/views/vault/07c-gen-hash.js"></script>
+<script src="js/views/vault/08-audit.js"></script>
+<script src="js/views/vault/09-transfer.js"></script>
+<script src="js/views/vault/10-security.js"></script>
+<script src="js/views/vault/11-leaks.js"></script>
+<script src="js/views/vault/12-leak-widgets.js"></script>
+<script src="js/views/vault/13-leaks-view.js"></script>
+
+<!-- ===== JS: Application screens (add your js/views/app/*.js lines here, strings first) ===== -->
+<script src="js/data/app.js"></script>
+<script src="js/views/app/00-model.js"></script>
+<script src="js/views/app/00a-labels.js"></script>
+<script src="js/views/app/01-strings.js"></script>
+<script src="js/views/app/01b-tty-strings.js"></script>
+<script src="js/views/app/02-parts.js"></script>
+<script src="js/views/app/02a-baselist.js"></script>
+<script src="js/views/app/03-launch.js"></script>
+<script src="js/views/app/04-picker.js"></script>
+<script src="js/views/app/05-install.js"></script>
+<script src="js/views/app/06-settings.js"></script>
+<script src="js/views/app/06a-settings-more.js"></script>
+<script src="js/views/app/07-server.js"></script>
+<script src="js/views/app/08-mcp.js"></script>
+<script src="js/views/app/09-protections.js"></script>
+<script src="js/views/app/10-migration.js"></script>
+<script src="js/views/app/11-overlays.js"></script>
+<script src="js/views/app/12-demo.js"></script>
+<script src="js/views/app/13-scenarios.js"></script>
+<script src="styles/tty-core.js"></script>
+<script src="styles/tty-art.js"></script>
+<script src="styles/tty-doc.js"></script>
+<script src="styles/tty-styles.js"></script>
+<script src="js/views/app/14-tty-model.js"></script>
+<script src="js/views/app/15a-tty-blocks.js"></script>
+<script src="js/views/app/15-tty.js"></script>
+<script src="js/views/app/16-sources.js"></script>
+<script src="js/views/app/16a-formats.js"></script>
+<script src="js/views/app/17-transfer.js"></script>
+
+<!-- ===== JS: boot (always last) ===== -->
+<script src="js/core/14-app.js"></script>
+</body>
+</html>
