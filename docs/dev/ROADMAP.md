@@ -84,7 +84,7 @@ After 1.0 lands, the module folders it created belong to their task. One Opus se
   - Empty-bodied interface headers (cpp-class) for `storage::Base`, `storage::Repository`, `storage::BaseWorker`,
     `server::Server`, `server::Router`, `api::Json`, `ui::Assets`.
   - The template `xnote::Notebook` moved to `xnote::notebook::Notebook`.
-  - A `web` job in `unit-tests.yml` (`node --test web/tests`, skipped while `web/` is missing).
+  - A `web-tests` job in `unit-tests.yml` (`node --test --test-concurrency=1 "web/tests/*.test.js"`), added by 1.C.
   - Done when Linux Debug, ASan and the Windows cross build compile, tests pass and xstyle is clean.
 - **1.C web import** (Sonnet), beside 1.0:
   - `\git checkout origin/poc -- poc`, then `\git mv poc web`; `SPEC.md` and `ARCHITECTURE.md` to `docs/dev/`.
