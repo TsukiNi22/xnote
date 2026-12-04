@@ -95,10 +95,10 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
 ### Schema (document store)
 | Table | Holds |
 |---|---|
-| `meta` | format version, mode, level flags, real name, settings locked by the install |
-| `records` | `id` (ULID), `kind`, `data` (JSON), `rev`, `created`, `updated`, `deleted` |
-| `revisions` | `record_id`, `rev`, `author`, `ai`, `date`, `op`, full JSON snapshot |
-| `edges` | `from`, `to`, `kind`: relations, `[[links]]`, backlinks |
+| `meta` | format, mode, real name, created, change number (+1 per record write), level flags, settings locked by the install |
+| `records` | `seq` (creation order, list cursor), `kind`, `id` (client id or ULID, unique per kind), `data` (JSON), `rev`, `created`, `updated`, `deleted` |
+| `revisions` | record `seq`, `rev`, `author`, `ai`, `date`, `op`, full JSON snapshot (`null` after a delete) |
+| `edges` | `from` (kind + id), `kind`, `to` (kind + id, may not exist yet): relations, `[[links]]`, backlinks |
 | `blobs` | `id`, `size`, `mime`, keyed hash for dedup |
 | `search` | FTS5 table on the text of each record and language |
 | `inbox`, `mcp_log` | MCP proposals and call log |
@@ -106,7 +106,9 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
 - One JSON document per record keeps the POC data shapes; each mode validates its kinds in C++.
 - Content languages live in the JSON (`{"en": ..., "fr": ...}` or a universal value).
 - History works like git: revert writes a new revision, purge deletes old revisions, then `VACUUM`.
-- Schema changes are numbered migrations in `storage/Schema.cpp`, run at open after a backup.
+- Schema changes are numbered migrations in `storage/Schema.cpp` (`PRAGMA user_version`), run at open after a backup
+  in `base.prev`. Migration 1 (M1) creates `meta`, `records`, `revisions` and `edges`; the other tables come with the
+  migration of their milestone.
 
 ### Sealed base
 - Header: magic, format version, Argon2id salt and parameters (m = 64 MiB, t = 3, p = 4), failure counter, two key slots.
