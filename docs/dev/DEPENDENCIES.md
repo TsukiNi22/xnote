@@ -29,13 +29,13 @@ Versions are minimums. Each task that vendors one pins the exact release and its
 | [SQLite](https://sqlite.org) amalgamation | bases, FTS5 search, in-memory sealed bases | public domain | >= 3.50 | vendored |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | HTTP/1.1 server, SSE | MIT | >= 0.20 | vendored header |
 | [yyjson](https://github.com/ibireme/yyjson) | JSON (custom zeroing allocator) | MIT | >= 0.10 | vendored |
-| [OpenSSL](https://openssl.org) | AES-GCM, Argon2id, HKDF, hashes, keys, TLS of libcurl | Apache-2.0 | 3.5 LTS | superbuild |
+| [OpenSSL](https://openssl.org) | AES-GCM, Argon2id, HKDF, hashes, keys, TLS of libcurl | Apache-2.0 | 3.5 LTS (3.5.10) | superbuild |
 | [Monocypher](https://monocypher.org) | X25519 + Elligator 2 (CPace), XChaCha20-Poly1305 | BSD-2-Clause or CC0 | >= 4.0.2 | vendored |
 | [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) C | vault hash tab | CC0 or Apache-2.0 | >= 1.5 | vendored (portable C) |
 | `bcrypt_pbkdf.c`, `blowfish.c` (OpenSSH portable) | passphrase of OpenSSH private keys | ISC, BSD-3-Clause | OpenSSH >= 9.0 | vendored |
 | [webview](https://github.com/webview/webview) | WebView2 window on Windows | MIT | >= 0.12 | vendored header |
 | WebView2 SDK headers | `WebView2.h` for webview | BSD-3-Clause (check the NuGet `LICENSE.txt`) | >= 1.0.2210 | vendored header |
-| [zlib](https://zlib.net) | gzip of assets, archives | Zlib | >= 1.3.1 | superbuild |
+| [zlib](https://zlib.net) | gzip of assets, archives | Zlib | >= 1.3.1 (1.4) | superbuild |
 | [zstd](https://github.com/facebook/zstd) | `tar.zst` | BSD-3-Clause (dual GPL-2.0, BSD taken) | >= 1.5.6 | superbuild |
 | [xz / liblzma](https://tukaani.org/xz/) | 7z (LZMA2) | 0BSD (5.6+) | >= 5.6.3 | superbuild |
 | [libarchive](https://libarchive.org) | zip (with AES-256), tar.gz, tar.zst, 7z without password | BSD-2-Clause | >= 3.7.7 | superbuild |
@@ -63,14 +63,26 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
 ## 3. How each one is built
 - **vendored**: the release sources sit in `third_party/<name>/` with their license. A `cmake/deps/<name>.cmake`
   builds them as a `STATIC` library inside the main build, Linux and MinGW alike.
-- **superbuild**: `cmake/deps/superbuild/` (ExternalProject) downloads the pinned tarball and checks its SHA-256.
-  It installs static libraries into `XNOTE_DEPS_PREFIX`, by default `~/.cache/xnote-deps/<triplet>-<hash of cmake/deps>`.
-  The prefix is built once and shared by every session; CI caches it under the same key.
-- `XNOTE_SYSTEM_DEPS=ON` builds against the system `-devel` packages instead: quick local tests only, never packages.
+- **superbuild**: `cmake/deps/superbuild/` (ExternalProject) downloads the pinned tarball and checks its SHA-256
+  (`versions.cmake`). It installs static libraries into `XNOTE_DEPS_PREFIX`, by default
+  `~/.cache/xnote-deps/<triplet>` (`x86_64-linux-gnu`, `x86_64-w64-mingw32`); the tarballs stay in
+  `~/.cache/xnote-deps/downloads`. Only `scripts/deps.sh [linux|mingw|all]` runs it: the app configure never downloads.
+- `scripts/deps.sh` is idempotent: `<prefix>/xnote-deps.stamp` holds the hash of the superbuild files
+  (`cmake -P cmake/deps/superbuild/prefix.cmake` prints it); a prefix with another stamp is deleted and built again.
+  One run at a time (`flock`), `nice -n 19`, `XNOTE_DEPS_JOBS` jobs (2 by default). Logs on stderr, prefixes on stdout.
+- The prefix is built once and shared by every session; CI caches it under the same key.
+- `-DXNOTE_STATIC_DEPS=ON` (`cmake/deps/superbuild/use.cmake`) builds against the prefix; `OFF`, the default, keeps the
+  system `-devel` packages (quick local builds, tests). Release packages use `ON`. A prefix missing or out of date
+  stops the configure with the command to run.
+
+| Pinned | Version | SHA-256 of the tarball |
+|---|---|---|
+| zlib | 1.4 | `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584` |
+| OpenSSL | 3.5.10 | `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03` |
 
 | Superbuild | Linux | MinGW-w64 |
 |---|---|---|
-| OpenSSL | `./Configure linux-x86_64 no-shared no-tests no-docs` | `./Configure mingw64 no-shared --cross-compile-prefix=x86_64-w64-mingw32-` |
+| OpenSSL | `./Configure linux-x86_64 -fPIC` + the options below | `./Configure mingw64 --cross-compile-prefix=x86_64-w64-mingw32-` + the same |
 | zlib, zstd, xz | CMake `-DBUILD_SHARED_LIBS=OFF` | same with the toolchain file |
 | libarchive | CMake, `ENABLE_OPENSSL ON`, ACL, xattr, iconv, bzip2, lz4 off | same, `ENABLE_CNG OFF` (OpenSSL for zip AES) |
 | libcurl | CMake, OpenSSL, HTTP(S) only, SOCKS on, `CURL_STATICLIB` | same |
@@ -79,13 +91,25 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
 | lexbor | CMake `LEXBOR_BUILD_SHARED=OFF` | same |
 | libharu | CMake `BUILD_SHARED_LIBS=OFF`, zlib from the prefix | same |
 
-- libutils links OpenSSL: `OPENSSL_ROOT_DIR=<prefix>` and `OPENSSL_USE_STATIC_LIBS=ON` are set before
-  `find_package(utils)`, so the static OpenSSL wins. Task 2.F checks the libutils config accepts it.
-- Windows extra system libraries: `ws2_32 crypt32 bcrypt iphlpapi ole32 shlwapi version user32 advapi32 shell32`.
+- OpenSSL options: `no-shared no-apps no-docs no-tests no-legacy no-module no-dso no-autoload-config no-zlib`: static
+  libraries only, no loadable provider or engine, and no `openssl.cnf` read at start (a config file never changes the
+  crypto of the app). The default `OPENSSLDIR` is kept for the CA store of libcurl, set by its task.
+- libutils links OpenSSL: it is a static archive whose CMake config calls `find_dependency(OpenSSL)` and links
+  `OpenSSL::SSL` and `OpenSSL::Crypto`, so the final link takes the OpenSSL found first. `use.cmake` sets
+  `OPENSSL_ROOT_DIR=<prefix>` and `OPENSSL_USE_STATIC_LIBS=ON` (MinGW: the prefix added to `CMAKE_FIND_ROOT_PATH`)
+  before `find_package(utils)`, so the static OpenSSL wins; `openssl.cmake` stops when `OpenSSL::Crypto` is not the
+  one of the prefix. No libutils rebuild: OpenSSL keeps its ABI inside major 3 (libutils for MinGW is built on the
+  3.2 headers of `mingw64-openssl`, linked here with 3.5).
+- Windows extra system libraries: `ws2_32 crypt32` (FindOpenSSL), `bcrypt` (`openssl.cmake`), later `iphlpapi ole32
+  shlwapi version user32 advapi32 shell32` for the other deps.
 - Once static, the `mingw64-openssl` package requirement of `xnote` (root `CMakeLists.txt`, CPack) is removed.
-- CI: a `static-deps` job builds the prefix in `ghcr.io/tsukini22/ci-web`, for Linux and MinGW.
-- Its cache key is the hash of `cmake/deps/superbuild/**` and `scripts/deps.sh`.
-- The build and test jobs keep their images (`unit-tests`, `mingw64-unit-tests`) and only restore that cache.
+- CI: `static-deps.yml` builds the prefix in `ghcr.io/tsukini22/ci-web`, for Linux and MinGW, on a push changing the
+  superbuild (or by hand). It runs only when the repository variable `CI_WEB_READY` is `true` (the image is published).
+- Its cache key is `xnote-deps-<triplet>-ci-web-<hash of cmake/deps/superbuild/**, scripts/deps.sh, the MinGW toolchain>`.
+- `build-packages.yml` restores that cache and configures with `XNOTE_STATIC_DEPS=ON` when `CI_WEB_READY` is `true`
+  (a missing cache fails the job); the unit test jobs keep the system packages.
+- The superbuild needs `perl` with `IPC::Cmd`, `Time::Piece` and `FindBin` (Fedora: `perl-IPC-Cmd perl-Time-Piece
+  perl-FindBin`), `make`, `clang` and MinGW-w64 gcc.
 
 ## 4. License check
 - Every dependency above is permissive (public domain, MIT, BSD, ISC, Zlib, curl, 0BSD, CC0, Apache-2.0): all can
