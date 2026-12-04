@@ -1,0 +1,68 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file RepositoryRecords.hpp
+
+File Description:
+##  IRecords on a storage::Repository
+\**************************************************************/
+
+#ifndef REPOSITORYRECORDS_H
+    #define REPOSITORYRECORDS_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #include "xnote/storage/Repository.hpp"   // xnote::storage::Repository
+    #include "xnote/notebook/IRecords.hpp"    // xnote::notebook::IRecords
+    #include <optional>                       // std::optional
+    #include <cstdint>                        // std::uint64_t
+    #include <string>                         // std::string
+    #include <vector>                         // std::vector
+
+namespace xnote::notebook { // namespace start
+//----------------------------------------------------------------//
+/* CLASS */
+
+// Forwards every call to the repository of the open base (nothing else: the rules live in Notebook)
+class RepositoryRecords final: public xnote::notebook::IRecords {
+    private:
+        xnote::storage::Repository& _repository;
+
+    public:
+        // ---------- Pre-Function -------- //
+        xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id) override;
+        std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override;
+        xnote::storage::Page list(const xnote::storage::Query& query) const override;
+        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author) override;
+        xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override;
+        void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) override;
+        std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override;
+        std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const override;
+
+        // ------------ Operator ---------- //
+        RepositoryRecords& operator=(const RepositoryRecords& other) = delete;
+        RepositoryRecords& operator=(RepositoryRecords&& other) = delete;
+
+        // ---------- Constructor --------- //
+        explicit RepositoryRecords(xnote::storage::Repository& repository): _repository{repository} { /* Nothing */ }; // the repository outlives it
+        RepositoryRecords(const RepositoryRecords& other) = delete;
+        RepositoryRecords(RepositoryRecords&& other) = delete;
+
+        // ----------- Destructor --------- //
+        ~RepositoryRecords() override = default;
+};
+
+} // namespace end
+#endif /* REPOSITORYRECORDS_H */
