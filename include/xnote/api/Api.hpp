@@ -1,0 +1,103 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file Api.hpp
+
+File Description:
+##  JSON API: registry of the open bases and the routes under /api/v1 (session, bases, generic record routes)
+\**************************************************************/
+
+#ifndef API_H
+    #define API_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #define _Attribute
+    #include <utils/utils.hpp>            // _cold, _hot, _nodiscard
+    #include "../server/ServerType.hpp"   // xnote::server::Request, Response, Handler
+    #include "../server/Router.hpp"       // xnote::server::Router
+    #include "IRecordStore.hpp"           // xnote::api::IRecordStore
+    #include "ApiType.hpp"                // xnote::api::BaseInfo, SessionInfo
+    #include <shared_mutex>               // std::shared_mutex
+    #include <string_view>                // std::string_view
+    #include <functional>                 // std::function
+    #include <string>                     // std::string
+    #include <map>                        // std::map
+
+namespace xnote::api { // namespace start
+//----------------------------------------------------------------//
+/* TYPEDEF */
+
+// Sends an event of the SSE stream: type (change, job, lock, wipe), data (JSON text)
+using Publisher = std::function<void(const std::string_view type, const std::string_view json)>;
+
+//----------------------------------------------------------------//
+/* CLASS */
+
+// Routes of ARCHITECTURE section 6; the stores stay owned by the caller (remove a base only once the server is stopped)
+class Api {
+    private:
+        struct Entry {
+            xnote::api::BaseInfo info;
+            xnote::api::IRecordStore* store = nullptr;
+        };
+
+        xnote::api::SessionInfo _session;
+        xnote::api::Publisher _publisher;
+        std::map<std::string, xnote::api::Api::Entry> _bases; // by id
+        mutable std::shared_mutex _lock;
+
+        // ---------- Pre-Function -------- //
+        /* tools */
+        _hot _nodiscard xnote::api::Api::Entry resolve_(const xnote::server::Request& request, const bool write) const; // ApiBaseNotFound, ApiBaseLocked, StorageReadOnly
+        _hot _nodiscard xnote::server::Handler guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const); // route + the answer of its exceptions
+
+        /* routes */
+        _cold _nodiscard xnote::server::Response getSession_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response getBases_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response listRecords_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response createRecord_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getRecord_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response replaceRecord_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response patchRecord_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response deleteRecord_(const xnote::server::Request& request) const;
+
+    public:
+        // ---------- Pre-Function -------- //
+        _cold void install(xnote::server::Router& router); // adds the routes; the api must outlive the router
+        _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
+        _cold void removeBase(const std::string& id);
+        _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
+
+        // ------------ Function ---------- //
+        /* setter */
+        _cold inline void setSession(const xnote::api::SessionInfo& session) {this->_session = session;}; // before install
+
+        // ------------ Operator ---------- //
+        Api& operator=(const Api& other) = delete;
+        Api& operator=(Api&& other) = delete;
+
+        // ---------- Constructor --------- //
+        Api() = default;
+
+        Api(const Api& other) = delete;
+        Api(Api&& other) = delete;
+
+        // ----------- Destructor --------- //
+        ~Api() = default;
+};
+
+} // namespace end
+#endif /* API_H */

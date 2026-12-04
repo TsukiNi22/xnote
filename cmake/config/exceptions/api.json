@@ -1,0 +1,31 @@
+{
+    "errors": [
+        {
+            "code": "ApiBadRequest",
+            "message": "Invalid request",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ApiBaseNotFound",
+            "message": "No such base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ApiBaseLocked",
+            "message": "The base is locked",
+            "info": "Unlock it first",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ApiPreconditionRequired",
+            "message": "If-Match is required",
+            "info": "Send the revision you read in If-Match",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ApiTimeout",
+            "message": "The base did not answer in time",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

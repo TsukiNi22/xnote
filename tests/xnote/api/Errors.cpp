@@ -1,0 +1,118 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file Errors.cpp
+
+File Description:
+##  Unit tests of the error mapping: exception code to HTTP status and wire code
+\**************************************************************/
+
+#include "xnote/api/Support.hpp"
+#include "xnote/api/Errors.hpp"
+#include <gtest/gtest.h>
+#include <exception>
+#include <string>
+
+using Code = utils::exception::ExternalCode;
+
+/* ------------------------------- Errors ------------------------------- */
+
+namespace {
+
+// A foreign exception (not a libutils one): the message must never leave the process
+struct Foreign: public std::exception {
+    const char* what() const noexcept override {return "boom: /home/someone/file";};
+};
+
+xnote::api::Failure describe(const Code code, const std::string& info = "")
+{
+    return xnote::api::Errors::describe(utils::exception::ErrorException(code, info));
+}
+
+} // namespace
+
+TEST(Errors, TableOfStatuses) {
+    struct Case {Code code; int status; const char* wire;};
+    const Case cases[] = {
+        {Code::ApiBadRequest, 400, "api.bad_request"},
+        {Code::ApiBaseNotFound, 404, "api.base_not_found"},
+        {Code::ApiBaseLocked, 423, "api.base_locked"},
+        {Code::ApiPreconditionRequired, 428, "api.precondition_required"},
+        {Code::ApiTimeout, 504, "api.timeout"},
+        {Code::StorageNotFound, 404, "storage.not_found"},
+        {Code::StorageConflict, 409, "storage.conflict"},
+        {Code::StorageReadOnly, 403, "storage.read_only"},
+        {Code::StorageInvalidKind, 400, "storage.invalid_kind"},
+        {Code::StorageInvalidId, 400, "storage.invalid_id"},
+        {Code::StorageBaseLocked, 423, "storage.base_locked"},
+        {Code::ServerBadHost, 403, "server.bad_host"},
+        {Code::ServerBadOrigin, 403, "server.bad_origin"},
+        {Code::ServerUnauthorized, 401, "server.unauthorized"},
+        {Code::ServerBadTicket, 403, "server.bad_ticket"},
+        {Code::ServerPayloadTooLarge, 413, "server.payload_too_large"},
+        {Code::ServerUnsupportedMedia, 415, "server.unsupported_media"},
+        {Code::ServerNotFound, 404, "server.not_found"},
+        {Code::ServerMethodNotAllowed, 405, "server.method_not_allowed"},
+        {Code::ServerTooManyStreams, 503, "server.too_many_streams"},
+    };
+
+    for (const Case& test: cases) {
+        const xnote::api::Failure failure = describe(test.code);
+
+        EXPECT_EQ(failure.status, test.status) << test.wire;
+        EXPECT_EQ(failure.code, test.wire);
+    }
+}
+
+TEST(Errors, ClientErrorsCarryTheDetail) {
+    const xnote::api::Failure failure = describe(Code::ApiBadRequest, "limit \"x\"");
+
+    EXPECT_NE(failure.info.find("detail"), std::string::npos);
+    EXPECT_NE(failure.info.find("limit \\\"x\\\""), std::string::npos);
+}
+
+TEST(Errors, ServerErrorsHideTheDetail) {
+    const xnote::api::Failure failure = describe(Code::StorageSql, "SELECT secret FROM t");
+
+    EXPECT_EQ(failure.status, 500);
+    EXPECT_TRUE(failure.info.empty());
+    EXPECT_EQ(failure.message.find("SELECT"), std::string::npos);
+}
+
+TEST(Errors, UnknownExceptionIsAnInternalError) {
+    try {
+        throw Foreign();
+    } catch (...) {
+        const xnote::server::Response response = xnote::api::Errors::fromCurrent();
+
+        EXPECT_EQ(response.status, 500);
+        EXPECT_NE(response.body.find("server.internal"), std::string::npos);
+        EXPECT_EQ(response.body.find("boom"), std::string::npos);
+    }
+}
+
+TEST(Errors, LibutilsExceptionInACatchBlock) {
+    try {
+        throw utils::exception::ErrorException(Code::StorageNotFound);
+    } catch (...) {
+        EXPECT_EQ(xnote::api::Errors::fromCurrent().status, 404);
+    }
+}
+
+TEST(Errors, ResponseIsJson) {
+    const xnote::server::Response response = xnote::api::Errors::response(409, "storage.conflict", "changed", R"({"rev":5})");
+
+    EXPECT_EQ(response.status, 409);
+    EXPECT_EQ(response.contentType, "application/json");
+    EXPECT_NE(response.body.find(R"("info":{"rev":5})"), std::string::npos);
+}

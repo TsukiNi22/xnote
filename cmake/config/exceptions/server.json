@@ -1,0 +1,78 @@
+{
+    "errors": [
+        {
+            "code": "ServerBind",
+            "message": "Cannot bind the local server",
+            "info": "The port may be in use",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerNotLoopback",
+            "message": "The server only listens on the loopback address",
+            "info": "Other addresses come with the server mode",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerNotStarted",
+            "message": "The server is not started",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerInvalidPattern",
+            "message": "Invalid route pattern",
+            "info": "A pattern starts with / and has {name} parts of one segment",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerBadHost",
+            "message": "Host not allowed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerBadOrigin",
+            "message": "Origin not allowed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerUnauthorized",
+            "message": "No valid session",
+            "info": "Open xnote through its launch link",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerBadTicket",
+            "message": "The launch ticket is invalid, expired or already used",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerPayloadTooLarge",
+            "message": "The request is too large",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerUnsupportedMedia",
+            "message": "The body must be application/json",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerNotFound",
+            "message": "No such route",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerMethodNotAllowed",
+            "message": "Method not allowed on this route",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerTooManyStreams",
+            "message": "Too many open event streams",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerInternal",
+            "message": "Internal server error",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

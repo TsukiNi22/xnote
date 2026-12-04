@@ -26,7 +26,9 @@ File Description:
     /* type */
     #include <unordered_map> // std::unordered_map
     #include <functional>    // std::function
+    #include <cstddef>       // std::size_t
     #include <cstdint>       // std::uint8_t, std::uint16_t
+    #include <chrono>        // std::chrono::seconds
     #include <string>        // std::string
 
 namespace xnote::server { // namespace start
@@ -64,6 +66,10 @@ struct Response {
 struct ServerConfig {
     std::string host = "127.0.0.1"; // loopback only until the server mode (milestone M10)
     std::uint16_t port = 0; // 0 = random free port
+    std::size_t maxBody = 8 << 20; // bytes of a request body (413 above; blobs get their own route)
+    std::size_t workers = 8; // handler threads: the SSE streams hold some of them
+    std::size_t maxStreams = 3; // open /events streams at once (503 above)
+    std::chrono::seconds ticketTtl = std::chrono::seconds(30); // life of a launch ticket
 };
 
 //----------------------------------------------------------------//

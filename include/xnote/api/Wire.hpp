@@ -1,0 +1,66 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file Wire.hpp
+
+File Description:
+##  Wire shapes of the API (ARCHITECTURE section 6): record, list, change event, base item, session
+\**************************************************************/
+
+#ifndef WIRE_H
+    #define WIRE_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #define _Attribute
+    #include <utils/utils.hpp>               // _hot, _nodiscard
+    #include "../storage/StorageType.hpp"    // xnote::storage::Record, Page, Change, Op
+    #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
+    #include <string_view>                   // std::string_view
+    #include <cstdint>                       // std::int64_t
+    #include <string>                        // std::string
+    #include <vector>                        // std::vector
+
+namespace xnote::api { // namespace start
+//----------------------------------------------------------------//
+/* CLASS */
+
+class Wire {
+    public:
+        // ---------- Pre-Function -------- //
+        _hot _nodiscard static std::string_view opName(const xnote::storage::Op op); // create, update, delete, revert
+        _hot _nodiscard static std::string iso(const std::int64_t ms); // unix time (ms) -> 2026-12-04T09:30:00.000Z
+        _hot _nodiscard static std::string record(const xnote::storage::Record& record, const std::vector<std::string>& fields = {}); // {id, rev, created, updated, data}, data reduced to fields when given
+        _hot _nodiscard static std::string list(const xnote::storage::Page& page, const std::vector<std::string>& fields = {}); // {data: [record], rev: change number, next: cursor | null}
+        _hot _nodiscard static std::string change(const std::string_view base, const xnote::storage::Change& change); // {base, kind, id, op, rev, author}: data of the "change" event
+        _hot _nodiscard static std::string base(const xnote::api::BaseInfo& info); // {id, alias, name, mode, kind, level, owner, created, locked, open}
+        _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, version, lang, route, readOnly}
+
+        // ------------ Operator ---------- //
+        Wire& operator=(const Wire& other) = delete;
+        Wire& operator=(Wire&& other) = delete;
+
+        // ---------- Constructor --------- //
+        Wire() = delete; // static helpers only
+
+        Wire(const Wire& other) = delete;
+        Wire(Wire&& other) = delete;
+
+        // ----------- Destructor --------- //
+        ~Wire() = default;
+};
+
+} // namespace end
+#endif /* WIRE_H */
