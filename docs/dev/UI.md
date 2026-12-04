@@ -179,6 +179,31 @@ The data of the Notebook comes from the server; the other modes still read their
   loaded. The router loads every API mode that has an open base (`XN.store.loadAll`) before an app screen; a mode without an
   open base is skipped.
 
+### Bases, unlock, lock, panic, heartbeat (`js/views/app/18..22`, `heartbeat-worker.js`)
+The M2 screens of the real bases; the contract is ARCHITECTURE section 6, "Bases, levels, lock and wipe". They use `XN.api` (the fake
+backend answers the same routes). Views: `app.bases` (`#/app/bases`, the picker) and `app.newbase` (`#/app/newbase`, the create form).
+- `XN.bases` (`19-bases-model.js`): `list`, `create`, `unlock`, `lock`, the rules by mode (`rules`, `flags`, `validate`) and `message(err)`.
+  A passphrase is read once from its field by `secretFrom(input)` (UTF-8 bytes in a `Uint8Array`, the field is emptied), sent as base64,
+  and the array is zeroed in every case, success or failure. Strings: `18-bases-strings.js` (one table, EN and FR together).
+- Picker: a row per base (`displayName ?? alias`, mode tag, level marks, locked / open here / read-only); Open bases open at once,
+  locked ones open the unlock dialog (`XN.bases.unlockDialog`: password field, read-only box, remaining attempts, destroyed, busy).
+  A base with `refused: true` shows the warning and no button.
+- Create form: presets as radio chips, disabled by the mode (Notebook Open only, Vault never Open, the main role Open only); the
+  display name needs its acknowledgement; both passphrase fields are read and emptied at each submit, a failed check asks them again.
+- `XN.guard` (`20-guard.js`): `activate(base)` starts the guard of a base above level 0: the guard bar (name, sensitive and read-only
+  marks, Lock, the panic hint), the event stream with its 35 s watch, and for a sensitive base the heartbeat and `XN.noStorage`.
+  `lock()`, `panic()` (`Esc` x3 within 1.2 s, key auto-repeat ignored), `onEvent` (`lock` of this base, `wipe`), `lost(why)`.
+  `dropState(reason)` zeroes the registered secrets (`secret`, `forget`, `zeroAll`), forgets the store and the data sets, closes the
+  overlays and clears `#app`; the page then reloads on the picker (`lock`), goes to `/neutral` (`wipe`, `panic`) or stays on the lost screen
+  (`lost`: no button, nothing reconnects). `XN.guard.nav` and `clock` are replaced by the tests.
+- Heartbeat: `heartbeat-worker.js` (a same-origin file, CSP `script-src 'self'`) beats `POST /heartbeat` every 5 s and reports `beat` /
+  `lost` (2 failures in a row); a hidden tab does not throttle a worker. Without a Worker (`file://`) the same code runs on the timers
+  of the page (`window.XNHeartbeat`, loaded as a plain script).
+- No browser storage on a sensitive base: `XN.noStorage` stops the writes of `02-state.js`, `11-palette.js` and `11a-scroll.js`; no file
+  uses IndexedDB, the Cache API or a service worker (`tests/bases.test.js` scans for it).
+- The window of a real server starts on the picker when no base is open (`XN.guard.boot`, called by `14-app.js`); the fake page keeps
+  the POC landing (`?bases=1` starts it on the picker too, `?view=app/bases` opens it).
+
 ### Author (`11d-author.js`)
 - State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.
 - `XN.ui.authorField({value, label, help, names, onChange})` -> node with `.input`, `.value()`: in every edit form.

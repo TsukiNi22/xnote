@@ -1,0 +1,38 @@
+/* xnote - real bases screens (picker, unlock, create) and the guard (bar, lost-server screen). Tokens only. */
+
+/* ===== Picker ===== */
+.bases-list { list-style: none; margin: 0; padding: 0; }
+.bases-row { display: flex; align-items: flex-start; gap: 12px; padding: var(--row-pad, 10px 14px); border-bottom: 1px solid var(--line); }
+.bases-row:last-child { border-bottom: 0; }
+.bases-row:hover { background: var(--row-hover); }
+.bases-row.current { box-shadow: inset 3px 0 0 var(--accent); }
+.bases-row.refused { opacity: 0.85; }
+.bases-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; color: var(--accent); background: var(--accent-soft); border-radius: var(--radius); }
+.bases-icon svg { width: 18px; height: 18px; }
+.bases-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bases-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bases-act { flex: none; align-self: center; }
+.bases-refused { margin: 6px 0 0; }
+.bases-refused p { margin: 4px 0 0; }
+.bases-msg { min-height: 1.4em; margin: 0; color: var(--muted); }
+.bases-msg.warn { color: var(--warn); }
+.bases-msg.danger { color: var(--danger); font-weight: 600; }
+.bases-new { display: flex; flex-direction: column; gap: var(--card-gap, 12px); max-width: 760px; }
+.bases-err { color: var(--danger); }
+
+/* ===== Guard bar: what is open, how, and the Lock button ===== */
+.guard-bar { position: fixed; top: 8px; right: 12px; z-index: 90; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 4px 8px; font-size: var(--fs-s); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.guard-bar > svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.guard-name { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guard-ro { display: inline-flex; align-items: center; gap: 4px; }
+.guard-ro svg { width: 12px; height: 12px; }
+@media (max-width: 720px) { .guard-hint { display: none; } }
+
+/* ===== Lost server: the page erased itself, nothing reconnects ===== */
+.guard-lost { position: fixed; inset: 0; z-index: 600; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text); overflow-y: auto; }
+.guard-lost-box { width: min(520px, 100%); text-align: center; padding: 28px 24px; background: var(--surface); border: 1px solid var(--warn); border-radius: var(--radius-l); }
+.guard-lost-icon { display: inline-grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; color: var(--warn); background: var(--warn-soft); border-radius: 50%; }
+.guard-lost-icon svg { width: 32px; height: 32px; }
+.guard-lost-list { list-style: none; margin: 12px 0; padding: 0; text-align: left; display: inline-block; }
+.guard-lost-list li { display: flex; align-items: center; gap: 6px; }
+.guard-lost-list svg { width: 14px; height: 14px; color: var(--ok); }

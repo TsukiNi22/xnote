@@ -140,7 +140,7 @@
     (function panicKey() {
         let presses = [];
         window.addEventListener("keydown", function (ev) {
-            if (ev.key !== "Escape" || overlay) { return; }
+            if (ev.key !== "Escape" || overlay || (XN.guard && XN.guard.armed())) { return; } // the real guard owns the panic key of a real base
             const now = Date.now();
             presses = presses.filter(function (t) { return now - t < 1200; }).concat(now);
             if (presses.length >= 3) {

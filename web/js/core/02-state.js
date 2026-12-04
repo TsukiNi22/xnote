@@ -41,6 +41,7 @@
     } catch (e) { /* no URLSearchParams: ignore */ }
 
     function persist() {
+        if (XN.noStorage) { return; } // a sensitive base is open: nothing is written to the browser
         try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
     }
 
