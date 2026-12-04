@@ -103,9 +103,9 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
 - Windows extra system libraries: `ws2_32 crypt32` (FindOpenSSL), `bcrypt` (`openssl.cmake`), later `iphlpapi ole32
   shlwapi version user32 advapi32 shell32` for the other deps.
 - Once static, the `mingw64-openssl` package requirement of `xnote` (root `CMakeLists.txt`, CPack) is removed.
-- CI: `static-deps.yml` builds the prefix in `ghcr.io/tsukini22/ci-web`, for Linux and MinGW, on a push changing the
+- CI: `static-deps.yml` builds the prefix in `ghcr.io/tsukini22/ci-web` (Linux) and `mingw64-ci-web` (MinGW), on a push changing the
   superbuild (or by hand). It runs only when the repository variable `CI_WEB_READY` is `true` (the image is published).
-- Its cache key is `xnote-deps-<triplet>-ci-web-<hash of cmake/deps/superbuild/**, scripts/deps.sh, the MinGW toolchain>`.
+- Its cache key is `xnote-deps-<triplet>-<image>-<hash of cmake/deps/superbuild/**, scripts/deps.sh, the MinGW toolchain>`.
 - `build-packages.yml` restores that cache and configures with `XNOTE_STATIC_DEPS=ON` when `CI_WEB_READY` is `true`
   (a missing cache fails the job); the unit test jobs keep the system packages.
 - The superbuild needs `perl` with `IPC::Cmd`, `Time::Piece` and `FindBin` (Fedora: `perl-IPC-Cmd perl-Time-Piece
