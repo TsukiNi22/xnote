@@ -25,6 +25,7 @@ File Description:
 #define _Exception
 #define _Platform
 #include <utils/utils.hpp>
+#include "xnote/storage/sealed/SealedFile.hpp"
 #include "xnote/storage/Schema.hpp"
 #include "xnote/storage/Base.hpp"
 #include "xnote/storage/Sql.hpp"
@@ -139,7 +140,7 @@ bool xnote::storage::Base::isBase(const std::filesystem::path& folder)
     return magic == MAGIC_OPEN || magic.starts_with(MAGIC_SEALED);
 }
 
-void xnote::storage::Base::create(const std::filesystem::path& folder, const xnote::storage::Mode mode, const std::string& name)
+void xnote::storage::Base::create(const std::filesystem::path& folder, const xnote::storage::Mode mode, const std::string& name, const int level)
 {
     const std::filesystem::path file = folder / "base.xnote";
     std::error_code error;
@@ -157,11 +158,12 @@ void xnote::storage::Base::create(const std::filesystem::path& folder, const xno
 
         xnote::storage::Transaction transaction(db);
         xnote::storage::Statement statement(db, "INSERT INTO meta (key, value) VALUES (?1, ?2)");
-        const std::array<std::pair<std::string_view, std::string>, 4> meta = {{
+        const std::array<std::pair<std::string_view, std::string>, 5> meta = {{
             {"format", XNOTE_FORMAT},
             {"mode", xnote::storage::Base::modeName(mode)},
             {"name", name},
             {"created", std::to_string(xnote::storage::sql::now())},
+            {"level", std::to_string(level)},
         }};
 
         for (const auto &[key, value]: meta) {
@@ -228,6 +230,35 @@ xnote::storage::Base::~Base() noexcept
     this->close();
 }
 
+/* ------------------------------- sealed base ------------------------------- */
+
+void xnote::storage::Base::createSealed(const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress)
+{
+    /* Nothing */
+}
+
+xnote::storage::sealed::UnlockResult xnote::storage::Base::unseal(const xnote::crypto::SecureBuffer& passphrase, const bool read_only)
+{
+    /* Nothing */
+    return {};
+}
+
+void xnote::storage::Base::save(void)
+{
+    /* Nothing */
+}
+
+void xnote::storage::Base::wipe(void) noexcept
+{
+    /* Nothing */
+}
+
+bool xnote::storage::Base::isDirty(void) const
+{
+    /* Nothing */
+    return {};
+}
+
 /* ------------------------------- private ------------------------------- */
 
 void xnote::storage::Base::load_(void)
@@ -235,6 +266,7 @@ void xnote::storage::Base::load_(void)
     const int version = xnote::storage::Schema::getVersion(this->_db);
     const int latest = xnote::storage::Schema::getLatest();
     xnote::storage::Statement table(this->_db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'meta'");
+    std::string level;
 
     if (version > latest) _unlikely
         throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageSchemaTooNew, "schema " + std::to_string(version) + ", this xnote knows " + std::to_string(latest));
@@ -264,6 +296,8 @@ void xnote::storage::Base::load_(void)
     }
     this->_mode = mode_of(meta_of(this->_db, "mode"));
     this->_name = meta_of(this->_db, "name");
+    level = meta_of(this->_db, "level");
+    this->_level = level.size() == 1 && level[0] >= '0' && level[0] <= '3' ? level[0] - '0' : 0; // M1 bases have none: Open
 }
 
 void xnote::storage::Base::lock_(void)

@@ -111,16 +111,204 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
   migration of their milestone.
 
 ### Sealed base
-- Header: magic, format version, Argon2id salt and parameters (m = 64 MiB, t = 3, p = 4), failure counter, two key slots.
-- The listing alias and the optional display name stay in clear (SPEC "Levels").
-- Slots: a random 256-bit data key wrapped by the passphrase key (AES-256-GCM). The second slot is the duress one;
-  when unused it holds random bytes of the same size.
-- Body: the serialized SQLite database, AES-256-GCM in 1 MiB chunks (index and last flag in the AAD).
-- Open: decrypt into a `SecureBuffer`, `sqlite3_deserialize` into memory. Save: `sqlite3_serialize`, encrypt, write
-  `base.xnote.tmp`, flush, rename over `base.xnote` (Windows: `MoveFileExW` with `MOVEFILE_WRITE_THROUGH`).
-- A save follows every committed write (coalesced over 250 ms) and every lock.
-- SQLite runs with a zeroing allocator (`SQLITE_CONFIG_MALLOC`), `secure_delete = ON`, `temp_store = MEMORY`.
-- Blobs: the same chunked AEAD with a per-blob key (HKDF of the data key and the blob id).
+Task 2.B, code in `storage/sealed/`. Format version 1. Every integer is big endian.
+
+**Threat model.**
+- Protects the content against anyone holding the file (a copy, a stolen disk) without a passphrase, and against guessing
+  through xnote itself (failure counter, self-destruct).
+- A duress passphrase opens a credible base instead of the real one, and nothing in the file says whether a duress
+  passphrase exists.
+- Out of scope: a running machine already compromised (keylogger, root), and guessing on an offline copy, where the
+  counter does not exist and only the passphrase strength and the Argon2id cost protect.
+- Not hidden: the clear fields below, the size of each region (within 12 %), and which region changed between two copies
+  of the file taken at different times.
+
+#### File layout
+```text
+offset  size  field
+0       6     magic "XNOTE\0"
+6       2     format version (1)
+8       16    counter record A: seq (u32), failures (u32), check (8)
+24      16    counter record B: same layout
+40      4     H: bytes from offset 44 to the end of the header check (65536 at most, equal to the sum of the fields)
+--- binding part: written once at creation, never changed ---
+44      16    file id (random, never shown; binds slots and regions to this file)
+60      16    Argon2id salt
+76      12    Argon2id memory (KiB), iterations, lanes (u32 each)
+--- clear part: listing, readable without the passphrase ---
+88      1     mode: 0 notebook, 1 profiler, 2 vault
+89      1     level: 1 (encrypted) or 3 (restricted)
+90      1     maxFailures: 0 (off) to 50
+91      1     A, then A bytes: alias (UTF-8, 1 to 192 bytes)
+.       1     D, then D bytes: display name (UTF-8, 0 to 255 bytes, 0 = none)
+--- slots ---
+.       76    slot 0: nonce (12) || AES-256-GCM of 48 bytes || tag (16)
+.       76    slot 1: same layout
+.       16    L0, L1: size of region 0 and region 1 (u64 each)
+.       16    header check
+--- body ---
+.       L0    region 0: envelope (crypto::envelope, 1 MiB records)
+.       L1    region 1: envelope
+EOF           the file ends exactly after region 1
+```
+
+- **Binding bytes** `B` = bytes 0 to 8 (magic, version) followed by the binding part (offsets 44 to 88). Slot `i` is sealed
+  with AAD `B || "slot" || i`, region `i` with AAD `B || "region" || i` (the envelope adds its stream id, record index and
+  last flag). A slot or a region moved to another file or swapped with the other one fails its tag.
+- **Slot plain text** (48 bytes): the 256-bit data key of region `i`, one flag byte (bit 0 = `wipe`: destroy the other slot
+  when this one opens), 15 zero bytes. Slot `i` always opens region `i`. The key of the slot is the Argon2id output of
+  the passphrase with the shared salt (`crypto::kdf::argon2id`, 32 bytes).
+- **Region plain text**: `N` (u64) || the SQLite image (`N` bytes, `sqlite3_serialize`) || zero bytes up to `P`, the
+  Padme size of `8 + N` with 1 MiB at least. Padme (Nikitin et al., PURBs, 2019) rounds to a size that leaks
+  O(log log N) bits, overhead at most 12 %. `N` is 1 GiB at most (SQLite memdb limit; more is `StorageTooLarge`).
+- **Header check**: the first 16 bytes of HKDF-SHA-512 (`crypto::kdf::hkdf`, empty salt, info `xnote/sealed/header`)
+  of bytes 0 to 8 and 40 to the end of `L1`. It covers everything but the counter, slots included. It is a keyless
+  checksum: it catches damage (a bit flip), not an attacker, who can recompute it. A failed check is
+  `StorageBaseInvalid` and burns no try: a damaged salt or slot must not count wrong passphrases up to a self-destruct.
+- **Read limits**, all checked before any KDF or counter write: magic, version (higher = `StorageSchemaTooNew`), `H`,
+  the field lengths, the header check, `L0` and `L1` valid envelope sizes (`crypto::envelope::plainSize`), the file size
+  exactly `44 + H + L0 + L1`, then `kdf::check` on the parameters plus a storage cap of 1 GiB of Argon2id memory (a
+  forged header must not make the machine run out of memory). Else `StorageBaseInvalid`.
+
+**Clear fields and their authentication.** Mode, level, maxFailures, alias and display name must be readable without
+the passphrase (listing, main app refusal, counter), so they are in no AAD. The real values live in the `meta` table of
+the region, encrypted. After an unlock, the clear values are compared with them: on a mismatch the encrypted values win.
+The base runs with them, and the header is rewritten from them at the next save (a warning, no secret, in the log). A
+level lowered in the header can at worst change the listing before the unlock, never the hardening of an unlocked base.
+`meta` keys: `level`, `alias`, `displayName`, `maxFailures`, `owner`, and `duress` (`none`, `decoy`, `wipe`). Open bases
+record `level` (0 or 2) too, which is the hook asked by 2.C. A base of M1 without `level` reads as 0.
+
+**Base id.** The base id (`b-` + 12 hex) is the folder name, chosen by `install/`, and is not stored in the file. The
+file id is internal, never shown, and only binds the parts of one file together.
+
+#### Duress
+- **Two slots and two regions, always.** The real base takes slot `r` and region `r`, with `r` drawn at random at
+  creation (0 or 1), so a position says nothing.
+- **Duress `decoy`.** The other slot holds the duress key with flag 0, exactly like a real slot. Its region is a full
+  base of the same mode, created empty with the same `meta` values (name, owner, created, level, alias, maxFailures,
+  `duress = none`). It answers like the real one and can be filled to look used. A slot knows only its own region, and
+  the real base holds no key, flag or reference to the decoy (only `duress` in its own encrypted `meta`). So nothing the
+  holder of the duress passphrase can decrypt points to a second passphrase. This is why a real save cannot re-encrypt
+  the decoy region: the real base cannot open it.
+- **Duress `wipe`.** The other slot holds flag `wipe`, and its region is the same kind of empty base. When this slot
+  opens, slot `r` is overwritten with random bytes in place (the header check rewritten, `fsync`), and so is slot `r` of
+  `base.prev` and `base.xnote.tmp` when they exist. Then the empty base opens. The answer is the same `200` as for the
+  real passphrase. The next save writes random bytes over region `r` (same size). The user sees a base of the same mode
+  and name, empty. The real passphrase then fails like any wrong passphrase. On disk the file now looks like a base
+  without duress.
+- **No duress.** The other slot is 76 random bytes. The other region is random bytes of the size of an empty padded
+  region (`sealedSize(1 MiB)`), the size an untouched decoy has too. An unused slot cannot be told from a used one
+  without its passphrase (AES-GCM output is random-looking).
+- **One KDF per try, both slots tried.** The two slots share the salt: one Argon2id run gives the key, and both slots are
+  always tried (no early exit). Real and duress passphrases must differ (`StorageInvalidSpec` at creation).
+- **What a copy of the file tells, without a passphrase.** That it is a sealed xnote base; its mode, level, alias,
+  display name, maxFailures and current failure count; the Argon2id parameters; the size of each region within 12 %.
+  It does not tell whether a duress passphrase exists, which slot is the real one, the real name, the owner, the dates
+  or the records. With two copies taken at different times: which region changed in between, so which one is in use.
+- **What the holder of the duress passphrase can learn.** Everything in the decoy, and that the other region exists
+  with its size. They can work offline on a copy, so they learn whatever xnote could compute for them, timing included:
+  the unlock takes longer for a bigger region (decryption and deserialization), which tells nothing beyond that.
+  Offline, they can also read the `wipe` flag of a wipe passphrase (it must be readable with that passphrase alone), but
+  the real data still needs the real passphrase. Limits written in the user docs: a decoy is credible only when it holds
+  content of a plausible size next to the real region, and when it is used from time to time.
+
+#### Failure counter and self-destruct
+- **Records.** The counter is two 16-byte records, A and B, at a fixed offset. `check` = the first 8 bytes of HKDF-SHA-512
+  of `file id || seq || failures` (info `xnote/sealed/counter`). The valid record with the higher `seq` holds the count.
+  A write goes to the other record (`seq + 1`) and is followed by `fsync`, so a torn write leaves the previous record
+  intact. Two invalid records (damage) start again at 0, with a warning.
+- **No authentication.** The counter is written without the passphrase, so whoever can write the file can reset it: it
+  stops guessing through xnote, not on a copy (section 5 "Known limits"). A clear `maxFailures` lowered or raised by such
+  a person is restored from `meta` at the next unlock.
+- **One unlock**, holding `<folder>/.lock` from start to end, so no other core writes the file meanwhile:
+  1. Read and check the header (limits above). Nothing is written yet.
+  2. If `maxFailures > 0` and `failures >= maxFailures` (a destroy cut short): destroy, `Destroyed`.
+  3. Write `failures + 1`, then `fsync`. A counter that cannot be written refuses the unlock (`StorageIo`). Otherwise a
+     read-only medium or mount would bypass the counter.
+  4. Argon2id (KDF queue, `install/`), then both slots.
+  5. No slot opens: `remaining = maxFailures - failures`. At 0: destroy, `Destroyed` (this very answer is the 410).
+     Otherwise `WrongPassphrase` with `remaining`, or none when `maxFailures` is 0 (the count still goes on).
+  6. A slot opens: write `failures = 0`, then `fsync`, plus the `wipe` overwrite above when flagged. Then decrypt the
+     region and open it.
+
+  A kill or a power loss during steps 4 and 5 keeps the try counted. A kill during step 3 happens before any KDF, so no
+  result was learned.
+- **Destroy.**
+  1. Overwrite both slots (and the header check) with random bytes, in place, in `base.xnote`, `base.prev` and
+     `base.xnote.tmp`, with `fsync` after each. From then on, nothing decrypts, even with the passphrase.
+  2. Remove these files (and `blobs/` from M4), release `.lock`, remove the folder, and `fsync` the parent folder.
+
+  A crash between these steps leaves a file whose counter is already at the limit: the next unlock ends the destroy
+  without a KDF (step 2). `install/` answers 410 from then on.
+- **Wear leveling limit.** On SSDs and flash (wear leveling), on copy-on-write file systems (btrfs, the Fedora default;
+  ZFS; APFS), and in snapshots and backups, the old slot bytes can survive in blocks the overwrite did not reach. A
+  forensic image of the disk can bring them back. They then still need the passphrase and the Argon2id cost. The same
+  holds for the `wipe` duress. This is written in the user docs.
+
+#### Open, save, memory
+- **Open.**
+  1. Stream region `r` through `crypto::EnvelopeReader` into a `crypto::SecureBuffer`.
+  2. Check `N`, then copy the image into a `sqlite3_malloc64` block (the zeroing allocator) and wipe the buffer.
+  3. Call `sqlite3_deserialize` (`FREEONCLOSE | RESIZEABLE`, plus `READONLY` for a read-only open) on a fresh
+     connection. Then the pragmas, the `meta` checks and the migrations, all in memory.
+
+  A failed tag after a good slot is `StorageBaseInvalid` (damage, no try counted). The counter is written even for a
+  read-only open.
+- **Save**, on the base worker:
+  1. Get the image with `sqlite3_serialize` (`SQLITE_SERIALIZE_NOCOPY`: no second copy of the plain text).
+  2. Write `base.xnote.tmp` (`0600`; Windows: no share for writing): the header (counter 0, clear fields from `meta`,
+     slots as read, the new `L0` and `L1`, the check), then the two regions in order. Region `r` is a new envelope, with a
+     new stream id and new nonces, of `N || image || zeros`. The other region is copied byte for byte from `base.xnote`,
+     or replaced by random bytes after a `wipe`.
+  3. `fsync` the file, close it, rename it over `base.xnote` (Windows: `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING |
+     MOVEFILE_WRITE_THROUGH`), then `fsync` the folder (Linux).
+
+  Any error removes the tmp file and leaves `base.xnote` as it was. The worker keeps the base dirty and tries again at
+  the next trigger, and the lock reports `StorageIo`.
+- **When.** A committed write arms a save 250 ms later. The writes that follow inside that window join it. A save that
+  takes longer simply delays the next one. Lock means stop the writes, save now, close. A wipe (panic) closes without a
+  save. Dirty means the total changes of the connection moved (`sqlite3_total_changes64`). A crash loses at most the
+  last 250 ms of writes, and the file on disk is always a whole old version or a whole new one.
+- **`base.prev`.** Before a migration, the current `base.xnote` is copied as is (encrypted bytes). A destroy and a `wipe`
+  overwrite its slots and remove it.
+- **SQLite memory.**
+  - The process allocator is `SQLITE_CONFIG_MALLOC` with adapters over `crypto::memory::allocate`, `release`,
+    `reallocate` and `sizeOf`. Every freed or moved block is wiped. The adapters handle the `int` sizes (a negative or
+    too large one is refused) and `xRoundup` to 16 bytes. `xInit` and `xShutdown` do nothing.
+  - It is installed once per process (`std::call_once`), before the first SQLite call (core start, and every storage
+    entry). If SQLite is already initialized, the install throws `StorageAllocator`.
+  - Lookaside is off (`SQLITE_CONFIG_LOOKASIDE 0, 0`): its slots are reused without being freed, so they would escape the
+    wipe.
+- **Pragmas of a sealed connection.** `secure_delete = ON`, `temp_store = MEMORY`, `journal_mode = MEMORY`,
+  `mmap_size = 0`, `foreign_keys = ON`, `trusted_schema = OFF`.
+- **Locked pages.** `crypto::memory::allocate` is plain `calloc`, so the SQLite heap is wiped but not locked against
+  swap. The `SecureBuffer`s are locked. Locking the heap of a sensitive base (`mlockall(MCL_CURRENT | MCL_FUTURE)` while one
+  is unlocked, or a locked arena) is an open point for 2.A / 2.D.
+- **Blobs (M4).** The same envelope with a per-blob key, `hkdf(data key of the region, {}, "blob:" + id)`. File names,
+  count, sizes and the blobs of the decoy region are decided in M4.
+
+#### Code (`storage/sealed/`) and the storage hook
+| File | Holds |
+|---|---|
+| `SealedType.hpp` | sizes and limits, `UnlockStatus`, `DuressAction`, `Counter`, `Header`, `CreateSpec`, `UnlockResult` |
+| `Format.hpp` | header parse / serialize, binding bytes and AADs, header and counter checks, Padme |
+| `SealedFile.hpp` | one sealed file: probe, create, unlock (counter, slots, `wipe`), read a region, atomic save, destroy |
+| `Allocator.hpp` | the `SQLITE_CONFIG_MALLOC` adapters and their install |
+| `Image.hpp` | the in-memory connection: deserialize, pragmas, serialize |
+
+Hook (additive, the M1 API unchanged; `unseal` / `seal` because `Base::unlock_` already names the folder lock):
+- `Base::create(folder, mode, name, level = 0)` records the level of an Open base, and `Base::getLevel()` reads it.
+- `Base::createSealed(spec, passphrase, duress)` writes a new sealed base and leaves it open.
+- `Base::unseal(passphrase, read_only)` returns `{status, remaining}`. `Base::save()`, `Base::wipe()` and
+  `Base::isDirty()` complete it. `Base::open()` on a sealed file is `StorageBaseLocked`.
+- `BaseWorker::unseal(folder, passphrase, read_only, result)` and `BaseWorker::createSealed(folder, spec, passphrase,
+  duress)` are factories that run on the worker thread (the KDF included). `unseal` returns `nullptr` unless the base
+  opened.
+- `BaseWorker::seal()` is the lock: final save, `StorageIo` when it fails, closed anyway. `BaseWorker::wipe()` is the
+  panic: no save, the queued jobs get `StorageBaseClosed`.
+- The 250 ms save timer of the worker loop.
+- New codes: `StorageNotSealed`, `StorageInvalidSpec`, `StorageTooLarge`, `StorageAllocator`. Wrong passphrase and
+  self-destruct are outcomes (`UnlockResult`), not exceptions.
 
 ## 5. Crypto and memory
 | Need | Primitive | From |

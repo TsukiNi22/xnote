@@ -25,22 +25,23 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>    // _cold, _hot
-    #include "StorageType.hpp"    // xnote::storage::Change
-    #include "Repository.hpp"     // xnote::storage::Repository
-    #include "Base.hpp"           // xnote::storage::Base
-    #include <condition_variable> // std::condition_variable_any
-    #include <type_traits>        // std::invoke_result_t, std::is_void_v
-    #include <functional>         // std::function
-    #include <filesystem>         // std::filesystem::path
-    #include <stop_token>         // std::stop_source, std::stop_token
-    #include <exception>          // std::current_exception
-    #include <utility>            // std::move
-    #include <future>             // std::future, std::promise
-    #include <memory>             // std::unique_ptr, std::shared_ptr
-    #include <thread>             // std::jthread, std::thread::id
-    #include <deque>              // std::deque
-    #include <mutex>              // std::mutex
+    #include <utils/utils.hpp>       // _cold, _hot
+    #include "sealed/SealedType.hpp" // xnote::storage::sealed::CreateSpec, xnote::storage::sealed::UnlockResult
+    #include "StorageType.hpp"       // xnote::storage::Change
+    #include "Repository.hpp"        // xnote::storage::Repository
+    #include "Base.hpp"              // xnote::storage::Base
+    #include <condition_variable>    // std::condition_variable_any
+    #include <type_traits>           // std::invoke_result_t, std::is_void_v
+    #include <functional>            // std::function
+    #include <filesystem>            // std::filesystem::path
+    #include <stop_token>            // std::stop_source, std::stop_token
+    #include <exception>             // std::current_exception
+    #include <utility>               // std::move
+    #include <future>                // std::future, std::promise
+    #include <memory>                // std::unique_ptr, std::shared_ptr
+    #include <thread>                // std::jthread, std::thread::id
+    #include <deque>                 // std::deque
+    #include <mutex>                 // std::mutex
 
 namespace xnote::storage { // namespace start
 //----------------------------------------------------------------//
@@ -66,9 +67,16 @@ class BaseWorker {
         void push_(std::function<void(void)> job); // StorageBaseClosed once stopped
         void publish_(void) noexcept; // the changes of the last job to the listener
 
+        // ---------- Constructor --------- //
+        BaseWorker(const std::filesystem::path& folder, std::function<void(xnote::storage::Base&)> opener); // opener(base) on the new thread (its error is thrown here): the sealed factories
+
     public:
         // ---------- Pre-Function -------- //
-        _cold void stop(void) noexcept; // finish the queued jobs, close the base (from a job: the loop ends after it)
+        _cold void stop(void) noexcept; // finish the queued jobs, close the base (from a job: the loop ends after it); a sealed base saves first, an error is lost: use seal()
+        _cold void seal(void); // lock of a sealed base: finish the queued jobs, save, wipe, close; StorageIo when the save failed (closed anyway)
+        _cold void wipe(void) noexcept; // panic: the queued jobs get StorageBaseClosed, no save, wipe, close
+        _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> unseal(const std::filesystem::path& folder, const xnote::crypto::SecureBuffer& passphrase, const bool read_only, xnote::storage::sealed::UnlockResult& result); // Base::unseal on the new thread; nullptr unless result.status is Opened
+        _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> createSealed(const std::filesystem::path& folder, const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress); // Base::createSealed on the new thread, the new base open
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener); // called on the worker thread after each committed write
 
         // ------------ Function ---------- //
