@@ -1,0 +1,105 @@
+# Third-party dependencies
+
+Everything xnote links or embeds: how it is built static for Linux and MinGW-w64, and its license against the
+[MIT LICENSE](../../LICENSE). libutils comes first: a need it covers takes no new dependency.
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. What libutils 5 already gives
+| Need | libutils | Note |
+|---|---|---|
+| CLI, settings | `utils::arguments::ArgParser`, `Settings` | roles, `serve`, `--tty`, `--web-dir` |
+| errors | `utils::exception` + generated codes | one JSON per module in `cmake/config/exceptions/` |
+| fuzzy search | `utils::algorithms::c2dmp` | the c2dmp tier of the search (threshold 0.3) |
+| child processes | `utils::encapsulation::Process`, `Pipe`, `Poll` | Tor child, OSINT runner, Chromium fallback |
+| `dlopen` | `utils::encapsulation::SharedObject` | WebKitGTK backend |
+| timers, workers | `utils::system::Scheduler`, `LoadBalancer`, `IdHandler` | idle lock, jobs, ids |
+| platform calls | `utils::platform::` | same code on Linux and Windows |
+| terminal | `utils::iomanip`, `utils::cli` | `--tty` (ANSI, mouse, keys) |
+| base64 | `utils::smanip::codec::Base64Codec` | API payloads, exports |
+| AES-256-GCM | `utils::security::encryption::AESKey` | not for secrets: it works on `std::string` (copies) |
+
+Not in libutils, so taken from outside: HTTP, JSON, SQLite, KDF, archives, XML, HTML parsing, Tor, webview.
+OpenSSL, required by libutils, serves every primitive of xnote.
+
+## 2. Dependencies
+Versions are minimums. Each task that vendors one pins the exact release and its SHA-256 in `cmake/deps/<name>.cmake`.
+
+| Name | Used for | License | Version | Kind |
+|---|---|---|---|---|
+| [SQLite](https://sqlite.org) amalgamation | bases, FTS5 search, in-memory sealed bases | public domain | >= 3.50 | vendored |
+| [cpp-httplib](https://github.com/yhirose/cpp-httplib) | HTTP/1.1 server, SSE | MIT | >= 0.20 | vendored header |
+| [yyjson](https://github.com/ibireme/yyjson) | JSON (custom zeroing allocator) | MIT | >= 0.10 | vendored |
+| [OpenSSL](https://openssl.org) | AES-GCM, Argon2id, HKDF, hashes, keys, TLS of libcurl | Apache-2.0 | 3.5 LTS | superbuild |
+| [Monocypher](https://monocypher.org) | X25519 + Elligator 2 (CPace), XChaCha20-Poly1305 | BSD-2-Clause or CC0 | >= 4.0.2 | vendored |
+| [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) C | vault hash tab | CC0 or Apache-2.0 | >= 1.5 | vendored (portable C) |
+| `bcrypt_pbkdf.c`, `blowfish.c` (OpenSSH portable) | passphrase of OpenSSH private keys | ISC, BSD-3-Clause | OpenSSH >= 9.0 | vendored |
+| [webview](https://github.com/webview/webview) | WebView2 window on Windows | MIT | >= 0.12 | vendored header |
+| WebView2 SDK headers | `WebView2.h` for webview | BSD-3-Clause (check the NuGet `LICENSE.txt`) | >= 1.0.2210 | vendored header |
+| [zlib](https://zlib.net) | gzip of assets, archives | Zlib | >= 1.3.1 | superbuild |
+| [zstd](https://github.com/facebook/zstd) | `tar.zst` | BSD-3-Clause (dual GPL-2.0, BSD taken) | >= 1.5.6 | superbuild |
+| [xz / liblzma](https://tukaani.org/xz/) | 7z (LZMA2) | 0BSD (5.6+) | >= 5.6.3 | superbuild |
+| [libarchive](https://libarchive.org) | zip (with AES-256), tar.gz, tar.zst, 7z without password | BSD-2-Clause | >= 3.7.7 | superbuild |
+| [libcurl](https://curl.se) | link checks, previews, Internet Archive, web search (SOCKS5h) | curl (MIT-style) | >= 8.10 | superbuild |
+| [tor](https://torproject.org) (`libtor.a`, `tor_api.h`) | embedded Tor, the default route | BSD-3-Clause (+ bundled permissive) | 0.4.8.x | superbuild |
+| [libevent](https://libevent.org) | required by tor | BSD-3-Clause | 2.1.12 | superbuild |
+| [lexbor](https://github.com/lexbor/lexbor) | HTML parse for reader view and tracker filter | Apache-2.0 | >= 2.4 | superbuild |
+| [pugixml](https://pugixml.org) | KeePass `.kdbx` XML, GraphML, GEXF | MIT | >= 1.14 | vendored |
+| [md4c](https://github.com/mity/md4c) | Markdown to HTML (exports) | MIT | >= 0.5.2 | vendored |
+| [libharu](https://github.com/libharu/libharu) | PDF export | Zlib/libpng | >= 2.4.4 | superbuild |
+| [QR Code generator](https://github.com/nayuki/QR-Code-generator) C++ | pairing code for phones | MIT | >= 1.8.0 | vendored |
+| [GoogleTest](https://github.com/google/googletest) | unit tests only | BSD-3-Clause | >= 1.15 | system / FetchContent |
+
+Embedded in `web/` (served by the binary):
+
+| Name | Used for | License | Version |
+|---|---|---|---|
+| [PDF.js](https://mozilla.github.io/pdf.js/) | PDF viewer | Apache-2.0 | >= 4.10 |
+| [three.js](https://threejs.org) | glTF / OBJ / STL viewer and 3D nodes | MIT | >= r170 |
+| [noble-curves](https://github.com/paulmillr/noble-curves), [noble-ciphers](https://github.com/paulmillr/noble-ciphers) | CPace and XChaCha20-Poly1305 in the page (server mode) | MIT | >= 1.8, >= 1.2 |
+
+Found at run time and never shipped: WebKitGTK and GTK (LGPL-2.1, by `dlopen`), the WebView2 runtime, Chromium-like
+browsers, the OSINT tools. Loading a system library at run time adds no license duty to xnote.
+
+## 3. How each one is built
+- **vendored**: the release sources sit in `third_party/<name>/` with their license. A `cmake/deps/<name>.cmake`
+  builds them as a `STATIC` library inside the main build, Linux and MinGW alike.
+- **superbuild**: `cmake/deps/superbuild/` (ExternalProject) downloads the pinned tarball and checks its SHA-256.
+  It installs static libraries into `XNOTE_DEPS_PREFIX`, by default `~/.cache/xnote-deps/<triplet>-<hash of cmake/deps>`.
+  The prefix is built once and shared by every session; CI caches it under the same key.
+- `XNOTE_SYSTEM_DEPS=ON` builds against the system `-devel` packages instead: quick local tests only, never packages.
+
+| Superbuild | Linux | MinGW-w64 |
+|---|---|---|
+| OpenSSL | `./Configure linux-x86_64 no-shared no-tests no-docs` | `./Configure mingw64 no-shared --cross-compile-prefix=x86_64-w64-mingw32-` |
+| zlib, zstd, xz | CMake `-DBUILD_SHARED_LIBS=OFF` | same with the toolchain file |
+| libarchive | CMake, `ENABLE_OPENSSL ON`, ACL, xattr, iconv, bzip2, lz4 off | same, `ENABLE_CNG OFF` (OpenSSL for zip AES) |
+| libcurl | CMake, OpenSSL, HTTP(S) only, SOCKS on, `CURL_STATICLIB` | same |
+| libevent | CMake `EVENT__LIBRARY_TYPE=STATIC`, OpenSSL off | same |
+| tor | `./configure --enable-static-openssl --enable-static-libevent --enable-static-zlib --disable-asciidoc`, keep `libtor.a` | `--host=x86_64-w64-mingw32`, as tor-browser-build does |
+| lexbor | CMake `LEXBOR_BUILD_SHARED=OFF` | same |
+| libharu | CMake `BUILD_SHARED_LIBS=OFF`, zlib from the prefix | same |
+
+- libutils links OpenSSL: `OPENSSL_ROOT_DIR=<prefix>` and `OPENSSL_USE_STATIC_LIBS=ON` are set before
+  `find_package(utils)`, so the static OpenSSL wins. Task 2.F checks the libutils config accepts it.
+- Windows extra system libraries: `ws2_32 crypt32 bcrypt iphlpapi ole32 shlwapi version user32 advapi32 shell32`.
+- Once static, the `mingw64-openssl` package requirement of `xnote` (root `CMakeLists.txt`, CPack) is removed.
+- The CI images need `perl`, `autoconf`, `automake`, `libtool`, `make` and `node` (web tests): task 0.1 adds them to
+  the docker-image repository.
+
+## 4. License check
+- Every dependency above is permissive (public domain, MIT, BSD, ISC, Zlib, curl, 0BSD, CC0, Apache-2.0): all can
+  ship inside the MIT program.
+- Duties: keep each license text and list them in `THIRD_PARTY_NOTICES.md`, shipped in the packages and shown by
+  `xnote --licenses`. Apache-2.0 parts (OpenSSL, lexbor, PDF.js) also keep any NOTICE file.
+- No copyleft code is linked: the GPL option of zstd is not taken, WebKitGTK is only loaded at run time.
+
+> [!WARNING]
+> The `algorithms` section of libutils (c2dmp-hsm) is **CC BY-NC-SA 4.0**, not permissive. Linked into `xnote`, the
+> binary carries a non-commercial, share-alike part. Its author owns xnote too, so the call is theirs:
+> grant c2dmp to xnote under MIT, or label the packages `MIT AND CC-BY-NC-SA-4.0` like libutils does.
+
+Not used on purpose:
+- 7-Zip code (LGPL parts): encrypted 7z comes from xnote's own `transfer::SevenZip`, written from the public 7z format
+  notes, on liblzma and OpenSSL;
+- SQLCipher: the sealed envelope keeps every decrypted byte in RAM instead;
+- EasyList inside the binary (GPL-3.0 / CC BY-SA): a user can load a list at run time.
