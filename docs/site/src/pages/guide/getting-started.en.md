@@ -54,10 +54,10 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 
 | Command | Effect |
 |---|---|
-| `xnote [base]` | the app: opens a base folder (default: the bases next to the binary) |
-| `xnote --demo` | the app on a generated base of fake data (not with a base folder) |
-| `xnote --no-window` | prints the launch address instead of opening a browser |
-| `xnote serve [base]` | the local server only, no window |
+| `xnote <folder>` | the app: opens a base folder; a missing or empty folder becomes a new Notebook base named after it, a folder holding other files is refused (`storage.base_not_found`) |
+| `xnote --demo` | the app on a temporary Notebook base of fake data, deleted at exit (not with a folder) |
+| `xnote <folder> --no-window` | prints the launch address instead of opening a browser |
+| `xnote serve <folder>` | the local server only, no window |
 | `xnote --web-dir <folder>` | serves the UI from a folder at each request (development) |
 | `xnote --version`, `--licenses` | the version; the third-party code and its licenses |
 
@@ -70,6 +70,9 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 
 > [!WARNING]
 > The launch address holds a ticket that works once, for 30 seconds. Open it on the same machine; a second use is refused.
+
+> [!NOTE]
+> Without a folder and without `--demo`, xnote stops with an `InvalidArgument` error (exit 255): the install wizard and base discovery come with M2. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
 
 > [!NOTE]
 > The Notebook works end to end. The Profiler and Vault screens show demo data until their milestones ([roadmap](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

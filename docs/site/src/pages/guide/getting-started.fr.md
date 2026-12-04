@@ -52,10 +52,10 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 
 | Commande | Effet |
 |---|---|
-| `xnote [base]` | l'application : ouvre un dossier de base (par défaut : les bases à côté du binaire) |
-| `xnote --demo` | l'application sur une base générée de fausses données (pas avec un dossier de base) |
-| `xnote --no-window` | affiche l'adresse de lancement au lieu d'ouvrir un navigateur |
-| `xnote serve [base]` | le serveur local seul, sans fenêtre |
+| `xnote <dossier>` | l'application : ouvre un dossier de base ; un dossier absent ou vide devient une nouvelle base Notebook à son nom, un dossier contenant d'autres fichiers est refusé (`storage.base_not_found`) |
+| `xnote --demo` | l'application sur une base Notebook temporaire de fausses données, supprimée à la sortie (pas avec un dossier) |
+| `xnote <dossier> --no-window` | affiche l'adresse de lancement au lieu d'ouvrir un navigateur |
+| `xnote serve <dossier>` | le serveur local seul, sans fenêtre |
 | `xnote --web-dir <dossier>` | sert l'interface depuis un dossier à chaque requête (développement) |
 | `xnote --version`, `--licenses` | la version ; le code tiers et ses licences |
 
@@ -68,6 +68,9 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 
 > [!WARNING]
 > L'adresse de lancement contient un ticket qui ne marche qu'une fois, pendant 30 secondes. Ouvrez-la sur la même machine ; un second usage est refusé.
+
+> [!NOTE]
+> Sans dossier et sans `--demo`, xnote s'arrête sur une erreur `InvalidArgument` (code 255) : l'assistant d'installation et la découverte des bases arrivent avec M2. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
 
 > [!NOTE]
 > Le Notebook fonctionne de bout en bout. Les écrans Profiler et Vault montrent des données de démonstration jusqu'à leurs jalons ([feuille de route](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

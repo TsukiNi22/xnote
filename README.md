@@ -26,10 +26,10 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Storage**: a base is a folder (`base.xnote`, SQLite in WAL mode, plus `blobs/` and a `.lock`), numbered migrations, full revision history with revert, edges and backlinks, one writer thread.
 - **Notebook**: validated pages, journal, tasks and calendar, `[[links]]` turned into edges, backlinks.
 - **Web UI** embedded in the binary (or served from a folder with `--web-dir`), English and French, Graphite themes.
-- **Demo**: `--demo` opens a generated base of fake data.
+- **Demo**: `--demo` opens a temporary base of fake data, deleted at exit.
 
 > [!NOTE]
-> Not there yet: encryption (sealed bases), the native window (the default browser opens the UI for now), the terminal UI, search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: encryption (sealed bases), the install wizard and base discovery (a folder is required), the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Dependencies
 
@@ -161,10 +161,10 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 ### Run xnote
 
 ```bash
-xnote [base]                      # app: open a base and show the UI in the browser
-xnote --demo                      # app on a generated base of fake data
-xnote --no-window                 # print the launch address instead of opening a browser
-xnote serve [base] [--port 8080]  # the local server only, no window
+xnote <folder>                    # app: open (or create) a base and show the UI in the browser
+xnote --demo                      # app on a temporary base of fake data, deleted at exit
+xnote <folder> --no-window        # print the launch address instead of opening a browser
+xnote serve <folder> [--port 8080] # the local server only, no window
 xnote --web-dir web               # serve the UI from a folder (development)
 xnote --version                   # version
 xnote --licenses                  # third-party code and its licenses
@@ -172,13 +172,13 @@ xnote --licenses                  # third-party code and its licenses
 
 | Argument | Content |
 | -------- | ------- |
-| `[base]` | Base folder to open (default: the bases next to the binary); not usable with `--demo` |
+| `<folder>` | Base folder to open; a missing or empty folder becomes a new Notebook base named after it, a folder with other files is refused. Required without `--demo` (the install wizard and base discovery come with M2); not usable with `--demo` |
 | `serve` | Role: the server only, without a window |
 | `--tty` | Role: terminal UI (not available yet) |
-| `--no-window` | Print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM |
+| `--no-window` | Print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM (clean stop, exit 0) |
 | `-p`, `--port <port>` | Port of the local server, `0` (default) picks a random one |
 | `--web-dir <folder>` | Serve the UI from this folder at each request instead of the embedded one |
-| `--demo` | Open a generated base of fake data |
+| `--demo` | Open a temporary Notebook base of fake data, deleted when xnote stops |
 | `--licenses` | Print the third-party code and its licenses |
 | `--version` | Print the version |
 | `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
