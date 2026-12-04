@@ -25,11 +25,20 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp> // _cold, _hot, _nodiscard
-    #include <string_view>     // std::string_view
-    #include <filesystem>      // std::filesystem::path
-    #include <optional>        // std::optional
-    #include <string>          // std::string
+    #include <utils/utils.hpp>              // _cold, _hot, _nodiscard
+    #include "xnote/server/ServerType.hpp"  // xnote::server::Request, Response
+    #include <string_view>                  // std::string_view
+    #include <filesystem>                   // std::filesystem::path
+    #include <optional>                     // std::optional
+    #include <string>                       // std::string
+    #include <vector>                       // std::vector
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+
+namespace xnote::server { // namespace start
+class Router;
+} // namespace end
 
 namespace xnote::ui { // namespace start
 //----------------------------------------------------------------//
@@ -37,7 +46,7 @@ namespace xnote::ui { // namespace start
 
 struct Asset {
     std::string mime; // Content-Type
-    std::string etag; // SHA-256 of the content (hex), for If-None-Match
+    std::string etag; // SHA-256 of the content (hex), for If-None-Match; empty from a folder (--web-dir)
     std::string body;
     bool gzip = false; // body compressed (Content-Encoding: gzip)
 };
@@ -51,8 +60,15 @@ class Assets {
 
     public:
         // ---------- Pre-Function -------- //
-        _cold void setWebDir(const std::filesystem::path& folder); // serve this folder instead of the embedded pack (Debug builds)
+        _cold void setWebDir(const std::filesystem::path& folder); // serve this folder instead of the embedded pack (Debug builds), UiWebDirInvalid without index.html
         _hot _nodiscard std::optional<xnote::ui::Asset> find(const std::string_view path) const; // "/" = /index.html, none = 404
+        _cold _nodiscard std::vector<std::string> paths(void) const; // every served path, ex: /index.html (a folder is read at the call)
+        _hot _nodiscard xnote::server::Response serve(const xnote::server::Request& request) const; // GET: the asset with its ETag and cache headers, 304 on If-None-Match, 404, 405
+        _cold void mount(xnote::server::Router& router) const; // GET routes of "/" and of paths(); this object must outlive the router
+
+        // ------------ Function ---------- //
+        /* getter */
+        _cold _nodiscard inline bool fromFolder(void) const {return this->_webDir.has_value();};
 
         // ------------ Operator ---------- //
         Assets& operator=(const Assets& other) = delete;
