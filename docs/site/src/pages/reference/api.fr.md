@@ -32,11 +32,14 @@ Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `s
 | Statut | Code | Quand |
 |---|---|---|
 | 400 | `api.bad_request`, `storage.invalid_kind`, `storage.invalid_id` | corps, id, kind, `If-Match`, `limit` ou curseur invalide |
+| 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | enregistrement Notebook refusé (champs, limites, kind) |
+| 400 | `storage.invalid_cursor` | curseur non émis par le serveur |
 | 401 | `server.unauthorized` | pas de cookie de session valide |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket`, `storage.read_only` | requête refusée |
 | 404 | `server.not_found`, `api.base_not_found`, `storage.not_found` | route, base ou enregistrement inconnu |
 | 409 | `storage.conflict` | `If-Match` plus ancien que l'enregistrement (`info.rev` est l'actuel), ou l'id proposé est pris |
 | 428 | `api.precondition_required` | écriture sans `If-Match` |
+| 500 | `storage.io`, `server.internal` | échec interne, aucun détail envoyé |
 | 503 | `server.too_many_streams` | un quatrième flux d'événements |
 
 Le client web ne s'appuie que sur le statut HTTP et sur `storage.conflict` (409). Rien d'interne ne sort du processus dans une 500.
