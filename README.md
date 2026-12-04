@@ -21,6 +21,8 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 
 > [!CAUTION]
 > The MIT license of this project ([LICENSE](LICENSE)) only applies to the code of `xnote` itself, not to its dependencies.
+>
+> c2dmp (libutils) is licensed to `xnote` under MIT for use within `xnote` only; elsewhere it stays CC BY-NC-SA 4.0 ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
 | Name + Link | Status | Last Update |
 | ----------- | ------ | ----------- |

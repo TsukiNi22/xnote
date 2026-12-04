@@ -368,6 +368,13 @@ if(XNOTE_PACKAGE_BIN)
     install(TARGETS ${TARGET}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
     )
+
+    # licenses: the code compiled in and the c2dmp grant (THIRD_PARTY_NOTICES.md)
+    install(
+        FILES ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET}
+        COMPONENT bin
+    )
 endif()
 
 # Library (component lib) and its export (component headers: find_package(xnote CONFIG REQUIRED))

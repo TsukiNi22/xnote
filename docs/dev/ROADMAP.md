@@ -64,13 +64,14 @@ Paths below are short: `storage/` means `include/xnote/storage/`, `src/xnote/sto
 ## M1: runnable core (`v1.1.0-pre`)
 | Task | Does | Owns | Needs | Model |
 |---|---|---|---|---|
-| 0.1 | CI images: `node`, `perl`, `autoconf`, `automake`, `libtool` in `ci`, `unit-tests`, `mingw64-ci`, `mingw64-unit-tests` | docker-image repository | user OK to push it | Sonnet |
+| 0.1 | CI image `ghcr.io/tsukini22/ci-web` (web tests, static deps); the other images stay unchanged | docker-image repository | the user pushes it | docker-image session |
 | 1.0 | bootstrap (alone, first): CMake per module, vendored SQLite / yyjson / cpp-httplib, `core::App` and CLI, interface headers, web test job | root `CMakeLists.txt`, `tests/CMakeLists.txt`, `cmake/**`, `third_party/**`, `include/xnote/**`, `src/xnote/**`, `.github/workflows/unit-tests.yml`, `.gitignore`, `docs/dev/changes/README.md` | - | Opus |
 | 1.A | storage: base folder, Open base (WAL), schema and migrations, records, revisions, revert, edges, `BaseWorker` | `storage/` | 1.0 | Opus |
 | 1.B | server and API core: HTTP on 127.0.0.1, ticket and cookie, `Host` / `Origin`, CSP, router, JSON, errors, SSE, generic record routes | `server/`, `api/` | 1.0 | Sonnet |
 | 1.C | web: `poc/` to `web/`, SPEC and UI docs, `XN.api`, `XN.store`, Notebook pages on the API, other views on demo data | `web/**`, `docs/dev/SPEC.md`, `docs/dev/UI.md` | - (contract: ARCHITECTURE section 6) | Sonnet |
 | 1.D | assets pack (`.incbin`), `--web-dir`, run loop, browser backend (`xdg-open` / `ShellExecuteW`), `--no-window` | `ui/`, `core/`, `window/`, `cmake/scripts/embed_assets.py` | 1.0 | Sonnet |
 | 1.E | Notebook pages: validation, content languages, author, `[[links]]` to edges, backlinks, `--demo` seed (fake) | `notebook/` | 1.0 | Sonnet |
+| 1.F | web: the TTY and formats views read `XN.store` instead of `XN.data.get("notebook")`; calendar `events` on the API | `web/**` | 1.C | Sonnet |
 | 1.Z | end-to-end test (create, read, edit a page through the API), version, CHANGELOG, README, docs, tag | `CHANGELOG.md`, `README.md`, `docs/site/**`, `docs/*.html`, `tests/e2e/**`, version line | all | global or Sonnet |
 
 After 1.0 lands, the module folders it created belong to their task. One Opus session does 1.0, then 1.A.
@@ -84,18 +85,19 @@ After 1.0 lands, the module folders it created belong to their task. One Opus se
   - Empty-bodied interface headers (cpp-class) for `storage::Base`, `storage::Repository`, `storage::BaseWorker`,
     `server::Server`, `server::Router`, `api::Json`, `ui::Assets`.
   - The template `xnote::Notebook` moved to `xnote::notebook::Notebook`.
-  - A `web-tests` job in `unit-tests.yml` (`node --test --test-concurrency=1 "web/tests/*.test.js"`), added by 1.C.
+  - A `web-tests` job in `unit-tests.yml` (`node --test --test-concurrency=1 "web/tests/*.test.js"`), added by 1.C;
+    it moves from `unit-tests` + `setup-node` to the `ci-web` image once 0.1 is pushed.
   - Done when Linux Debug, ASan and the Windows cross build compile, tests pass and xstyle is clean.
 - **1.C web import** (Sonnet), beside 1.0:
   - `\git checkout origin/poc -- poc`, then `\git mv poc web`; `SPEC.md` and `ARCHITECTURE.md` to `docs/dev/`.
   - `XN.api` and `XN.store` (ARCHITECTURE section 8), Notebook pages wired, demo data in `web/demo/`.
   - Node tests with a fake API server; no inline script or style.
-- **0.1 CI images** (Sonnet), in the docker-image repository, once the user allows a push there.
+- **0.1 `ci-web` image**, made in the docker-image repository (local commit, pushed by the user).
 
 ## M2: crypto, sealed bases, levels (`v1.2.0-pre`)
 | Task | Does | Owns | Needs | Model |
 |---|---|---|---|---|
-| 2.F | static deps superbuild (OpenSSL, zlib first), `scripts/deps.sh`, CI cache, libutils on static OpenSSL | `cmake/deps/superbuild/**`, `scripts/deps.sh`, `.github/workflows/*` (M2 only) | 0.1 | Opus |
+| 2.F | static deps superbuild (OpenSSL, zlib first), `scripts/deps.sh`, a `static-deps` job on `ci-web` caching `~/.cache/xnote-deps`, libutils on static OpenSSL | `cmake/deps/superbuild/**`, `scripts/deps.sh`, `.github/workflows/*` (M2 only) | 0.1 | Opus |
 | 2.A | crypto: `SecureBuffer`, random, AES-256-GCM, Argon2id, HKDF, chunked envelope, hardening; RFC vectors, ASan | `crypto/` | M1 | Opus |
 | 2.B | sealed base: header, two slots (duress), failure counter, memdb, zeroing allocator, atomic save | `storage/sealed/` (+ `storage/` hook) | 2.A headers | Opus |
 | 2.C | picker and levels: base discovery, aliases (themes, `(2)`), display name, presets and switches, read-only, unlock and lock routes | `install/` | M1 | Sonnet |
