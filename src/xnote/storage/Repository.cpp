@@ -25,65 +25,72 @@ File Description:
 #include <string>
 #include <vector>
 
-xnote::storage::Record xnote::storage::Repository::create(const std::string& kind, const std::string& data, const xnote::storage::Author& author)
+xnote::storage::Record xnote::storage::Repository::create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id)
 {
     /* Nothing */
     return {};
 }
 
-std::optional<xnote::storage::Record> xnote::storage::Repository::get(const std::string& id) const
+std::optional<xnote::storage::Record> xnote::storage::Repository::get(const std::string& kind, const std::string& id) const
 {
     /* Nothing */
     return {};
 }
 
-std::vector<xnote::storage::Record> xnote::storage::Repository::list(const xnote::storage::Query& query) const
+xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Query& query) const
 {
     /* Nothing */
     return {};
 }
 
-xnote::storage::Record xnote::storage::Repository::update(const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::storage::Repository::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
 {
     /* Nothing */
     return {};
 }
 
-void xnote::storage::Repository::remove(const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)
-{
-    /* Nothing */
-}
-
-std::vector<xnote::storage::Revision> xnote::storage::Repository::history(const std::string& id) const
+xnote::storage::Record xnote::storage::Repository::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)
 {
     /* Nothing */
     return {};
 }
 
-xnote::storage::Record xnote::storage::Repository::revert(const std::string& id, const std::uint64_t to, const xnote::storage::Author& author)
+std::vector<xnote::storage::Revision> xnote::storage::Repository::history(const std::string& kind, const std::string& id) const
 {
     /* Nothing */
     return {};
 }
 
-std::size_t xnote::storage::Repository::purge(const std::string& id, const std::uint64_t keep)
+xnote::storage::Record xnote::storage::Repository::revert(const std::string& kind, const std::string& id, const std::uint64_t to, const xnote::storage::Author& author)
 {
     /* Nothing */
     return {};
 }
 
-void xnote::storage::Repository::setEdges(const std::string& from, const std::string& kind, const std::vector<std::string>& to)
-{
-    /* Nothing */
-}
-
-std::vector<xnote::storage::Edge> xnote::storage::Repository::getEdges(const std::string& from) const
+std::size_t xnote::storage::Repository::purge(const std::string& kind, const std::string& id, const std::uint64_t keep)
 {
     /* Nothing */
     return {};
 }
 
-std::vector<xnote::storage::Edge> xnote::storage::Repository::getBacklinks(const std::string& to) const
+void xnote::storage::Repository::setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to)
+{
+    /* Nothing */
+}
+
+std::vector<xnote::storage::Edge> xnote::storage::Repository::getEdges(const xnote::storage::Ref& from) const
+{
+    /* Nothing */
+    return {};
+}
+
+std::vector<xnote::storage::Edge> xnote::storage::Repository::getBacklinks(const xnote::storage::Ref& to) const
+{
+    /* Nothing */
+    return {};
+}
+
+std::uint64_t xnote::storage::Repository::getChangeNumber(void) const
 {
     /* Nothing */
     return {};

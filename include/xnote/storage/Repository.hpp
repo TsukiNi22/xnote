@@ -26,7 +26,7 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp> // _cold, _hot, _nodiscard
-    #include "StorageType.hpp" // xnote::storage::Record, Revision, Edge, Query, Change, Author
+    #include "StorageType.hpp" // xnote::storage::Record, Revision, Ref, Edge, Query, Page, Change, Author
     #include "Base.hpp"        // xnote::storage::Base
     #include <optional>        // std::optional
     #include <cstdint>         // std::uint64_t
@@ -46,24 +46,25 @@ class Repository {
 
     public:
         // ---------- Pre-Function -------- //
-        /* records */
-        _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author); // StorageInvalidKind, StorageInvalidJson
-        _hot _nodiscard std::optional<xnote::storage::Record> get(const std::string& id) const; // deleted records included
-        _hot _nodiscard std::vector<xnote::storage::Record> list(const xnote::storage::Query& query) const; // sorted by id (creation time)
-        _hot xnote::storage::Record update(const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author); // rev = the one read (StorageConflict otherwise)
-        _hot void remove(const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author); // soft delete, rev = the one read
+        /* records (kind + id: StorageInvalidKind, StorageInvalidId) */
+        _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id = ""); // id empty = a new ULID; StorageConflict when taken, StorageInvalidJson
+        _hot _nodiscard std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const; // deleted records included
+        _hot _nodiscard xnote::storage::Page list(const xnote::storage::Query& query) const; // creation order, cursor pagination
+        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author); // rev = the one read (StorageConflict otherwise), StorageNotFound
+        _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author); // soft delete (new revision), rev = the one read
 
         /* history */
-        _cold _nodiscard std::vector<xnote::storage::Revision> history(const std::string& id) const; // oldest first
-        _cold xnote::storage::Record revert(const std::string& id, const std::uint64_t to, const xnote::storage::Author& author); // new revision with the data of revision `to`
-        _cold std::size_t purge(const std::string& id, const std::uint64_t keep); // delete the revisions older than the `keep` last ones, return the count
+        _cold _nodiscard std::vector<xnote::storage::Revision> history(const std::string& kind, const std::string& id) const; // oldest first
+        _cold xnote::storage::Record revert(const std::string& kind, const std::string& id, const std::uint64_t to, const xnote::storage::Author& author); // new revision with the data of revision `to` (undeletes)
+        _cold std::size_t purge(const std::string& kind, const std::string& id, const std::uint64_t keep); // delete the revisions older than the `keep` last ones, return the count
 
         /* edges */
-        _hot void setEdges(const std::string& from, const std::string& kind, const std::vector<std::string>& to); // replace the edges of this kind from `from`
-        _hot _nodiscard std::vector<xnote::storage::Edge> getEdges(const std::string& from) const;
-        _hot _nodiscard std::vector<xnote::storage::Edge> getBacklinks(const std::string& to) const;
+        _hot void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to); // replace the edges of this kind from `from`
+        _hot _nodiscard std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const;
+        _hot _nodiscard std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const;
 
         /* changes */
+        _hot _nodiscard std::uint64_t getChangeNumber(void) const; // +1 per committed write, kept in the base
         _hot _nodiscard std::vector<xnote::storage::Change> takeChanges(void); // the committed writes since the last call
 
         // ------------ Operator ---------- //

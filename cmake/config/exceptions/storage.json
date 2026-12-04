@@ -53,6 +53,12 @@
             "restrictions": ["Fatal", "Error", "Warning"]
         },
         {
+            "code": "StorageInvalidId",
+            "message": "Invalid record id",
+            "info": "1 to 128 characters: A-Z, a-z, 0-9, '.', '_' and '-', not starting with '.'",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
             "code": "StorageInvalidJson",
             "message": "The data of a record must be a JSON object",
             "restrictions": ["Fatal", "Error", "Warning"]
