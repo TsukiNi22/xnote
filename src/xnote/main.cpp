@@ -1,6 +1,6 @@
 /**************************************************************\
 Edition:
-##  @date 06/09/2026 by @author Tsukini
+##  @date 04/12/2026 by @author Tsukini
 
 File Name:
 ##  @file main.cpp
@@ -13,14 +13,14 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/Notebook.hpp"
+#include "xnote/core/App.hpp"
 #include <exception>
 #include <iostream>
 
 _cold int main(int argc, char* argv[])
 {
     // Init core class ...
-    xnote::Notebook core;
+    xnote::core::App core;
 
     try {
         // Call to the main endpoint
@@ -34,5 +34,5 @@ _cold int main(int argc, char* argv[])
         std::cerr << e.what() << std::endl;
         return KO;
     }
-    return OK;
+    return core.exit();
 }

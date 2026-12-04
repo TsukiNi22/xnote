@@ -8,50 +8,48 @@
  ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
 
 Edition:
-##  @date 06/09/2026 by @author Tsukini
+##  @date 04/12/2026 by @author Tsukini
 
 File Name:
-##  @file Notebook.hpp
+##  @file BaseWorker.cpp
 
 File Description:
 ##  You know, I don t think there are good or bad descriptions,
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#ifndef NOTEBOOK_H
-    #define NOTEBOOK_H
+#include "xnote/storage/BaseWorker.hpp"
+#include <functional>
+#include <filesystem>
+#include <thread>
 
-    //----------------------------------------------------------------//
-    /* INCLUDE */
+xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, const bool read_only)
+: _base{folder}
+{
+    /* Nothing */
+}
 
-    /* type */
-    //#include <iostream>
+xnote::storage::BaseWorker::~BaseWorker() noexcept
+{
+    /* Nothing */
+}
 
-namespace xnote { // namespace start
-//----------------------------------------------------------------//
-/* CLASS */
+void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
+{
+    /* Nothing */
+}
 
-class Notebook {
-    private:
-        /* Nothing */
+void xnote::storage::BaseWorker::push_(std::function<void(void)> job)
+{
+    /* Nothing */
+}
 
-    public:
-        // ---------- Pre-Function -------- //
-        void init(const int argc, const char* const argv[]);
-        void run(void);
+void xnote::storage::BaseWorker::stop(void) noexcept
+{
+    /* Nothing */
+}
 
-        // ------------ Operator ---------- //
-        Notebook& operator=(const Notebook& other) = delete;
-        Notebook& operator=(Notebook&& other) = delete;
-
-        // ---------- Constructor --------- //
-        Notebook() = default;
-        Notebook(const Notebook& other) = delete;
-        Notebook(Notebook&& other) = delete;
-
-        // ----------- Destructor --------- //
-        ~Notebook() = default;
-};
-
-} // namespace end
-#endif /* NOTEBOOK_H */
+void xnote::storage::BaseWorker::setListener(std::function<void(const xnote::storage::Change&)> listener)
+{
+    /* Nothing */
+}

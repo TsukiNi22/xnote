@@ -1,0 +1,66 @@
+{
+    "errors": [
+        {
+            "code": "StorageBaseNotFound",
+            "message": "No base in this folder",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBaseInvalid",
+            "message": "This file is not an xnote base or it is damaged",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBaseExists",
+            "message": "A base already exists in this folder",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBaseLocked",
+            "message": "This base is already open by another xnote",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBaseClosed",
+            "message": "The base is closed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageSchemaTooNew",
+            "message": "This base was written by a newer xnote",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageReadOnly",
+            "message": "The base is open read-only",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageNotFound",
+            "message": "No record with this id",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageConflict",
+            "message": "The record changed since it was read",
+            "info": "Reload it, then apply the change again",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageInvalidKind",
+            "message": "Invalid record kind",
+            "info": "1 to 32 characters: a-z, 0-9 and _",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageInvalidJson",
+            "message": "The data of a record must be a JSON object",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageSql",
+            "message": "Database error",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

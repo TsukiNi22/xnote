@@ -1,0 +1,6 @@
+# Tests of the module core (xnote::core), from tests/ (no GLOB); its task adds each new test file here
+set(TESTS_CORE
+    xnote/core/App.cpp
+    xnote/core/Licenses.cpp
+    xnote/core/ThirdParty.cpp
+)

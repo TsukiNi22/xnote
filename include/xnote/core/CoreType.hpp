@@ -1,0 +1,64 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file CoreType.hpp
+
+File Description:
+##  Types of the core: role, command line options, third-party code
+\**************************************************************/
+
+#ifndef CORETYPE_H
+    #define CORETYPE_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #include <string_view> // std::string_view
+    #include <filesystem>  // std::filesystem::path
+    #include <optional>    // std::optional
+    #include <cstdint>     // std::uint8_t, std::uint16_t
+
+namespace xnote::core { // namespace start
+//----------------------------------------------------------------//
+/* ENUM */
+
+enum class Role: std::uint8_t {
+    App, // window (or browser) on the local server
+    Serve, // server only, no window (xnote serve)
+    Tty, // terminal UI (--tty)
+};
+
+//----------------------------------------------------------------//
+/* STRUCT */
+
+struct Options {
+    xnote::core::Role role = xnote::core::Role::App;
+    std::optional<std::filesystem::path> base; // base folder given on the command line (none = the bases next to the binary)
+    std::optional<std::filesystem::path> webDir; // serve the UI from this folder instead of the embedded pack
+    std::uint16_t port = 0; // port of the local server, 0 = random free port
+    bool noWindow = false; // print the address instead of opening a window
+    bool demo = false; // open a generated base of fake data
+    bool licenses = false; // print the third-party code and its licenses, then exit
+    bool version = false; // print the version, then exit
+};
+
+struct ThirdParty {
+    std::string_view name;
+    std::string_view version;
+    std::string_view license; // SPDX identifier, or "Public domain"
+    std::string_view url;
+};
+
+} // namespace end
+#endif /* CORETYPE_H */

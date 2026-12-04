@@ -1,0 +1,10 @@
+# Module core (xnote::core): App (role, run, stop), service registry, CLI, event bus
+# Sources of the module, from the root (no GLOB); its task adds each new .cpp here
+set(SRC_CORE
+    # Entry
+    src/xnote/core/App-init.cpp
+
+    # Main
+    src/xnote/core/App.cpp
+    src/xnote/core/Licenses.cpp
+)
