@@ -9,4 +9,6 @@ set(SRC_CORE
     src/xnote/core/App-run.cpp
     src/xnote/core/Signals.cpp
     src/xnote/core/Licenses.cpp
+    src/xnote/core/BaseStore.cpp
+    src/xnote/core/OpenBase.cpp
 )
