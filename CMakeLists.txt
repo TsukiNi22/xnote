@@ -185,6 +185,10 @@ endforeach()
 # =========================
 # Special Targets
 # =========================
+# In include/<name>/exception: a path of its own once installed (several projects can be installed side by side)
+# Set before tests/: the test binary includes the generated header from this folder
+set(GENERATED_EXCEPTION_DIR "${CMAKE_SOURCE_DIR}/include/${TARGET}/exception")
+
 if(BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
@@ -194,8 +198,6 @@ file(GLOB_RECURSE EXCEPTION_CONFIG_FILES
     CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/cmake/config/exceptions/*.json"
 )
-# In include/<name>/exception: a path of its own once installed (several projects can be installed side by side)
-set(GENERATED_EXCEPTION_DIR "${CMAKE_SOURCE_DIR}/include/${TARGET}/exception")
 set(GENERATED_EXCEPTION_HEADER
     "${GENERATED_EXCEPTION_DIR}/generated_external_exception_header.hpp"
 )
