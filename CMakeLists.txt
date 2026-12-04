@@ -177,6 +177,7 @@ set(XNOTE_DEPS
     sqlite
     yyjson
     httplib
+    openssl
 )
 foreach(dep ${XNOTE_DEPS})
     include(${CMAKE_SOURCE_DIR}/cmake/deps/${dep}.cmake)
