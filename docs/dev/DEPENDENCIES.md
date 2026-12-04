@@ -83,8 +83,9 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
   `find_package(utils)`, so the static OpenSSL wins. Task 2.F checks the libutils config accepts it.
 - Windows extra system libraries: `ws2_32 crypt32 bcrypt iphlpapi ole32 shlwapi version user32 advapi32 shell32`.
 - Once static, the `mingw64-openssl` package requirement of `xnote` (root `CMakeLists.txt`, CPack) is removed.
-- The CI images need `perl`, `autoconf`, `automake`, `libtool`, `make` and `node` (web tests): task 0.1 adds them to
-  the docker-image repository.
+- CI: a `static-deps` job builds the prefix in `ghcr.io/tsukini22/ci-web`, for Linux and MinGW.
+- Its cache key is the hash of `cmake/deps/superbuild/**` and `scripts/deps.sh`.
+- The build and test jobs keep their images (`unit-tests`, `mingw64-unit-tests`) and only restore that cache.
 
 ## 4. License check
 - Every dependency above is permissive (public domain, MIT, BSD, ISC, Zlib, curl, 0BSD, CC0, Apache-2.0): all can
@@ -93,10 +94,9 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
   `xnote --licenses`. Apache-2.0 parts (OpenSSL, lexbor, PDF.js) also keep any NOTICE file.
 - No copyleft code is linked: the GPL option of zstd is not taken, WebKitGTK is only loaded at run time.
 
-> [!WARNING]
-> The `algorithms` section of libutils (c2dmp-hsm) is **CC BY-NC-SA 4.0**, not permissive. Linked into `xnote`, the
-> binary carries a non-commercial, share-alike part. Its author owns xnote too, so the call is theirs:
-> grant c2dmp to xnote under MIT, or label the packages `MIT AND CC-BY-NC-SA-4.0` like libutils does.
+> [!NOTE]
+> c2dmp (the `algorithms` section of libutils, CC BY-NC-SA 4.0) is licensed to `xnote` under MIT by its author, for use
+> within `xnote` only. The packages stay `MIT`; the grant is written in `THIRD_PARTY_NOTICES.md`, installed with the binary.
 
 Not used on purpose:
 - 7-Zip code (LGPL parts): encrypted 7z comes from xnote's own `transfer::SevenZip`, written from the public 7z format
