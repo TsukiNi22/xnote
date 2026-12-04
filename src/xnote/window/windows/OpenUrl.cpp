@@ -17,8 +17,12 @@ File Description:
 ##  Open an address with ShellExecuteW (Windows)
 \**************************************************************/
 
-#include <windows.h>
-#include <shellapi.h>
+#ifdef _WIN32
+    #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+
+    #include <shellapi.h> // ShellExecuteW, needs windows.h first
+#endif
+#define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/window/OpenUrl.hpp"

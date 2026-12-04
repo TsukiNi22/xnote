@@ -18,12 +18,13 @@ File Description:
 \**************************************************************/
 
 #define _Exception
+#define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/window/OpenUrl.hpp"
-#include <spawn.h>
-#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <spawn.h>
+#include <fcntl.h>
 #include <cstring>
 #include <thread>
 #include <string>
