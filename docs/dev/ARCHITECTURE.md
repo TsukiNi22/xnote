@@ -152,10 +152,11 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
 
 ### Conventions
 - Success: `{"data": ..., "rev": <n>}`. Error: HTTP status and `{"error": {"code": "storage.conflict", "message": ..., "info": ...}}`.
-  The `code` values are the exception codes of `cmake/config/exceptions/*.json`.
+  The `code` values are the exception codes of `cmake/config/exceptions/<module>.json`: `StorageConflict` is sent as
+  `storage.conflict` (first word = module, the rest in snake case).
 - Writes carry `author`; `If-Match: <rev>` on update and delete (409 on conflict).
 - Lists: `?limit=&cursor=&fields=`, cursor pagination, only the fields asked.
-- Read-only open: every write answers 403 `base.read_only`.
+- Read-only open: every write answers 403 `storage.read_only`.
 
 ### Routes (`/api/v1`)
 | Route | Does |
