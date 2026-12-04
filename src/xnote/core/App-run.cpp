@@ -19,13 +19,18 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/server/ServerType.hpp"
 #include "xnote/window/IWindow.hpp"
 #include "xnote/server/Server.hpp"
 #include "xnote/window/Window.hpp"
+#include "xnote/core/OpenBase.hpp"
 #include "xnote/core/Signals.hpp"
+#include "xnote/api/ApiType.hpp"
 #include "xnote/ui/Assets.hpp"
 #include "xnote/core/App.hpp"
+#include "xnote/api/Api.hpp"
 #include <condition_variable>
+#include <string_view>
 #include <stop_token>
 #include <iostream>
 #include <chrono>
@@ -89,13 +94,28 @@ void xnote::core::App::loop(const xnote::core::Service& service, xnote::window::
 
 void xnote::core::App::runLocal_(const bool window)
 {
+    // Declaration order is the reverse of the end: the base stops first (its last changes still reach the server), then the routes, then the server
     xnote::ui::Assets assets;
-    xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
-    std::unique_ptr<xnote::window::IWindow> backend;
 
-    // The web UI first (the routes are fixed once the server runs): the embedded pack, or a folder for the development
+    // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
     if (this->_options.webDir.has_value()) assets.setWebDir(*this->_options.webDir);
-    assets.mount(server.getRouter());
+
+    xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
+    xnote::api::Api api;
+    xnote::core::OpenBase base(this->_options);
+    std::unique_ptr<xnote::window::IWindow> backend;
+    xnote::api::SessionInfo session;
+
+    // The web UI answers every GET that is not an API route (one handler, not one route per file)
+    server.setFallback([&assets](const xnote::server::Request& request) {return assets.serve(request);});
+
+    // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
+    session.version = XNOTE_VERSION;
+    session.readOnly = base.getInfo().readOnly;
+    api.setSession(session);
+    api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
+    api.addBase(base.getInfo(), base.getStore());
+    api.install(server.getRouter());
     if (window) backend = xnote::window::make_window();
 
     const xnote::core::Service service = {

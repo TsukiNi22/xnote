@@ -249,3 +249,15 @@ TEST_F(AppTest, RunRefusesAWebDirWithoutIndex) {
         EXPECT_EQ(e.getCode(), static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::UiWebDirInvalid));
     }
 }
+
+TEST_F(AppTest, RunRefusesWithoutBaseNorDemo) {
+    xnote::core::App app;
+
+    initApp(app, {"--no-window"});
+    try {
+        app.run();
+        ADD_FAILURE() << "Expected an exception";
+    } catch (const utils::exception::IException& e) {
+        EXPECT_EQ(e.getCode(), utils::exception::InternalCode::InvalidArgument);
+    }
+}

@@ -5,4 +5,6 @@ set(TESTS_CORE
     xnote/core/ThirdParty.cpp
     xnote/core/Loop.cpp
     xnote/core/Signals.cpp
+    xnote/core/BaseStore.cpp
+    xnote/core/OpenBase.cpp
 )
