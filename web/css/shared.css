@@ -1,0 +1,57 @@
+/* xnote POC - styles of the shared core widgets (search popup, palette extras, links, content languages). Tokens only. */
+
+/* ---------- Top-bar slot (XN.shell.setTopbarSlot) ---------- */
+.topbar-slot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.topbar-slot select { max-width: 28ch; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 600px) { .topbar-slot select { max-width: 14ch; } }
+/* on a narrow screen the slot keeps the size of its control and the breadcrumb gives way: squeezed, its buttons would overlap */
+@media (max-width: 860px) { .topbar-slot { flex: none; } }
+
+/* ---------- Matched characters ---------- */
+.xs-pop mark, .pal-item mark, .list mark, .dt mark { padding: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Completion popup of the search fields (a child of body, placed with ui.placeMenu) ---------- */
+.xs-pop { position: absolute; z-index: 160; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: 340px; overflow: hidden; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font-size: var(--fs-s); }
+.xs-list { overflow-y: auto; padding: 4px; min-height: 0; }
+.xs-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius); cursor: pointer; min-width: 0; }
+.xs-item svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.xs-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.xs-label, .xs-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xs-sub, .xs-source, .xs-foot { color: var(--muted); font-size: var(--fs-xs); }
+.xs-source { flex: none; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xs-foot { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .xs-item { min-height: 44px; } }
+
+/* ---------- Link with its status and preview card (XN.ui.link) ---------- */
+.xl { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.xl-a { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--accent); cursor: pointer; text-decoration: none; }
+.xl-a svg { width: 13px; height: 13px; flex: none; }
+.xl-a:hover .xl-text { text-decoration: underline; }
+.xl-text { min-width: 0; overflow-wrap: anywhere; }
+.xl-tag { flex: none; }
+.xl-card { position: absolute; z-index: 160; width: 420px; max-width: calc(100vw - 16px); overflow-y: auto; display: grid; gap: 6px; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font: var(--fs-s) var(--sans); text-align: left; }
+.xl-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.xl-title { min-width: 0; overflow-wrap: anywhere; }
+.xl-desc { margin: 0; }
+.xl-row { display: grid; grid-template-columns: 11ch minmax(0, 1fr) 28px; align-items: center; gap: 6px; min-height: 28px; }
+.xl-k, .xl-foot { color: var(--muted); font-size: var(--fs-xs); }
+.xl-v { overflow-wrap: anywhere; word-break: break-all; font: var(--fs-xs) var(--mono); }
+.xl-card .btn { justify-self: start; }
+.xl-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+
+/* ---------- Content languages (XN.ui.content, langTag, langEditor) and author ---------- */
+.tag.lang-tag { margin-left: 6px; border-style: dashed; background: none; font-weight: 400; vertical-align: middle; }
+.ml-editor { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ml-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.ml-label { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.ml-head .tabs.ml-tabs { margin: 0; flex-wrap: wrap; }
+.ml-tabs button.ml-missing { font-style: italic; color: var(--muted); border-bottom-style: dashed; }
+.ml-universal { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: var(--fs-xs); color: var(--muted); }
+.ml-editor input[type=text], .ml-editor textarea { width: 100%; }
+.ml-line { display: flex; align-items: flex-start; gap: 10px; }
+.edited-by { white-space: nowrap; }
+
+/* ---------- Read-only base (XN.shell.readOnly) ---------- */
+.ro-badge { flex: none; }
+.ro-badge svg { width: 12px; height: 12px; }
+.ro-off { opacity: .45; cursor: not-allowed; }
