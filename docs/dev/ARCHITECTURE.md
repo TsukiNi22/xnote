@@ -241,7 +241,7 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 
 | Mode | Kinds |
 |---|---|
-| Notebook | `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` |
+| Notebook | `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates`, `calendar` |
 | Profiler | `entities`, `relations`, `events`, `sources`, `findings`, `rules` |
 | Vault | `entries`: account, totp, apikey, document, ssh, gpg, seed, card, wifi, note |
 
