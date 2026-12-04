@@ -1,0 +1,13 @@
+{
+    "errors": [
+        {
+            "code": "UiWebDirInvalid",
+            "message": "The web folder does not exist or has no index.html",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        }
+    ]
+}
