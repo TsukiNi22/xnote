@@ -58,7 +58,7 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-
 
-      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml in ci-web, gated like that job
+      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml (cache key of the image that built it), gated like that job
       - name: Restore static deps
         if: vars.CI_WEB_READY == 'true'
         uses: actions/cache/restore@v5
@@ -169,13 +169,13 @@ jobs:
           restore-keys: |
             ccache-mingw64-
 
-      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml in ci-web, gated like that job
+      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml (cache key of the image that built it), gated like that job
       - name: Restore static deps
         if: vars.CI_WEB_READY == 'true'
         uses: actions/cache/restore@v5
         with:
           path: /github/home/.cache/xnote-deps/x86_64-w64-mingw32
-          key: xnote-deps-x86_64-w64-mingw32-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          key: xnote-deps-x86_64-w64-mingw32-mingw64-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
           fail-on-cache-miss: true
 
       - name: Build packages (Release, MinGW-w64)
