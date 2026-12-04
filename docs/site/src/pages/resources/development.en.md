@@ -42,7 +42,7 @@ WINEPATH=/usr/x86_64-w64-mingw32/sys-root/mingw/bin wine ./xnote.exe --help
 
 | Path | Content |
 |---|---|
-| `src/xnote/` | `main.cpp` (entry), `Notebook-init.cpp` (arguments), `Notebook.cpp` (run) |
+| `src/xnote/` | sources by module: `core` (`App`, command line, run loop), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
 | `include/xnote/` | headers; `exception/` is generated from `cmake/config/exceptions/` |
 | `tests/xnote/` | unit tests (GoogleTest) |
 | `cmake/` | exception codes, packaging (CPack, Arch), MinGW-w64 toolchain |

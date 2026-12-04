@@ -12,10 +12,12 @@ logo = "../logo.svg"
 
 [home]
 title = { en = "xnote documentation", fr = "Documentation de xnote" }
-tagline = { en = "C++20 project of TsukiNi22, next to xdesk, xmouse and xstyle: its features are not defined yet, the build, the packages, the CI/CD and this site are ready.", fr = "Projet C++20 de TsukiNi22, à côté de xdesk, xmouse et xstyle : ses fonctions ne sont pas encore définies, le build, les paquets, la CI/CD et ce site sont prêts." }
+tagline = { en = "Local notebook app in one C++20 binary: a local server on 127.0.0.1, a JSON API and a SQLite base in a folder you own.", fr = "Application de notes locale dans un binaire C++20 : un serveur local sur 127.0.0.1, une API JSON et une base SQLite dans un dossier qui vous appartient." }
 changelog = "../../CHANGELOG.md"
 links = [
     { href = "getting-started.html", text = { en = "Getting started", fr = "Premiers pas" } },
+    { href = "local-server.html", text = { en = "Local server", fr = "Serveur local" } },
+    { href = "api.html", text = { en = "API", fr = "API" } },
     { href = "development.html", text = { en = "Development", fr = "Développement" } },
     { href = "graph.html", text = { en = "Project graph", fr = "Graphe du projet" } },
     { href = "https://github.com/TsukiNi22/xnote", text = "GitHub" },
@@ -26,6 +28,12 @@ id = "guide"
 title = { en = "User guide", fr = "Guide utilisateur" }
 desc = { en = "Install xnote and run it.", fr = "Installer xnote et le lancer." }
 icon = '<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>'
+
+[[sections]]
+id = "reference"
+title = { en = "Reference", fr = "Référence" }
+desc = { en = "The local server, the JSON API and the storage.", fr = "Le serveur local, l'API JSON et le stockage." }
+icon = '<path d="M4 6h16M4 12h16M4 18h10"/>'
 
 [[sections]]
 id = "resources"
