@@ -27,6 +27,7 @@ File Description:
     #include <cstdint> // std::uint8_t, std::uint64_t, std::int64_t
     #include <cstddef> // std::size_t
     #include <string>  // std::string
+    #include <vector>  // std::vector
 
 namespace xnote::storage { // namespace start
 //----------------------------------------------------------------//
@@ -58,9 +59,14 @@ struct Author {
     bool ai = false; // written by an AI (MCP): tagged in the history
 };
 
+struct Ref {
+    std::string kind; // ex: pages, entities, entries (a-z, 0-9, _, 1 to 32 characters)
+    std::string id; // unique inside its kind: given by the client or a ULID (A-Z, a-z, 0-9, . _ -, 1 to 128 characters)
+};
+
 struct Record {
-    std::string id; // ULID (26 characters, sorted by creation time)
-    std::string kind; // ex: pages, entities, entries (a-z, 0-9, _)
+    std::string kind;
+    std::string id;
     std::string data; // JSON object (UTF-8)
     std::uint64_t rev = 0; // 1 = created, +1 per write
     std::int64_t created = 0; // unix time (ms)
@@ -69,32 +75,40 @@ struct Record {
 };
 
 struct Revision {
-    std::string recordId;
+    std::string kind;
+    std::string id;
     std::uint64_t rev = 0;
     xnote::storage::Author author;
     std::int64_t date = 0; // unix time (ms)
     xnote::storage::Op op = xnote::storage::Op::Create;
-    std::string data; // full JSON snapshot after the write
+    std::string data; // full JSON snapshot after the write ("null" after a delete)
 };
 
 struct Edge {
-    std::string from; // record id
-    std::string to; // record id, or a target that does not exist yet (ex: the title of a [[link]])
+    xnote::storage::Ref from;
+    xnote::storage::Ref to; // may not exist yet (ex: the slug of a [[link]] to a page not written)
     std::string kind; // ex: link, relation
 };
 
 struct Query {
     std::string kind;
-    std::string cursor; // id of the last record of the previous page (empty = from the start)
+    std::string cursor; // Page::next of the previous page (empty = from the start)
     std::size_t limit = 0; // 0 = no limit
     bool withDeleted = false;
 };
 
+struct Page {
+    std::vector<xnote::storage::Record> records; // in creation order
+    std::string next; // cursor of the next page (empty = last page)
+    std::uint64_t rev = 0; // change number of the base when read
+};
+
 struct Change {
     xnote::storage::Op op = xnote::storage::Op::Create;
-    std::string id;
     std::string kind;
-    std::uint64_t rev = 0;
+    std::string id;
+    std::uint64_t rev = 0; // revision of the record after the write
+    std::uint64_t number = 0; // change number of the base (+1 per committed write)
     xnote::storage::Author author;
 };
 
