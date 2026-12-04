@@ -6,9 +6,6 @@ keywords = "installer installation dnf apt pacman paquets premier lancement buil
 
 xnote est un seul binaire, `xnote` : l'installer depuis les paquets ou le compiler depuis les sources.
 
-> [!PLANNED]
-> Ce que fait xnote n'est pas encore défini : cette version est le squelette du projet (build, tests, paquets, CI/CD et ce site). Les pages de ses fonctions arrivent avec elles.
-
 ## Installer depuis les paquets {#packages}
 
 Les paquets sont en RPM (Fedora), DEB (Debian / Ubuntu) et Arch (pacman), signés avec la clé `RPM-GPG-KEY-tsukini` et publiés sur la branche `gh-pages`. Le `setup.sh` du dépôt ajoute ce dépôt de paquets et sa clé au gestionnaire de paquets du système :
@@ -48,12 +45,29 @@ Le build Windows est dans [Développement](page:development#windows).
 ## Premier lancement {#run}
 
 ```bash "Terminal"
-xnote --help
-xnote -v debug
+xnote --demo
 ```
+
+xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de lancement dans le navigateur par défaut et s'arrête à la fermeture de la fenêtre, sur Ctrl+C ou sur SIGTERM. `--demo` ouvre une base générée de fausses données : rien n'est écrit dans vos propres bases.
+
+| Commande | Effet |
+|---|---|
+| `xnote [base]` | l'application : ouvre un dossier de base (par défaut : les bases à côté du binaire) |
+| `xnote --demo` | l'application sur une base générée de fausses données (pas avec un dossier de base) |
+| `xnote --no-window` | affiche l'adresse de lancement au lieu d'ouvrir un navigateur |
+| `xnote serve [base]` | le serveur local seul, sans fenêtre |
+| `xnote --web-dir <dossier>` | sert l'interface depuis un dossier à chaque requête (développement) |
+| `xnote --version`, `--licenses` | la version ; le code tiers et ses licences |
 
 | Option | Effet |
 |---|---|
-| `-h`, `-help`, `--help` | affiche l'aide et quitte |
-| `-v`, `--verbose <niveau>` | niveau de détail : `none`, `basic` (défaut), `advanced` ou `debug` |
-| `VERBOSE` (environnement) | comme `--verbose` |
+| `-p`, `--port <port>` | port du serveur, `0` (défaut) en choisit un au hasard |
+| `--tty` | interface terminal (pas encore disponible) |
+| `-v`, `--verbose <niveau>` | `none`, `basic` (défaut), `advanced` ou `debug` |
+| `-h`, `--help` | affiche l'aide et quitte |
+
+> [!WARNING]
+> L'adresse de lancement contient un ticket qui ne marche qu'une fois, pendant 30 secondes. Ouvrez-la sur la même machine ; un second usage est refusé.
+
+> [!NOTE]
+> Le Notebook fonctionne de bout en bout. Les écrans Profiler et Vault montrent des données de démonstration jusqu'à leurs jalons ([feuille de route](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

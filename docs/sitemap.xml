@@ -2,6 +2,9 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://tsukini22.github.io/xnote/docs/index.html</loc></url>
 <url><loc>https://tsukini22.github.io/xnote/docs/getting-started.html</loc></url>
+<url><loc>https://tsukini22.github.io/xnote/docs/local-server.html</loc></url>
+<url><loc>https://tsukini22.github.io/xnote/docs/api.html</loc></url>
+<url><loc>https://tsukini22.github.io/xnote/docs/storage.html</loc></url>
 <url><loc>https://tsukini22.github.io/xnote/docs/packages.html</loc></url>
 <url><loc>https://tsukini22.github.io/xnote/docs/development.html</loc></url>
 </urlset>
