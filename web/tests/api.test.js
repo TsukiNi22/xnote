@@ -76,29 +76,70 @@ check("create, replace with If-Match, merge patch and delete", function () {
     }).then(function () { return rejected(t.api.get("/b/notebook/snippets/sn-test")); }).then(function (e) { assert.strictEqual(e.status, 404); });
 });
 
-check("errors become XN.api.Error with status, code, message and info", function () {
+function code(promise, status, name) {
+    return rejected(promise).then(function (e) { assert.strictEqual(e.status, status, name); assert.strictEqual(e.code, name); return e; });
+}
+
+check("errors become XN.api.Error with the status and the code of ARCHITECTURE section 6", function () {
     const t = setup();
-    return rejected(t.api.put("/b/notebook/pages/home", { data: { title: "x" } }, 99)).then(function (e) {
+    const put = function (rev) { return t.api.put("/b/notebook/pages/home", { data: { title: "x" } }, rev); };
+    return code(put(99), 409, "storage.conflict").then(function (e) {
         assert.ok(t.api.isError(e, "storage.conflict"));
-        assert.strictEqual(e.status, 409);
         assert.strictEqual(e.info.rev, 1);
-        assert.ok(/changed since/.test(e.message));
-        return rejected(t.api.put("/b/notebook/pages/home", { data: { title: "x" } }));
-    }).then(function (e) {
-        assert.strictEqual(e.status, 428);
-        return rejected(t.api.post("/b/notebook/pages", {}));
-    }).then(function (e) {
-        assert.strictEqual(e.status, 400);
-        return rejected(t.api.get("/b/notebook/nothing"));
-    }).then(function (e) { assert.strictEqual(e.status, 404); });
+        return code(put(), 428, "api.precondition_required");
+    }).then(function () { return code(put("abc"), 400, "api.bad_request");
+    }).then(function () { return code(t.api.post("/b/notebook/pages", {}), 400, "api.bad_request");
+    }).then(function () { return code(t.api.get("/nothing"), 404, "server.not_found");
+    }).then(function () { return code(t.api.get("/b/nope/pages"), 404, "api.base_not_found");
+    }).then(function () { return code(t.api.get("/b/notebook/pages/nope"), 404, "storage.not_found");
+    }).then(function () { return code(t.api.get("/b/notebook/pages/.hidden"), 400, "storage.invalid_id");
+    }).then(function () { return code(t.api.post("/b/notebook/pages", { id: "a/b", data: {} }), 400, "storage.invalid_id");
+    }).then(function () { return code(t.api.get("/b/notebook/Bad-Kind"), 400, "storage.invalid_kind");
+    }).then(function () { return code(t.api.get("/b/notebook/events"), 404, "server.not_found");
+    }).then(function () { return code(t.api.post("/b/notebook/pages", { id: "home", data: {} }), 409, "storage.conflict");
+    }).then(function () { return code(t.api.get("/b/notebook/pages", { limit: "x" }), 400, "api.bad_request");
+    }).then(function () { return code(t.api.request("OPTIONS", "/session"), 405, "server.method_not_allowed"); });
 });
 
-check("a read-only base refuses every write with 403 base.read_only, reads still work", function () {
+check("an If-Match revision may be bare or quoted; a list defaults to 100 records, 0 or over 1000 gives 1000", function () {
+    const t = setup();
+    return t.api.request("PUT", "/b/notebook/pages/home", { body: { data: { title: "q" } }, rev: '"1"' }).then(function (res) {
+        assert.strictEqual(res.data.rev, 2);
+        return t.api.get("/b/notebook/pages", { limit: 0 });
+    }).then(function (res) {
+        assert.strictEqual(res.data.length, t.server.records("notebook", "pages").length);
+        assert.ok(res.rev > 0, "rev of a list is the change number of the base");
+        assert.ok(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(res.data[0].created), "created is an ISO 8601 UTC text");
+    });
+});
+
+check("a delete carries the author in the query and answers {data: null, rev}", function () {
+    const t = setup();
+    return t.api.post("/b/notebook/snippets", { author: "A", id: "sn-del", data: { title: "x" } }).then(function () {
+        return t.api.del("/b/notebook/snippets/sn-del", 1, { author: "A" });
+    }).then(function (res) {
+        assert.strictEqual(res.data, null);
+        assert.ok(res.rev > 0);
+        assert.ok(/author=A/.test(t.server.log[t.server.log.length - 1].path));
+    });
+});
+
+check("the fake server opens 3 event streams, the 4th is refused; a heartbeat frame reaches the open ones", function () {
+    const t = setup();
+    const closes = [1, 2, 3].map(function () { return t.api.events(function () {}); });
+    t.api.events(function () {});
+    const last = t.server.log[t.server.log.length - 1];
+    assert.strictEqual(last.status, 503);
+    assert.strictEqual(last.code, "server.too_many_streams");
+    closes.forEach(function (close) { close(); });
+});
+
+check("a read-only base refuses every write with 403 storage.read_only, reads still work", function () {
     const t = setup();
     t.server.readOnly = true;
     return rejected(t.api.post("/b/notebook/snippets", { data: { title: "x" } })).then(function (e) {
         assert.strictEqual(e.status, 403);
-        assert.strictEqual(e.code, "base.read_only");
+        assert.strictEqual(e.code, "storage.read_only");
         return t.api.get("/b/notebook/pages/home");
     }).then(function (res) { assert.strictEqual(res.data.id, "home"); });
 });

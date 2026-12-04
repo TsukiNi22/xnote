@@ -48,3 +48,17 @@ test("the sources build no inline style, no eval and no inline handler", functio
         assert.strictEqual(/javascript:/i.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")), false, name + ": javascript: URL");
     });
 });
+
+test("style-src 'self': no style attribute is ever written as text (style objects go through the CSSOM)", function () {
+    scripts.forEach(function (file) {
+        const src = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+        const name = rel(file);
+        assert.strictEqual(/\.style\.cssText/.test(src), false, name + ": style.cssText");
+        assert.strictEqual(/\.style\s*=[^=]/.test(src), false, name + ": style = text");
+        assert.strictEqual(/\bstyle\s*:\s*["'`]/.test(src), false, name + ": h() style given as a string (use an object)");
+        assert.strictEqual(/createElement\(\s*["'`]style/i.test(src), false, name + ": <style> element");
+        assert.strictEqual(/\bsetAttribute(NS)?\([^)]*["']style["']/.test(src), false, name + ": setAttribute style");
+        assert.strictEqual(/\.(innerHTML|outerHTML)\s*\+?=[^;\n]*\sstyle\s*=/i.test(src), false, name + ": style attribute in innerHTML");
+        assert.strictEqual(/insertAdjacentHTML\([^)]*\sstyle\s*=/i.test(src), false, name + ": style attribute in insertAdjacentHTML");
+    });
+});

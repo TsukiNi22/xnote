@@ -1,7 +1,7 @@
 /* xnote - XN.api: the client of the JSON API of the server (docs/dev/ARCHITECTURE.md, section 6).
      XN.api.request(method, path, {body, rev, query}) -> Promise<{status, data, rev, ...}> or rejects with an XN.api.Error
-     XN.api.get(path, query), post(path, body), put(path, body, rev), patch(path, body, rev), del(path, rev)
-     XN.api.Error: Error with status (0 = no answer), code ("storage.conflict", "base.read_only", "net.unreachable"...), message, info
+     XN.api.get(path, query), post(path, body), put(path, body, rev), patch(path, body, rev), del(path, rev, query)  (query: {author} on a DELETE)
+     XN.api.Error: Error with status (0 = no answer), code ("storage.conflict", "storage.read_only", "net.unreachable"...), message, info
      XN.api.use(transport), XN.api.transport(): who really talks (fetch to the server, or the fake backend of demo/)
        transport = { name, request({method, path, headers, body}) -> Promise<{status, body}>, events(onEvent) -> close() }
      XN.api.setE2E({seal(text) -> Promise<text>, open(text) -> Promise<text>}) | null: server mode, every body is {"e2e": text}
@@ -75,7 +75,7 @@
     api.post = function (path, body) { return api.request("POST", path, { body: body }); };
     api.put = function (path, body, rev) { return api.request("PUT", path, { body: body, rev: rev }); };
     api.patch = function (path, body, rev) { return api.request("PATCH", path, { body: body, rev: rev }); };
-    api.del = function (path, rev) { return api.request("DELETE", path, { rev: rev }); };
+    api.del = function (path, rev, query) { return api.request("DELETE", path, { rev: rev, query: query }); };
     api.events = function (onEvent) {
         return transport && transport.events ? transport.events(onEvent) : function () {};
     };
