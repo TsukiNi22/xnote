@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const C = require("../js/views/vault/00-c2dmp.js");
 const K = require("../js/views/vault/00-leaks.js");
-const D = require("../js/data/vault-lists.js");
+const D = require("../demo/vault-lists.js");
 
 function check(name, fn) {
     try { fn(); console.log("ok   " + name); } catch (e) { console.error("FAIL " + name + ": " + e.message); process.exitCode = 1; }

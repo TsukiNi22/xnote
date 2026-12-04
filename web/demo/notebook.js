@@ -596,7 +596,7 @@ body { background: var(--bg); color: var(--text); }` },
             ] },
     ];
 
-    XN.data.register("notebook", {
+    XN.demo.set("notebook", {
         base: { name: "Harbour Notes", owner: "Marlowe Harbour Cooperative", created: "2026-09-01" },
         pages: pages, journal: journal, tasks: tasks, events: events, media: media, bookmarks: bookmarks, snippets: snippets, tables: tables, templates: templates,
     });

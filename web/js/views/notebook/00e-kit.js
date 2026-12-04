@@ -122,7 +122,7 @@
     kit.authorField = function (value, onChange) {
         return XN.ui.authorField({ value: value, label: t("nb.wiki.author"), help: t("nb.wiki.author_help"), names: nb.data().people || [], onChange: onChange });
     };
-    XN.author.addSource(function () { return (XN.data.get("notebook").people || []).slice(); });
+    XN.author.addSource(function () { return ((XN.data.get("notebook") || {}).people || []).slice(); });
     /* author names as chips; a person with a page links to it */
     kit.authors = function (names) {
         return h("span.cluster", (names || []).map(function (name) {

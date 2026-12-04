@@ -1,6 +1,7 @@
 # xnote - web front-end architecture
 
-Static, offline, no build: open `web/index.html` (file://). No server, CDN, web font, ES module or network call.
+Static, no build: served by the xnote server (the JSON API of ARCHITECTURE section 6) or opened from `web/index.html`
+(file://), where a fake backend stands for the server. No CDN, web font, ES module, inline script or inline style (CSP).
 Every script is a classic `<script>` IIFE with `"use strict"` sharing ONE global namespace, `XN`.
 
 ## File layout
@@ -10,9 +11,10 @@ web/
   index.html              script / link lists, one marked block per mode (the only shared file)
   css/                    tokens.css base.css (Graphite shell) components.css layout.css (primitives)  <mode>.css
   js/core/                00-ns .. 13-strings, 14-app (boot, always last) - do not edit without need
-  js/data/<mode>.js       fake data + search provider of a mode
+  demo/                   fake data of a mode (<mode>.js), fake-api.js (the backend of file:// pages and node tests)
   js/views/<mode>/        00-model.js? 01-strings.js, 02-*.js ... one file per screen
-  tests/                  search.test.js (engine), layout.test.js (primitives, shell, tty), check.js (syntax, EN = FR strings, index.html)
+  tests/                  search.test.js (engine), layout.test.js (primitives, shell, tty), check.test.js (syntax, EN = FR strings, index.html),
+                          csp.test.js, api.test.js, store.test.js; run all: node --test --test-concurrency=1 "web/tests/*.test.js"
 ```
 
 Parallel sessions only ADD files plus ONE line per file in their own block of `index.html`.
@@ -72,7 +74,7 @@ typo tolerance (Damerau-Levenshtein behind a trigram index); French phonetic key
 prefix completion (ghost text, Right arrow); AND with an OR fallback; facets per section and tag; `#tag` and `section:`
 filters; "did you mean"; related items. A provider never indexes a secret (Vault: fields marked `secret` are skipped).
 
-### `XN.net` (`js/data/net.js`, DOM-free, tested by `tests/net.test.js`)
+### `XN.net` (`demo/net.js`, DOM-free, tested by `tests/net.test.js`)
 
 Shared contract of the OSINT lookups (Profiler) and the web search (Notebook, Profiler). No UI and no fake results: only the
 catalogue, the policy and the helpers. Views call it at render time (never at load) and listen to `XN.bus` `"net"`.
@@ -145,6 +147,36 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 - `XN.content.set(value, lang, text)`, `universal(value, on)`, `status(value)`, `isMulti`, `isUniversalKind(type)`, `defaultLang()`, `langs()`, `name(id)`, `LANGS`.
 - `XN.ui.content(value, {lang, class})`, `XN.ui.langTag(pick)`, `XN.ui.langEditor({value, label, multiline, rows, universal, onChange})` -> node with `.value()`, `.input`, `.lang()`.
 - Demo: palette "Content languages and author", or `?demo=content`.
+
+### API client and store (`11e-api.js`, `11f-store.js`, `demo/fake-api.js`)
+The data of the Notebook comes from the server; the other modes still read their demo data.
+- `XN.api.request(method, path, {body, rev, query})` (and `get`, `post`, `put`, `patch`, `del`) calls `/api/v1` and gives the
+  envelope `{status, data, rev, next}`. A refused call rejects with an `XN.api.Error` (`status`, `code`, `message`, `info`;
+  `status` 0 and `net.unreachable` when the server does not answer). `rev` becomes `If-Match`. `XN.api.setE2E({seal, open})`
+  wraps every body in `{"e2e": text}` (server mode). `XN.api.use(transport)` picks who talks: `XN.api.fetchTransport()` (the real
+  server: `fetch` with the window cookie, `EventSource` on `/events`) or the fake backend.
+- `XN.store` keeps one array per kind in the data set `XN.data.get(mode)` and sends what the views change. The views edit the
+  records in place and call `XN.bus.emit("data", {mode})` (`nb.touch()`); the store compares each record with the last state the
+  server confirmed and sends a `POST` (new id), a `PUT` with `If-Match` (changed) or a `DELETE` (gone), one request at a time, in
+  order. A refused change is undone (the same record object is restored, a failed create is removed, a failed delete comes back)
+  and `XN.bus` emits `store-error {mode, kind, id, op, code, message, conflict}` (a toast tells the user). After a 409 the record
+  takes the server's version. `XN.store.save(kind, record)` and `remove(kind, id)` do the same with a promise.
+- `XN.store.load(mode)` fetches every kind once; the shell waits for it before a render (`shell.whenLoaded`: a loading line, or the
+  error with a Retry button). `XN.store.ready(mode)` is true for the modes that do not use the API. The changes made elsewhere
+  arrive on `/events` (`change {base, kind, id, op, rev, author}`): the record is fetched again and replaced in place, unless the
+  user edited it meanwhile (the next send then answers with the conflict). `lock`, `wipe` and `job` events go out on
+  `XN.bus` as `api-event`.
+- Wire shapes the client relies on (ARCHITECTURE section 6 does not fix them yet): a record is `{id, rev, created, updated,
+  data}` (`data` = the JSON document without its id); a single answer is `{data: record, rev}`; a list is `{data: [record],
+  rev, next: cursor | null}` for `GET /b/{b}/{kind}?limit=&cursor=`; a write body is `{author, id?, data}` (`id` optional on
+  `POST`: the server keeps it when free); `GET /bases` lists `{id, mode, name, owner, created, locked, open}` and the store takes
+  the first unlocked base of the mode, the open one first; the journal is keyed by its `date`.
+- `demo/fake-api.js` is the server in memory (`XN.fakeApi.create(sets)`: routes, revisions, `If-Match`, 409, 403 read-only, events,
+  `failNext`, `external`). A page that is not served over http(s), or `?api=fake`, uses it and adopts the demo data at once
+  (`XN.store.attach`), so the screens read their data synchronously as before and every edit still goes through the same
+  requests. `?api=real` forces the server. The node tests boot the same way (`tests/api.test.js`, `tests/store.test.js`).
+- Not served by the API yet: the calendar events (`data.events`, kept in memory) and the lists `people` and `sections`, derived
+  from the pages (authors, folders).
 
 ### Author (`11d-author.js`)
 - State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.
@@ -264,7 +296,7 @@ ui.confirmDanger(t("x.del"), t("x.del.text"), doDelete, t("x.del.go"));
 
 ## Conventions
 
-- English everywhere (code, comments, files); UI strings in EN and FR, none hard-coded in a view. `tests/check.js` fails on a
+- English everywhere (code, comments, files); UI strings in EN and FR, none hard-coded in a view. `tests/check.test.js` fails on a
   missing key or a placeholder that differs between EN and FR.
 - 4 spaces, double quotes, semicolons, `const` first, no ES module, no `eval`, no network; `try / catch` around localStorage.
 - Fake data: invented and neutral only (example domains, 192.0.2.0/24 and 198.51.100.0/24, 555 numbers, the public test
@@ -276,9 +308,9 @@ ui.confirmDanger(t("x.del"), t("x.del.text"), doDelete, t("x.del.go"));
 
 | File | Content |
 |---|---|
-| `js/data/notebook.js` | "Harbour Notes": 23 pages (broken links and an orphan on purpose), 12 journal days, 15 tasks, events, 15 media, 10 bookmarks, 8 snippets, 6 templates, 3 tables |
-| `js/data/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
-| `js/data/vault.js` | "Personal Vault": 26 entries (accounts, TOTP, API keys, documents, SSH / GPG keys, recovery phrase, cards, Wi-Fi, secure notes); every secret is a placeholder |
+| `demo/notebook.js` | "Harbour Notes": 23 pages (broken links and an orphan on purpose), 12 journal days, 15 tasks, events, 15 media, 10 bookmarks, 8 snippets, 6 templates, 3 tables |
+| `demo/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
+| `demo/vault.js` | "Personal Vault": 26 entries (accounts, TOTP, API keys, documents, SSH / GPG keys, recovery phrase, cards, Wi-Fi, secure notes); every secret is a placeholder |
 
 ## Status (phase 1)
 
@@ -288,7 +320,7 @@ application screens (`#/app/*`: launch, settings, scenarios). Until then a mode 
 
 ## Styles page (`styles.html`)
 
-- A standalone page (not part of `index.html`, so `tests/check.js` does not cover it; `tests/styles.test.js` does): `styles.html` + `styles/`
+- A standalone page (not part of `index.html`, so `tests/check.test.js` does not cover it; `tests/styles.test.js` does): `styles.html` + `styles/`
   (`strings.js`, `gui.js` the 4 GUI mini screens, `styles.css`, `page.js`, and the TTY engine `tty-core.js` cell grid + canvas, `tty-art.js`
   images / 3D / graphs, `tty-doc.js` palettes + Doc, `tty-styles.js` the 5 TTY styles, `tty-demo.js` the shared demo document).
 - The TTY styles are a real monospace cell grid (100 columns) drawn on a canvas, links are clickable cells, animations run in one rAF loop,

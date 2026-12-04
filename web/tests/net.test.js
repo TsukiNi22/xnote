@@ -19,7 +19,7 @@ global.XN = {
         flags: function () { return prefs.level === "open" ? { encrypted: false, sensitive: false } : prefs.level === "restricted" ? { encrypted: true, sensitive: true } : prefs.custom; },
     },
 };
-const net = require("../js/data/net.js");
+const net = require("../demo/net.js");
 const ids = function (list) { return list.map(function (s) { return s.id; }).sort(); };
 
 check("catalogue: every entry has the contract fields, hosts are plain text", function () {

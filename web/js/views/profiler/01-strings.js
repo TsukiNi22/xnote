@@ -1,4 +1,4 @@
-/* xnote POC - Profiler strings (EN + FR, both complete). Prefix "pr." ; the type / kind / reliability / relation labels come from js/data/profiler.js. */
+/* xnote POC - Profiler strings (EN + FR, both complete). Prefix "pr." ; the type / kind / reliability / relation labels come from demo/profiler.js. */
 (function () {
     "use strict";
 

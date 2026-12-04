@@ -1,4 +1,5 @@
-/* xnote POC - Notebook: extra FAKE DATA for the Notebook views, merged into the demo base of js/data/notebook.js.
+/* xnote POC - Notebook: extra FAKE DATA for the Notebook views, merged into the demo base of demo/notebook.js (the API of the real server
+   serves the records only: the lists of people and sections are derived by XN.store).
    Pages get authors, a source language, translations (page.tr[lang] = {title, body}) and embedded media; the journal gets tags,
    linked tasks and events and older entries ("on this day"); events get an end time and a note; the tables get person, relation,
    file and rating columns plus gallery and calendar views. Everything is invented. */
@@ -6,7 +7,7 @@
     "use strict";
 
     const XN = window.XN;
-    const data = XN.data.get("notebook");
+    const data = XN.demo.get("notebook");
     const page = function (id) { return XN.util.byId(data.pages, id); };
 
     data.people = ["Ines Calder", "Tomas Brekke", "Wanjiru Oduya", "Lucas Marchetti"];

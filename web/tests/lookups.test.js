@@ -1,5 +1,5 @@
 /* Profiler Lookups logic test (node, no dependency): node web/tests/lookups.test.js
-   Loads js/data/net.js, js/data/profiler.js and js/views/profiler/00-lookups-lib.js in a vm with a stubbed window.XN, then checks the seed
+   Loads demo/net.js, demo/profiler.js and js/views/profiler/00-lookups-lib.js in a vm with a stubbed window.XN, then checks the seed
    guessing, the policy on a sensitive base, the "what is sent" preview, the fixed fake answers, the simulated run (synchronous timer, cancel,
    XN.net.addRun), the findings inbox (accept as a field / entity / relation, edit, reject, restore, evidence) and the palette / search hooks. */
 "use strict";
@@ -29,7 +29,7 @@ const XN = {
 const win = { XN: XN };
 win.window = win;
 const context = vm.createContext(win);
-["data/net.js", "data/profiler.js", "views/profiler/00-lookups-lib.js"].forEach(function (f) {
+["../demo/net.js", "../demo/profiler.js", "views/profiler/00-lookups-lib.js"].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), context, { filename: f });
 });
 const lk = XN.profiler.lookups;

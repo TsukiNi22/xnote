@@ -1,7 +1,7 @@
 /* xnote POC - Profiler lookups library: PURE functions (no DOM), tested under node by tests/lookups.test.js.
    Seed guessing, the policy / preview of a run, the FIXED FAKE answers of every tool (invented sites, *.example, 192.0.2.x,
    555 numbers: nothing real, no fetch), the simulated streaming run, the findings inbox (accept / reject / evidence) and the
-   case data it updates. The catalogue, route, policy, keys, run log and fingerprint come from XN.net (js/data/net.js), called
+   case data it updates. The catalogue, route, policy, keys, run log and fingerprint come from XN.net (demo/net.js), called
    only inside functions (never at load time). The findings live in d.findings, the sources they create in d.sources. */
 (function () {
     "use strict";
