@@ -154,7 +154,7 @@ check("a read-only base refuses the edit: 403, record restored", function () {
     t.nb.touch();
     return settle(t.XN).then(function () {
         assert.strictEqual(home.title, before);
-        assert.strictEqual(list[0].code, "base.read_only");
+        assert.strictEqual(list[0].code, "storage.read_only");
     });
 });
 

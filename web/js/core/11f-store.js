@@ -227,7 +227,7 @@
                 st.meta[kind][op.id] = { rev: res.data.rev, snap: snap };
             });
         }
-        return api.del(path(st, kind, op.id), st.meta[kind][op.id].rev).then(function () { delete st.meta[kind][op.id]; });
+        return api.del(path(st, kind, op.id), st.meta[kind][op.id].rev, { author: author() }).then(function () { delete st.meta[kind][op.id]; });
     }
     function run(st, op) {
         return send(st, op).then(function () { return result(op); }, function (err) {
