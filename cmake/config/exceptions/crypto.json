@@ -1,0 +1,50 @@
+{
+    "errors": [
+        {
+            "code": "CryptoAuthFailed",
+            "message": "Decryption failed: wrong key or damaged data",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoTruncated",
+            "message": "The encrypted data is truncated",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoInvalidKey",
+            "message": "Invalid key",
+            "info": "A key of 32 bytes is expected",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoInvalidSize",
+            "message": "Invalid size for this operation",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoInvalidParameters",
+            "message": "Invalid key derivation parameters",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoInvalidState",
+            "message": "The stream is already finished or failed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoRandom",
+            "message": "The random generator failed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoOutOfMemory",
+            "message": "Cannot allocate secure memory",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "CryptoBackend",
+            "message": "Crypto library error",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
