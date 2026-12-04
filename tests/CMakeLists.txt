@@ -35,10 +35,13 @@ if(NOT XNOTE_PACKAGE_LIB)
     list(TRANSFORM SRC_PROJECT PREPEND ${CMAKE_SOURCE_DIR}/)
 endif()
 
-set(SRC
-    # Main
-    xnote/Notebook.cpp
-)
+# One list per module in cmake/tests/<module>.cmake (TESTS_<MODULE>, paths from tests/)
+set(SRC "")
+foreach(module ${XNOTE_MODULES})
+    include(${CMAKE_SOURCE_DIR}/cmake/tests/${module}.cmake)
+    string(TOUPPER ${module} MODULE_UPPER)
+    list(APPEND SRC ${TESTS_${MODULE_UPPER}})
+endforeach()
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 
 # =========================
@@ -50,6 +53,10 @@ if(XNOTE_PACKAGE_LIB)
     target_link_libraries(${TARGET} PRIVATE ${TARGET_LIB})
 endif()
 add_dependencies(${TARGET} generated_external_exception_header)
+target_compile_definitions(${TARGET} PRIVATE XNOTE_VERSION="${PROJECT_VERSION}")
+foreach(dep ${XNOTE_DEPS})
+    target_link_libraries(${TARGET} PRIVATE xnote::${dep})
+endforeach()
 if(WIN32)
     target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++ -static) # standalone .exe (no MinGW runtime dll)
 endif()

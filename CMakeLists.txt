@@ -3,7 +3,10 @@ set(TARGET xnote)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 1.0.0 LANGUAGES CXX)
+if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
+    set(CMAKE_C_COMPILER clang) # C of the vendored code (third_party/)
+endif()
+project(${TARGET} VERSION 1.0.0 LANGUAGES C CXX)
 
 # =========================
 # Options
@@ -79,6 +82,7 @@ find_package(Python3 REQUIRED) # Used for the special dependencie
 find_program(CCACHE_PROGRAM ccache) # Used for cache during compilation
 if (CCACHE_PROGRAM)
     set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 endif()
 
 # =========================
@@ -98,19 +102,43 @@ add_compile_options(
 # Sources
 # =========================
 # Executable only (never in the library)
-set(SRC
+set(SRC # xstyle: ignore CMAKE-UNREGISTERED (the module sources are listed in cmake/sources/<module>.cmake)
     # Entry
     src/xnote/main.cpp
 )
 
-# Shared by the executable and the library (the <name>_lib target when both exist)
-set(SRC_SHARED
-    # Entry
-    src/xnote/Notebook-init.cpp
-
-    # Main
-    src/xnote/Notebook.cpp
+# Modules (docs/dev/ARCHITECTURE.md): one list per module in cmake/sources/<module>.cmake (SRC_<MODULE>)
+set(XNOTE_MODULES
+    core
+    storage
+    crypto
+    search
+    server
+    api
+    ui
+    window
+    tty
+    net
+    links
+    osint
+    transfer
+    mcp
+    migration
+    install
+    guard
+    graph
+    notebook
+    profiler
+    vault
 )
+
+# Shared by the executable and the library (the <name>_lib target when both exist): every module, in this order
+set(SRC_SHARED "")
+foreach(module ${XNOTE_MODULES})
+    include(${CMAKE_SOURCE_DIR}/cmake/sources/${module}.cmake)
+    string(TOUPPER ${module} MODULE_UPPER)
+    list(APPEND SRC_SHARED ${SRC_${MODULE_UPPER}})
+endforeach()
 
 # Library: compiled (.a / .so), or INTERFACE when only the headers are shipped (header-only)
 if(XNOTE_PACKAGE_LIB)
@@ -140,6 +168,19 @@ endif()
 if(XNOTE_PACKAGE_LIB)
     list(APPEND COMPILED_TARGETS ${TARGET_LIB})
 endif()
+
+# =========================
+# Third-party (vendored)
+# =========================
+# One static target per file of cmake/deps (xnote::<name>), sources in third_party/<name>
+set(XNOTE_DEPS
+    sqlite
+    yyjson
+    httplib
+)
+foreach(dep ${XNOTE_DEPS})
+    include(${CMAKE_SOURCE_DIR}/cmake/deps/${dep}.cmake)
+endforeach()
 
 # =========================
 # Special Targets
@@ -245,6 +286,10 @@ add_custom_target(package_release
 foreach(target ${COMPILED_TARGETS})
     target_include_directories(${target} PRIVATE ${GENERATED_EXCEPTION_DIR})
     add_dependencies(${target} generated_external_exception_header)
+    target_compile_definitions(${target} PRIVATE XNOTE_VERSION="${PROJECT_VERSION}") # --version, --licenses, GET /session
+    foreach(dep ${XNOTE_DEPS})
+        target_link_libraries(${target} PRIVATE xnote::${dep})
+    endforeach()
 endforeach()
 if(XNOTE_PACKAGE_LIB)
     target_link_libraries(${TARGET_LIB} PUBLIC utils::utils) # The users of the library need libutils too
