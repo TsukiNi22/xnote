@@ -11,8 +11,8 @@ on:
 
 jobs:
   static-deps:
-    # Gated until ghcr.io/tsukini22/ci-web is published (perl modules of OpenSSL, MinGW-w64): set the repository
-    # variable CI_WEB_READY=true once the image is on ghcr
+    # Gated until ghcr.io/tsukini22/ci-web and mingw64-ci-web are published (perl modules of OpenSSL): set the
+    # repository variable CI_WEB_READY=true once both images are on ghcr
     if: vars.CI_WEB_READY == 'true'
 
     runs-on: ${{ vars.RUNNER }}
@@ -21,7 +21,7 @@ jobs:
         shell: bash
 
     container:
-      image: ghcr.io/tsukini22/ci-web:latest
+      image: ghcr.io/tsukini22/${{ matrix.image }}:latest
 
     strategy:
       fail-fast: false
@@ -29,8 +29,10 @@ jobs:
         include:
           - target: linux
             triplet: x86_64-linux-gnu
+            image: ci-web
           - target: mingw
             triplet: x86_64-w64-mingw32
+            image: mingw64-ci-web # the MinGW-w64 toolchain comes from mingw64-ci
 
     steps:
       - name: Checkout repository
@@ -38,13 +40,14 @@ jobs:
         with:
           fetch-depth: 1
 
-      # Key: versions + SHA-256 + options (cmake/deps/superbuild), the driver and the toolchain (image, MinGW file)
+      # Key: versions + SHA-256 + options (cmake/deps/superbuild), the driver and the toolchain (image, MinGW file);
+      # build-packages.yml restores the same key
       - name: Cache static deps
         id: cache
         uses: actions/cache@v5
         with:
           path: /github/home/.cache/xnote-deps/${{ matrix.triplet }}
-          key: xnote-deps-${{ matrix.triplet }}-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          key: xnote-deps-${{ matrix.triplet }}-${{ matrix.image }}-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
 
       - name: Build static deps (zlib, OpenSSL)
         if: steps.cache.outputs.cache-hit != 'true'
