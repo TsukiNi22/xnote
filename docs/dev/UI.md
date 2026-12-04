@@ -171,12 +171,18 @@ The data of the Notebook comes from the server; the other modes still read their
   rev, next: cursor | null}` for `GET /b/{b}/{kind}?limit=&cursor=`; a write body is `{author, id?, data}` (`id` optional on
   `POST`: the server keeps it when free); `GET /bases` lists `{id, mode, name, owner, created, locked, open}` and the store takes
   the first unlocked base of the mode, the open one first; the journal is keyed by its `date`.
+  Kinds of the notebook base the server must accept on `/b/{b}/{kind}`: `pages`, `journal`, `tasks`, `media`, `bookmarks`,
+  `snippets`, `tables`, `templates`, `calendar`. A `calendar` record is one event, the same shape as a page record: `{id, rev,
+  created, updated, data}` with `data = {title, date, end?, time?, ...}` without its id (the data set list is `events`: the
+  route `/events` is the change stream). A `journal` record has `id` = its `date` (`YYYY-MM-DD`) and `data` holds `date` too.
 - `demo/fake-api.js` is the server in memory (`XN.fakeApi.create(sets)`: routes, revisions, `If-Match`, 409, 403 read-only, events,
   `failNext`, `external`). A page that is not served over http(s), or `?api=fake`, uses it and adopts the demo data at once
   (`XN.store.attach`), so the screens read their data synchronously as before and every edit still goes through the same
   requests. `?api=real` forces the server. The node tests boot the same way (`tests/api.test.js`, `tests/store.test.js`).
-- Not served by the API yet: the calendar events (`data.events`, kept in memory) and the lists `people` and `sections`, derived
-  from the pages (authors, folders).
+- Derived, not served: the lists `people` and `sections` (authors, folders of the pages).
+- The app views (TTY, formats, Bases) read `XN.store.data(mode)`: the loaded data set, or an empty one while the base is not
+  loaded. The router loads every API mode that has an open base (`XN.store.loadAll`) before an app screen; a mode without an
+  open base is skipped.
 
 ### Author (`11d-author.js`)
 - State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.

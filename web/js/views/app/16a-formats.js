@@ -89,7 +89,7 @@
         return "<!doctype html>\n<html lang=\"" + XN.i18n.lang + "\">\n<head><meta charset=\"utf-8\"><title>" + escape(title) + "</title></head>\n<body>\n" + out.join("\n") + "\n</body>\n</html>\n";
     };
     function notebookText(section, format) {
-        const list = XN.data.get("notebook")[section];
+        const list = XN.store.data("notebook")[section];
         if (format === "json") {
             const out = {};
             out[section] = list;
@@ -144,7 +144,7 @@
     /* the JSON of a base: what the POC knows about it, and the demo content when it is readable */
     function baseJson(base, label) {
         if (app.isEncrypted(base)) { return json({ format: "xnote-base", name: label, sealed: true }); }
-        return json({ format: "xnote-base", name: label, mode: base.mode, content: base.mode === "notebook" ? XN.data.get("notebook") : null });
+        return json({ format: "xnote-base", name: label, mode: base.mode, content: base.mode === "notebook" ? XN.store.data("notebook") : null });
     }
     /* whole base: one item per listed base. A locked base is only ever named by its listing label and stays sealed.
        only: the one base asked for (nothing else is ticked, so it can leave as a plain file) */
@@ -198,7 +198,7 @@
         if (kind === "notebook") {
             const written = format.id === "html" || format.id === "json" ? format.id : "markdown";
             return SECTIONS.map(function (section, i) {
-                return item(section, t("app.tx.nb." + section), t("app.tx.records", { n: XN.data.get("notebook")[section].length }), section + "." + format.ext,
+                return item(section, t("app.tx.nb." + section), t("app.tx.records", { n: XN.store.data("notebook")[section].length }), section + "." + format.ext,
                     function () { return notebookText(section, written); }, i === 0);
             });
         }
