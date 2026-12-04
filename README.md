@@ -1,12 +1,15 @@
 # xnote
 
 > [!TIP]
-> Documentation [TsukiNi22/xnote](https://tsukini22.github.io/xnote/docs/) (v1.0.0): technical documentation (coming soon) and the interactive project graph.
+> Documentation [TsukiNi22/xnote](https://tsukini22.github.io/xnote/docs/): getting started, the local server, the API, the storage and the interactive project graph.
+
+Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine. This is a pre-release: the Notebook works end to end, the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
 
 C++20 executable built with CMake, `clang++`, ccache and [libutils](https://github.com/TsukiNi22/libutils); the exception codes are generated from JSON.
 Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template): Linux and Windows (MinGW-w64 cross compilation) builds, RPM / DEB / Arch (pacman) packages and the libutils workflows.
 
 ### Table of Contents
+ - [Features](#features)
  - [Dependencies](#dependencies)
  - [Packages](#packages)
  - [Quick Setup - 1 (all)](#quick-setup---1-all)
@@ -16,6 +19,17 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
  - [Unit tests](#unit-tests)
  - [Pre-commit hook](#pre-commit-hook)
  - [Workflows/Release](#workflowsrelease)
+
+## Features
+- **Local server**: HTTP on `127.0.0.1` only (random or chosen port), a single-use launch ticket turned into a `HttpOnly` / `SameSite=Strict` cookie, strict `Host` / `Origin` checks, CSP and no CORS.
+- **JSON API** (`/api/v1`): records by kind with revisions (`If-Match`), merge patch, cursor lists, server-sent events; contract in [ARCHITECTURE](docs/dev/ARCHITECTURE.md) section 6.
+- **Storage**: a base is a folder (`base.xnote`, SQLite in WAL mode, plus `blobs/` and a `.lock`), numbered migrations, full revision history with revert, edges and backlinks, one writer thread.
+- **Notebook**: validated pages, journal, tasks and calendar, `[[links]]` turned into edges, backlinks.
+- **Web UI** embedded in the binary (or served from a folder with `--web-dir`), English and French, Graphite themes.
+- **Demo**: `--demo` opens a generated base of fake data.
+
+> [!NOTE]
+> Not there yet: encryption (sealed bases), the native window (the default browser opens the UI for now), the terminal UI, search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Dependencies
 
@@ -144,6 +158,34 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 ./xnote -v debug                                # Verbose level: none|basic|advanced|debug
 ```
 
+### Run xnote
+
+```bash
+xnote [base]                      # app: open a base and show the UI in the browser
+xnote --demo                      # app on a generated base of fake data
+xnote --no-window                 # print the launch address instead of opening a browser
+xnote serve [base] [--port 8080]  # the local server only, no window
+xnote --web-dir web               # serve the UI from a folder (development)
+xnote --version                   # version
+xnote --licenses                  # third-party code and its licenses
+```
+
+| Argument | Content |
+| -------- | ------- |
+| `[base]` | Base folder to open (default: the bases next to the binary); not usable with `--demo` |
+| `serve` | Role: the server only, without a window |
+| `--tty` | Role: terminal UI (not available yet) |
+| `--no-window` | Print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM |
+| `-p`, `--port <port>` | Port of the local server, `0` (default) picks a random one |
+| `--web-dir <folder>` | Serve the UI from this folder at each request instead of the embedded one |
+| `--demo` | Open a generated base of fake data |
+| `--licenses` | Print the third-party code and its licenses |
+| `--version` | Print the version |
+| `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
+
+> [!WARNING]
+> The launch address holds a single-use ticket valid 30 seconds: open it once, on the same machine. The server listens on `127.0.0.1` only.
+
 | Option | Default | Content |
 | ------ | ------- | ------- |
 | `XNOTE_KIND` | `binary` | Project kind (`binary`, `library`, `header-only`): defaults of the three options below |
@@ -156,14 +198,16 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 
 | Path | Content |
 | ---- | ------- |
-| `src/xnote/` | Sources: `main.cpp` (entry, exception handling), `Notebook-init.cpp` (arguments parsing), `Notebook.cpp` (`run`) |
+| `src/xnote/` | Sources by module: `core` (`App`, command line, run loop), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
 | `include/xnote/` | Public headers |
+| `web/` | Web UI (JavaScript), its fake backend `web/demo/` and its node tests |
+| `third_party/` | Vendored SQLite, yyjson and cpp-httplib |
 | `tests/xnote/` | Unit tests (one file per module) |
 | `cmake/config/exceptions/*.json` | Project exception codes (`utils::exception::ExternalCode`) |
 | `cmake/scripts/` | Exception header generator (`generate_exception_header.py`, `const.py`), `check_files.sh` |
 | `cmake/toolchain/mingw-w64.cmake` | Windows cross compilation toolchain |
 | `cmake/package/` | CMake package config (`find_package(xnote)`) and the CPack prefix of the Windows packages |
-| `docs/` | HTML documentation (technical page, project graph) |
+| `docs/` | HTML documentation site (built from `docs/site/`), `docs/dev/` design and rules |
 | `include/xnote/exception/generated_external_exception_header.hpp` | Generated at build time from the JSON files (not committed) |
 
 > [!NOTE]
@@ -190,6 +234,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
 cmake --build build --parallel $(nproc)                       # ./unit_tests at the root
 (cd build && ctest --output-on-failure)
 make tests                                                    # the three commands above
+node --test --test-concurrency=1 "web/tests/*.test.js"        # web tests (Node 22)
 ```
 
 ## Pre-commit hook
