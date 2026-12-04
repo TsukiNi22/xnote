@@ -16,7 +16,7 @@ const XN = {
 const win = { XN: XN };
 win.window = win;
 const context = vm.createContext(win);
-["data/profiler.js", "views/profiler/00-lib.js", "views/profiler/00-extra-data.js", "views/profiler/00-profile-lib.js", "views/profiler/00-profile-data.js"].forEach(function (f) {
+["../demo/profiler.js", "views/profiler/00-lib.js", "views/profiler/00-extra-data.js", "views/profiler/00-profile-lib.js", "views/profiler/00-profile-data.js"].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), context, { filename: f });
 });
 const prof = XN.profiler.profile;

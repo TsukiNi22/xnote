@@ -15,7 +15,7 @@
     const XN = root.XN || {};
     const L = XN.vaultLogic || (hasModule ? require("./00-logic.js") : null);
     const C = XN.c2dmp || (hasModule ? require("./00-c2dmp.js") : null);
-    const DATA = XN.vaultLists || (hasModule ? require("../../data/vault-lists.js") : null);
+    const DATA = XN.vaultLists || (hasModule ? require("../../../demo/vault-lists.js") : null);
     const K = {};
 
     /* ---------- SHA-1 (real, over the UTF-8 bytes): only its first 5 hex characters would leave the device ---------- */

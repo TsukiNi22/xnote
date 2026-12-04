@@ -255,6 +255,23 @@
         lastViewId = route.viewId;
     }
 
+    /* the router waits for the records of the mode (XN.store.load) before a render; a failure shows a retry button */
+    shell.whenLoaded = function (mode, then) {
+        if (!XN.store || XN.store.ready(mode)) { then(); return; }
+        if (refs.inner) {
+            XN.clear(refs.inner);
+            refs.inner.appendChild(h("p.muted", { role: "status" }, XN.t("store.loading")));
+        }
+        XN.store.load(mode).then(function () {
+            if (XN.router.current && XN.router.current.mode === mode) { then(); }
+        }, function (err) {
+            if (!refs.inner || !XN.router.current || XN.router.current.mode !== mode) { return; }
+            XN.clear(refs.inner);
+            refs.inner.appendChild(h("div.callout.warn", { role: "alert" }, h("p", XN.t("store.load_error", { message: err && err.message ? err.message : String(err) })),
+                h("button.btn", { type: "button", onclick: function () { shell.whenLoaded(mode, then); } }, XN.t("store.retry"))));
+        });
+    };
+
     /* ---------- Chrome (everything but the view) ---------- */
     shell.renderChrome = function () {
         if (!root) { return; }
@@ -312,7 +329,7 @@
         document.addEventListener("click", refuseEdit, true);
         shell.renderChrome();
 
-        XN.bus.on("route", function () { shell.renderChrome(); shell.renderView(); });
+        XN.bus.on("route", function (ev) { shell.whenLoaded(ev.route.mode, function () { shell.renderChrome(); shell.renderView(); }); });
         XN.bus.on("pref", function (ev) {
             const c = ev.changed;
             shell.applyPrefs();

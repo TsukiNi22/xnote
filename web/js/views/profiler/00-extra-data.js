@@ -1,4 +1,4 @@
-/* xnote POC - Profiler: extra FAKE data added on top of js/data/profiler.js (kept apart so the base dataset stays untouched).
+/* xnote POC - Profiler: extra FAKE data added on top of demo/profiler.js (kept apart so the base dataset stays untouched).
    Adds, in memory and idempotently: where each source lives (url or file, size, fake sha256, optional archived copy with
    the text of its cleaned reader view), the source of each birth date, a few rumour-level values (source s14), one anonymous
    phone entity with its relation, and the media of the case (placeholders drawn by XN.viewers from a seed).

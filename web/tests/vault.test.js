@@ -264,7 +264,7 @@ check("export text: the real shapes, a placeholder instead of every password", f
 /* ---------- search: never a secret value ---------- */
 check("search docs: titles, sites, logins and tags only, no secret value anywhere", function () {
     const sandbox = { XN: { i18n: { register: function () {} }, data: { register: function (m, set) { sandbox.set = set; } }, search: { register: function () {} }, router: { href: function () { return "#"; } }, t: function (k) { return k; } } };
-    const src = fs.readFileSync(path.join(__dirname, "..", "js", "data", "vault.js"), "utf8");
+    const src = fs.readFileSync(path.join(__dirname, "..", "demo", "vault.js"), "utf8");
     require("vm").runInNewContext(src, { window: sandbox, console: console });
     const set = sandbox.set;
     assert.ok(set.entries.length >= 26);

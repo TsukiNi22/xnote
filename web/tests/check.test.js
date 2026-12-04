@@ -21,7 +21,7 @@ function walk(dir, out) {
     return out;
 }
 const rel = function (p) { return path.relative(ROOT, p); };
-const jsFiles = walk(path.join(ROOT, "js"), []).filter(function (p) { return p.endsWith(".js"); }).sort();
+const jsFiles = walk(path.join(ROOT, "js"), []).concat(walk(path.join(ROOT, "demo"), [])).filter(function (p) { return p.endsWith(".js"); }).sort();
 const cssFiles = walk(path.join(ROOT, "css"), []).filter(function (p) { return p.endsWith(".css"); }).sort();
 
 /* 1. syntax */
@@ -62,7 +62,7 @@ jsFiles.forEach(function (file) {
 /* 4. index.html */
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const refs = [];
-html.replace(/(?:src|href)="((?:js|css)\/[^"]+)"/g, function (_, p) { refs.push(p); return _; });
+html.replace(/(?:src|href)="((?:js|css|demo)\/[^"]+)"/g, function (_, p) { refs.push(p); return _; });
 refs.forEach(function (p) { if (!fs.existsSync(path.join(ROOT, p))) { problems.push("index.html references a missing file: " + p); } });
 jsFiles.concat(cssFiles).forEach(function (file) { if (refs.indexOf(rel(file).split(path.sep).join("/")) < 0) { problems.push("not referenced by index.html: " + rel(file)); } });
 

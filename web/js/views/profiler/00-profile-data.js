@@ -1,5 +1,5 @@
 /* xnote POC - Profiler: FAKE profile data of the people of the case (everything invented). Passwords and API keys are obvious
-   placeholders, addresses use the example domains, phones the 555-01xx range. Added in memory on top of js/data/profiler.js. */
+   placeholders, addresses use the example domains, phones the 555-01xx range. Added in memory on top of demo/profiler.js. */
 (function () {
     "use strict";
 

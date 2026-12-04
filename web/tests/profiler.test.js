@@ -1,5 +1,5 @@
 /* Profiler pure logic test (node, no dependency): node web/tests/profiler.test.js
-   Loads js/data/profiler.js, js/views/profiler/00-lib.js and 00-extra-data.js in a vm with a stubbed window.XN, then checks the goto parser,
+   Loads demo/profiler.js, js/views/profiler/00-lib.js and 00-extra-data.js in a vm with a stubbed window.XN, then checks the goto parser,
    ages, timeline buckets, fingerprints, fields / reliability, the answer engine, both exports and the integrity of the fake data. */
 "use strict";
 
@@ -18,7 +18,7 @@ const XN = {
 const win = { XN: XN };
 win.window = win;
 const context = vm.createContext(win);
-["data/profiler.js", "views/profiler/00-lib.js", "views/profiler/00-extra-data.js"].forEach(function (f) {
+["../demo/profiler.js", "views/profiler/00-lib.js", "views/profiler/00-extra-data.js"].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), context, { filename: f });
 });
 const lib = XN.profiler.lib;

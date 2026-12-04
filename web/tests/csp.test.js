@@ -21,7 +21,7 @@ const walk = function (dir, ext, out) {
 const rel = function (file) { return path.relative(ROOT, file); };
 
 const pages = [path.join(ROOT, "index.html"), path.join(ROOT, "styles.html")].concat(walk(path.join(ROOT, "styles"), ".html", []));
-const scripts = walk(path.join(ROOT, "js"), ".js", []);
+const scripts = walk(path.join(ROOT, "js"), ".js", []).concat(walk(path.join(ROOT, "demo"), ".js", []));
 
 test("the pages have no inline script, style element, style attribute or event handler", function () {
     pages.forEach(function (file) {
