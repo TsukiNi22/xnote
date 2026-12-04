@@ -17,6 +17,7 @@ File Description:
 ##  Unit tests of the App (command line, role, run)
 \**************************************************************/
 
+#define _Attribute
 #define _Exception
 #define _Verbose
 #include <utils/utils.hpp>
@@ -223,16 +224,28 @@ TEST_F(AppTest, RunLicenses) {
     EXPECT_NE(out.find("cpp-httplib"), std::string::npos);
 }
 
-TEST_F(AppTest, RunRolesNotBuiltYet) {
-    // Expected behavior until the run loop lands (ROADMAP tasks 1.D and M3): a clear error, not a silent exit
-    for (const std::vector<std::string>& args: std::vector<std::vector<std::string>>{{}, {"serve"}, {"--tty"}}) {
-        xnote::core::App app;
-        initApp(app, args);
-        try {
-            app.run();
-            ADD_FAILURE() << "Expected an exception";
-        } catch (const utils::exception::IException& e) {
-            EXPECT_EQ(e.getCode(), utils::exception::InternalCode::UndefinedCall);
-        }
+TEST_F(AppTest, RunTtyNotBuiltYet) {
+    // The terminal interface lands with M3: a clear error, not a silent exit (the app and serve roles run the loop: see Loop.cpp)
+    xnote::core::App app;
+
+    initApp(app, {"--tty"});
+    try {
+        app.run();
+        ADD_FAILURE() << "Expected an exception";
+    } catch (const utils::exception::IException& e) {
+        EXPECT_EQ(e.getCode(), utils::exception::InternalCode::UndefinedCall);
+    }
+}
+
+TEST_F(AppTest, RunRefusesAWebDirWithoutIndex) {
+    xnote::core::App app;
+    tests::tools::TempDir dir; // empty folder: no index.html
+
+    initApp(app, {"--no-window", "--web-dir", dir.path().string()});
+    try {
+        app.run();
+        ADD_FAILURE() << "Expected an exception";
+    } catch (const utils::exception::IException& e) {
+        EXPECT_EQ(e.getCode(), static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::UiWebDirInvalid));
     }
 }

@@ -34,8 +34,8 @@ void xnote::core::App::run(void)
 
     // Role picked by init
     switch (this->_options.role) {
-        case xnote::core::Role::App:   this->runApp_();   break;
-        case xnote::core::Role::Serve: this->runServe_(); break;
+        case xnote::core::Role::App:   this->runLocal_(!this->_options.noWindow); break;
+        case xnote::core::Role::Serve: this->runLocal_(false); break;
         case xnote::core::Role::Tty:   this->runTty_();   break;
     }
 }

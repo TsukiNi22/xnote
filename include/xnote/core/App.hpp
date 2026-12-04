@@ -26,8 +26,19 @@ File Description:
     /* type */
     #define _Attribute
     #define _Exception
-    #include <utils/utils.hpp> // _cold, _nodiscard, OK, utils::exception::* (ErrorException)
-    #include "CoreType.hpp"    // xnote::core::Options
+    #include <utils/utils.hpp>    // _cold, _nodiscard, OK, utils::exception::* (ErrorException)
+    #include "CoreType.hpp"       // xnote::core::Options, Service
+    #include <condition_variable> // std::condition_variable_any
+    #include <stop_token>         // std::stop_token
+    #include <iostream>           // std::ostream
+    #include <mutex>              // std::mutex
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+
+namespace xnote::window { // namespace start
+class IWindow;
+} // namespace end
 
 namespace xnote::core { // namespace start
 //----------------------------------------------------------------//
@@ -38,16 +49,24 @@ class App {
         xnote::core::Options _options;
         int _exitCode = OK; // returned by main
 
+        std::mutex _mutex;
+        std::condition_variable_any _cv;
+        bool _stop = false; // asked by requestStop, or by a signal seen by waitStop_
+
+        // ---------- Pre-Function -------- //
+        _cold bool waitStop_(const std::stop_token token = {}); // block until a stop is asked (true) or the token is (false)
+        /* roles (the terminal UI comes with M3) */
+        _cold void runLocal_(const bool window); // local server (the web UI mounted on it), then the window or the browser when asked; App and Serve roles
+
         // ------------ Function ---------- //
-        /* roles (the run loop comes with the ROADMAP task 1.D, the terminal UI with M3) */
-        _cold inline void runApp_(void)   {throw utils::exception::ErrorException(utils::exception::InternalCode::UndefinedCall, "the app role is not built yet");}; // local server, then a window (or the browser) on it
-        _cold inline void runServe_(void) {throw utils::exception::ErrorException(utils::exception::InternalCode::UndefinedCall, "the serve role is not built yet");}; // local server only, until a signal
-        _cold inline void runTty_(void)   {throw utils::exception::ErrorException(utils::exception::InternalCode::UndefinedCall, "the terminal UI is not built yet");}; // terminal UI on the same services
+        _cold void runTty_(void) {throw utils::exception::ErrorException(utils::exception::InternalCode::UndefinedCall, "the terminal UI is not built yet");}; // terminal UI on the same services
 
     public:
         // ---------- Pre-Function -------- //
         void init(const int argc, const char* const argv[]); // parse the command line (None + Exit after --help)
         void run(void); // run the role picked by init
+        _cold void loop(const xnote::core::Service& service, xnote::window::IWindow* window, std::ostream& out); // the run loop: start, open the window (none: print the address), wait for the stop, stop
+        _cold void requestStop(void) noexcept; // from a signal watcher, the window, a wipe: ends the loop (thread safe)
 
         // ------------ Function ---------- //
         /* getter */

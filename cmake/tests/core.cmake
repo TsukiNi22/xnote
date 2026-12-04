@@ -3,4 +3,6 @@ set(TESTS_CORE
     xnote/core/App.cpp
     xnote/core/Licenses.cpp
     xnote/core/ThirdParty.cpp
+    xnote/core/Loop.cpp
+    xnote/core/Signals.cpp
 )
