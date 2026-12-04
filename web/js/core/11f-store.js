@@ -8,6 +8,8 @@
      XN.store.remove(kind, id) -> Promise<void>
      XN.store.sync(mode) -> Promise<[{kind, id, op, ok, error}]>   sends the pending changes (one at a time, in order)
      XN.store.attach(mode, set, {base, revs}) adopts a data set already in memory (the demo base)
+     XN.store.data(mode) -> data set            the loaded data set, or an empty one: what the app views (TTY, formats) read
+     XN.store.loadAll() -> Promise<null>        loads every API mode that has an open base, skips the others
      XN.store.forget(mode)                      drops the cache and the event stream (lock, wipe)
    XN.bus: "data" {mode, remote: true} after the store changed the records itself; "store-error" {mode, kind, id, op, code,
    message, conflict} when the server refused a change (the record is already restored); "api-event" for lock, wipe, job.
@@ -18,14 +20,16 @@
     const XN = window.XN;
     const api = XN.api;
     const KINDS = {
-        notebook: ["pages", "journal", "tasks", "media", "bookmarks", "snippets", "tables", "templates"],
+        notebook: ["pages", "journal", "tasks", "media", "bookmarks", "snippets", "tables", "templates", "calendar"],
     }; // Kinds served by the API, by mode (ARCHITECTURE section 6)
-    const LOCAL = { notebook: ["events"] }; // Lists of the data set that the API does not serve yet: kept in memory, fed by the demo data only
+    const SET_KEY = { calendar: "events" }; // Kinds kept in the data set under another name (the route /events is the change stream)
     const ID_FIELD = { journal: "date" }; // Kinds whose natural key is not "id": one entry per day
+    const LOCAL = {}; // Lists of the data set that the API does not serve: kept in memory, fed by the demo data only
     const PAGE = 500; // Records asked per list request
-    const store = (XN.store = { KINDS: KINDS });
+    const store = (XN.store = { KINDS: KINDS, SET_KEY: SET_KEY });
     const states = {}; // mode -> {mode, base, set, meta, chain, queued, close}; meta[kind][id] = {rev, snap}
     const loading = {};
+    const tried = {}; // mode -> a load was attempted (loadAll), whatever the result
     const demo = {};
 
     XN.demo = {
@@ -34,6 +38,7 @@
     };
 
     /* ---------- Records <-> wire ---------- */
+    function setKey(kind) { return SET_KEY[kind] || kind; }
     function idOf(kind, rec) { return String(rec[ID_FIELD[kind] || "id"]); }
     /* the JSON document of the record: the id is the key of the record, not a field of it (except the natural key) */
     function strip(kind, rec) {
@@ -87,8 +92,8 @@
         (KINDS[mode] || []).forEach(function (kind) {
             const revs = (opts.revs || {})[kind] || {};
             st.meta[kind] = {};
-            set[kind] = set[kind] || [];
-            set[kind].forEach(function (rec) { st.meta[kind][idOf(kind, rec)] = { rev: revs[idOf(kind, rec)] || 1, snap: snapshot(kind, rec) }; });
+            set[setKey(kind)] = set[setKey(kind)] || [];
+            set[setKey(kind)].forEach(function (rec) { st.meta[kind][idOf(kind, rec)] = { rev: revs[idOf(kind, rec)] || 1, snap: snapshot(kind, rec) }; });
         });
         (LOCAL[mode] || []).forEach(function (key) { set[key] = set[key] || []; });
         derive(set);
@@ -99,11 +104,28 @@
         return st;
     };
     store.modes = function () { return Object.keys(KINDS); };
-    store.ready = function (mode) { return !KINDS[mode] || !!states[mode]; };
+    store.ready = function (mode) {
+        if (mode === "app") { return store.modes().every(function (m) { return !!states[m] || tried[m]; }); }
+        return !KINDS[mode] || !!states[mode];
+    };
+    /* the data set of an API mode as the store holds it; an empty one (every list there) while the base is not loaded or not open */
+    store.data = function (mode) {
+        if (states[mode]) { return states[mode].set; }
+        const empty = { base: { id: "", name: "", owner: "", created: "" } };
+        (KINDS[mode] || []).forEach(function (kind) { empty[setKey(kind)] = []; });
+        return empty;
+    };
+    /* loads every API mode that has an open base (the app views read them); a mode without one is skipped, never an error */
+    store.loadAll = function () {
+        return Promise.all(store.modes().map(function (m) {
+            return store.load(m).catch(function () { return null; }).then(function () { tried[m] = true; });
+        })).then(function () { return null; });
+    };
     store.forget = function (mode) {
         const st = states[mode];
         if (st && st.close) { st.close(); }
         delete states[mode];
+        delete tried[mode];
         if (KINDS[mode]) { XN.data.register(mode, null); }
     };
     /* resolves when every change sent so far is answered */
@@ -138,7 +160,7 @@
                 const revs = {};
                 KINDS[mode].forEach(function (kind, i) {
                     revs[kind] = {};
-                    set[kind] = lists[i].map(function (item) { revs[kind][item.id] = item.rev; return fromItem(kind, item); });
+                    set[setKey(kind)] = lists[i].map(function (item) { revs[kind][item.id] = item.rev; return fromItem(kind, item); });
                 });
                 const st = store.attach(mode, set, { base: base.id, revs: revs });
                 return set;
@@ -154,7 +176,7 @@
         KINDS[st.mode].forEach(function (kind) {
             const meta = st.meta[kind];
             const seen = {};
-            st.set[kind].forEach(function (rec) {
+            st.set[setKey(kind)].forEach(function (rec) {
                 const id = idOf(kind, rec);
                 seen[id] = true;
                 if (!meta[id]) { ops.push({ op: "create", kind: kind, id: id, rec: rec }); }
@@ -167,7 +189,7 @@
     function result(op, error) { return { kind: op.kind, id: op.id, op: op.op, ok: !error, error: error || null }; }
     function restore(st, op) {
         const meta = st.meta[op.kind][op.id];
-        const list = st.set[op.kind];
+        const list = st.set[setKey(op.kind)];
         const i = findIndex(list, op.kind, op.id);
         const back = meta ? Object.assign(ID_FIELD[op.kind] ? {} : { id: op.id }, JSON.parse(meta.snap)) : null;
         if (op.op === "create" && i >= 0) { list.splice(i, 1); }
@@ -177,15 +199,15 @@
     /* the server is right: take its version of the record (404: it is gone) */
     function takeServerVersion(st, op) {
         return api.get(path(st, op.kind, op.id)).then(function (res) {
-            const list = st.set[op.kind];
+            const list = st.set[setKey(op.kind)];
             const i = findIndex(list, op.kind, op.id);
             const rec = fromItem(op.kind, res.data);
             if (i >= 0) { replaceContents(list[i], rec); } else { list.push(rec); }
             st.meta[op.kind][op.id] = { rev: res.data.rev, snap: snapshot(op.kind, rec) };
         }, function (err) {
             if (err.status === 404) {
-                const i = findIndex(st.set[op.kind], op.kind, op.id);
-                if (i >= 0) { st.set[op.kind].splice(i, 1); }
+                const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
+                if (i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
                 delete st.meta[op.kind][op.id];
             } else { restore(st, op); }
         });
@@ -213,8 +235,8 @@
             let undo;
             if (op.op === "create") { restore(st, op); undo = Promise.resolve(); }
             else if (err.status === 404) {
-                const i = findIndex(st.set[op.kind], op.kind, op.id);
-                if (op.op === "update" && i >= 0) { st.set[op.kind].splice(i, 1); }
+                const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
+                if (op.op === "update" && i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
                 delete st.meta[op.kind][op.id];
                 undo = Promise.resolve();
             } else if (conflict && op.op === "update") { undo = takeServerVersion(st, op); }
@@ -253,7 +275,7 @@
         const mode = modeOf(kind);
         const st = mode ? states[mode] : null;
         if (!st) { return Promise.reject(new api.Error(0, "store.not_loaded", "The " + kind + " are not loaded")); }
-        const list = st.set[kind];
+        const list = st.set[setKey(kind)];
         const id = idOf(kind, record);
         const i = findIndex(list, kind, id);
         if (i < 0) { list.push(record); } else if (list[i] !== record) { list[i] = record; }
@@ -264,8 +286,8 @@
         const mode = modeOf(kind);
         const st = mode ? states[mode] : null;
         if (!st) { return Promise.reject(new api.Error(0, "store.not_loaded", "The " + kind + " are not loaded")); }
-        const i = findIndex(st.set[kind], kind, String(id));
-        if (i >= 0) { st.set[kind].splice(i, 1); }
+        const i = findIndex(st.set[setKey(kind)], kind, String(id));
+        if (i >= 0) { st.set[setKey(kind)].splice(i, 1); }
         if (XN.search && XN.search.invalidate) { XN.search.invalidate(mode); }
         return store.sync(mode).then(function (results) { outcome(results, kind, String(id)); });
     };
@@ -276,7 +298,7 @@
         if (!KINDS[st.mode] || KINDS[st.mode].indexOf(kind) < 0 || (change.base && change.base !== st.base)) { return Promise.resolve(); }
         const id = String(change.id);
         const meta = st.meta[kind][id];
-        const list = st.set[kind];
+        const list = st.set[setKey(kind)];
         const i = findIndex(list, kind, id);
         if (change.op === "delete") {
             if (i >= 0) { list.splice(i, 1); }

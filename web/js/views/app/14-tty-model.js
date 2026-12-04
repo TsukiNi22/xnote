@@ -211,7 +211,7 @@
         return { info: header(), body: body, keys: [key("e", XN.t("pr.home.entities")), key("g", XN.t("pr.nav.graph"))].concat(common(), [key("b", t("tty.k.bases"))]), blocks: blocks };
     }
     function notebookHome() {
-        const d = XN.data.get("notebook");
+        const d = XN.store.data("notebook");
         const nb = XN.notebook;
         const open = d.tasks.filter(function (x) { return !x.done; });
         const due = open.filter(function (x) { const s = nb.taskState(x); return s === "overdue" || s === "today"; });
@@ -450,7 +450,7 @@
             body.push(rule(t("tty.limited.items", { n: g.nodes.length })));
             g.nodes.slice().sort(function (a, b) { return b.deg - a.deg; }).slice(0, 12).forEach(function (n) { body.push("  " + n.title + "  (" + n.deg + ")"); });
         } else if (viewId === "notebook.media") {
-            const d = XN.data.get("notebook");
+            const d = XN.store.data("notebook");
             body.push(rule(t("tty.limited.items", { n: d.media.length })));
             d.media.slice(0, 12).forEach(function (m) { body.push("  " + (m.title || m.id) + (m.kind ? "  [" + m.kind + "]" : "")); });
         }
@@ -466,7 +466,7 @@
             blocks.push({ k: "model", shape: "graph", nodes: Math.min(16, g.nodes.length), seed: "nbg", title: t("tty.limited.model") });
             blocks.push({ k: "hbars", title: t("tty.limited.items", { n: g.nodes.length }), rows: g.nodes.slice().sort(function (a, b) { return b.deg - a.deg; }).slice(0, 8).map(function (n) { return { label: n.title, value: n.deg }; }) });
         } else if (viewId === "notebook.media") {
-            const d = XN.data.get("notebook");
+            const d = XN.store.data("notebook");
             blocks.push({ k: "row", items: [{ k: "image", id: "scene" }, { k: "anim", id: "plasma" }, { k: "model", shape: "cube" }] });
             blocks.push({ k: "table", title: t("tty.limited.items", { n: d.media.length }), cols: [{ h: t("tty.col.title"), grow: true }, { h: t("tty.col.info") }], rows: d.media.slice(0, 10).map(function (m) { return [m.title || m.id, m.kind || ""]; }) });
         }

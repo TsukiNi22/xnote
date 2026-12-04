@@ -222,16 +222,41 @@ check("XN.store.load: the first load fetches every kind, the records come back a
     return t.XN.store.load("notebook").then(function (set) {
         assert.strictEqual(t.XN.data.get("notebook"), set);
         assert.strictEqual(set.base.name, expected.base.name);
-        t.XN.store.KINDS.notebook.forEach(function (kind) { assert.strictEqual(set[kind].length, expected[kind].length, kind); });
+        t.XN.store.KINDS.notebook.forEach(function (kind) { const key = t.XN.store.SET_KEY[kind] || kind; assert.strictEqual(set[key].length, expected[key].length, kind); });
         assert.deepStrictEqual(plain(set.pages[0]), plain(expected.pages[0]));
         assert.deepStrictEqual(plain(set.journal[0]), plain(expected.journal[0]));
-        assert.ok(Array.isArray(set.events), "the calendar events are local until the API serves them");
+        assert.ok(set.events.length > 0, "the calendar events come from the calendar kind");
+        assert.deepStrictEqual(plain(set.events[0]), plain(expected.events[0]));
         assert.ok(set.sections.indexOf("Projects") >= 0, "the sections come from the folders of the pages");
         assert.ok(set.people.length > 0, "the people come from the authors of the pages");
         return t.XN.store.load("notebook");
     }).then(function (again) {
         assert.strictEqual(again, t.XN.data.get("notebook"));
         assert.strictEqual(t.server.log.filter(function (l) { return l.path === "/api/v1/bases"; }).length, 1, "loaded once");
+    });
+});
+
+check("the app views read the store: an empty data set before the load, the loaded one after loadAll", function () {
+    const t = served();
+    assert.strictEqual(t.XN.store.data("notebook").pages.length, 0);
+    assert.strictEqual(t.XN.store.data("notebook").events.length, 0);
+    assert.strictEqual(t.XN.store.ready("app"), false);
+    return t.XN.store.loadAll().then(function () {
+        assert.strictEqual(t.XN.store.ready("app"), true);
+        assert.ok(t.XN.store.data("notebook").pages.length > 0);
+        assert.strictEqual(t.XN.store.data("notebook"), t.XN.data.get("notebook"));
+    });
+});
+
+check("a calendar event is written through the calendar route, a journal entry by its date", function () {
+    const t = served();
+    return t.XN.store.load("notebook").then(function (set) {
+        set.events.push({ id: "ev-new", title: "Review", date: "2026-01-05" });
+        set.journal.push({ date: "2030-01-01", body: "x", mood: 3, tags: [], tasks: [], events: [] });
+        return t.XN.store.sync("notebook");
+    }).then(function () {
+        assert.ok(t.server.records("notebook", "calendar").some(function (r) { return r.id === "ev-new" && r.data.title === "Review" && r.data.id === undefined; }));
+        assert.ok(t.server.records("notebook", "journal").some(function (r) { return r.id === "2030-01-01" && r.data.date === "2030-01-01"; }));
     });
 });
 

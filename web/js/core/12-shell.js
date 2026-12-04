@@ -262,7 +262,7 @@
             XN.clear(refs.inner);
             refs.inner.appendChild(h("p.muted", { role: "status" }, XN.t("store.loading")));
         }
-        XN.store.load(mode).then(function () {
+        (mode === "app" ? XN.store.loadAll() : XN.store.load(mode)).then(function () {
             if (XN.router.current && XN.router.current.mode === mode) { then(); }
         }, function (err) {
             if (!refs.inner || !XN.router.current || XN.router.current.mode !== mode) { return; }

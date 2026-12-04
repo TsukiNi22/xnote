@@ -13,6 +13,7 @@
 
     const XN = window.XN;
     const ID_FIELD = { journal: "date" }; // Kinds whose key is a field of the record, not "id"
+    const SET_KEY = { calendar: "events" }; // Same map as XN.store.SET_KEY: the kind "calendar" is the data set list "events"
     const API = "/api/v1";
     const fakeApi = (XN.fakeApi = {});
 
@@ -33,7 +34,7 @@
             const kinds = {};
             Object.keys(XN.store.KINDS).forEach(function (m) { if (m === mode) { XN.store.KINDS[m].forEach(function (kind) { kinds[kind] = []; }); } });
             Object.keys(kinds).forEach(function (kind) {
-                kinds[kind] = (set[kind] || []).map(function (rec) {
+                kinds[kind] = (set[SET_KEY[kind] || kind] || []).map(function (rec) {
                     const data = clone(rec);
                     const id = ID_FIELD[kind] ? String(rec[ID_FIELD[kind]]) : String(data.id);
                     if (!ID_FIELD[kind]) { delete data.id; }
