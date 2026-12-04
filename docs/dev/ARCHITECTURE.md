@@ -146,7 +146,14 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
 ### Transport
 - HTTP/1.1 on `127.0.0.1:<random>`. The window opens `/?ticket=<random>`; the ticket (single use, 30 s) becomes an
   `HttpOnly`, `SameSite=Strict` cookie.
-- Every request checks `Host` (DNS rebinding) and `Origin`. CSP `default-src 'self'`, no CORS.
+- Every request checks, in this order: `Host` (exactly `127.0.0.1:<port>` or `localhost:<port>`: DNS rebinding), the method
+  (`GET`, `POST`, `PUT`, `PATCH`, `DELETE` only), the session cookie, `Origin` (exactly `http://127.0.0.1:<port>` or
+  `http://localhost:<port>`, required on every write, `null` refused), `Sec-Fetch-Site` when sent (`same-origin` or `none`),
+  `Content-Length` (8 MiB at most) and `Content-Type` (`application/json` on a body). No CORS header is ever sent.
+- Every answer carries `Content-Security-Policy: default-src 'self'` (no inline script or style, no object, no framing),
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store` (unless the answer sets its own, as the assets do).
+- The ticket is 32 random bytes (hex), compared in constant time, and dies on its first use, right or wrong. `GET /?ticket=`
+  answers 302 to `/` with the cookie (`xn_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`).
 - Server mode (LAN / Tailscale): after CPace pairing, every body is `{"e2e": "<base64 nonce + ciphertext>"}`;
   `XN.api` wraps and unwraps, the routes stay the same.
 
@@ -157,6 +164,55 @@ The first bytes tell the kind: `SQLite format 3\0` (Open) or `XNOTE\0` (sealed).
 - Writes carry `author`; `If-Match: <rev>` on update and delete (409 on conflict).
 - Lists: `?limit=&cursor=&fields=`, cursor pagination, only the fields asked.
 - Read-only open: every write answers 403 `storage.read_only`.
+
+### Wire shapes
+This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points here) and of `web/demo/fake-api.js`.
+
+| Shape | JSON |
+|---|---|
+| record | `{id, rev, created, updated, data}`: `data` = the document without its id |
+| one record | `{data: record, rev}` (201 on create) |
+| list | `{data: [record], rev, next}`: `rev` = change number of the base, `next` = cursor or `null` |
+| write body | `{author, id?, data}` on `POST`; `{author, data}` on `PUT` / `PATCH` (`DELETE`: `?author=`) |
+| error | `{error: {code, message, info}}`: `info` is `null`, `{detail}` (a 4xx explains itself) or `{rev}` on a 409 |
+| base (`GET /bases`) | `{id, alias, name, mode, kind, level, owner, created, locked, open}` |
+| change event | `event: change`, `{base, kind, id, op, rev, author}` |
+
+- `created`, `updated`: ISO 8601 UTC text (`2026-12-04T09:30:00.000Z`); a date-only prefix is valid for the fake.
+- `id`: `[A-Za-z0-9._-]{1,128}`, not starting with `.` (no colon, no slash). A `POST` keeps the proposed id when free, else
+  409 `storage.conflict`; without one the server makes an opaque id. The journal uses its date (`2026-12-04`) as id.
+- `kind`: `[a-z0-9_]{1,32}`, else 400 `storage.invalid_kind`. The data set of calendar events is `calendar`, served at
+  `/b/{b}/calendar`: `/b/{b}/events` is never a record list, it is the change stream.
+- `PATCH` is a JSON merge patch (RFC 7386) of `data`; `PUT` replaces it. Both need `If-Match`: the revision read, bare or
+  quoted. `DELETE` too; it answers `{data: null, rev}` with the revision of the deletion.
+- `limit` is 1 to 1000 (100 by default, 0 or more than 1000 gives 1000); `cursor` is opaque, `next` of the previous page;
+  `fields` keeps only these members of `data`. `rev` of a list is the change number of the base when it was read.
+- `author`: the display name (string, 128 bytes at most). The server adds `ai` for MCP writes; histories give
+  `{author, ai, date, op}`. `op`: `create`, `update`, `delete`, `revert`. `kind` of a base: `open` or `sealed`; `level` 0 until M2.
+- Events: `change` (above), `lock {base}`, `wipe {}`, `job {id, state, progress}`, `heartbeat {}` every 15 s. At most 3
+  streams are open at once.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `api.bad_request` | body not JSON or too deep, `data` missing or not an object, bad id, `If-Match`, `limit` or cursor |
+| 400 | `storage.invalid_kind`, `storage.invalid_id` | kind or id refused by the storage |
+| 401 | `server.unauthorized` | no valid session cookie |
+| 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket` | `Host`, `Origin` / `Sec-Fetch-Site`, launch ticket refused |
+| 403 | `storage.read_only` | write on a read-only open |
+| 404 | `server.not_found` | unknown route |
+| 404 | `api.base_not_found` | unknown base in `/b/{b}` |
+| 404 | `storage.not_found` | unknown or deleted record |
+| 405 | `server.method_not_allowed` | route exists for other methods (`Allow` lists them); also `OPTIONS` and `HEAD` |
+| 409 | `storage.conflict` | `If-Match` older than the record (`info.rev` = current), or the proposed id taken |
+| 413 | `server.payload_too_large` | body over 8 MiB (blobs have their own route) |
+| 415 | `server.unsupported_media` | a body that is not `application/json` |
+| 423 | `api.base_locked`, `storage.base_locked` | sealed base not unlocked |
+| 428 | `api.precondition_required` | `PUT`, `PATCH` or `DELETE` without `If-Match` |
+| 503 | `server.too_many_streams` | a fourth `/events` stream |
+| 504 | `api.timeout` | the base worker did not answer in 15 s |
+| 500 | `server.internal`, `storage.sql`, ... | nothing internal leaves the process: no detail |
+
+The web relies only on the HTTP status and on `storage.conflict` (409).
 
 ### Routes (`/api/v1`)
 | Route | Does |
