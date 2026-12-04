@@ -46,11 +46,24 @@ class Base {
         xnote::storage::BaseKind _kind = xnote::storage::BaseKind::Open;
         sqlite3* _db = nullptr; // nullptr = closed
         bool _readOnly = false;
+        xnote::storage::Mode _mode = xnote::storage::Mode::Notebook; // read from the base at open
+        std::string _name; // real name, read from the base at open
+        #ifdef _WIN32
+            void* _lock = nullptr; // HANDLE of <folder>/.lock (no write sharing)
+        #else
+            int _lock = -1; // fd of <folder>/.lock (flock)
+        #endif
+
+        // ---------- Pre-Function -------- //
+        void lock_(void); // take <folder>/.lock (PID and a random token), StorageBaseLocked when held
+        void unlock_(void) noexcept; // release and delete it
+        void load_(void); // check the meta of the base, migrate it (backup in base.prev first)
 
     public:
         // ---------- Pre-Function -------- //
         _cold static void create(const std::filesystem::path& folder, const xnote::storage::Mode mode, const std::string& name); // new Open base (StorageBaseExists when one is there)
         _cold _nodiscard static bool isBase(const std::filesystem::path& folder); // a base file with a known magic
+        _cold _nodiscard static std::string modeName(const xnote::storage::Mode mode); // notebook, profiler, vault
         _cold void open(const bool read_only = false); // lock the folder, open the file, run the migrations
         _cold void close(void) noexcept; // release the connection and the lock
 
@@ -58,9 +71,11 @@ class Base {
         /* getter */
         _cold _nodiscard inline const std::filesystem::path& getFolder(void) const {return this->_folder;};
         _cold _nodiscard inline xnote::storage::BaseKind getKind(void) const       {return this->_kind;};
-        _cold _nodiscard inline bool isOpen(void) const        {return this->_db != nullptr;};
-        _cold _nodiscard inline bool isReadOnly(void) const    {return this->_readOnly;};
-        _cold _nodiscard inline sqlite3* getHandle(void) const {return this->_db;};
+        _cold _nodiscard inline xnote::storage::Mode getMode(void) const           {return this->_mode;};
+        _cold _nodiscard inline const std::string& getName(void) const             {return this->_name;};
+        _cold _nodiscard inline bool isOpen(void) const                            {return this->_db != nullptr;};
+        _cold _nodiscard inline bool isReadOnly(void) const                        {return this->_readOnly;};
+        _cold _nodiscard inline sqlite3* getHandle(void) const                     {return this->_db;};
 
         // ------------ Operator ---------- //
         Base& operator=(const Base& other) = delete;

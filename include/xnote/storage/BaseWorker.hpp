@@ -29,13 +29,16 @@ File Description:
     #include "StorageType.hpp"    // xnote::storage::Change
     #include "Repository.hpp"     // xnote::storage::Repository
     #include "Base.hpp"           // xnote::storage::Base
-    #include <condition_variable> // std::condition_variable
-    #include <type_traits>        // std::invoke_result_t
+    #include <condition_variable> // std::condition_variable_any
+    #include <type_traits>        // std::invoke_result_t, std::is_void_v
     #include <functional>         // std::function
     #include <filesystem>         // std::filesystem::path
-    #include <future>             // std::future
-    #include <memory>             // std::unique_ptr
-    #include <thread>             // std::jthread, std::stop_token
+    #include <stop_token>         // std::stop_source, std::stop_token
+    #include <exception>          // std::current_exception
+    #include <utility>            // std::move
+    #include <future>             // std::future, std::promise
+    #include <memory>             // std::unique_ptr, std::shared_ptr
+    #include <thread>             // std::jthread, std::thread::id
     #include <deque>              // std::deque
     #include <mutex>              // std::mutex
 
@@ -51,22 +54,47 @@ class BaseWorker {
         std::function<void(const xnote::storage::Change&)> _listener;
         std::deque<std::function<void(void)>> _jobs;
         mutable std::mutex _lock;
-        std::condition_variable _wake;
+        std::mutex _stopLock; // one stop() joins, the others wait for it
+        bool _stopped = false; // no job accepted anymore (under _lock)
+        std::condition_variable_any _wake; // a job or the stop request
+        std::stop_source _stop; // of the thread, usable beside a join
+        std::thread::id _threadId; // of the thread, fixed once started
         std::jthread _thread;
 
         // ---------- Pre-Function -------- //
-        void loop_(std::stop_token stoken); // run the jobs in order, then publish the changes of each one
+        void loop_(std::stop_token stoken); // run the jobs in order, then publish the changes of each one; the queue is emptied before the end
         void push_(std::function<void(void)> job); // StorageBaseClosed once stopped
+        void publish_(void) noexcept; // the changes of the last job to the listener
 
     public:
         // ---------- Pre-Function -------- //
-        _cold void stop(void) noexcept; // finish the queued jobs, close the base
+        _cold void stop(void) noexcept; // finish the queued jobs, close the base (from a job: the loop ends after it)
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener); // called on the worker thread after each committed write
 
         // ------------ Function ---------- //
+        /* getter */
+        _cold _nodiscard inline const xnote::storage::Base& getBase(void) const {return this->_base;}; // folder, kind, mode, name, read-only: fixed while open
+
         // Run fn(repository) on the worker thread, after the jobs already queued; the future holds its result or its exception
+        // (never wait for it from a job: the worker would wait for itself)
         template<typename Fn, typename R = std::invoke_result_t<Fn, xnote::storage::Repository&>>
-        _hot std::future<R> submit(Fn fn) {return {};};
+        _hot std::future<R> submit(Fn fn)
+        {
+            std::shared_ptr<std::promise<R>> promise = std::make_shared<std::promise<R>>();
+            std::future<R> result = promise->get_future();
+
+            this->push_([this, promise, fn](void) mutable {
+                try {
+                    if constexpr (std::is_void_v<R>) {
+                        fn(*this->_repository);
+                        promise->set_value();
+                    } else promise->set_value(fn(*this->_repository));
+                } catch (...) {
+                    promise->set_exception(std::current_exception());
+                }
+            });
+            return result;
+        };
 
         // ------------ Operator ---------- //
         BaseWorker& operator=(const BaseWorker& other) = delete;

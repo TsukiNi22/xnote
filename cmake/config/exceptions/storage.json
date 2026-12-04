@@ -59,8 +59,19 @@
             "restrictions": ["Fatal", "Error", "Warning"]
         },
         {
+            "code": "StorageInvalidCursor",
+            "message": "Invalid list cursor",
+            "info": "Use the next value of the previous page",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
             "code": "StorageInvalidJson",
             "message": "The data of a record must be a JSON object",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageIo",
+            "message": "Cannot read or write the base folder",
             "restrictions": ["Fatal", "Error", "Warning"]
         },
         {
