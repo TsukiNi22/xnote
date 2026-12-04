@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
     set(CMAKE_C_COMPILER clang) # C of the vendored code (third_party/)
 endif()
-project(${TARGET} VERSION 1.0.0 LANGUAGES C CXX)
+project(${TARGET} VERSION 1.1.0 LANGUAGES C CXX)
 
 # =========================
 # Options

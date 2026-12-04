@@ -34,11 +34,14 @@ The Notebook kinds are `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snipp
 | Status | Code | When |
 |---|---|---|
 | 400 | `api.bad_request`, `storage.invalid_kind`, `storage.invalid_id` | bad body, id, kind, `If-Match`, `limit` or cursor |
+| 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | a Notebook record refused (fields, limits, kind) |
+| 400 | `storage.invalid_cursor` | cursor not issued by the server |
 | 401 | `server.unauthorized` | no valid session cookie |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket`, `storage.read_only` | request refused |
 | 404 | `server.not_found`, `api.base_not_found`, `storage.not_found` | unknown route, base or record |
 | 409 | `storage.conflict` | `If-Match` older than the record (`info.rev` is the current one), or the proposed id is taken |
 | 428 | `api.precondition_required` | write without `If-Match` |
+| 500 | `storage.io`, `server.internal` | internal failure, no detail sent |
 | 503 | `server.too_many_streams` | a fourth event stream |
 
 The web client relies only on the HTTP status and on `storage.conflict` (409). Nothing internal leaves the process in a 500.
