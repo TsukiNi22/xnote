@@ -27,22 +27,35 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp> // _cold, _hot, _nodiscard
     #include "ServerType.hpp"  // xnote::server::Method, Request, Response, Handler
+    #include <string_view>     // std::string_view
+    #include <cstddef>         // std::size_t
     #include <string>          // std::string
     #include <vector>          // std::vector
-    #include <tuple>           // std::tuple
 
 namespace xnote::server { // namespace start
 //----------------------------------------------------------------//
+/* STRUCT */
+
+struct Route {
+    xnote::server::Method method = xnote::server::Method::Get;
+    std::vector<std::string> parts; // segments of the pattern, a {name} part is kept with its braces
+    std::size_t literals = 0; // segments that are not {name}: the route with the most wins
+    xnote::server::Handler handler;
+};
+
+//----------------------------------------------------------------//
 /* CLASS */
 
+// Routes are added before the server starts; dispatch only reads them
 class Router {
     private:
-        std::vector<std::tuple<xnote::server::Method, std::string, xnote::server::Handler>> _routes; // <method, pattern, handler>, pattern ex: /api/v1/b/{b}/{kind}/{id}
+        std::vector<xnote::server::Route> _routes;
 
     public:
         // ---------- Pre-Function -------- //
-        _cold void add(const xnote::server::Method method, const std::string& pattern, xnote::server::Handler handler); // a {name} part matches one path segment
-        _hot _nodiscard xnote::server::Response dispatch(xnote::server::Request& request) const; // fills request.params, 404 or 405 when no route matches
+        _cold void add(const xnote::server::Method method, const std::string& pattern, xnote::server::Handler handler); // ServerInvalidPattern; a {name} part matches one segment
+        _hot _nodiscard xnote::server::Response dispatch(xnote::server::Request& request) const; // fills request.params; 404 server.not_found, 405 server.method_not_allowed (with Allow); ApiBadRequest on a bad % escape
+        _hot _nodiscard static std::string decode(const std::string_view segment); // %XX decoded (ApiBadRequest on a bad escape or a NUL)
 
         // ------------ Operator ---------- //
         Router& operator=(const Router& other) = delete;

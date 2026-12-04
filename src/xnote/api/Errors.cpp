@@ -1,0 +1,116 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file Errors.cpp
+
+File Description:
+##  You know, I don t think there are good or bad descriptions,
+##  for me, life is all about functions...
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xnote/server/ServerType.hpp"
+#include "xnote/api/Errors.hpp"
+#include "xnote/api/Json.hpp"
+#include <string_view>
+#include <exception>
+#include <iterator>
+#include <cstddef>
+#include <string>
+
+/* ------------------------------- table ------------------------------- */
+
+namespace {
+
+struct Row {
+    utils::exception::ExternalCode code;
+    int status;
+    std::string_view wire;
+};
+
+// Every code a request can end with; a code missing here answers 500 server.internal
+const Row ROWS[] = {
+    {utils::exception::ExternalCode::StorageBaseNotFound, 404, "storage.base_not_found"},
+    {utils::exception::ExternalCode::StorageBaseInvalid, 500, "storage.base_invalid"},
+    {utils::exception::ExternalCode::StorageBaseExists, 409, "storage.base_exists"},
+    {utils::exception::ExternalCode::StorageBaseLocked, 423, "storage.base_locked"},
+    {utils::exception::ExternalCode::StorageBaseClosed, 503, "storage.base_closed"},
+    {utils::exception::ExternalCode::StorageSchemaTooNew, 500, "storage.schema_too_new"},
+    {utils::exception::ExternalCode::StorageReadOnly, 403, "storage.read_only"},
+    {utils::exception::ExternalCode::StorageNotFound, 404, "storage.not_found"},
+    {utils::exception::ExternalCode::StorageConflict, 409, "storage.conflict"},
+    {utils::exception::ExternalCode::StorageInvalidKind, 400, "storage.invalid_kind"},
+    {utils::exception::ExternalCode::StorageInvalidId, 400, "storage.invalid_id"},
+    {utils::exception::ExternalCode::StorageInvalidJson, 400, "storage.invalid_json"},
+    {utils::exception::ExternalCode::StorageSql, 500, "storage.sql"},
+    {utils::exception::ExternalCode::ApiBadRequest, 400, "api.bad_request"},
+    {utils::exception::ExternalCode::ApiBaseNotFound, 404, "api.base_not_found"},
+    {utils::exception::ExternalCode::ApiBaseLocked, 423, "api.base_locked"},
+    {utils::exception::ExternalCode::ApiPreconditionRequired, 428, "api.precondition_required"},
+    {utils::exception::ExternalCode::ApiTimeout, 504, "api.timeout"},
+    {utils::exception::ExternalCode::ServerBadHost, 403, "server.bad_host"},
+    {utils::exception::ExternalCode::ServerBadOrigin, 403, "server.bad_origin"},
+    {utils::exception::ExternalCode::ServerUnauthorized, 401, "server.unauthorized"},
+    {utils::exception::ExternalCode::ServerBadTicket, 403, "server.bad_ticket"},
+    {utils::exception::ExternalCode::ServerPayloadTooLarge, 413, "server.payload_too_large"},
+    {utils::exception::ExternalCode::ServerUnsupportedMedia, 415, "server.unsupported_media"},
+    {utils::exception::ExternalCode::ServerNotFound, 404, "server.not_found"},
+    {utils::exception::ExternalCode::ServerMethodNotAllowed, 405, "server.method_not_allowed"},
+    {utils::exception::ExternalCode::ServerTooManyStreams, 503, "server.too_many_streams"},
+    {utils::exception::ExternalCode::ServerInternal, 500, "server.internal"},
+};
+
+} // namespace
+
+/* ------------------------------- Errors ------------------------------- */
+
+xnote::api::Failure xnote::api::Errors::describe(const utils::exception::IException& e)
+{
+    xnote::api::Failure failure;
+
+    failure.message = "Internal server error";
+    for (const Row& row: ROWS) {
+        if (e.getCode() != static_cast<utils::exception::InternalCode>(row.code)) continue;
+        failure.status = row.status;
+        failure.code = std::string(row.wire);
+        if (row.status >= 500) return failure; // nothing internal leaves the process
+        failure.message = e.what();
+        const std::string info = e.info();
+
+        if (!info.empty() && info != "[None]") failure.info = "{\"detail\":" + xnote::api::Json::escape(info) + "}";
+        return failure;
+    }
+    return failure;
+}
+
+xnote::server::Response xnote::api::Errors::response(const int status, const std::string_view code, const std::string_view message, const std::string_view infoJson)
+{
+    xnote::server::Response response;
+
+    response.status = status;
+    response.body = xnote::api::Json::error(code, message, infoJson);
+    return response;
+}
+
+xnote::server::Response xnote::api::Errors::fromCurrent(void)
+{
+    try {
+        throw;
+    } catch (const utils::exception::IException& e) {
+        return xnote::api::Errors::response(xnote::api::Errors::describe(e));
+    } catch (...) { // std::exception included: its text can hold paths or SQL, it is not sent
+        return xnote::api::Errors::response(500, "server.internal", "Internal server error");
+    }
+}

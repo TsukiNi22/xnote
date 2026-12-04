@@ -27,7 +27,11 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp> // _cold, _nodiscard
     #include "ServerType.hpp"  // xnote::server::ServerConfig
+    #include "EventHub.hpp"    // xnote::server::EventHub
     #include "Router.hpp"      // xnote::server::Router
+    #include "Access.hpp"      // xnote::server::Access
+    #include <string_view>     // std::string_view
+    #include <utility>         // std::move
     #include <cstdint>         // std::uint16_t
     #include <memory>          // std::unique_ptr
     #include <string>          // std::string
@@ -48,20 +52,32 @@ class Server {
     private:
         xnote::server::ServerConfig _config;
         xnote::server::Router _router;
+        mutable xnote::server::Access _access; // locked inside: a launch url can be asked from a const reference
+        xnote::server::EventHub _hub;
+        xnote::server::Handler _fallback; // GET outside /api: the assets (empty = 404)
         std::unique_ptr<httplib::Server> _http; // cpp-httplib stays out of the headers
         std::uint16_t _port = 0; // bound port, 0 = not started
         std::jthread _thread;
 
+        // ---------- Pre-Function -------- //
+        _hot _nodiscard xnote::server::Response serve_(xnote::server::Request& request) const; // fallback or router, every error as a JSON response
+
     public:
         // ---------- Pre-Function -------- //
-        _cold void start(void); // bind host:port (0 = random), then serve on its own threads
-        _cold void stop(void) noexcept;
-        _cold _nodiscard std::string getLaunchUrl(void) const; // http://127.0.0.1:<port>/?ticket=<single use ticket>
+        _cold void start(void); // loopback only (ServerNotLoopback), bind host:port (0 = random, ServerBind), then serve on its own threads
+        _cold void stop(void) noexcept; // closes the event streams, ends the threads; start can be called again
+        _cold _nodiscard std::string getLaunchUrl(void) const; // http://127.0.0.1:<port>/?ticket=<single use ticket> (ServerNotStarted)
 
         // ------------ Function ---------- //
+        /* events */
+        _hot inline void publish(const std::string_view type, const std::string_view json) {this->_hub.publish(type, json);}; // SSE frame to every /events subscriber, from any thread
+
         /* getter */
         _cold _nodiscard inline xnote::server::Router& getRouter(void) {return this->_router;};
         _cold _nodiscard inline std::uint16_t getPort(void) const      {return this->_port;};
+
+        /* setter */
+        _cold inline void setFallback(xnote::server::Handler fallback) {this->_fallback = std::move(fallback);}; // before start: not thread safe
 
         // ------------ Operator ---------- //
         Server& operator=(const Server& other) = delete;

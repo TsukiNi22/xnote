@@ -1,0 +1,136 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file Api.cpp
+
+File Description:
+##  You know, I don t think there are good or bad descriptions,
+##  for me, life is all about functions...
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xnote/server/ServerType.hpp"
+#include "xnote/api/IRecordStore.hpp"
+#include "xnote/server/Router.hpp"
+#include "xnote/api/Errors.hpp"
+#include "xnote/api/Json.hpp"
+#include "xnote/api/Wire.hpp"
+#include "xnote/api/Api.hpp"
+#include <shared_mutex>
+#include <string_view>
+#include <functional>
+#include <utility>
+#include <string>
+#include <mutex>
+
+/* ------------------------------- setup ------------------------------- */
+
+void xnote::api::Api::install(xnote::server::Router& router)
+{
+    const std::string base = "/api/v1";
+
+    router.add(xnote::server::Method::Get, base + "/session", this->guard_(&xnote::api::Api::getSession_));
+    router.add(xnote::server::Method::Get, base + "/bases", this->guard_(&xnote::api::Api::getBases_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::listRecords_));
+    router.add(xnote::server::Method::Post, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::createRecord_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::getRecord_));
+    router.add(xnote::server::Method::Put, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::replaceRecord_));
+    router.add(xnote::server::Method::Patch, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::patchRecord_));
+    router.add(xnote::server::Method::Delete, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::deleteRecord_));
+}
+
+void xnote::api::Api::setPublisher(xnote::api::Publisher publisher)
+{
+    std::unique_lock<std::shared_mutex> lock(this->_lock);
+
+    this->_publisher = std::move(publisher);
+}
+
+void xnote::api::Api::addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store)
+{
+    const std::string id = info.id;
+
+    {
+        std::unique_lock<std::shared_mutex> lock(this->_lock);
+
+        this->_bases[id] = {info, &store};
+    }
+    store.setListener([this, id](const xnote::storage::Change& change) { // the worker thread of the base
+        xnote::api::Publisher publisher;
+
+        {
+            std::shared_lock<std::shared_mutex> lock(this->_lock);
+
+            publisher = this->_publisher;
+        }
+        if (publisher) publisher("change", xnote::api::Wire::change(id, change));
+    });
+}
+
+void xnote::api::Api::removeBase(const std::string& id)
+{
+    std::unique_lock<std::shared_mutex> lock(this->_lock);
+
+    this->_bases.erase(id);
+}
+
+/* ------------------------------- tools ------------------------------- */
+
+xnote::api::Api::Entry xnote::api::Api::resolve_(const xnote::server::Request& request, const bool write) const
+{
+    std::shared_lock<std::shared_mutex> lock(this->_lock);
+    const auto it = this->_bases.find(request.params.at("b"));
+
+    if (it == this->_bases.end()) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
+    if (it->second.info.locked || it->second.store == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
+    if (write && it->second.info.readOnly) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
+    return it->second;
+}
+
+xnote::server::Handler xnote::api::Api::guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const)
+{
+    return [this, route](const xnote::server::Request& request) {
+        try {
+            return (this->*route)(request);
+        } catch (...) {
+            return xnote::api::Errors::fromCurrent();
+        }
+    };
+}
+
+/* ------------------------------- routes ------------------------------- */
+
+xnote::server::Response xnote::api::Api::getSession_(_unused const xnote::server::Request& request) const
+{
+    xnote::server::Response response;
+
+    response.body = xnote::api::Json::data(xnote::api::Wire::session(this->_session), 0);
+    return response;
+}
+
+xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::Request& request) const
+{
+    std::shared_lock<std::shared_mutex> lock(this->_lock);
+    xnote::server::Response response;
+    std::string items = "[";
+
+    for (const auto &[id, entry]: this->_bases) {
+        if (items.size() > 1) items += ",";
+        items += xnote::api::Wire::base(entry.info);
+    }
+    items += "]";
+    response.body = xnote::api::Json::data(items, 0);
+    return response;
+}

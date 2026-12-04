@@ -1,0 +1,58 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file ApiType.hpp
+
+File Description:
+##  Types of the api: base entry of the registry, session information
+\**************************************************************/
+
+#ifndef APITYPE_H
+    #define APITYPE_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #include <string> // std::string
+
+namespace xnote::api { // namespace start
+//----------------------------------------------------------------//
+/* STRUCT */
+
+// One base of the install as GET /bases lists it
+struct BaseInfo {
+    std::string id; // used in the routes: /b/{id}/...
+    std::string alias; // listing name in the picker (the id when empty)
+    std::string mode; // notebook, profiler, vault
+    std::string kind = "open"; // open, sealed
+    int level = 0; // protection level (0 until the sealed bases, milestone M2)
+    std::string name; // display name
+    std::string owner;
+    std::string created; // ISO date, ex: 2026-12-04
+    bool locked = false; // sealed base not unlocked: its records answer 423
+    bool open = true; // the base opened by this window (the store takes the first unlocked base of its mode, this one first)
+    bool readOnly = false; // every write answers 403 storage.read_only
+};
+
+// GET /session
+struct SessionInfo {
+    std::string role = "owner"; // owner, or a paired device in server mode
+    std::string version; // the xnote version
+    std::string lang = "en"; // UI language
+    std::string route = "direct"; // network route: direct, tor
+    bool readOnly = false;
+};
+
+} // namespace end
+#endif /* APITYPE_H */

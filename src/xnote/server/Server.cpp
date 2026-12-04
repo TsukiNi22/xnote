@@ -18,33 +18,283 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
 #include "xnote/server/Server.hpp"
+#include "xnote/api/Errors.hpp"
+#include <string_view>
+#include <functional>
 #include <httplib.h>
+#include <exception>
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <chrono>
+#include <memory>
 #include <string>
 
+/* ------------------------------- helpers ------------------------------- */
+
+namespace {
+
+const char* const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
+const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
+const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
+
+std::string lower(std::string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), [](const unsigned char c) {return static_cast<char>(std::tolower(c));});
+    return text;
+}
+
+// the media type of a Content-Type header: "application/json; charset=utf-8" -> "application/json"
+std::string media_type(const std::string& header)
+{
+    std::string type = lower(header.substr(0, header.find(';')));
+    const std::size_t first = type.find_first_not_of(" \t");
+    const std::size_t last = type.find_last_not_of(" \t");
+
+    if (first == std::string::npos) return {};
+    return type.substr(first, last - first + 1);
+}
+
+void reply(httplib::Response& res, const xnote::server::Response& response)
+{
+    res.status = response.status;
+    for (const auto &[name, value]: response.headers)
+        res.set_header(name, value);
+    if (!response.body.empty()) res.set_content(response.body, response.contentType);
+}
+
+xnote::server::Request convert(const httplib::Request& req)
+{
+    xnote::server::Request request;
+    const std::string& target = req.target; // raw: the router decodes each segment once, never a %2F as a separator
+
+    if (req.method == "POST") request.method = xnote::server::Method::Post;
+    else if (req.method == "PUT") request.method = xnote::server::Method::Put;
+    else if (req.method == "PATCH") request.method = xnote::server::Method::Patch;
+    else if (req.method == "DELETE") request.method = xnote::server::Method::Delete;
+    request.path = target.substr(0, target.find('?'));
+    for (const auto &[name, value]: req.params)
+        request.query.emplace(name, value); // the first value of a repeated key wins
+    for (const auto &[name, value]: req.headers)
+        request.headers.emplace(lower(name), value);
+    request.body = req.body;
+    return request;
+}
+
+// false = refuse: res is filled
+bool refuse(httplib::Response& res, const int status, const std::string_view code, const std::string_view message)
+{
+    reply(res, xnote::api::Errors::response(status, code, message));
+    return false;
+}
+
+// every check before the routing: Host, method, ticket, session, Origin, body limits. true = go on
+bool check(xnote::server::Access& access, const xnote::server::ServerConfig& config, const httplib::Request& req, httplib::Response& res)
+{
+    const bool mutating = req.method == "POST" || req.method == "PUT" || req.method == "PATCH" || req.method == "DELETE";
+    const bool known = mutating || req.method == "GET";
+
+    if (!access.hostAllowed(req.get_header_value("Host"))) return refuse(res, 403, "server.bad_host", "this Host is not served");
+    if (!known) {
+        res.set_header("Allow", ALLOWED_METHODS);
+        return refuse(res, 405, "server.method_not_allowed", "method not allowed");
+    }
+    if (req.method == "GET" && req.path == "/" && req.has_param("ticket")) { // the launch url: a cookie and back to /
+        const std::optional<std::string> session = access.redeem(req.get_param_value("ticket"));
+
+        if (!session) return refuse(res, 403, "server.bad_ticket", "the launch ticket is not valid");
+        res.status = 302;
+        res.set_header("Location", "/");
+        res.set_header("Set-Cookie", access.cookie(*session));
+        return false;
+    }
+    if (!access.hasSession(req.get_header_value("Cookie"))) return refuse(res, 401, "server.unauthorized", "open the launch url first");
+    if (req.has_header("Origin")) {
+        if (!access.originAllowed(req.get_header_value("Origin"))) return refuse(res, 403, "server.bad_origin", "this Origin is not served");
+    } else if (mutating) return refuse(res, 403, "server.bad_origin", "an Origin header is required");
+    if (req.has_header("Sec-Fetch-Site")) { // a browser says where the request comes from: same-site (another local port) is not us
+        const std::string site = lower(req.get_header_value("Sec-Fetch-Site"));
+
+        if (site != "same-origin" && site != "none") return refuse(res, 403, "server.bad_origin", "cross-site request");
+    }
+    if (req.has_header("Content-Length")) {
+        const std::string text = req.get_header_value("Content-Length");
+        std::size_t length = 0;
+        const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
+
+        if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
+        if (length > config.maxBody) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
+        if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json")
+            return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
+    } else if (req.has_header("Transfer-Encoding") && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json") {
+        return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
+    }
+    return true;
+}
+
+// GET /api/v1/events: text/event-stream until the client leaves or the server stops
+void stream(xnote::server::EventHub& hub, const httplib::Request& req, httplib::Response& res)
+{
+    const std::shared_ptr<xnote::server::EventStream> events = hub.subscribe();
+    const std::function<bool(void)> closed = req.is_connection_closed;
+
+    if (!events) {
+        reply(res, xnote::api::Errors::response(503, "server.too_many_streams", "too many open event streams"));
+        return;
+    }
+    res.set_header("Cache-Control", "no-store");
+    res.set_header("X-Accel-Buffering", "no");
+    res.set_chunked_content_provider("text/event-stream", [events, closed, last = std::chrono::steady_clock::now(), first = true](const std::size_t offset, httplib::DataSink& sink) mutable {
+        std::string out;
+
+        (void)offset;
+        if (first) { // the headers leave at once, the client knows the stream is open
+            first = false;
+            out = ": ready\nretry: 3000\n\n";
+            return sink.write(out.data(), out.size());
+        }
+        if (!events->wait(SLICE, out)) { // closed and drained: the server stops
+            sink.done();
+            return true;
+        }
+        if (out.empty()) {
+            if (closed()) return false; // the client left: the slot is freed
+            if (std::chrono::steady_clock::now() - last < HEARTBEAT) return true;
+            out = "event: heartbeat\ndata: {}\n\n";
+        }
+        last = std::chrono::steady_clock::now();
+        return sink.write(out.data(), out.size());
+    }, [&hub, events](const bool success) {
+        (void)success;
+        hub.unsubscribe(events);
+    });
+}
+
+} // namespace
+
+/* ------------------------------- Server -------------------------------- */
+
 xnote::server::Server::Server(const xnote::server::ServerConfig& config)
-: _config{config}
+: _config{config}, _access{config.ticketTtl}, _hub{config.maxStreams}
 {
     /* Nothing */
 }
 
 xnote::server::Server::~Server() noexcept
 {
-    /* Nothing */
+    this->stop();
+}
+
+xnote::server::Response xnote::server::Server::serve_(xnote::server::Request& request) const
+{
+    try {
+        if (this->_fallback && request.method == xnote::server::Method::Get && request.path != "/api" && !request.path.starts_with("/api/"))
+            return this->_fallback(request);
+        return this->_router.dispatch(request);
+    } catch (...) {
+        return xnote::api::Errors::fromCurrent();
+    }
 }
 
 void xnote::server::Server::start(void)
 {
-    /* Nothing */
+    int port = 0;
+
+    if (this->_http) return; // already serving
+    if (this->_config.host != "127.0.0.1")
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerNotLoopback, "host: " + this->_config.host);
+    this->_http = std::make_unique<httplib::Server>();
+
+    httplib::Server& http = *this->_http;
+    const std::size_t workers = this->_config.workers;
+
+    http.new_task_queue = [workers]() {return new httplib::ThreadPool(workers);};
+    http.set_payload_max_length(this->_config.maxBody);
+    http.set_read_timeout(10, 0);
+    http.set_write_timeout(10, 0);
+    http.set_tcp_nodelay(true);
+    http.set_socket_options([](socket_t sock) {
+        // never SO_REUSEPORT (the httplib default): another process of the user could share the port and read the requests
+        #ifdef _WIN32
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+        #else
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+        #endif
+    });
+    http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
+        return check(this->_access, this->_config, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
+    });
+    http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
+        (void)req;
+        res.set_header("Content-Security-Policy", CSP);
+        res.set_header("X-Content-Type-Options", "nosniff");
+        res.set_header("X-Frame-Options", "DENY");
+        res.set_header("Referrer-Policy", "no-referrer");
+        res.set_header("Cross-Origin-Opener-Policy", "same-origin");
+        res.set_header("Cross-Origin-Resource-Policy", "same-origin");
+        if (!res.has_header("Cache-Control")) res.set_header("Cache-Control", "no-store");
+    });
+    http.set_error_handler([](const httplib::Request& req, httplib::Response& res) { // httplib's own refusals (limits, bad syntax)
+        (void)req;
+        if (!res.body.empty()) return;
+        if (res.status == 413) reply(res, xnote::api::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+        else if (res.status < 500) reply(res, xnote::api::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
+        else reply(res, xnote::api::Errors::response(res.status, "server.internal", "internal error"));
+    });
+    http.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr error) {
+        (void)req;
+        try {
+            std::rethrow_exception(error);
+        } catch (...) {
+            reply(res, xnote::api::Errors::fromCurrent());
+        }
+    });
+    http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
+        stream(this->_hub, req, res);
+    });
+    for (const std::string method: {"GET", "POST", "PUT", "PATCH", "DELETE"}) {
+        const httplib::Server::Handler handler = [this](const httplib::Request& req, httplib::Response& res) {
+            xnote::server::Request request = convert(req);
+
+            reply(res, this->serve_(request));
+        };
+
+        if (method == "GET") http.Get(".*", handler);
+        else if (method == "POST") http.Post(".*", handler);
+        else if (method == "PUT") http.Put(".*", handler);
+        else if (method == "PATCH") http.Patch(".*", handler);
+        else http.Delete(".*", handler);
+    }
+    if (this->_config.port == 0) port = http.bind_to_any_port(this->_config.host);
+    else port = http.bind_to_port(this->_config.host, this->_config.port) ? this->_config.port : -1;
+    if (port <= 0) {
+        this->_http.reset();
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerBind, "host: " + this->_config.host + " port: " + std::to_string(this->_config.port));
+    }
+    this->_port = static_cast<std::uint16_t>(port);
+    this->_access.bind(this->_port);
+    this->_hub.open();
+    this->_thread = std::jthread([this]() {this->_http->listen_after_bind();});
+    http.wait_until_ready();
 }
 
 void xnote::server::Server::stop(void) noexcept
 {
-    /* Nothing */
+    this->_hub.close(); // the streams end first: their threads would hold the stop
+    if (this->_http) this->_http->stop();
+    if (this->_thread.joinable()) this->_thread.join();
+    this->_http.reset();
+    this->_port = 0;
 }
 
 std::string xnote::server::Server::getLaunchUrl(void) const
 {
-    /* Nothing */
-    return {};
+    if (this->_port == 0) throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerNotStarted);
+    return "http://127.0.0.1:" + std::to_string(this->_port) + "/?ticket=" + this->_access.issueTicket();
 }
