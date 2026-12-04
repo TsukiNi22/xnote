@@ -8,9 +8,6 @@ keywords = "install setup dnf apt pacman packages first run build cmake help ver
 
 xnote is one binary, `xnote`: install it from the packages or build it from the sources.
 
-> [!PLANNED]
-> What xnote does is not defined yet: this version is the skeleton of the project (build, tests, packages, CI/CD and this site). The pages of its features come with them.
-
 ## Install from the packages {#packages}
 
 The packages are RPM (Fedora), DEB (Debian / Ubuntu) and Arch (pacman), signed with the key `RPM-GPG-KEY-tsukini` and published on the `gh-pages` branch. The `setup.sh` of the repository registers that package repository and its key in the package manager of the system:
@@ -50,12 +47,29 @@ The Windows build is in [Development](page:development#windows).
 ## First run {#run}
 
 ```bash "Terminal"
-xnote --help
-xnote -v debug
+xnote --demo
 ```
+
+xnote starts its [local server](page:local-server#listen), opens the launch address in the default browser and stops when the window closes, on Ctrl+C or on SIGTERM. `--demo` opens a generated base of fake data: nothing is written to your own bases.
+
+| Command | Effect |
+|---|---|
+| `xnote [base]` | the app: opens a base folder (default: the bases next to the binary) |
+| `xnote --demo` | the app on a generated base of fake data (not with a base folder) |
+| `xnote --no-window` | prints the launch address instead of opening a browser |
+| `xnote serve [base]` | the local server only, no window |
+| `xnote --web-dir <folder>` | serves the UI from a folder at each request (development) |
+| `xnote --version`, `--licenses` | the version; the third-party code and its licenses |
 
 | Flag | Effect |
 |---|---|
-| `-h`, `-help`, `--help` | displays the help and exits |
-| `-v`, `--verbose <level>` | verbose level: `none`, `basic` (default), `advanced` or `debug` |
-| `VERBOSE` (environment) | the same as `--verbose` |
+| `-p`, `--port <port>` | port of the server, `0` (default) picks a random one |
+| `--tty` | terminal UI (not available yet) |
+| `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
+| `-h`, `--help` | displays the help and exits |
+
+> [!WARNING]
+> The launch address holds a ticket that works once, for 30 seconds. Open it on the same machine; a second use is refused.
+
+> [!NOTE]
+> The Notebook works end to end. The Profiler and Vault screens show demo data until their milestones ([roadmap](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).
