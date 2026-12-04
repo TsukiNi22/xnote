@@ -16,15 +16,11 @@ Every session that writes xnote code follows this page. The task, its owned path
 - Nothing from the "PAUL BASATA" key or the QuickN app, not even a name.
 
 ## 2. Workspace
-One worktree per task, detached on `origin/main`: no branch is created, nothing is shared with another session.
-```bash
-\git -C ~/personal_delivery/xsuite/xnote fetch origin
-\git -C ~/personal_delivery/xsuite/xnote worktree add --detach ~/personal_delivery/xsuite/.xnote-wt/<task> origin/main
-cd ~/personal_delivery/xsuite/.xnote-wt/<task>
-# at the end of the task, once everything is pushed
-\git -C ~/personal_delivery/xsuite/xnote worktree remove ~/personal_delivery/xsuite/.xnote-wt/<task>
-```
-
+Every session works in the shared checkout `~/personal_delivery/xsuite/xnote`, on `main`. Other sessions edit it at the
+same time.
+- Never switch branch, stash, reset, clean or checkout a path you do not own.
+- Never stage with `git add -A` or `git add .`: commit by path (section 6). A path staged by another session is theirs.
+- Own build folders only: `build-<task>`, `build-<task>-asan`, `build-<task>-w` (ex: `build-storage`).
 - Edit only the paths your task owns. A change needed elsewhere goes to the global session, which asks the owner.
 - `CHANGELOG.md`, `README.md`, the version line, `docs/site/**` and the built `docs/*.html` belong to the `.Z` task.
 - An interface header another task uses changes only with a note in your report (who is affected).
@@ -47,7 +43,7 @@ cd ~/personal_delivery/xsuite/.xnote-wt/<task>
 - Cover the default state, each public method, edge cases, exact exception codes, threads (with timeouts), wipe paths.
 - A test that shows a bug stays failing and is reported.
 - No network in unit tests; a local fake server when needed.
-- Web: `node --test --test-concurrency=1 web/tests` for every change of `web/`.
+- Web: `node --test --test-concurrency=1 "web/tests/*.test.js"` for every change of `web/` (Node 22 needs the quoted glob).
 - Windows: a task touching platform code, the window, processes, files or sockets builds the MinGW target too. Its
   tests run under wine before the last push.
 
@@ -62,7 +58,7 @@ xcluster-run -- nice -n 19 ctest --test-dir build-<task> --output-on-failure --t
 
 - Every compile, test run and deps build goes through `xcluster-run --` (the job queue). Without it: `nice -n 19`,
   `--parallel 2` at most, and no other build of yours running.
-- A dedicated build folder per session inside its worktree: `build-<task>`, `build-<task>-asan`, `build-<task>-w`.
+- A dedicated build folder per session: `build-<task>`, `build-<task>-asan`, `build-<task>-w`.
 - ASan (`-DCMAKE_BUILD_TYPE=Asan`) never runs beside another build: once per task, at the end, alone in the queue.
 - Windows cross build, at the end of a task that needs it (libutils for MinGW must be installed: else ask the
   global session):
@@ -82,8 +78,10 @@ xcluster-run -- nice -n 19 ctest --test-dir build-<task> --output-on-failure --t
   ```bash
   \git commit -m "feat(storage): add the revisions and the revert of a record" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- include/xnote/storage src/xnote/storage tests/xnote/storage
   ```
-- Push after each green batch (build, tests, xstyle): `\git fetch origin && \git rebase origin/main && \git push origin HEAD:main`.
-  Rejected: fetch and rebase again. Never force-push, never rewrite a pushed commit.
+- Push after each green batch (build, tests, xstyle): `\git push origin main`.
+- Local `main` behind `origin/main` (a push from another clone): `\git fetch origin && \git merge --ff-only origin/main`.
+- A rejected push or a refused fast-forward goes to the global session. No rebase, stash or merge commit.
+- Never force-push, never rewrite a pushed commit.
 - A push that breaks the CI is fixed by the same session at once.
 - No CI keyword from a task session (`[build]`, `[release]`, `[ignore]`). Tags only by the `.Z` task (ROADMAP section 3).
 - CHANGELOG lines go to `docs/dev/changes/<version>/<task>.md`, in the CHANGELOG format:
@@ -98,7 +96,7 @@ A task is done when:
 - Linux Debug builds and its tests pass; ASan passes for `crypto`, `storage`, `transfer`, `server`;
 - the Windows build passes when section 4 asks for it;
 - xstyle is clean on the changed paths; the fragment is written; `docs/dev/*.md` follows any contract change;
-- everything is pushed and the worktree is removed.
+- everything is pushed and the build folders of the task are deleted.
 
 The report to the global session is compact `key: value` lines. It gives the task, the commits (hash and title), the
 tests (Linux, ASan, Windows, web), the interface changes with who they affect, and the open issues.
