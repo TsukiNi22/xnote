@@ -18,15 +18,24 @@
     const ID_RE = /^[A-Za-z0-9._-]{1,128}$/; // Record ids
     const MAX_STREAMS = 3; // Open /events streams
     const HEARTBEAT_MS = 15000; // Between two heartbeat frames
-    const fakeApi = (XN.fakeApi = {});
+    const fakeApi = (XN.fakeApi = { PASS: "correct horse example" }); // PASS: the fake passphrase of the fake sealed bases
 
+    fakeApi.b64 = function (bytes) { // base64 of bytes, as the unlock and create bodies carry a passphrase
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let out = "";
+        for (let i = 0; i < bytes.length; i += 3) {
+            const n = (bytes[i] << 16) | ((i + 1 < bytes.length ? bytes[i + 1] : 0) << 8) | (i + 2 < bytes.length ? bytes[i + 2] : 0);
+            out += chars[(n >> 18) & 63] + chars[(n >> 12) & 63] + (i + 1 < bytes.length ? chars[(n >> 6) & 63] : "=") + (i + 2 < bytes.length ? chars[n & 63] : "=");
+        }
+        return out;
+    };
     function clone(value) { return JSON.parse(JSON.stringify(value)); }
     function reply(status, body) { return Promise.resolve({ status: status, body: body }); }
     function fail(status, code, message, info) { return reply(status, { error: { code: code, message: message, info: info === undefined ? null : info } }); }
 
     fakeApi.create = function (sets, opts) {
         opts = opts || {};
-        const server = { log: [], readOnly: false, e2e: opts.e2e || null };
+        const server = { log: [], readOnly: false, e2e: opts.e2e || null, role: opts.role || "owner", revoked: false, beats: 0 };
         const bases = {}; // id -> {info, kinds: {kind: [{id, rev, created, updated, data}]}}
         const listeners = [];
         let failure = null;
@@ -45,7 +54,7 @@
                     return { id: id, rev: 1, created: stamp, updated: stamp, data: data };
                 });
             });
-            bases[mode] = { info: { id: mode, alias: mode, mode: mode, name: set.base ? set.base.name : mode, owner: set.base ? set.base.owner : "", created: set.base ? set.base.created : "", kind: "open", level: 0, locked: false, open: true }, kinds: kinds, changes: 0 };
+            bases[mode] = { info: { id: mode, alias: mode, mode: mode, name: set.base ? set.base.name : mode, owner: set.base ? set.base.owner : "", created: set.base ? set.base.created : "", kind: "open", level: 0, encrypted: false, sensitive: false, displayName: null, readOnly: false, locked: false, open: true, refused: false }, kinds: kinds, changes: 0 };
         });
 
         function emit(base, kind, id, op, rev, author) {
@@ -69,6 +78,122 @@
         }
         function bad(message) { return fail(400, "api.bad_request", message, { detail: message }); }
 
+        /* ---------- Bases, levels, lock and wipe (ARCHITECTURE section 6, M2): sealed fake bases, unlock, lock, panic, heartbeat ---------- */
+        const THEME_NAMES = { animals: ["Otter", "Heron", "Lynx", "Marten"], objects: ["Lantern", "Compass", "Anvil", "Kettle"], plants: ["Fern", "Willow", "Sorrel", "Yarrow"], minerals: ["Basalt", "Quartz", "Garnet", "Jasper"] };
+        const ALIAS_RE = /^[A-Za-z0-9 _()-]{1,48}$/;
+        const PASS_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+        const secrets = {}; // id -> {pass, duress, action, max, failures}: what only the "server" knows
+        const destroyed = {};
+        let counter = 0;
+        function goodPass(text) { // base64 of 1..1024 bytes
+            if (typeof text !== "string" || !text || !PASS_RE.test(text)) { return false; }
+            const bytes = text.length / 4 * 3 - (text.slice(-2) === "==" ? 2 : text.slice(-1) === "=" ? 1 : 0);
+            return bytes >= 1 && bytes <= 1024;
+        }
+        function levelOf(enc, sens) { return (enc ? 1 : 0) + (sens ? 2 : 0); }
+        function refusedFor(info) { return server.role === "main" && info.level > 0; }
+        function listing() {
+            return Object.keys(bases).map(function (id) { const info = clone(bases[id].info); info.refused = refusedFor(info); return info; })
+                .sort(function (a, b) { return a.alias.localeCompare(b.alias); });
+        }
+        function uniqueAlias(theme) {
+            const names = THEME_NAMES[theme] || THEME_NAMES[Object.keys(THEME_NAMES)[counter % 4]];
+            const word = names[counter % names.length];
+            const taken = Object.keys(bases).map(function (id) { return bases[id].info.alias; });
+            let alias = word;
+            for (let n = 2; taken.indexOf(alias) >= 0; n += 1) { alias = word + " (" + n + ")"; }
+            return alias;
+        }
+        function makeSealed(spec) {
+            const enc = spec.level === 1 || spec.level === 3;
+            const id = spec.id || "b-" + ("000000000000" + (++counter).toString(16)).slice(-12);
+            bases[id] = { info: { id: id, alias: spec.alias, displayName: spec.displayName || null, name: spec.locked === false ? spec.name : null, mode: spec.mode,
+                kind: enc ? "sealed" : "open", level: spec.level, encrypted: enc, sensitive: spec.level >= 2, readOnly: false, owner: spec.locked === false ? spec.owner || "" : null,
+                created: now(), locked: spec.locked !== false, open: spec.locked === false, refused: false }, kinds: {}, changes: 0, name: spec.name, owner: spec.owner || "" };
+            XN.store.KINDS[spec.mode] && XN.store.KINDS[spec.mode].forEach(function (kind) { bases[id].kinds[kind] = []; });
+            if (enc) { secrets[id] = { pass: spec.pass, duress: spec.duress || null, action: spec.action || "decoy", max: spec.max === undefined ? 5 : spec.max, failures: spec.failures || 0 }; }
+            return id;
+        }
+        function send(type, data) { listeners.slice().forEach(function (fn) { fn({ type: type, data: data }); }); }
+        function lockOne(id) {
+            const info = bases[id].info;
+            info.locked = true;
+            info.open = false;
+            info.readOnly = false;
+            info.name = null;
+            info.owner = null;
+        }
+        function createBase(body) {
+            const preset = body.preset;
+            if (["notebook", "profiler", "vault"].indexOf(body.mode) < 0 || ["open", "restricted", "custom"].indexOf(preset) < 0) { return bad("mode or preset is not valid"); }
+            const name = typeof body.name === "string" ? body.name.trim() : "";
+            if (!name || new TextEncoder().encode(name).length > 128) { return bad("name is 1 to 128 bytes"); }
+            let enc = preset === "restricted" || (preset === "custom" && body.encrypted === true);
+            let sens = preset === "restricted" || (preset === "custom" && body.sensitive === true);
+            const level = levelOf(enc, sens);
+            if ((body.mode === "notebook" && level > 0) || (body.mode === "vault" && !enc)) { return fail(400, "install.invalid_level", "Level refused for this mode", { detail: body.mode + " " + level }); }
+            if (server.role === "main" && level > 0) { return fail(403, "install.level_refused", "The main application creates Open bases only"); }
+            if (!enc && (body.alias !== undefined || body.theme !== undefined || body.displayName !== undefined || body.duress !== undefined || body.maxFailures !== undefined)) { return bad("sealed bases only"); }
+            if (enc) {
+                if (body.displayName !== undefined && (body.displayNameAck !== true || !ALIAS_RE.test(body.displayName))) { return fail(400, "install.invalid_alias", "display name refused", { detail: "displayName" }); }
+                if (body.alias !== undefined && !ALIAS_RE.test(body.alias)) { return fail(400, "install.invalid_alias", "alias refused", { detail: "alias" }); }
+                if (!goodPass(body.passphrase) || (body.duress && (!goodPass(body.duress.passphrase) || body.duress.passphrase === body.passphrase))) { return fail(400, "install.invalid_passphrase", "passphrase refused"); }
+                if (body.maxFailures !== undefined && !(Number.isInteger(body.maxFailures) && body.maxFailures >= 0 && body.maxFailures <= 50)) { return bad("maxFailures is 0 to 50"); }
+            }
+            Object.keys(bases).forEach(function (id) { if (bases[id].info.open) { bases[id].info.open = false; } });
+            const alias = enc ? (body.alias || uniqueAlias(body.theme)) : name;
+            const id = makeSealed({ alias: alias, displayName: body.displayName, name: name, owner: body.owner, mode: body.mode, level: level, locked: false,
+                pass: body.passphrase, duress: body.duress && body.duress.passphrase, action: body.duress && body.duress.action, max: body.maxFailures });
+            return reply(201, { data: clone(bases[id].info), rev: 0 });
+        }
+        function unlockBase(id, body) {
+            const entry = bases[id];
+            if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }
+            if (!entry) { return fail(404, "api.base_not_found", "Unknown base " + id); }
+            if (!secrets[id]) { return fail(409, "install.not_sealed", "The base is not encrypted"); }
+            if (refusedFor(entry.info)) { return fail(403, "install.level_refused", "The main application opens Open bases only"); }
+            if (!entry.info.locked) { return fail(409, "install.already_unlocked", "Already unlocked"); }
+            if (!body || !goodPass(body.passphrase)) { return fail(400, "install.invalid_passphrase", "passphrase refused"); }
+            const secret = secrets[id];
+            const duress = secret.duress !== null && body.passphrase === secret.duress;
+            if (body.passphrase !== secret.pass && !duress) {
+                secret.failures += 1;
+                if (secret.max > 0 && secret.failures >= secret.max) { delete bases[id]; delete secrets[id]; destroyed[id] = true; return fail(410, "install.base_destroyed", "The base was destroyed"); }
+                return fail(403, "install.wrong_passphrase", "Wrong passphrase", { remaining: secret.max > 0 ? secret.max - secret.failures : null });
+            }
+            secret.failures = 0;
+            Object.keys(bases).forEach(function (other) { bases[other].info.open = false; });
+            const info = entry.info;
+            if (duress && secret.action === "wipe") { info.name = "Untitled"; entry.kinds = {}; } else { info.name = entry.name; }
+            info.owner = entry.owner;
+            info.locked = false;
+            info.open = true;
+            info.readOnly = !!(body && body.readOnly);
+            return reply(200, { data: clone(info), rev: 0 });
+        }
+        function baseRoutes(req, parts) {
+            if (parts[0] === "heartbeat" && parts.length === 1 && req.method === "POST") { server.beats += 1; return reply(200, { data: { ttl: 20 }, rev: 0 }); }
+            if (parts[0] === "panic" && parts.length === 1 && req.method === "POST") {
+                let wiped = 0;
+                Object.keys(bases).forEach(function (id) { if (secrets[id] || bases[id].info.sensitive) { if (!bases[id].info.locked) { wiped += 1; } if (secrets[id]) { lockOne(id); } } });
+                send("wipe", {});
+                server.revoked = true;
+                return reply(200, { data: { wiped: wiped }, rev: 0 });
+            }
+            if (parts[0] === "bases" && parts.length === 1 && req.method === "GET") { return reply(200, { data: listing(), rev: 0, next: null }); }
+            if (parts[0] === "bases" && parts.length === 1 && req.method === "POST") { return createBase(req.body || {}); }
+            if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "unlock") { return unlockBase(parts[1], req.body); }
+            if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "lock") {
+                const id = parts[1];
+                if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }
+                if (!bases[id]) { return fail(404, "api.base_not_found", "Unknown base " + id); }
+                if (!secrets[id]) { return fail(409, "install.not_sealed", "The base is not encrypted"); }
+                if (!bases[id].info.locked) { lockOne(id); send("lock", { base: id }); }
+                return reply(200, { data: clone(bases[id].info), rev: 0 });
+            }
+            return fail(405, "server.method_not_allowed", req.method + " is not allowed here");
+        }
+
         /* ---------- Routes ---------- */
         function route(req) {
             const url = req.path.indexOf(API) === 0 ? req.path.slice(API.length) : req.path;
@@ -78,8 +203,9 @@
             if (cut >= 0) { url.slice(cut + 1).split("&").forEach(function (kv) { const p = kv.split("="); query[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); }); }
             const write = req.method !== "GET";
             if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(req.method) < 0) { return fail(405, "server.method_not_allowed", req.method + " is not allowed"); }
-            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: "owner", version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly }, rev: 0 }); }
-            if (parts[0] === "bases" && parts.length === 1 && req.method === "GET") { return reply(200, { data: Object.keys(bases).map(function (id) { return clone(bases[id].info); }), rev: 0 }); }
+            if (server.revoked) { return fail(401, "server.unauthorized", "The session was revoked"); }
+            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly }, rev: 0 }); }
+            if (parts[0] === "bases" || parts[0] === "heartbeat" || parts[0] === "panic") { return baseRoutes(req, parts); }
             if (parts[0] !== "b" || !parts[1] || !parts[2] || parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
             const base = parts[1];
             const kind = parts[2];
@@ -176,6 +302,11 @@
         };
 
         /* ---------- Helpers of the tests ---------- */
+        server.addSealed = function (spec) { return makeSealed(spec); }; // {alias, displayName?, mode, level (1..3), pass (base64), duress?, action?, max?, failures?, name, owner?}
+        server.send = send; // an event of the stream: send("lock", {base}), send("heartbeat", {})
+        server.base = function (id) { return bases[id] ? clone(bases[id].info) : null; };
+        server.destroyed = function (id) { return !!destroyed[id]; };
+        server.failures = function (id) { return secrets[id] ? secrets[id].failures : 0; };
         server.records = function (base, kind) { return clone(bases[base].kinds[kind]); };
         server.rev = function (base, kind, id) { const i = find(base, kind, String(id)); return i < 0 ? 0 : bases[base].kinds[kind][i].rev; };
         server.failNext = function (status, code, message) { failure = { status: status, code: code || "api.error", message: message || "Failure injected" }; };
@@ -201,6 +332,10 @@
         XN.store.modes().forEach(function (mode) { if (XN.demo.get(mode)) { sets[mode] = XN.demo.get(mode); } });
         fakeApi.server = fakeApi.create(sets);
         XN.api.use(fakeApi.server.transport);
+        /* fake sealed bases of the demo (a fake passphrase: "correct horse example") */
+        const fakePass = fakeApi.b64(new TextEncoder().encode(fakeApi.PASS));
+        fakeApi.server.addSealed({ id: "b-0000000000a1", alias: "Otter", mode: "vault", level: 1, pass: fakePass, max: 5, name: "Example vault", owner: "Ines Calder" });
+        fakeApi.server.addSealed({ id: "b-0000000000a2", alias: "Basalt", displayName: "Field notes", mode: "profiler", level: 3, pass: fakePass, max: 3, name: "Example case", owner: "Ines Calder" });
         Object.keys(sets).forEach(function (mode) { XN.store.attach(mode, sets[mode], { base: mode }); });
     } else {
         XN.api.use(XN.api.fetchTransport());

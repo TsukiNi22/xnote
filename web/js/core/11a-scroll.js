@@ -67,6 +67,7 @@
     function store() {
         const keys = Object.keys(saved);
         keys.slice(0, Math.max(0, keys.length - MAX)).forEach(function (k) { delete saved[k]; });
+        if (XN.noStorage) { return; }
         try { window.sessionStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* ignore */ }
     }
     function leave() {

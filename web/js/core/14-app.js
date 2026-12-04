@@ -14,6 +14,7 @@
         const holes = XN.i18n.check();
         if (holes.missingFr.length || holes.missingEn.length) { console.warn("[xnote POC] i18n holes", holes); }
         XN.ready = true;
+        if (XN.guard && XN.guard.boot) { XN.guard.boot(); } // a real server: the picker when no base is open, the guard for a sealed one
         /* ?palette=<query> opens the palette (demo and screenshots) */
         const asked = /[?&]palette=([^&#]*)/.exec(location.search || "");
         if (asked) { XN.palette.open(decodeURIComponent(asked[1])); }

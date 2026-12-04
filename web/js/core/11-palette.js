@@ -115,7 +115,7 @@
     }
     function remember(key) {
         recents = [key].concat(recents.filter(function (k) { return k !== key; })).slice(0, MAX_RECENT);
-        try { window.sessionStorage.setItem(RECENT_KEY, JSON.stringify(recents)); } catch (e) { /* ignore */ }
+        if (!XN.noStorage) { try { window.sessionStorage.setItem(RECENT_KEY, JSON.stringify(recents)); } catch (e) { /* ignore */ } }
     }
     function actionsFor(mode, q, scope) {
         const out = [];
