@@ -78,6 +78,29 @@
             "code": "StorageSql",
             "message": "Database error",
             "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageNotSealed",
+            "message": "This base is not encrypted",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageInvalidSpec",
+            "message": "Invalid settings for a new encrypted base",
+            "info": "Level 1 or 3, alias of 1 to 192 bytes, display name of 255 bytes at most, maxFailures 0 to 50, a duress passphrase different from the passphrase",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageTooLarge",
+            "message": "The base is too large to be encrypted",
+            "info": "An encrypted base holds 1 GiB at most",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageAllocator",
+            "message": "The zeroing SQLite allocator could not be installed",
+            "info": "It must be installed before the first SQLite call",
+            "restrictions": ["Fatal", "Error", "Warning"]
         }
     ]
 }

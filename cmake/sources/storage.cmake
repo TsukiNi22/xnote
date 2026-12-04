@@ -6,4 +6,9 @@ set(SRC_STORAGE
     src/xnote/storage/Base.cpp
     src/xnote/storage/Repository.cpp
     src/xnote/storage/BaseWorker.cpp
+    # Sealed base
+    src/xnote/storage/sealed/Format.cpp
+    src/xnote/storage/sealed/Allocator.cpp
+    src/xnote/storage/sealed/Image.cpp
+    src/xnote/storage/sealed/SealedFile.cpp
 )

@@ -62,6 +62,12 @@ xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, cons
     }
 }
 
+xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, std::function<void(xnote::storage::Base&)> opener)
+: _base{folder}
+{
+    /* Nothing */
+}
+
 xnote::storage::BaseWorker::~BaseWorker() noexcept
 {
     this->stop();
@@ -140,4 +146,28 @@ void xnote::storage::BaseWorker::setListener(std::function<void(const xnote::sto
     std::lock_guard lock(this->_lock);
 
     this->_listener = std::move(listener);
+}
+
+/* ------------------------------- sealed base ------------------------------- */
+
+void xnote::storage::BaseWorker::seal(void)
+{
+    /* Nothing */
+}
+
+void xnote::storage::BaseWorker::wipe(void) noexcept
+{
+    /* Nothing */
+}
+
+std::unique_ptr<xnote::storage::BaseWorker> xnote::storage::BaseWorker::unseal(const std::filesystem::path& folder, const xnote::crypto::SecureBuffer& passphrase, const bool read_only, xnote::storage::sealed::UnlockResult& result)
+{
+    /* Nothing */
+    return {};
+}
+
+std::unique_ptr<xnote::storage::BaseWorker> xnote::storage::BaseWorker::createSealed(const std::filesystem::path& folder, const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress)
+{
+    /* Nothing */
+    return {};
 }
