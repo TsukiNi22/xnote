@@ -177,7 +177,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | list | `{data: [record], rev, next}`: `rev` = change number of the base, `next` = cursor or `null` |
 | write body | `{author, id?, data}` on `POST`; `{author, data}` on `PUT` / `PATCH` (`DELETE`: `?author=`) |
 | error | `{error: {code, message, info}}`: `info` is `null`, `{detail}` (a 4xx explains itself) or `{rev}` on a 409 |
-| base (`GET /bases`) | `{id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open}` (M2, see "Bases, levels, lock and wipe") |
+| base (`GET /bases`) | `{id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}` (M2, see "Bases, levels, lock and wipe") |
 | change event | `event: change`, `{base, kind, id, op, rev, author}` |
 
 - `created`, `updated`: ISO 8601 UTC text (`2026-12-04T09:30:00.000Z`); a date-only prefix is valid for the fake.
@@ -205,7 +205,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket` | `Host`, `Origin` / `Sec-Fetch-Site`, launch ticket refused |
 | 403 | `storage.read_only` | write on a read-only open |
 | 403 | `install.wrong_passphrase` | unlock refused (`info.remaining`), see "Bases, levels, lock and wipe" |
-| 403 | `install.sensitive_refused` | the main app role is asked to open a sensitive or encrypted base |
+| 403 | `install.level_refused` | the main app role is asked to unlock a non-Open base (encrypted or sensitive) |
 | 404 | `server.not_found` | unknown route |
 | 404 | `api.base_not_found` | unknown base in `/b/{b}` |
 | 404 | `storage.not_found` | unknown or deleted record |
@@ -269,7 +269,7 @@ Rules by mode (SPEC "Levels"): `notebook` accepts level 0 only, `vault` needs `e
 violation is 400 `install.invalid_level` (`info.detail`). Every unlocked sensitive base lives only in RAM, mlocked.
 
 **Base shape** (`GET /bases` items, `POST /bases` and unlock answers):
-`{id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open}`.
+`{id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}`.
 - `id`: `[a-z0-9-]{1,64}`, the base folder and the `{b}` of the routes. Sealed bases get a random id (`b-` + 12 hex), never
   derived from a name, so the folder leaks nothing.
 - `alias`: the listing name, always set. A sealed base: generated or chosen at creation, stored in clear. An Open base: its name.
@@ -279,7 +279,9 @@ violation is 400 `install.invalid_level` (`info.detail`). Every unlocked sensiti
 - `locked`: `true` for a sealed base that is not unlocked. `open`: this base is the one the window works on.
   `readOnly`: the unlocked base was opened read-only (`false` while locked).
 - `GET /bases` lists every discovered base (next to the binary, in the install folder), sorted by `alias`, never opening
-  one. `{data: [base], rev: 0, next: null}`. The main app role lists only Open bases (level 0).
+  one. `{data: [base], rev: 0, next: null}`. The main app role lists every base it finds; a non-Open one (level above 0) comes
+  with `locked: true` and `refused: true` (`false` in the other roles) so the UI shows the warning: the main app opens Open
+  bases only.
 
 **Aliases.** Themes `animals`, `objects`, `plants`, `minerals` (the default theme is picked at random). A duplicate gets a
 counter: `Otter`, `Otter (2)`, `Otter (3)`. An alias is 1 to 48 characters of letters, digits, space, `-`, `_`, `(`, `)`,
@@ -303,7 +305,7 @@ else 400 `install.invalid_alias`.
 - `passphrase`: base64 of 1 to 1024 bytes, decoded straight into a `SecureBuffer`; missing for an encrypted base, not
   base64, empty, too long, or equal to the duress one: 400 `install.invalid_passphrase`.
 - A folder collision is 409 `install.base_exists` (nothing is written). A failed create leaves no folder.
-- The main app role creates Open bases only; a level above 0 there is 403 `install.sensitive_refused`.
+- The main app role creates Open bases only; a level above 0 there is 403 `install.level_refused`.
 
 **`POST /bases/{b}/unlock`**: body `{"passphrase": "<base64>", "readOnly": false}`; `readOnly` is optional.
 - 200 `{data: base, rev}`: `locked: false`, `readOnly` as asked, `open: true`. The answer is the same for the real and the
@@ -315,11 +317,12 @@ else 400 `install.invalid_alias`.
   the base leaves `GET /bases`. `info` is `null`.
 - 409 `install.not_sealed` (an Open base), 409 `install.already_unlocked`, 409 `install.unlock_busy` (an unlock of the same
   base is running; the Argon2id jobs of different bases queue, a wait over 15 s is 504 `api.timeout`).
-- 403 `install.sensitive_refused`: the main app role refuses a sealed or sensitive base.
+- 403 `install.level_refused`: the main app role refuses to unlock a non-Open base (sealed or sensitive); the passphrase is
+  not even read.
 - A read-only open answers 403 `storage.read_only` to every write, as in "Conventions".
-- The passphrase is never in a `std::string`: the handler reads the one member from the raw body into a `SecureBuffer`
-  and cleanses the body buffer before it answers. Limit: the HTTP library keeps its own copy of the request until the
-  handler returns (written in the user docs with the other known limits).
+- The passphrase is never in a `std::string`: the server streams the body of `unlock` and `create` (cpp-httplib
+  `ContentReader`, task 2.D) into a `crypto::SecureBuffer` and hands it to the handler, which reads the one member from it
+  and cleanses it before it answers; `req.body` stays empty for these two routes.
 
 **`POST /bases/{b}/lock`**: no body (`{}` accepted). The base worker stops its writes, saves, then every secret is zeroed
 and the memory freed. 200 `{data: base, rev}` with `locked: true`, then the event `lock` goes to every stream. The answer
@@ -338,7 +341,9 @@ is task 2.D's. The same wipe runs on heartbeat loss, USB unplug, sleep, idle and
 **Heartbeat.** While a sensitive base is unlocked, the page calls `POST /heartbeat` (no body, 200
 `{data: {ttl: 20}, rev: 0}`) every 5 s. Unlocking a sensitive base counts as a beat. The server watchdog (scheduler,
 checked every second) wipes as above when no beat came for 20 s while a sensitive base is unlocked; it is disarmed when
-none is. A throttled page (hidden window) can be wiped: accepted, privacy comes first. The page declares the server lost,
+none is. A hidden or minimized page has its timers throttled (Chrome intensive throttling: one wake-up a minute after 5 minutes
+hidden; WebKit too), so the page sends the beats from a dedicated Web Worker (a same-origin worker file, allowed by
+`script-src 'self'`), whose timers are not throttled; the TTL stays 20 s. The page declares the server lost,
 and wipes its own state (zero the `Uint8Array` secrets, clear the DOM, go blank), at the first of: two failed
 heartbeats in a row (network error or non-2xx, so within 10 s), or no event at all on `/events` for 35 s (the server sends
 `heartbeat {}` every 15 s). A lost server never reconnects by itself: the user relaunches and unlocks again.
@@ -353,7 +358,7 @@ revalidation of M1. The page uses no `localStorage`, `sessionStorage`, IndexedDB
 
 **Error codes** (new module `install`, `cmake/config/exceptions/install.json`, sent as `install.<snake case>`):
 `InstallInvalidLevel`, `InstallInvalidAlias`, `InstallInvalidPassphrase`, `InstallWrongPassphrase`, `InstallBaseDestroyed`,
-`InstallNotSealed`, `InstallAlreadyUnlocked`, `InstallUnlockBusy`, `InstallBaseExists`, `InstallSensitiveRefused`.
+`InstallNotSealed`, `InstallAlreadyUnlocked`, `InstallUnlockBusy`, `InstallBaseExists`, `InstallLevelRefused`.
 
 ### MCP
 A second listener, off at every launch, port automatic or chosen, JSON-RPC 2.0 over streamable HTTP with a bearer
