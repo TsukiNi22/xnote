@@ -118,3 +118,42 @@ jobs:
           # A test can hang on exit when wine starts / stops its server for the parallel processes: retried once
           ctest --output-on-failure --timeout 60 --repeat until-pass:2 --parallel $(nproc)
         timeout-minutes: 8
+
+  web-tests:
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/unit-tests:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      # The web front-end tests only run once web/ exists
+      - name: Detect web/ and node
+        id: web
+        run: |
+          set -euo pipefail
+          if [ -d web/tests ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "::notice title=Web tests skipped::web/tests not found"; fi
+          if command -v node > /dev/null; then echo "node=true" >> "$GITHUB_OUTPUT"; else echo "node=false" >> "$GITHUB_OUTPUT"; fi
+
+      # The image will carry node (CI images task); until then it is installed here
+      - name: Setup node
+        if: steps.web.outputs.present == 'true' && steps.web.outputs.node == 'false'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Node 22 needs the quoted glob: "node --test web/tests" takes the folder for a file
+      - name: Run web tests (node, fake API backend)
+        if: steps.web.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          node --version
+          node --test --test-concurrency=1 "web/tests/*.test.js"
+        timeout-minutes: 5
