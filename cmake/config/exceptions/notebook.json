@@ -1,0 +1,21 @@
+{
+    "errors": [
+        {
+            "code": "NotebookInvalid",
+            "message": "The data of this record is not valid for its kind",
+            "info": "The message names the field and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookLimit",
+            "message": "The data of this record is over a limit",
+            "info": "Size, depth or count: the message names it",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookUnknownKind",
+            "message": "This record kind does not belong to the Notebook",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
