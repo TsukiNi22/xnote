@@ -1,0 +1,14 @@
+{
+    "errors": [
+        {
+            "code": "WindowInvalidUrl",
+            "message": "Only http and https addresses can be opened",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "WindowOpenFailed",
+            "message": "The window or the browser could not be opened",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
