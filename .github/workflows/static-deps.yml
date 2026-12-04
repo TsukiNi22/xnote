@@ -1,0 +1,73 @@
+name: Static deps (CI)
+
+on:
+  push:
+    branches: [main]
+    paths: # the prefix only changes with the superbuild
+      - 'cmake/deps/superbuild/**'
+      - 'scripts/deps.sh'
+      - '.github/workflows/static-deps.yml'
+  workflow_dispatch: # By hand (a cache evicted before a release build)
+
+jobs:
+  static-deps:
+    # Gated until ghcr.io/tsukini22/ci-web is published (perl modules of OpenSSL, MinGW-w64): set the repository
+    # variable CI_WEB_READY=true once the image is on ghcr
+    if: vars.CI_WEB_READY == 'true'
+
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/ci-web:latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            triplet: x86_64-linux-gnu
+          - target: mingw
+            triplet: x86_64-w64-mingw32
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      # Key: versions + SHA-256 + options (cmake/deps/superbuild), the driver and the toolchain (image, MinGW file)
+      - name: Cache static deps
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/xnote-deps/${{ matrix.triplet }}
+          key: xnote-deps-${{ matrix.triplet }}-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+
+      - name: Build static deps (zlib, OpenSSL)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          XNOTE_DEPS_JOBS: 4
+        run: |
+          set -euo pipefail
+          scripts/deps.sh ${{ matrix.target }}
+        timeout-minutes: 40
+
+      - name: Check prefix
+        run: |
+          set -euo pipefail
+          PREFIX="/github/home/.cache/xnote-deps/${{ matrix.triplet }}"
+          for file in xnote-deps.stamp lib/libcrypto.a lib/libssl.a include/openssl/opensslv.h include/zlib.h; do
+            if [ ! -f "$PREFIX/$file" ]; then
+              echo "::error title=Static deps::$file missing in $PREFIX"
+              exit 1
+            fi
+          done
+          if [ "$(cat "$PREFIX/xnote-deps.stamp")" != "$(cmake -P cmake/deps/superbuild/prefix.cmake)" ]; then
+            echo "::error title=Static deps::stamp of $PREFIX does not match cmake/deps/superbuild"
+            exit 1
+          fi
+          grep -h 'define OPENSSL_FULL_VERSION_STR' "$PREFIX/include/openssl/opensslv.h"
+          echo "✓ static deps in $PREFIX"
