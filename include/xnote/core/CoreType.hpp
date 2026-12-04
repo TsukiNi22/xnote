@@ -25,9 +25,11 @@ File Description:
 
     /* type */
     #include <string_view> // std::string_view
+    #include <functional>  // std::function
     #include <filesystem>  // std::filesystem::path
     #include <optional>    // std::optional
     #include <cstdint>     // std::uint8_t, std::uint16_t
+    #include <string>      // std::string
 
 namespace xnote::core { // namespace start
 //----------------------------------------------------------------//
@@ -51,6 +53,13 @@ struct Options {
     bool demo = false; // open a generated base of fake data
     bool licenses = false; // print the third-party code and its licenses, then exit
     bool version = false; // print the version, then exit
+};
+
+// What the run loop drives: the real server (App), or a fake one in the unit tests
+struct Service {
+    std::function<void(void)> start; // bind and serve on its own threads
+    std::function<std::string(void)> launchUrl; // the page to open, with its single use ticket
+    std::function<void(void)> stop; // idempotent
 };
 
 struct ThirdParty {
