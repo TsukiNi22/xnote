@@ -1,3 +1,4 @@
+set(APP_TARGET ${TARGET}) # the binary of the end to end tests
 set(TARGET unit_tests)
 
 # =========================
@@ -42,6 +43,8 @@ foreach(module ${XNOTE_MODULES})
     string(TOUPPER ${module} MODULE_UPPER)
     list(APPEND SRC ${TESTS_${MODULE_UPPER}})
 endforeach()
+include(${CMAKE_SOURCE_DIR}/cmake/tests/e2e.cmake)
+list(APPEND SRC ${TESTS_E2E})
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 
 # =========================
@@ -52,8 +55,11 @@ target_link_libraries(${TARGET} PRIVATE utils::utils GTest::gtest GTest::gtest_m
 if(XNOTE_PACKAGE_LIB)
     target_link_libraries(${TARGET} PRIVATE ${TARGET_LIB})
 endif()
-add_dependencies(${TARGET} generated_external_exception_header)
-target_compile_definitions(${TARGET} PRIVATE XNOTE_VERSION="${PROJECT_VERSION}")
+add_dependencies(${TARGET} generated_external_exception_header ${APP_TARGET}) # the e2e tests start the binary
+target_compile_definitions(${TARGET} PRIVATE
+    XNOTE_VERSION="${PROJECT_VERSION}"
+    XNOTE_E2E_BIN="$<TARGET_FILE:${APP_TARGET}>"
+)
 foreach(dep ${XNOTE_DEPS})
     target_link_libraries(${TARGET} PRIVATE xnote::${dep})
 endforeach()
