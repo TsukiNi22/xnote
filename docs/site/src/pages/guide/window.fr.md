@@ -19,11 +19,15 @@ La fenêtre webview n'a ni cache, ni cookie, ni stockage sur le disque, pas de m
 
 ## Bases sensibles {#sensitive}
 
-Le navigateur par défaut garde historique et cache : il n'est utilisé que pour une base simple (une base Ouverte donnée en ligne de commande, ou `--demo`). Pour une base scellée ou sensible, et pour le sélecteur (qui peut en ouvrir une), la chaîne l'ignore. Edge `--app` est refusé sous Windows pour la même raison : son profil est dans le dossier temporaire. Quand plus rien n'est utilisable, xnote affiche l'adresse de lancement et attend ; un moteur forcé qui manque est une erreur.
+Le navigateur par défaut garde historique et cache : il n'est utilisé que pour une base simple (une base Ouverte donnée en ligne de commande, ou `--demo`). Pour une base scellée ou sensible, et pour le sélecteur (qui peut en ouvrir une), la chaîne l'ignore. Edge `--app` est refusé sous Windows pour la même raison : son profil est dans le dossier temporaire. Quand plus rien n'est utilisable, xnote ouvre l'[interface terminal](page:terminal-ui#screens) si l'entrée et la sortie sont un terminal, sinon affiche l'adresse de lancement et attend ; un moteur forcé qui manque est une erreur. Un `--tty` forcé l'emporte sur `--window` (une note sur stderr). Un [lanceur](page:roles#launcher) refuse le navigateur par défaut quand une base de son installation n'est pas Ouverte, est illisible, ou que l'installation est vide.
+
+## Second lancement {#second}
+
+Relancer la même installation fait remonter la fenêtre de la copie qui tourne (webview, Chromium `--app`) puis se termine ; avec le navigateur ou le terminal il dit de passer à la copie qui tourne. Cela ne vaut pas pour `serve`, `--demo` ni un lancement qui ne fait qu'afficher l'adresse. La copie qui tourne publie une fiche 0600 et un verrou dans un dossier d'exécution privé par utilisateur (boucle locale seulement, avec un jeton aléatoire) ; une copie qui a planté ne laisse rien de périmé, et un fichier `.lock` vide reste après une sortie normale, volontairement.
 
 ## Fermeture {#closing}
 
 Fermer la fenêtre, `Esc` trois fois ou un effacement termine l'exécution. Sous Windows le processus de la fenêtre tourne dans un objet Job qui le tue si xnote s'arrête, quelle qu'en soit la façon. Le titre de la fenêtre est le nom listé de la base.
 
 > [!NOTE]
-> La fenêtre Windows, Edge `--app` et la mort par objet Job ne sont vérifiés que sous wine jusqu'à un vrai essai sous Windows : voir [Limites connues](page:known-limits#limits).
+> La fenêtre WebView2, Edge `--app`, la mort par objet Job, les événements de fermeture de console, déconnexion et arrêt et le lancement de l'assistant ne sont vérifiés que sous wine jusqu'à un vrai essai sous Windows : voir [Limites connues](page:known-limits#limits). La fenêtre demande `WebView2Loader.dll` à côté de `xnote.exe` (fourni dans les paquets).

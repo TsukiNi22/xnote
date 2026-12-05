@@ -22,9 +22,12 @@ A sealed base protects the content against anyone holding the file without the p
 | Sensitive Open base | an Open base of level 2 is sensitive (hardened memory, wipes) but **not encrypted**: its folder is readable by anyone | use level 3 (Restricted) when the file itself must be protected |
 | Open base lock | an Open base stays open until the app ends and its Lock answers 409; only panic or exit closes it | quit the app |
 | Decoy | credible only when filled and used like a real base | fill it and open it from time to time |
-| Windows window | the WebView2 window, Edge `--app` and the job-object kill of the window child are checked under wine only until a real Windows run | report what you see on Windows |
-| No window backend | with no webview and no Chromium / Edge, a sensitive base gets no window: xnote prints the address and never uses the default browser (it keeps traces) | install WebKitGTK or a Chromium, or use `--tty` |
-| Terminal UI gaps | no search beyond the title filter, no delete, history or links of a page, no stored style or language, no automatic start when no window exists | use the web UI for those |
+| Windows | only a real Windows can confirm the WebView2 window, Edge `--app`, the job-object kill at exit, the console close, logoff and shutdown events, and the breakaway of the wizard launch; they are checked under wine only | report what you see on Windows |
+| WebView2 loader | `WebView2Loader.dll` is a file next to `xnote.exe` (no built-in loader); without it or without the Evergreen runtime the Windows app uses Edge `--app`, then the browser | keep the DLL with `xnote.exe` (the packages and the wizard do) |
+| No window backend | with no webview and no Chromium / Edge, a sensitive base gets no window: xnote opens the terminal UI when on a terminal, else prints the address, and never uses the default browser (it keeps traces) | install WebKitGTK or a Chromium |
+| Browser window | a browser opened on an install of only Open bases stays open if a sealed base is then created from the picker | close it, and open the sealed base in a window or the terminal |
+| Second launch | only a webview or an `--app` window can be raised; with the browser or the terminal the second launch says to switch to the running copy; an empty `.lock` file stays after exit | switch to the running copy |
+| Terminal UI gaps | no search beyond the title filter, no delete, history or links of a page, no stored style or language, and the terminal wizard has no duress passphrase, failure limit or alias at creation | use the web UI for those; the failure limit changes later in the settings |
 | Install job | only the last install job is kept until the app ends | read its result before starting another |
 
 > [!NOTE]

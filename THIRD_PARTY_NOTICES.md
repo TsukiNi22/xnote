@@ -12,7 +12,8 @@ license; `xnote --licenses` lists the ones linked into the binary.
 | [SQLite](https://sqlite.org) | 3.54.1 | public domain | compiled in (`third_party/sqlite`) |
 | [yyjson](https://github.com/ibireme/yyjson) | 0.13.0 | MIT | compiled in (`third_party/yyjson`) |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | 0.69.0 | MIT | compiled in (`third_party/httplib`) |
-| [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (header `WebView2.h`) | 1.0.4314.35 | BSD-3-Clause | header only, Windows window (`third_party/webview2`); `WebView2Loader.dll` is loaded at run time from the folder of `xnote.exe`, not shipped |
+| [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (header `WebView2.h`) | 1.0.4314.35 | BSD-3-Clause | header only, Windows window (`third_party/webview2`) |
+| `WebView2Loader.dll` (same NuGet package, `runtimes/win-x64/native/`) | 1.0.4314.35 | BSD-3-Clause | binary shipped beside `xnote.exe` in the Windows packages and in the Linux payload (the wizard copies it next to the copied `xnote.exe`); the NuGet file is pinned by SHA-256 `90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4` |
 
 ## c2dmp
 
@@ -51,9 +52,9 @@ Copyright (c) 2017 yhirose. MIT license, text below.
 
 ## WebView2 SDK
 
-Copyright (C) Microsoft Corporation. All rights reserved. BSD 3-Clause license, text below. Only the unmodified header
-`WebView2.h` of the NuGet package `Microsoft.Web.WebView2` 1.0.4314.35 is vendored (`third_party/webview2/`); the
-WebView2 runtime itself is a Windows component and is not part of xnote.
+Copyright (C) Microsoft Corporation. All rights reserved. BSD 3-Clause license, text below. The unmodified header
+`WebView2.h` of the NuGet package `Microsoft.Web.WebView2` 1.0.4314.35 is vendored (`third_party/webview2/`), and its
+`WebView2Loader.dll` is shipped beside `xnote.exe`; the WebView2 runtime itself is a Windows component and is not part of xnote.
 
 ```text
 Copyright (C) Microsoft Corporation. All rights reserved.
