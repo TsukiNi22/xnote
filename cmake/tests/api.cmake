@@ -7,4 +7,5 @@ set(TESTS_API
     xnote/api/BasesBody.cpp
     xnote/api/Bases.cpp
     xnote/api/Install.cpp
+    xnote/api/NotebookRoutes.cpp
 )

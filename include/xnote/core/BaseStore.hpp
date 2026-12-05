@@ -72,6 +72,8 @@ class BaseStore final: public xnote::api::IRecordStore {
         _hot _nodiscard std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override {return this->_plain.get(kind, id);};
         _hot _nodiscard xnote::storage::Page list(const xnote::storage::Query& query) const override                             {return this->_plain.list(query);};
 
+        _hot _nodiscard std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override {return this->_plain.getBacklinks(to);};
+
         /* setter */
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener) override {this->_plain.setListener(std::move(listener));};
 

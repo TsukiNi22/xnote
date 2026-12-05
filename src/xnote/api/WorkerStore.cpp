@@ -36,6 +36,11 @@ xnote::storage::Page xnote::api::WorkerStore::list(const xnote::storage::Query& 
     return this->run_([query](xnote::storage::Repository& repository) {return repository.list(query);});
 }
 
+std::vector<xnote::storage::Edge> xnote::api::WorkerStore::getBacklinks(const xnote::storage::Ref& to) const
+{
+    return this->run_([to](xnote::storage::Repository& repository) {return repository.getBacklinks(to);});
+}
+
 xnote::storage::Record xnote::api::WorkerStore::create(const std::string& kind, const std::string& id, const std::string& data, const xnote::storage::Author& author)
 {
     return this->run_([kind, id, data, author](xnote::storage::Repository& repository) {return repository.create(kind, data, author, id);});

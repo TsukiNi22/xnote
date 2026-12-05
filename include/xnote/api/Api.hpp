@@ -123,6 +123,13 @@ class Api {
         _hot _nodiscard xnote::server::Response replaceRecord_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response patchRecord_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response deleteRecord_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getCalendar_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getTasks_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getJournal_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response useTemplate_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getBacklinks_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response getContent_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Response putContent_(const xnote::server::Request& request) const;
 
     public:
         // ---------- Pre-Function -------- //

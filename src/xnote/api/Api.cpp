@@ -62,6 +62,13 @@ void xnote::api::Api::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Put, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::replaceRecord_));
     router.add(xnote::server::Method::Patch, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::patchRecord_));
     router.add(xnote::server::Method::Delete, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::deleteRecord_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/calendar", this->guard_(&xnote::api::Api::getCalendar_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/tasks", this->guard_(&xnote::api::Api::getTasks_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/journal", this->guard_(&xnote::api::Api::getJournal_));
+    router.add(xnote::server::Method::Post, base + "/b/{b}/templates/{id}/use", this->guard_(&xnote::api::Api::useTemplate_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}/{id}/backlinks", this->guard_(&xnote::api::Api::getBacklinks_));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/settings/content", this->guard_(&xnote::api::Api::getContent_));
+    router.add(xnote::server::Method::Put, base + "/b/{b}/settings/content", this->guard_(&xnote::api::Api::putContent_));
 }
 
 void xnote::api::Api::setPublisher(xnote::api::Publisher publisher)
