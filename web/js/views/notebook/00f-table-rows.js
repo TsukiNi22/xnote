@@ -14,7 +14,7 @@
     const tbl = nb.tbl;
     const rowsApi = (nb.rowsApi = {});
 
-    function base() { return "/b/" + encodeURIComponent((XN.store.data("notebook").base || {}).id || "notebook"); }
+    function base() { return "/b/" + encodeURIComponent(XN.store.baseId("notebook") || "notebook"); }
     function author() { return XN.author ? XN.author.get() : undefined; }
     function lang() { return XN.i18n.lang; }
     function today() { return XN.util.today(); }
