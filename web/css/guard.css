@@ -6,6 +6,7 @@
 .bases-row:last-child { border-bottom: 0; }
 .bases-row:hover { background: var(--row-hover); }
 .bases-row.current { box-shadow: inset 3px 0 0 var(--accent); }
+.bases-row.selected { background: var(--row-hover); box-shadow: inset 3px 0 0 var(--accent); }
 .bases-row.refused { opacity: 0.85; }
 .bases-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; color: var(--accent); background: var(--accent-soft); border-radius: var(--radius); }
 .bases-icon svg { width: 18px; height: 18px; }

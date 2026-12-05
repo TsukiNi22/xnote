@@ -17,7 +17,7 @@
     const MAX_PASS = 1024; // bytes of a passphrase (server limit)
     const ALIAS_RE = /^[A-Za-z0-9 _()-]{1,48}$/; // alias of a sealed base
     const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    const bases = (XN.bases = { THEMES: ["animals", "objects", "plants", "minerals"], MAX_PASS: MAX_PASS, role: null });
+    const bases = (XN.bases = { THEMES: ["animals", "objects", "plants", "minerals"], MAX_PASS: MAX_PASS, role: null, launchBase: null });
 
     /* ---------- Secrets: Uint8Array only ---------- */
     bases.zero = function (bytes) { if (bytes && typeof bytes.fill === "function") { bytes.fill(0); } };
@@ -59,7 +59,11 @@
     /* the role of this window ("main" opens Open bases only), read once from GET /session */
     bases.loadRole = function () {
         if (bases.role) { return Promise.resolve(bases.role); }
-        return api.get("/session").then(function (res) { bases.role = (res.data && res.data.role) || "owner"; return bases.role; }, function () { return "owner"; });
+        return api.get("/session").then(function (res) {
+            bases.role = (res.data && res.data.role) || "owner";
+            bases.launchBase = (res.data && res.data.launchBase) || null; /* the locked base given on the command line: the picker selects it */
+            return bases.role;
+        }, function () { return "owner"; });
     };
 
     /* ---------- Rules by mode (SPEC "Levels"): notebook Open only, vault encrypted, profiler any ---------- */
