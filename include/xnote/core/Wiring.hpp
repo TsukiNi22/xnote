@@ -35,6 +35,7 @@ File Description:
     #include "../api/ApiType.hpp"                  // xnote::api::SessionInfo
     #include "../ui/Assets.hpp"                    // xnote::ui::Assets
     #include "../api/Api.hpp"                      // xnote::api::Api
+    #include "../api/TablesRoutes.hpp"              // xnote::api::TablesRoutes
     #include "BaseOpener.hpp"                      // xnote::core::BaseOpener
     #include "OpenBase.hpp"                        // xnote::core::OpenBase
     #include "CoreType.hpp"                        // xnote::core::Options, Service
@@ -68,6 +69,7 @@ class Wiring {
         std::optional<xnote::core::OpenBase> base; // the base of the command line or the demo; none: the picker only
         xnote::api::SessionInfo session;
         std::unique_ptr<xnote::guard::Guard> guard;
+        std::unique_ptr<xnote::api::TablesRoutes> tablesRoutes; // the query of the rows and the column routes
 
         // ---------- Pre-Function -------- //
         _cold _nodiscard bool windowSensitive(void); // the rule of core/Front.hpp on this install

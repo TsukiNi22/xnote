@@ -153,6 +153,9 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->session.windowName = windowName;
     this->api.setSession(this->session);
     this->api.install(this->server.getRouter());
+    this->tablesRoutes = std::make_unique<xnote::api::TablesRoutes>(this->api);
+    this->tablesRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
+    this->tablesRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 
