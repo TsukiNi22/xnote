@@ -74,6 +74,12 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
   system `-devel` packages (quick local builds, tests). Release packages use `ON`. A prefix missing or out of date
   stops the configure with the command to run.
 
+- `WebView2Loader.dll` (BSD-3-Clause) goes beside `xnote.exe` in the Windows packages and in the Linux payload
+  (`cmake/package/webview2_loader.cmake`). The configure downloads the pinned NuGet package `Microsoft.Web.WebView2`
+  1.0.4314.35 (network) and checks its SHA-256 (`90778deb...944edc4`); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy
+  of the DLL instead, with no download.
+- zlib is a system package (`zlib-devel`, `mingw64-zlib`) only with `XNOTE_STATIC_DEPS`; other builds do not need it.
+
 | Pinned | Version | SHA-256 of the tarball |
 |---|---|---|
 | zlib | 1.4 | `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584` |
