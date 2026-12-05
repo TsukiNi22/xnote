@@ -436,7 +436,7 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 ### Routes (`/api/v1`)
 | Route | Does |
 |---|---|
-| `GET /session` | role, version, UI language, route, flags of the open base |
+| `GET /session` | role, version, UI language, route, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
 | `GET /bases`, `POST /bases` | bases of the install (alias, mode, level, locked); create one |
 | `POST /bases/{b}/unlock`, `POST /bases/{b}/open`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; open an Open base (no passphrase), read-only flag; wipe and close |
 | `POST /heartbeat` | the page proves it is alive while a sensitive base is unlocked |
@@ -591,7 +591,9 @@ Other codes a request of this milestone can end with: `StorageNotSealed` 409 `st
 `storage.base_closed`. `core::App` builds `BaseCatalog(opener, install_roots(options))` and gives it to the `Api`. The install
 folder is `--bases-dir`, else the `bases` folder next to the binary when it exists (portable install), else the user data
 folder (`$XDG_DATA_HOME/xnote/bases`, `~/.local/share/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`); a launch without a base folder
-nor `--demo` serves the picker only. `Api::setObserver` tells the guard (`Guard::opened(id, folder, sensitive)` for a base above
+nor `--demo` serves the picker only. `xnote <folder>` with an encrypted base lists that folder with the others (wherever it is) and
+`GET /session` carries its id as `launchBase`: the picker selects it and asks its passphrase at once. With an Open base the folder
+is held from the start under its mode as id, and the catalog never lists it a second time (even inside the install folder). `Api::setObserver` tells the guard (`Guard::opened(id, folder, sensitive)` for a base above
 level 0, `Guard::closed(id)` after a lock); the wipe steps are `Api::wipeAll` (zero) and `Api::lockBase` (lock). `--heartbeat-ttl <s>` (2 to 600, default 20) sets the heartbeat watchdog. See also [GUARD.md](GUARD.md).
 
 ### MCP
