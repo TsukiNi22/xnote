@@ -31,6 +31,7 @@ File Description:
     #include <cstdint>                    // std::uint8_t, std::uint16_t
     #include <memory>                     // std::shared_ptr
     #include <chrono>                     // std::chrono::seconds
+    #include <span>                       // std::span
     #include <string>                     // std::string
 
 namespace xnote::server { // namespace start
@@ -56,7 +57,17 @@ struct Request {
     std::unordered_map<std::string, std::string> query; // ?key=value (decoded)
     std::unordered_map<std::string, std::string> headers; // names in lower case
     std::string body; // empty for the routes of a secret body (secret below)
+    std::function<void(const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer)> stream; // POST /api/v1/b/{b}/blobs only: reads the body piece by piece into the consumer (cpp-httplib ContentReader; an exception of the consumer stops the read and is thrown again here); Request::body stays empty; empty elsewhere
     std::shared_ptr<xnote::crypto::SecureBuffer> secret; // POST /api/v1/bases and POST /api/v1/bases/{b}/unlock: the raw body, streamed straight in (no std::string copy); nullptr elsewhere
+};
+
+// A body that is not built in memory (GET /api/v1/b/{b}/blobs/{id}): the server answers with a content provider of `length` bytes
+// (Content-Length) and cpp-httplib applies the Range header, 206 and 416 itself; `read` is called for each window and gives
+// its bytes to the sink in order (an exception ends the connection: the client sees a short body). Status 200 and the
+// headers (ETag, Content-Disposition...) are the handler's; If-Range is honoured against the ETag header only
+struct Source {
+    std::uint64_t length = 0;
+    std::function<void(const std::uint64_t offset, const std::uint64_t count, const std::function<void(const std::span<const std::uint8_t> bytes)>& sink)> read;
 };
 
 struct Response {
@@ -64,12 +75,14 @@ struct Response {
     std::string contentType = "application/json";
     std::unordered_map<std::string, std::string> headers;
     std::string body;
+    std::shared_ptr<xnote::server::Source> source; // set: body stays empty, the bytes come from it
 };
 
 struct ServerConfig {
     std::string host = "127.0.0.1"; // loopback only until the server mode (milestone M10)
     std::uint16_t port = 0; // 0 = random free port
     std::size_t maxBody = 8 << 20; // bytes of a request body (413 above; blobs get their own route)
+    std::uint64_t maxBlobBody = 4ULL << 30; // bytes of the body of POST /api/v1/b/{b}/blobs (413 above); httplib's own limit is raised to it, the other routes keep maxBody through Content-Length (a chunked body is refused there)
     std::size_t maxSecretBody = 16 << 10; // bytes of a body streamed into Request::secret (413 above)
     std::size_t workers = 8; // handler threads: the SSE streams hold some of them
     std::size_t maxStreams = 3; // open /events streams at once (503 above)

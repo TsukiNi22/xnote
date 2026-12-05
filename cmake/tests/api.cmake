@@ -8,4 +8,5 @@ set(TESTS_API
     xnote/api/Bases.cpp
     xnote/api/Install.cpp
     xnote/api/NotebookRoutes.cpp
+    xnote/api/Blobs.cpp
 )

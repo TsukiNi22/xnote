@@ -10,6 +10,7 @@ set(SRC_API
     src/xnote/api/WorkerStore.cpp
     src/xnote/api/Errors.cpp
     src/xnote/api/Wire.cpp
+    src/xnote/api/Blobs.cpp
     src/xnote/api/Json.cpp
     src/xnote/api/Api.cpp
     src/xnote/api/HistoryTools.cpp

@@ -33,6 +33,8 @@ namespace xnote::api { // namespace start
 class IRecordStore;
 } // namespace end
 
+namespace xnote::storage::blobs { class BlobService; } // blobs of a base (M4)
+
 namespace xnote::install { // namespace start
 //----------------------------------------------------------------//
 /* DEFINE */
@@ -113,6 +115,7 @@ struct CreateSpec {
 struct OpenedBase {
     xnote::api::IRecordStore* store = nullptr;
     xnote::install::BaseEntry entry;   // real name, owner, created filled in
+    xnote::storage::blobs::BlobService* blobs = nullptr; // the blobs of the base (M4), owned by the opener like the store; none for a fake
 };
 
 struct UnlockOutcome {

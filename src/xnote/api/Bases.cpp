@@ -96,6 +96,7 @@ void xnote::api::Api::lockBase(const std::string& id) const
 
         if (it != this->_bases.end() && it->second.info.kind == "sealed") { // no request reaches the store from now on
             it->second.store = nullptr;
+            it->second.blobs = nullptr;
             it->second.info.locked = true;
             it->second.info.open = false;
             it->second.info.readOnly = false;
@@ -120,6 +121,7 @@ void xnote::api::Api::wipeAll(void) const
     for (auto &[id, entry]: this->_bases) {
         if (entry.info.level == 0) continue;
         entry.store = nullptr;
+        entry.blobs = nullptr;
         entry.info.locked = true;
         entry.info.open = false;
         entry.info.readOnly = false;
@@ -173,7 +175,7 @@ xnote::server::Response xnote::api::Api::createBase_(const xnote::server::Reques
     xnote::api::BaseInfo info = to_info(opened.entry);
 
     info.open = true;
-    if (opened.store != nullptr) this->register_(info, *opened.store);
+    if (opened.store != nullptr) this->register_(info, *opened.store, opened.blobs);
     this->notify_(info.id, true);
     return base_response(info, 201);
 }
@@ -209,7 +211,7 @@ xnote::server::Response xnote::api::Api::unlockBase_(const xnote::server::Reques
     xnote::api::BaseInfo info = to_info(outcome.opened.entry);
 
     info.open = true;
-    if (outcome.opened.store != nullptr) this->register_(info, *outcome.opened.store);
+    if (outcome.opened.store != nullptr) this->register_(info, *outcome.opened.store, outcome.opened.blobs);
     this->notify_(info.id, true);
     return base_response(info, 200);
 }
@@ -231,7 +233,7 @@ xnote::server::Response xnote::api::Api::openBase_(const xnote::server::Request&
     xnote::api::BaseInfo info = to_info(opened.entry);
 
     info.open = true;
-    if (opened.store != nullptr) this->register_(info, *opened.store);
+    if (opened.store != nullptr) this->register_(info, *opened.store, opened.blobs);
     this->notify_(info.id, true);
     return base_response(info, 200);
 }

@@ -33,6 +33,7 @@ File Description:
     #include "../server/Router.hpp"          // xnote::server::Router
     #include "IRecordStore.hpp"              // xnote::api::IRecordStore
     #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
+    #include "Blobs.hpp"                      // xnote::api::Blobs
     #include <shared_mutex>                  // std::shared_mutex
     #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path
@@ -78,6 +79,7 @@ class Api {
         struct Entry {
             xnote::api::BaseInfo info;
             xnote::api::IRecordStore* store = nullptr;
+            xnote::storage::blobs::BlobService* blobs = nullptr; // M4: the blob routes of this base (none: 404)
         };
 
         xnote::api::SessionInfo _session;
@@ -87,13 +89,14 @@ class Api {
         mutable std::map<std::string, xnote::api::Api::Entry> _bases; // by id; changed by the unlock and lock routes
         mutable std::shared_mutex _lock;
         xnote::api::InstallContext _install;
+        std::unique_ptr<xnote::api::Blobs> _blobs; // handlers of the blob routes, built by install()
         mutable std::mutex _jobLock;
         mutable std::shared_ptr<xnote::api::Api::Job> _job; // the last one; declared last: it ends (joins its thread) before the members above
 
         // ---------- Pre-Function -------- //
         /* tools */
         _hot _nodiscard xnote::api::Api::Entry resolve_(const xnote::server::Request& request, const bool write) const; // ApiBaseNotFound, ApiBaseLocked, StorageReadOnly
-        _cold void register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) const; // the entry of a base that is now unlocked
+        _cold void register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store, xnote::storage::blobs::BlobService* blobs = nullptr) const; // the entry of a base that is now unlocked
         _cold void publish_(const std::string_view type, const std::string_view json) const;
         _cold void notify_(const std::string& id, const bool opened) const; // the observer, outside the registry lock; its exception is lost
         _hot _nodiscard xnote::server::Handler guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const); // route + the answer of its exceptions
@@ -130,10 +133,12 @@ class Api {
         _hot _nodiscard xnote::server::Response getBacklinks_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response getContent_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response putContent_(const xnote::server::Request& request) const;
+        _hot _nodiscard xnote::server::Handler blob_(xnote::server::Response (xnote::api::Blobs::*route)(const xnote::server::Request&) const) const; // a blob route: the handlers of Blobs over the service of {b}
 
     public:
         // ---------- Pre-Function -------- //
         _cold void install(xnote::server::Router& router); // adds the routes; the api must outlive the router
+        _cold void addBlobs(const std::string& id, xnote::storage::blobs::BlobService& blobs); // the blob routes of a base added by addBase (tests, demo); the opener gives its own with the base
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
         _cold _nodiscard bool find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const; // an unlocked base of the registry (the terminal UI joins one the web UI unlocked); false when it is not there
