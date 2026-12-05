@@ -438,7 +438,7 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 |---|---|
 | `GET /session` | role, version, UI language, route, flags of the open base |
 | `GET /bases`, `POST /bases` | bases of the install (alias, mode, level, locked); create one |
-| `POST /bases/{b}/unlock`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; wipe and close |
+| `POST /bases/{b}/unlock`, `POST /bases/{b}/open`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; open an Open base (no passphrase), read-only flag; wipe and close |
 | `POST /heartbeat` | the page proves it is alive while a sensitive base is unlocked |
 | `GET /neutral` | blank page shown after a wipe (no cookie needed) |
 | `GET /b/{b}/{kind}`, `POST /b/{b}/{kind}` | list, create |
@@ -519,7 +519,8 @@ else 400 `install.invalid_alias`.
 **`POST /bases/{b}/unlock`**: body `{"passphrase": "<base64>", "readOnly": false}`; `readOnly` is optional.
 - 200 `{data: base, rev}`: `locked: false`, `readOnly` as asked, `open: true`. The answer is the same for the real and the
   duress passphrase (no flag, no timing hint beyond the KDF): `decoy` opens the decoy base, `wipe` destroys the real base and
-  opens a fresh empty base of the same mode. Task 2.D implements the duress action.
+  opens a fresh empty base of the same mode. Both run inside the sealed format (`SealedFile::unlock`, task 2.B), so the
+  answer and its timing are those of any unlock; the opener only reports the outcome.
 - Wrong passphrase: 403 `install.wrong_passphrase`, `info: {remaining: <n> | null}` (failures left before the
   self-destruct, `null` when `maxFailures` is 0). The counter is in the base header (2.B) and counts across restarts.
 - Counter at 0: the base is overwritten and removed; this answer and every later one is 410 `install.base_destroyed`, and
@@ -532,6 +533,17 @@ else 400 `install.invalid_alias`.
 - The passphrase is never in a `std::string`: the server streams the body of `unlock` and `create` (cpp-httplib
   `ContentReader`, task 2.D) into a `crypto::SecureBuffer` and hands it to the handler, which reads the one member from it
   and cleanses it before it answers; `req.body` stays empty for these two routes.
+
+**`POST /bases/{b}/open`**: opens an Open base (`kind: "open"`, level 0 or 2) of the picker; there is nothing to unlock, so there
+is no passphrase (a `passphrase` member is 400 `api.bad_request`). Body optional: `{"readOnly": false}`.
+- 200 `{data: base, rev}`: `locked: false`, `open: true`, `readOnly` as asked (a read-only base answers 403 `storage.read_only` to
+  every write). A sensitive Open base (level 2) is then watched by the guard like an unlocked sealed one.
+- 409 `install.sealed` (an encrypted base: use `unlock`), 409 `install.already_unlocked`, 409 `install.unlock_busy`,
+  403 `install.level_refused` (the main app role and a level above 0), 404 `api.base_not_found`, 423 `storage.base_locked`
+  (another program or window holds the base folder).
+- An Open base stays open until the app ends: `lock` of it is 409 `install.not_sealed`.
+- The picker lists an Open base with `open: false` until it was opened this way (or it is the base given on the command line,
+  which is open from the start under its mode as id).
 
 **`POST /bases/{b}/lock`**: no body (`{}` accepted). The base worker stops its writes, saves, then every secret is zeroed
 and the memory freed. 200 `{data: base, rev}` with `locked: true`, then the event `lock` goes to every stream. The answer
@@ -567,7 +579,20 @@ revalidation of M1. The page uses no `localStorage`, `sessionStorage`, IndexedDB
 
 **Error codes** (new module `install`, `cmake/config/exceptions/install.json`, sent as `install.<snake case>`):
 `InstallInvalidLevel`, `InstallInvalidAlias`, `InstallInvalidPassphrase`, `InstallWrongPassphrase`, `InstallBaseDestroyed`,
-`InstallNotSealed`, `InstallAlreadyUnlocked`, `InstallUnlockBusy`, `InstallBaseExists`, `InstallLevelRefused`.
+`InstallNotSealed`, `InstallSealed`, `InstallAlreadyUnlocked`, `InstallUnlockBusy`, `InstallBaseExists`, `InstallLevelRefused`.
+Other codes a request of this milestone can end with: `StorageNotSealed` 409 `storage.not_sealed`, `StorageInvalidSpec` 400
+`storage.invalid_spec`, `StorageTooLarge` 413 `storage.too_large`, `StorageAllocator` 500 `storage.allocator`, `CryptoOutOfMemory`
+503 `crypto.out_of_memory` (the Argon2id memory could not be allocated), `CryptoAuthFailed`, `CryptoBackend`, `CryptoRandom` 500
+`crypto.*`, `GuardDestroy` 500 `guard.destroy`. Every 5xx hides its detail.
+
+**Wiring (task 2.Z).** `core::BaseOpener` implements `install::IBaseOpener` over `storage::BaseWorker` (Open bases:
+`Base::create` / `BaseWorker`; sealed: `BaseWorker::createSealed` / `unseal`, `seal` on lock, `wipe` on panic) and keeps one
+`core::BaseStore` per unlocked base; a locked base keeps its closed store until the opener ends, so a late request gets
+`storage.base_closed`. `core::App` builds `BaseCatalog(opener, install_roots(options))` and gives it to the `Api`. The install
+folder is `--bases-dir`, else the `bases` folder next to the binary when it exists (portable install), else the user data
+folder (`$XDG_DATA_HOME/xnote/bases`, `~/.local/share/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`); a launch without a base folder
+nor `--demo` serves the picker only. `Api::setObserver` tells the guard (`Guard::opened(id, folder, sensitive)` for a base above
+level 0, `Guard::closed(id)` after a lock); the wipe steps are `Api::wipeAll` (zero) and `Api::lockBase` (lock). `--heartbeat-ttl <s>` (2 to 600, default 20) sets the heartbeat watchdog. See also [GUARD.md](GUARD.md).
 
 ### MCP
 A second listener, off at every launch, port automatic or chosen, JSON-RPC 2.0 over streamable HTTP with a bearer
