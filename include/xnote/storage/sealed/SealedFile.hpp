@@ -31,6 +31,8 @@ File Description:
     #include <filesystem>                    // std::filesystem::path
     #include <cstdint>                       // std::uint8_t
     #include <cstddef>                       // std::size_t
+    #include <string>                        // std::string
+    #include <vector>                        // std::vector
     #include <span>                          // std::span
 
 namespace xnote::storage::sealed { // namespace start
@@ -43,30 +45,31 @@ namespace xnote::storage::sealed { // namespace start
 class SealedFile {
     private:
         std::filesystem::path _folder;
-        xnote::storage::sealed::Header _header; // as read or written last
+        xnote::storage::sealed::Header _header; // as read or written last (clear fields: as set by setListing)
+        std::vector<std::uint8_t> _raw; // header bytes as on disk
         xnote::crypto::SecureBuffer _key; // data key of the open region, empty = closed
         std::size_t _slot = 0; // slot and region of the open base (never logged, never sent)
         bool _wiped = false; // a wipe slot opened: the other region becomes random bytes at the next save
+        bool _pending = false; // clear fields changed since the last save
         // ---------- Pre-Function -------- //
         void readHeader_(void); // _header from the file, every limit checked, nothing written (StorageBaseNotFound, StorageBaseInvalid, StorageSchemaTooNew)
-        void writeCounter_(const xnote::storage::sealed::Counter& counter); // the older record in place, then fsync (StorageIo)
-        void overwriteSlots_(const std::filesystem::path& file, const bool both) noexcept; // random bytes over the other slot (or both) and a new check, in place, fsync; a missing file is skipped
-        void destroy_(void) noexcept; // both slots of every copy overwritten, then the files and the folder removed
+        void writeHeader_(const std::vector<std::uint8_t>& raw); // bytes 8 to the end of the header in place, then fsync (StorageIo)
+        void destroy_(void) noexcept; // both slots of every copy overwritten, then the files removed (the folder: the caller, after its lock)
         _nodiscard xnote::crypto::SecureBuffer readRegion_(void); // region _slot through EnvelopeReader, then N checked and the padding dropped (StorageBaseInvalid, StorageTooLarge)
-        void write_(const std::span<const std::uint8_t> image, const std::span<const std::uint8_t> other); // base.xnote.tmp, fsync, rename over base.xnote, folder fsync; other empty = copy the other region from base.xnote (StorageIo)
     public:
         // ---------- Pre-Function -------- //
         _cold _nodiscard static xnote::storage::sealed::Header probe(const std::filesystem::path& folder); // clear part only (listing), never decrypts, never writes
         _cold void create(const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress, const std::span<const std::uint8_t> image, const std::span<const std::uint8_t> other); // new file: the real slot at a random position, other = the empty base of the duress slot (ignored without duress); the base stays open (StorageBaseExists, StorageInvalidSpec, StorageIo)
-        _cold _nodiscard xnote::storage::sealed::UnlockResult unlock(const xnote::crypto::SecureBuffer& passphrase, xnote::crypto::SecureBuffer& image); // counter written before the KDF; Opened fills image (real or duress alike), a wipe slot destroys the other one first (StorageBaseInvalid, StorageIo)
+        _cold _nodiscard xnote::storage::sealed::UnlockResult unlock(const xnote::crypto::SecureBuffer& passphrase, xnote::crypto::SecureBuffer& image); // counter written before the KDF; Opened fills image (real or duress alike), a wipe slot destroys the other one first; Destroyed: the files are gone (StorageBaseInvalid, StorageSchemaTooNew, StorageIo)
         _hot void save(const std::span<const std::uint8_t> image); // new envelope of the open region, the other one copied (StorageBaseClosed, StorageTooLarge, StorageIo)
         _cold void close(void) noexcept; // wipe the key, keep the file
-        _cold void rewriteClear(const xnote::storage::sealed::Header& clear); // mode, level, maxFailures, alias, display name from the encrypted meta, written at the next save
+        _cold void setListing(const std::string& alias, const std::string& display_name, const int max_failures); // clear fields of the open base, written at the next save (StorageBaseClosed, StorageInvalidSpec)
         // ------------ Function ---------- //
         /* getter */
-        _cold _nodiscard inline const std::filesystem::path& getFolder(void) const              {return this->_folder;};
-        _cold _nodiscard inline const xnote::storage::sealed::Header& getHeader(void) const     {return this->_header;};
-        _cold _nodiscard inline bool isOpen(void) const                                         {return !this->_key.empty();};
+        _cold _nodiscard inline const std::filesystem::path& getFolder(void) const          {return this->_folder;};
+        _cold _nodiscard inline const xnote::storage::sealed::Header& getHeader(void) const {return this->_header;};
+        _cold _nodiscard inline bool isOpen(void) const     {return !this->_key.empty();};
+        _cold _nodiscard inline bool hasPending(void) const {return this->_pending;};
         // ------------ Operator ---------- //
         SealedFile& operator=(const SealedFile& other) = delete;
         SealedFile& operator=(SealedFile&& other) = delete;

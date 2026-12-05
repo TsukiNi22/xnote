@@ -46,15 +46,15 @@ _hot _nodiscard std::array<std::uint8_t, xnote::storage::sealed::CHECK_SIZE> hea
 /* counter */
 _hot _nodiscard std::optional<xnote::storage::sealed::Counter> readCounter(const std::span<const std::uint8_t> header, const std::span<const std::uint8_t> file_id); // the valid record with the higher seq, nullopt when both are damaged
 _hot _nodiscard std::array<std::uint8_t, xnote::storage::sealed::COUNTER_RECORD_SIZE> counterRecord(const xnote::storage::sealed::Counter& counter, const std::span<const std::uint8_t> file_id);
-_hot _nodiscard std::size_t counterOffset(const xnote::storage::sealed::Counter& next); // offset of the record the next write goes to (A or B, by seq)
+_hot _nodiscard inline std::size_t counterOffset(const xnote::storage::sealed::Counter& next) {return xnote::storage::sealed::COUNTER_OFFSET + (next.seq % 2) * xnote::storage::sealed::COUNTER_RECORD_SIZE;}; // offset of the record the next write goes to (A or B, by seq)
 /* authenticated data */
 _hot _nodiscard std::vector<std::uint8_t> binding(const xnote::storage::sealed::Header& header); // magic, version, file id, salt, Argon2id parameters
 _hot _nodiscard std::vector<std::uint8_t> slotAad(const xnote::storage::sealed::Header& header, const std::size_t slot); // binding || "slot" || i
 _hot _nodiscard std::vector<std::uint8_t> regionAad(const xnote::storage::sealed::Header& header, const std::size_t region); // binding || "region" || i
 /* body */
 _hot _nodiscard std::uint64_t padme(const std::uint64_t size); // Padme size of size, PADDING_MIN at least
-_hot _nodiscard std::uint64_t regionOffset(const xnote::storage::sealed::Header& header, const std::size_t region);
-_hot _nodiscard std::size_t slotOffset(const xnote::storage::sealed::Header& header, const std::size_t slot); // in place overwrite of a slot (wipe, destroy)
+_hot _nodiscard inline std::uint64_t regionOffset(const xnote::storage::sealed::Header& header, const std::size_t region) {return header.size + (region == 1 ? header.regionSizes[0] : 0);};
+_hot _nodiscard inline std::size_t slotOffset(const xnote::storage::sealed::Header& header, const std::size_t slot)       {return header.size - xnote::storage::sealed::CHECK_SIZE - 2 * 8 - (xnote::storage::sealed::SLOT_COUNT - slot) * xnote::storage::sealed::SLOT_SIZE;}; // in place overwrite of a slot (wipe, destroy)
 
 } // namespace end
 

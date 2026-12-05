@@ -65,7 +65,7 @@ class Base {
         // ---------- Pre-Function -------- //
         void lock_(void); // take <folder>/.lock (PID and a random token), StorageBaseLocked when held
         void unlock_(void) noexcept; // release and delete it
-        void load_(void); // check the meta of the base, migrate it (backup in base.prev first)
+        _nodiscard bool load_(void); // check the meta of the base, migrate it (backup in base.prev first); true when it migrated
 
     public:
         // ---------- Pre-Function -------- //
@@ -78,19 +78,23 @@ class Base {
         _cold void createSealed(const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress); // lock the folder, write a new sealed base (duress: its empty base or nothing), leave it open (StorageBaseExists, StorageInvalidSpec, StorageIo)
         _cold _nodiscard xnote::storage::sealed::UnlockResult unseal(const xnote::crypto::SecureBuffer& passphrase, const bool read_only = false); // lock the folder, counter, KDF, slots; Opened: the image in memory, migrated; else the folder released (StorageNotSealed, StorageBaseLocked, StorageBaseInvalid, StorageIo)
         _hot void save(void); // a sealed base whose connection changed since the last save: atomic save; else nothing (StorageIo)
-        _cold void wipe(void) noexcept; // close at once without a save (panic)
         _hot _nodiscard bool isDirty(void) const; // a sealed base changed since its last save
+        _cold void setListing(const std::string& alias, const std::string& display_name, const int max_failures); // clear fields of an unsealed base, written at the next save (StorageNotSealed, StorageReadOnly, StorageInvalidSpec)
 
         // ------------ Function ---------- //
         /* getter */
-        _cold _nodiscard inline const std::filesystem::path& getFolder(void) const {return this->_folder;};
-        _cold _nodiscard inline xnote::storage::BaseKind getKind(void) const       {return this->_kind;};
-        _cold _nodiscard inline xnote::storage::Mode getMode(void) const           {return this->_mode;};
-        _cold _nodiscard inline const std::string& getName(void) const             {return this->_name;};
-        _cold _nodiscard inline int getLevel(void) const                           {return this->_level;};
-        _cold _nodiscard inline bool isOpen(void) const                            {return this->_db != nullptr;};
-        _cold _nodiscard inline bool isReadOnly(void) const                        {return this->_readOnly;};
-        _cold _nodiscard inline sqlite3* getHandle(void) const                     {return this->_db;};
+        _cold _nodiscard inline const std::filesystem::path& getFolder(void) const              {return this->_folder;};
+        _cold _nodiscard inline xnote::storage::BaseKind getKind(void) const                    {return this->_kind;};
+        _cold _nodiscard inline xnote::storage::Mode getMode(void) const                        {return this->_mode;};
+        _cold _nodiscard inline const std::string& getName(void) const                          {return this->_name;};
+        _cold _nodiscard inline int getLevel(void) const                                        {return this->_level;};
+        _cold _nodiscard inline bool isOpen(void) const                                         {return this->_db != nullptr;};
+        _cold _nodiscard inline bool isReadOnly(void) const                                     {return this->_readOnly;};
+        _cold _nodiscard inline sqlite3* getHandle(void) const                                  {return this->_db;};
+        _cold _nodiscard inline const xnote::storage::sealed::SealedFile* getSealed(void) const {return this->_sealed.get();}; // header of an unsealed base (clear fields as set), nullptr otherwise
+
+        /* panic */
+        _cold inline void wipe(void) noexcept {this->close();}; // close at once without a save (a sealed base: the key and the image wiped)
 
         // ------------ Operator ---------- //
         Base& operator=(const Base& other) = delete;
