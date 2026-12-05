@@ -30,6 +30,7 @@ File Description:
     #include "../storage/BaseWorker.hpp"      // xnote::storage::BaseWorker
     #include "../notebook/Notebook.hpp"       // xnote::notebook::Notebook
     #include "../api/IRecordStore.hpp"        // xnote::api::IRecordStore
+    #include "../api/IWorkerAccess.hpp"       // xnote::api::IWorkerAccess
     #include "../api/WorkerStore.hpp"         // xnote::api::WorkerStore
     #include <type_traits>                    // std::invoke_result_t
     #include <utility>                        // std::move
@@ -43,7 +44,7 @@ namespace xnote::core { // namespace start
 
 // What the API writes to: reads and the other kinds go to the worker as they are (WorkerStore), the writes of a Notebook base
 // for the kinds of the mode run as one job of the worker thread through notebook::Notebook (validation, [[links]] edges)
-class BaseStore final: public xnote::api::IRecordStore {
+class BaseStore final: public xnote::api::IRecordStore, public xnote::api::IWorkerAccess {
     private:
         xnote::storage::BaseWorker& _worker;
         xnote::api::WorkerStore _plain;
@@ -76,6 +77,7 @@ class BaseStore final: public xnote::api::IRecordStore {
 
         /* setter */
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener) override {this->_plain.setListener(std::move(listener));};
+        _hot _nodiscard xnote::storage::BaseWorker& getWorker(void) const override {return this->_worker;};
 
         // ------------ Operator ---------- //
         BaseStore& operator=(const BaseStore& other) = delete;

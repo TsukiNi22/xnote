@@ -1,0 +1,34 @@
+{
+    "errors": [
+        {
+            "code": "GraphInvalidQuery",
+            "message": "The graph query is not valid",
+            "info": "The message names the parameter and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "GraphNodeNotFound",
+            "message": "No node with this id in the graph",
+            "info": "The node is unknown, deleted or in a category left out",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "GraphUnsupported",
+            "message": "This kind of base has no graph",
+            "info": "A Vault base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageRevisionNotFound",
+            "message": "No revision with this number in the history of the record",
+            "info": "Purged or never written",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StoragePurgeBusy",
+            "message": "A purge of this base is already running",
+            "info": "Wait for its job to end",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

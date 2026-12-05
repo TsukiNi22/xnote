@@ -12,4 +12,7 @@ set(SRC_API
     src/xnote/api/Wire.cpp
     src/xnote/api/Json.cpp
     src/xnote/api/Api.cpp
+    src/xnote/api/HistoryTools.cpp
+    src/xnote/api/GraphRoutes.cpp
+    src/xnote/api/HistoryRoutes.cpp
 )
