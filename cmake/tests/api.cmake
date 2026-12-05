@@ -4,4 +4,6 @@ set(TESTS_API
     xnote/api/Errors.cpp
     xnote/api/Wire.cpp
     xnote/api/Api.cpp
+    xnote/api/BasesBody.cpp
+    xnote/api/Bases.cpp
 )

@@ -123,6 +123,49 @@ TEST(Wire, Base) {
     EXPECT_NE(json.find(R"("kind":"open")"), std::string::npos);
     EXPECT_NE(json.find(R"("locked":true)"), std::string::npos);
     EXPECT_NE(json.find(R"("open":true)"), std::string::npos);
+    EXPECT_NE(json.find(R"("encrypted":false)"), std::string::npos);
+    EXPECT_NE(json.find(R"("sensitive":false)"), std::string::npos);
+    EXPECT_NE(json.find(R"("displayName":null)"), std::string::npos);
+    EXPECT_NE(json.find(R"("refused":false)"), std::string::npos);
+    EXPECT_NE(json.find(R"("name":null)"), std::string::npos); // locked: the real fields are encrypted
+    EXPECT_NE(json.find(R"("owner":null)"), std::string::npos);
+    EXPECT_NE(json.find(R"("created":null)"), std::string::npos);
+}
+
+TEST(Wire, BaseUnlockedSealedWithADisplayName) {
+    xnote::api::BaseInfo info;
+
+    info.id = "b-0123456789ab";
+    info.alias = "Otter";
+    info.displayName = "Holiday photos";
+    info.name = "Accounts";
+    info.owner = "me";
+    info.created = "2026-12-04";
+    info.mode = "vault";
+    info.kind = "sealed";
+    info.level = 3;
+    info.readOnly = true;
+    info.refused = true;
+    const std::string json = xnote::api::Wire::base(info);
+
+    EXPECT_NE(json.find(R"("alias":"Otter")"), std::string::npos);
+    EXPECT_NE(json.find(R"("displayName":"Holiday photos")"), std::string::npos);
+    EXPECT_NE(json.find(R"("name":"Accounts")"), std::string::npos);
+    EXPECT_NE(json.find(R"("owner":"me")"), std::string::npos);
+    EXPECT_NE(json.find(R"("kind":"sealed")"), std::string::npos);
+    EXPECT_NE(json.find(R"("level":3)"), std::string::npos);
+    EXPECT_NE(json.find(R"("encrypted":true)"), std::string::npos);
+    EXPECT_NE(json.find(R"("sensitive":true)"), std::string::npos);
+    EXPECT_NE(json.find(R"("readOnly":true)"), std::string::npos);
+    EXPECT_NE(json.find(R"("refused":true)"), std::string::npos);
+}
+
+TEST(Wire, BaseShowsReadOnlyOnlyWhenUnlocked) {
+    xnote::api::BaseInfo info;
+
+    info.readOnly = true;
+    info.locked = true;
+    EXPECT_NE(xnote::api::Wire::base(info).find(R"("readOnly":false)"), std::string::npos);
 }
 
 TEST(Wire, Session) {

@@ -43,6 +43,9 @@ void xnote::api::Api::install(xnote::server::Router& router)
 
     router.add(xnote::server::Method::Get, base + "/session", this->guard_(&xnote::api::Api::getSession_));
     router.add(xnote::server::Method::Get, base + "/bases", this->guard_(&xnote::api::Api::getBases_));
+    router.add(xnote::server::Method::Post, base + "/bases", this->guard_(&xnote::api::Api::createBase_));
+    router.add(xnote::server::Method::Post, base + "/bases/{b}/unlock", this->guard_(&xnote::api::Api::unlockBase_));
+    router.add(xnote::server::Method::Post, base + "/bases/{b}/lock", this->guard_(&xnote::api::Api::lockBase_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::listRecords_));
     router.add(xnote::server::Method::Post, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::createRecord_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::getRecord_));
@@ -59,6 +62,11 @@ void xnote::api::Api::setPublisher(xnote::api::Publisher publisher)
 }
 
 void xnote::api::Api::addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store)
+{
+    this->register_(info, store);
+}
+
+void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) const
 {
     const std::string id = info.id;
 
@@ -93,7 +101,13 @@ xnote::api::Api::Entry xnote::api::Api::resolve_(const xnote::server::Request& r
     std::shared_lock<std::shared_mutex> lock(this->_lock);
     const auto it = this->_bases.find(request.params.at("b"));
 
-    if (it == this->_bases.end()) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
+    if (it == this->_bases.end()) {
+        if (this->_catalog != nullptr) { // a base of the install that was never unlocked: locked, not unknown
+            (void)this->_catalog->find(request.params.at("b")); // ApiBaseNotFound, InstallBaseDestroyed
+            throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
+        }
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
+    }
     if (it->second.info.locked || it->second.store == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
     if (write && it->second.info.readOnly) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
     return it->second;
@@ -117,20 +131,5 @@ xnote::server::Response xnote::api::Api::getSession_(_unused const xnote::server
     xnote::server::Response response;
 
     response.body = xnote::api::Json::data(xnote::api::Wire::session(this->_session), 0);
-    return response;
-}
-
-xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::Request& request) const
-{
-    std::shared_lock<std::shared_mutex> lock(this->_lock);
-    xnote::server::Response response;
-    std::string items = "[";
-
-    for (const auto &[id, entry]: this->_bases) {
-        if (items.size() > 1) items += ",";
-        items += xnote::api::Wire::base(entry.info);
-    }
-    items += "]";
-    response.body = xnote::api::Json::data(items, 0);
     return response;
 }

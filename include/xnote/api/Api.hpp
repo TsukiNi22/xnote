@@ -25,16 +25,17 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>            // _cold, _hot, _nodiscard
-    #include "../server/ServerType.hpp"   // xnote::server::Request, Response, Handler
-    #include "../server/Router.hpp"       // xnote::server::Router
-    #include "IRecordStore.hpp"           // xnote::api::IRecordStore
-    #include "ApiType.hpp"                // xnote::api::BaseInfo, SessionInfo
-    #include <shared_mutex>               // std::shared_mutex
-    #include <string_view>                // std::string_view
-    #include <functional>                 // std::function
-    #include <string>                     // std::string
-    #include <map>                        // std::map
+    #include <utils/utils.hpp>             // _cold, _hot, _nodiscard
+    #include "../install/BaseCatalog.hpp"  // xnote::install::BaseCatalog, BaseEntry
+    #include "../server/ServerType.hpp"    // xnote::server::Request, Response, Handler
+    #include "../server/Router.hpp"        // xnote::server::Router
+    #include "IRecordStore.hpp"            // xnote::api::IRecordStore
+    #include "ApiType.hpp"                 // xnote::api::BaseInfo, SessionInfo
+    #include <shared_mutex>                // std::shared_mutex
+    #include <string_view>                 // std::string_view
+    #include <functional>                  // std::function
+    #include <string>                      // std::string
+    #include <map>                         // std::map
 
 namespace xnote::api { // namespace start
 //----------------------------------------------------------------//
@@ -56,17 +57,23 @@ class Api {
 
         xnote::api::SessionInfo _session;
         xnote::api::Publisher _publisher;
-        std::map<std::string, xnote::api::Api::Entry> _bases; // by id
+        xnote::install::BaseCatalog* _catalog = nullptr; // discovery, create, unlock, lock (none: only the bases added by addBase)
+        mutable std::map<std::string, xnote::api::Api::Entry> _bases; // by id; changed by the unlock and lock routes
         mutable std::shared_mutex _lock;
 
         // ---------- Pre-Function -------- //
         /* tools */
         _hot _nodiscard xnote::api::Api::Entry resolve_(const xnote::server::Request& request, const bool write) const; // ApiBaseNotFound, ApiBaseLocked, StorageReadOnly
+        _cold void register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) const; // the entry of a base that is now unlocked
+        _cold void publish_(const std::string_view type, const std::string_view json) const;
         _hot _nodiscard xnote::server::Handler guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const); // route + the answer of its exceptions
 
         /* routes */
         _cold _nodiscard xnote::server::Response getSession_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response getBases_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response createBase_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response unlockBase_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response lockBase_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response listRecords_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response createRecord_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response getRecord_(const xnote::server::Request& request) const;
@@ -80,10 +87,13 @@ class Api {
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
+        _cold void lockBase(const std::string& id) const; // what POST /bases/{b}/lock does (idle lock of the guard): registry, opener, event `lock`; the opener's exception comes last
+        _cold void wipeAll(void) const; // panic: every sealed or sensitive base zeroed (no final save) and locked, no event (the guard publishes `wipe` first); never throws
 
         // ------------ Function ---------- //
         /* setter */
         _cold inline void setSession(const xnote::api::SessionInfo& session) {this->_session = session;}; // before install
+        _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)   {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
 
         // ------------ Operator ---------- //
         Api& operator=(const Api& other) = delete;

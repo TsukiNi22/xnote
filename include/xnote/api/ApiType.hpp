@@ -34,15 +34,17 @@ namespace xnote::api { // namespace start
 struct BaseInfo {
     std::string id; // used in the routes: /b/{id}/...
     std::string alias; // listing name in the picker (the id when empty)
+    std::string displayName; // custom listing name of a sealed base (clear text), empty = none
     std::string mode; // notebook, profiler, vault
     std::string kind = "open"; // open, sealed
-    int level = 0; // protection level (0 until the sealed bases, milestone M2)
-    std::string name; // display name
+    int level = 0; // protection level: encrypted (1) + sensitive (2)
+    std::string name; // real name (null on the wire while the base is locked)
     std::string owner;
     std::string created; // ISO date, ex: 2026-12-04
     bool locked = false; // sealed base not unlocked: its records answer 423
     bool open = true; // the base opened by this window (the store takes the first unlocked base of its mode, this one first)
     bool readOnly = false; // every write answers 403 storage.read_only
+    bool refused = false; // the main app role does not open it (level above 0)
 };
 
 // GET /session

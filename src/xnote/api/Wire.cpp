@@ -106,14 +106,19 @@ std::string xnote::api::Wire::base(const xnote::api::BaseInfo& info)
     std::string out = "{\"id\":" + xnote::api::Json::escape(info.id);
 
     out += ",\"alias\":" + xnote::api::Json::escape(info.alias.empty() ? info.id : info.alias);
-    out += ",\"name\":" + xnote::api::Json::escape(info.name);
+    out += ",\"displayName\":" + (info.displayName.empty() ? std::string("null") : xnote::api::Json::escape(info.displayName));
+    out += ",\"name\":" + (info.locked ? std::string("null") : xnote::api::Json::escape(info.name)); // encrypted while locked
     out += ",\"mode\":" + xnote::api::Json::escape(info.mode);
     out += ",\"kind\":" + xnote::api::Json::escape(info.kind);
     out += ",\"level\":" + std::to_string(info.level);
-    out += ",\"owner\":" + xnote::api::Json::escape(info.owner);
-    out += ",\"created\":" + xnote::api::Json::escape(info.created);
+    out += std::string(",\"encrypted\":") + ((info.level & 1) != 0 ? "true" : "false");
+    out += std::string(",\"sensitive\":") + ((info.level & 2) != 0 ? "true" : "false");
+    out += std::string(",\"readOnly\":") + (info.readOnly && !info.locked ? "true" : "false");
+    out += ",\"owner\":" + (info.locked ? std::string("null") : xnote::api::Json::escape(info.owner));
+    out += ",\"created\":" + (info.locked ? std::string("null") : xnote::api::Json::escape(info.created));
     out += std::string(",\"locked\":") + (info.locked ? "true" : "false");
     out += std::string(",\"open\":") + (info.open ? "true" : "false");
+    out += std::string(",\"refused\":") + (info.refused ? "true" : "false");
     out += "}";
     return out;
 }

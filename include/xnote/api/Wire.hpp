@@ -45,7 +45,7 @@ class Wire {
         _hot _nodiscard static std::string record(const xnote::storage::Record& record, const std::vector<std::string>& fields = {}); // {id, rev, created, updated, data}, data reduced to fields when given
         _hot _nodiscard static std::string list(const xnote::storage::Page& page, const std::vector<std::string>& fields = {}); // {data: [record], rev: change number, next: cursor | null}
         _hot _nodiscard static std::string change(const std::string_view base, const xnote::storage::Change& change); // {base, kind, id, op, rev, author}: data of the "change" event
-        _hot _nodiscard static std::string base(const xnote::api::BaseInfo& info); // {id, alias, name, mode, kind, level, owner, created, locked, open}
+        _hot _nodiscard static std::string base(const xnote::api::BaseInfo& info); // {id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}
         _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, version, lang, route, readOnly}
 
         // ------------ Operator ---------- //
