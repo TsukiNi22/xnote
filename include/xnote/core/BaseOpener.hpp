@@ -25,6 +25,7 @@ File Description:
 
     /* type */
     #define _Attribute
+    #include "../storage/blobs/BlobService.hpp" // xnote::storage::blobs::BlobService, BlobStore
     #include <utils/utils.hpp>              // _cold, _nodiscard
     #include "../install/IBaseOpener.hpp"   // xnote::install::IBaseOpener
     #include "../install/InstallType.hpp"   // BaseEntry, CreateSpec, OpenedBase, UnlockOutcome
@@ -52,6 +53,8 @@ class BaseOpener final: public xnote::install::IBaseOpener {
         struct Live {
             std::unique_ptr<xnote::storage::BaseWorker> worker;
             std::unique_ptr<xnote::core::BaseStore> store; // after the worker: it ends first
+            std::unique_ptr<xnote::storage::blobs::BlobStore> blobStore; // the blob files and keys (M4); closed before the worker locks
+            std::unique_ptr<xnote::storage::blobs::BlobService> blobs; // after the store: it ends first
         };
 
         xnote::crypto::Argon2Params _params; // cost of the key derivation of a new sealed base (the defaults of crypto; lower only in the tests)

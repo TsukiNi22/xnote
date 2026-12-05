@@ -27,6 +27,10 @@ File Description:
 #include "xnote/api/Json.hpp"
 #include "xnote/api/Wire.hpp"
 #include "xnote/api/Api.hpp"
+#include "xnote/storage/blobs/BlobService.hpp"
+#include "xnote/storage/blobs/Sniff.hpp"
+#include "xnote/notebook/Media.hpp"
+#include <functional>
 #include <optional>
 #include <cstdint>
 #include <cstddef>
@@ -142,6 +146,28 @@ std::vector<std::string> fields_of(const xnote::server::Request& request)
     return fields;
 }
 
+// A `media` record names blobs of the base: they must exist, the type must fit (the shape is the validator of notebook/Media)
+void check_media(xnote::storage::blobs::BlobService* blobs, const std::string& kind, const std::string& data)
+{
+    const std::function<bool(const xnote::storage::blobs::Blob&)> av = [](const xnote::storage::blobs::Blob& blob) {return blob.type == xnote::storage::blobs::BlobType::Video || blob.type == xnote::storage::blobs::BlobType::Audio;};
+
+    if (kind != "media" || blobs == nullptr) return;
+    const std::optional<std::string> id = xnote::notebook::Media::blobOf(data);
+    const std::optional<std::string> poster = xnote::notebook::Media::posterOf(data);
+    const std::optional<std::string> type = xnote::api::Json::parse(data).getString("type");
+
+    if (id.has_value() && type.has_value()) {
+        const xnote::storage::blobs::Blob blob = blobs->info(*id); // StorageBlobNotFound
+        const std::string_view name = xnote::storage::blobs::Sniff::typeName(blob.type);
+        const bool container = blob.mime.ends_with("/mp4") || blob.mime.ends_with("/webm") || blob.mime.ends_with("/ogg");
+
+        if (*type != name && !(av(blob) && container && (*type == "video" || *type == "audio")))
+            throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookInvalid, "type: the blob is " + std::string(name) + ", not " + *type);
+    }
+    if (poster.has_value() && blobs->info(*poster).type != xnote::storage::blobs::BlobType::Image)
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookInvalid, "poster: must be an image blob");
+}
+
 xnote::server::Response record_response(const int status, const xnote::storage::Record& record)
 {
     xnote::server::Response response;
@@ -222,6 +248,7 @@ xnote::server::Response xnote::api::Api::createRecord_(const xnote::server::Requ
         id = *proposed;
         check_id(id);
     }
+    check_media(entry.blobs, kind, *body.getRaw("data"));
     return record_response(201, entry.store->create(kind, id, *body.getRaw("data"), author_of(request, &body)));
 }
 
@@ -249,6 +276,7 @@ xnote::server::Response xnote::api::Api::replaceRecord_(const xnote::server::Req
     const xnote::api::Json body = read_body(request);
 
     (void)fetch(*entry.store, kind, id);
+    check_media(entry.blobs, kind, *body.getRaw("data"));
     try {
         return record_response(200, entry.store->update(kind, id, *body.getRaw("data"), rev, author_of(request, &body)));
     } catch (const utils::exception::IException& e) {
@@ -272,6 +300,7 @@ xnote::server::Response xnote::api::Api::patchRecord_(const xnote::server::Reque
 
     try {
         if (current.rev != rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict);
+        check_media(entry.blobs, kind, xnote::api::Json::mergePatch(current.data, *body.getRaw("data")));
         return record_response(200, entry.store->update(kind, id, xnote::api::Json::mergePatch(current.data, *body.getRaw("data")), rev, author_of(request, &body))); // the rev check of update covers a write between the read and here
     } catch (const utils::exception::IException& e) {
         if (is_conflict(e)) return conflict(*entry.store, kind, id, e);

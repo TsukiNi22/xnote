@@ -3,6 +3,7 @@
 set(SRC_NOTEBOOK
     src/xnote/notebook/Notebook.cpp
     src/xnote/notebook/Check.cpp
+    src/xnote/notebook/Media.cpp
     src/xnote/notebook/Page.cpp
     src/xnote/notebook/Links.cpp
     src/xnote/notebook/RepositoryRecords.cpp

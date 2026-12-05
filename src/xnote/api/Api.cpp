@@ -37,6 +37,17 @@ File Description:
 
 /* ------------------------------- setup ------------------------------- */
 
+xnote::server::Handler xnote::api::Api::blob_(xnote::server::Response (xnote::api::Blobs::*route)(const xnote::server::Request&) const) const
+{
+    return [this, route](const xnote::server::Request& request) {
+        try {
+            return ((*this->_blobs).*route)(request);
+        } catch (...) {
+            return xnote::api::Errors::fromCurrent();
+        }
+    };
+}
+
 void xnote::api::Api::install(xnote::server::Router& router)
 {
     const std::string base = "/api/v1";
@@ -56,6 +67,22 @@ void xnote::api::Api::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Post, base + "/bases/scan", this->guard_(&xnote::api::Api::scanBases_));
     router.add(xnote::server::Method::Get, base + "/bases/{b}/settings", this->guard_(&xnote::api::Api::getSettings_));
     router.add(xnote::server::Method::Put, base + "/bases/{b}/settings", this->guard_(&xnote::api::Api::putSettings_));
+    this->_blobs = std::make_unique<xnote::api::Blobs>([this](const xnote::server::Request& request, const bool write) -> xnote::storage::blobs::BlobService& {
+        const xnote::api::Api::Entry entry = this->resolve_(request, write);
+
+        if (entry.blobs == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerNotFound, "no blobs in this base");
+        return *entry.blobs;
+    }, [this](const xnote::server::Request& request) {
+        std::shared_lock<std::shared_mutex> lock(this->_lock);
+        const auto it = this->_bases.find(request.params.at("b"));
+
+        return it == this->_bases.end() || it->second.info.level > 0; // encrypted or sensitive: no-store, no ETag
+    });
+    router.add(xnote::server::Method::Post, base + "/b/{b}/blobs", this->blob_(&xnote::api::Blobs::upload));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/blobs/usage", this->blob_(&xnote::api::Blobs::usage));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/blobs/{id}", this->blob_(&xnote::api::Blobs::download));
+    router.add(xnote::server::Method::Get, base + "/b/{b}/blobs/{id}/info", this->blob_(&xnote::api::Blobs::info));
+    router.add(xnote::server::Method::Delete, base + "/b/{b}/blobs/{id}", this->blob_(&xnote::api::Blobs::remove));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::listRecords_));
     router.add(xnote::server::Method::Post, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::createRecord_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::getRecord_));
@@ -102,19 +129,27 @@ void xnote::api::Api::notify_(const std::string& id, const bool opened) const
     }
 }
 
+void xnote::api::Api::addBlobs(const std::string& id, xnote::storage::blobs::BlobService& blobs)
+{
+    std::unique_lock<std::shared_mutex> lock(this->_lock);
+    const auto it = this->_bases.find(id);
+
+    if (it != this->_bases.end()) it->second.blobs = &blobs;
+}
+
 void xnote::api::Api::addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store)
 {
     this->register_(info, store);
 }
 
-void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) const
+void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store, xnote::storage::blobs::BlobService* blobs) const
 {
     const std::string id = info.id;
 
     {
         std::unique_lock<std::shared_mutex> lock(this->_lock);
 
-        this->_bases[id] = {info, &store};
+        this->_bases[id] = {info, &store, blobs};
     }
     store.setListener([this, id](const xnote::storage::Change& change) { // the worker thread of the base
         xnote::api::Publisher publisher;

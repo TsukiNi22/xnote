@@ -49,6 +49,7 @@ class Blobs {
         _hot _nodiscard xnote::server::Response download(const xnote::server::Request& request) const; // GET /b/{b}/blobs/{id}: 200, 206, 304, 416
         _hot _nodiscard xnote::server::Response info(const xnote::server::Request& request) const; // GET /b/{b}/blobs/{id}/info
         _hot _nodiscard xnote::server::Response remove(const xnote::server::Request& request) const; // DELETE /b/{b}/blobs/{id}
+        _hot _nodiscard xnote::server::Response usage(const xnote::server::Request& request) const; // GET /b/{b}/blobs/usage: {count, bytes, duress} of the rows of this region
 
         // ------------ Operator ---------- //
         Blobs& operator=(const Blobs& other) = delete;

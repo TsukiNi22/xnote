@@ -27,8 +27,11 @@ File Description:
 #include "xnote/notebook/Starter.hpp"
 #include "xnote/core/BaseOpener.hpp"
 #include "xnote/guard/Destruct.hpp"
+#include "xnote/storage/blobs/BlobService.hpp"
+#include "xnote/storage/blobs/BlobStore.hpp"
 #include "xnote/storage/Base.hpp"
 #include <system_error>
+#include <string_view>
 #include <filesystem>
 #include <exception>
 #include <iostream>
@@ -98,6 +101,23 @@ xnote::install::OpenedBase xnote::core::BaseOpener::adopt_(const std::filesystem
     live.worker = std::move(worker);
     live.store = std::make_unique<xnote::core::BaseStore>(*live.worker);
     opened.store = live.store.get();
+    if (base.getKind() == xnote::storage::BaseKind::Sealed) { // the two keys of the blobs come from the data key, on the worker thread that owns it
+        std::pair<xnote::crypto::SecureBuffer, xnote::crypto::SecureBuffer> keys = live.worker->submitBase([](xnote::storage::Base& open) {
+            const std::string_view root = xnote::storage::blobs::LABEL_ROOT;
+            const std::string_view dedup = xnote::storage::blobs::LABEL_DEDUP;
+
+            return std::make_pair(open.subKey(root), open.subKey(dedup));
+        }).get();
+
+        live.blobStore = std::make_unique<xnote::storage::blobs::BlobStore>(folder, std::move(keys.first), std::move(keys.second), (base.getLevel() & 2) != 0);
+    } else live.blobStore = std::make_unique<xnote::storage::blobs::BlobStore>(folder, base.getLevel() > 0);
+    live.blobs = std::make_unique<xnote::storage::blobs::BlobService>(*live.worker, *live.blobStore);
+    opened.blobs = live.blobs.get();
+    try {
+        (void)live.blobs->sweep(); // orphans of a crash; a read-only open does nothing
+    } catch (...) {
+        /* the next open tries again */
+    }
     std::lock_guard<std::mutex> lock(this->_lock);
 
     if (!this->_live.emplace(folder.generic_string(), std::move(live)).second) throw ErrorException(ExternalCode::InstallAlreadyUnlocked);
@@ -228,6 +248,7 @@ void xnote::core::BaseOpener::lock(const xnote::install::BaseEntry& entry)
     std::exception_ptr failure;
 
     if (!this->retire_(entry.folder, live)) return;
+    if (live.blobStore) live.blobStore->close(); // downloads and uploads stop, the keys are wiped
     try {
         live.worker->seal();
     } catch (...) { // the save failed: the base is closed anyway, the caller tells the page
@@ -251,6 +272,7 @@ void xnote::core::BaseOpener::wipe(const xnote::install::BaseEntry& entry)
     xnote::core::BaseOpener::Live live;
 
     if (!this->retire_(entry.folder, live)) return;
+    if (live.blobStore) live.blobStore->close();
     live.worker->wipe();
     this->keep_(std::move(live));
 }
@@ -264,6 +286,8 @@ xnote::core::BaseOpener::~BaseOpener() noexcept
 
         live.swap(this->_live);
     }
-    for (auto &[folder, one]: live)
+    for (auto &[folder, one]: live) {
+        if (one.blobStore) one.blobStore->close();
         one.worker->stop();
+    }
 }

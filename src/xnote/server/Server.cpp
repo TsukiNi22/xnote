@@ -30,6 +30,8 @@ File Description:
 #include <utility>
 #include <httplib.h>
 #include <exception>
+#include <stdexcept>
+#include <regex>
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
@@ -47,6 +49,7 @@ const char* const CSP = "default-src 'self'; script-src 'self'; style-src 'self'
 const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
+const char* const BLOB_UPLOAD = R"(/api/v1/b/[^/]+/blobs)"; // POST: a raw body of up to maxBlobBody bytes, streamed to the blob service
 const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
 const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
 constexpr std::size_t STACK_SCRUB = 32 << 10; // bytes of stack zeroed after a secret body was read (httplib reads into a 16 KiB stack buffer)
@@ -79,11 +82,40 @@ std::string media_type(const std::string& header)
     return type.substr(first, last - first + 1);
 }
 
-void reply(httplib::Response& res, const xnote::server::Response& response)
+bool is_blob_upload(const httplib::Request& req)
+{
+    static const std::regex pattern(BLOB_UPLOAD);
+
+    return req.method == "POST" && std::regex_match(req.path, pattern);
+}
+
+// req given: the answer may carry a source (If-Range is checked against its ETag)
+void reply(httplib::Response& res, const xnote::server::Response& response, const httplib::Request* req = nullptr)
 {
     res.status = response.status;
     for (const auto &[name, value]: response.headers)
         res.set_header(name, value);
+    if (response.source && response.status == 200) {
+        const std::shared_ptr<xnote::server::Source> source = response.source;
+
+        if (req != nullptr && req->has_header("If-Range")) {
+            const auto etag = response.headers.find("ETag");
+
+            if (etag == response.headers.end() || etag->second != req->get_header_value("If-Range")) const_cast<httplib::Request*>(req)->ranges.clear(); // no strong validator that matches: the whole file
+        }
+        res.status = -1; // httplib picks 200 or 206 (and 416) from the Range header
+        res.set_content_provider(source->length, response.contentType, [source](const std::size_t offset, const std::size_t length, httplib::DataSink& sink) {
+            try {
+                source->read(offset, length, [&sink](const std::span<const std::uint8_t> bytes) {
+                    if (!sink.write(reinterpret_cast<const char*>(bytes.data()), bytes.size())) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, "the client left");
+                });
+                return true;
+            } catch (...) {
+                return false; // the connection ends: bytes already sent were authenticated, none are made up
+            }
+        });
+        return;
+    }
     if (!response.body.empty()) res.set_content(response.body, response.contentType);
 }
 
@@ -161,6 +193,18 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
 
         if (site != "same-origin" && site != "none") return refuse(res, 403, "server.bad_origin", "cross-site request");
     }
+    if (is_blob_upload(req)) { // raw bytes, its own limit; the content type is checked by the blob service (sniffed)
+        if (!req.has_header("Content-Length")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
+        const std::string text = req.get_header_value("Content-Length");
+        std::uint64_t length = 0;
+        const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
+
+        if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
+        if (req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
+        if (length > config.maxBlobBody) return refuse(res, 413, "storage.blob_too_large", "the blob is over 4 GiB");
+        return true;
+    }
+    if (mutating && req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required"); // httplib's own limit is the blob one: a body without a length would not stop at maxBody
     if (req.has_header("Content-Length")) {
         const std::string text = req.get_header_value("Content-Length");
         std::size_t length = 0;
@@ -254,7 +298,7 @@ void xnote::server::Server::start(void)
     const std::size_t workers = this->_config.workers;
 
     http.new_task_queue = [workers]() {return new httplib::ThreadPool(workers);};
-    http.set_payload_max_length(this->_config.maxBody);
+    http.set_payload_max_length(static_cast<std::size_t>(std::max<std::uint64_t>(this->_config.maxBody, this->_config.maxBlobBody)));
     http.set_read_timeout(10, 0);
     http.set_write_timeout(10, 0);
     http.set_tcp_nodelay(true);
@@ -271,7 +315,7 @@ void xnote::server::Server::start(void)
     });
     http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
         (void)req;
-        res.set_header("Content-Security-Policy", CSP);
+        if (!res.has_header("Content-Security-Policy")) res.set_header("Content-Security-Policy", CSP); // a blob answer sets a stricter one
         res.set_header("X-Content-Type-Options", "nosniff");
         res.set_header("X-Frame-Options", "DENY");
         res.set_header("Referrer-Policy", "no-referrer");
@@ -283,6 +327,7 @@ void xnote::server::Server::start(void)
         (void)req;
         if (!res.body.empty()) return;
         if (res.status == 413) reply(res, xnote::api::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+        else if (res.status == 416) reply(res, xnote::api::Errors::response(416, "storage.blob_range", "the range is outside the blob"));
         else if (res.status < 500) reply(res, xnote::api::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
         else reply(res, xnote::api::Errors::response(res.status, "server.internal", "internal error"));
     });
@@ -296,6 +341,30 @@ void xnote::server::Server::start(void)
     });
     http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
         stream(this->_hub, req, res);
+    });
+    // The upload of a blob: the body goes piece by piece to the handler (Request::stream), never whole in memory
+    http.Post(BLOB_UPLOAD, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+        xnote::server::Request request = convert(req);
+
+        request.stream = [&reader](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
+            std::exception_ptr failure;
+            const bool read = reader([&consumer, &failure](const char* data, const std::size_t size) {
+                try {
+                    consumer(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(data), size));
+                    return true;
+                } catch (...) {
+                    failure = std::current_exception();
+                    return false;
+                }
+            });
+
+            if (failure) std::rethrow_exception(failure);
+            if (!read) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, "the request body could not be read");
+        };
+        const xnote::server::Response response = this->serve_(request);
+
+        reply(res, response);
+        if (response.status >= 400) res.set_header("Connection", "close"); // the body may be half read: the connection is not reused
     });
     // Before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
     http.Post(SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
@@ -331,7 +400,7 @@ void xnote::server::Server::start(void)
         const httplib::Server::Handler handler = [this](const httplib::Request& req, httplib::Response& res) {
             xnote::server::Request request = convert(req);
 
-            reply(res, this->serve_(request));
+            reply(res, this->serve_(request), &req);
         };
 
         if (method == "GET") http.Get(".*", handler);
