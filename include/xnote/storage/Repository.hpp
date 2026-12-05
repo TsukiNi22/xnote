@@ -50,7 +50,7 @@ class Repository {
         _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id = ""); // id empty = a new ULID; StorageConflict when taken, StorageInvalidJson
         _hot _nodiscard std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const; // deleted records included
         _hot _nodiscard xnote::storage::Page list(const xnote::storage::Query& query) const; // creation order, cursor pagination
-        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author); // rev = the one read (StorageConflict otherwise), StorageNotFound
+        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // rev = the one read (StorageConflict otherwise), StorageNotFound; op Revert also takes a deleted record and brings it back
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author); // soft delete (new revision), rev = the one read
 
         /* history */

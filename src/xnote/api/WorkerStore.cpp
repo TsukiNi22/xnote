@@ -41,9 +41,9 @@ xnote::storage::Record xnote::api::WorkerStore::create(const std::string& kind, 
     return this->run_([kind, id, data, author](xnote::storage::Repository& repository) {return repository.create(kind, data, author, id);});
 }
 
-xnote::storage::Record xnote::api::WorkerStore::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::api::WorkerStore::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
-    return this->run_([kind, id, data, rev, author](xnote::storage::Repository& repository) {return repository.update(kind, id, data, rev, author);});
+    return this->run_([kind, id, data, rev, author, op](xnote::storage::Repository& repository) {return repository.update(kind, id, data, rev, author, op);});
 }
 
 xnote::storage::Record xnote::api::WorkerStore::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)

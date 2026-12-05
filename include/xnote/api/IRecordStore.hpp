@@ -43,7 +43,7 @@ class IRecordStore {
         _hot _nodiscard virtual std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const = 0; // deleted records included
         _hot _nodiscard virtual xnote::storage::Page list(const xnote::storage::Query& query) const = 0; // records, next cursor, change number
         _hot virtual xnote::storage::Record create(const std::string& kind, const std::string& id, const std::string& data, const xnote::storage::Author& author) = 0; // id empty = the base picks it, else StorageConflict when taken
-        _hot virtual xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author) = 0; // StorageConflict when rev is not the current one
+        _hot virtual xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) = 0; // StorageConflict when rev is not the current one; op Revert: a restore of a deleted record is allowed
         _hot virtual xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) = 0; // the deleted record (its revision is the one of the deletion)
         _cold virtual void setListener(std::function<void(const xnote::storage::Change&)> listener) = 0; // after each committed write, on any thread
 

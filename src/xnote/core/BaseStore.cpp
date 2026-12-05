@@ -35,14 +35,14 @@ xnote::storage::Record xnote::core::BaseStore::create(const std::string& kind, c
     });
 }
 
-xnote::storage::Record xnote::core::BaseStore::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::core::BaseStore::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
-    if (!this->routed_(kind)) return this->_plain.update(kind, id, data, rev, author);
-    return this->run_([kind, id, data, rev, author](xnote::storage::Repository& repository) {
+    if (!this->routed_(kind)) return this->_plain.update(kind, id, data, rev, author, op);
+    return this->run_([kind, id, data, rev, author, op](xnote::storage::Repository& repository) {
         xnote::notebook::RepositoryRecords records(repository);
         xnote::notebook::Notebook notebook(records);
 
-        return notebook.update(kind, id, data, rev, author);
+        return notebook.update(kind, id, data, rev, author, op);
     });
 }
 
