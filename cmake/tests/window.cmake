@@ -2,4 +2,5 @@
 set(TESTS_WINDOW
     xnote/window/Browser.cpp
     xnote/window/OpenUrl.cpp
+    xnote/window/Window.cpp
 )
