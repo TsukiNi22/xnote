@@ -25,6 +25,7 @@ File Description:
 
     /* type */
     #include "xnote/storage/StorageType.hpp" // xnote::storage::Record, Edge, Query, Author
+    #include <functional>                    // std::function
     #include <optional>                      // std::optional
     #include <cstdint>                       // std::uint64_t
     #include <string>                        // std::string
@@ -43,6 +44,26 @@ class IRecords {
         virtual xnote::storage::Page list(const xnote::storage::Query& query) const = 0;
         virtual xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) = 0;
         virtual xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) = 0;
+        virtual std::size_t count(const xnote::storage::Query& query) const // the records `list` would give (cursor and limit ignored); a slow default over `list`
+        {
+            xnote::storage::Query page = query;
+            std::size_t total = 0;
+
+            page.limit = 1000;
+            page.cursor.clear();
+            for (;;) {
+                const xnote::storage::Page one = this->list(page);
+
+                total += one.records.size();
+                if (one.next.empty()) return total;
+                page.cursor = one.next;
+            }
+        }
+        virtual void batch(const std::function<void(void)>& writes, const std::string& quietKind) // the writes in one transaction, all or nothing; the changes of the records of `quietKind` are not queued. The default runs them one by one
+        {
+            (void)quietKind;
+            writes();
+        }
         virtual void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) = 0; // replace the edges of this kind
         virtual std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const = 0;
         virtual std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const = 0;

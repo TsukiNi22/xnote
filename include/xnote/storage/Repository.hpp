@@ -28,6 +28,7 @@ File Description:
     #include <utils/utils.hpp> // _cold, _hot, _nodiscard
     #include "StorageType.hpp" // xnote::storage::Record, Revision, Ref, Edge, Query, Page, Change, Author
     #include "Base.hpp"        // xnote::storage::Base
+    #include <functional>      // std::function
     #include <optional>        // std::optional
     #include <cstdint>         // std::uint64_t
     #include <cstddef>         // std::size_t
@@ -52,6 +53,9 @@ class Repository {
         _hot _nodiscard xnote::storage::Page list(const xnote::storage::Query& query) const; // creation order, cursor pagination
         _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // rev = the one read (StorageConflict otherwise), StorageNotFound; op Revert also takes a deleted record and brings it back
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author); // soft delete (new revision), rev = the one read
+
+        _hot _nodiscard std::size_t count(const xnote::storage::Query& query) const; // the records `list` would give (cursor and limit ignored)
+        _hot void batch(const std::function<void(void)>& writes, const std::string& quietKind = ""); // the writes of `writes` in one transaction (all or nothing: an exception rolls back everything); the changes of the records of `quietKind` are not queued
 
         /* history */
         _cold _nodiscard std::vector<xnote::storage::Revision> history(const std::string& kind, const std::string& id) const; // oldest first

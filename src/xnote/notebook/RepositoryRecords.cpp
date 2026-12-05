@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 
 #include "xnote/notebook/RepositoryRecords.hpp"
+#include <functional>
 #include <optional>
 #include <cstdint>
 #include <string>
@@ -46,6 +47,16 @@ xnote::storage::Record xnote::notebook::RepositoryRecords::update(const std::str
 xnote::storage::Record xnote::notebook::RepositoryRecords::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)
 {
     return this->_repository.remove(kind, id, rev, author);
+}
+
+std::size_t xnote::notebook::RepositoryRecords::count(const xnote::storage::Query& query) const
+{
+    return this->_repository.count(query);
+}
+
+void xnote::notebook::RepositoryRecords::batch(const std::function<void(void)>& writes, const std::string& quietKind)
+{
+    this->_repository.batch(writes, quietKind);
 }
 
 void xnote::notebook::RepositoryRecords::setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to)

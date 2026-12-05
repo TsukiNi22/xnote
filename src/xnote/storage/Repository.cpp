@@ -26,6 +26,7 @@ File Description:
 #include "xnote/storage/Sql.hpp"
 #include <string_view>
 #include <algorithm>
+#include <functional>
 #include <sqlite3.h>
 #include <optional>
 #include <yyjson.h>
@@ -275,10 +276,41 @@ std::optional<xnote::storage::Record> xnote::storage::Repository::get(const std:
     return row->record;
 }
 
+std::size_t xnote::storage::Repository::count(const xnote::storage::Query& query) const
+{
+    sqlite3* db = readable(this->_base);
+    // with the deleted ones the count is read in the (kind, id) index alone: no row to open
+    xnote::storage::Statement statement(db, std::string("SELECT COUNT(*) FROM records WHERE kind = ?1 AND (?2 = '' OR (id >= ?2 AND id < ?3))") + (query.withDeleted ? "" : " AND deleted = 0"));
+
+    check_kind(query.kind);
+    statement.bind(1, query.kind);
+    statement.bind(2, query.prefix);
+    statement.bind(3, query.prefix + '\x7f');
+    if (!statement.step()) return 0;
+    return static_cast<std::size_t>(statement.integer(0));
+}
+
+void xnote::storage::Repository::batch(const std::function<void(void)>& writes, const std::string& quietKind)
+{
+    sqlite3* db = writable(this->_base);
+    const std::size_t before = this->_changes.size();
+    xnote::storage::Transaction transaction(db);
+
+    try {
+        writes(); // the writes inside see an open transaction and do not start their own
+        transaction.commit();
+    } catch (...) { // the transaction rolls back when it goes out of scope
+        this->_changes.resize(std::min(before, this->_changes.size()));
+        throw;
+    }
+    if (!quietKind.empty())
+        this->_changes.erase(std::remove_if(this->_changes.begin() + static_cast<std::ptrdiff_t>(before), this->_changes.end(), [&quietKind](const xnote::storage::Change& change) {return change.kind == quietKind;}), this->_changes.end());
+}
+
 xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Query& query) const
 {
     sqlite3* db = readable(this->_base);
-    xnote::storage::Statement statement(db, "SELECT " + std::string(ROW_COLUMNS) + " FROM records WHERE kind = ?1 AND seq > ?2 AND (?3 OR deleted = 0) ORDER BY seq LIMIT ?4");
+    xnote::storage::Statement statement(db, "SELECT " + std::string(ROW_COLUMNS) + " FROM records WHERE kind = ?1 AND seq > ?2 AND (?3 OR deleted = 0) AND (?5 = '' OR (id >= ?5 AND id < ?6)) ORDER BY seq LIMIT ?4");
     std::int64_t after = 0;
     std::int64_t last = 0;
     xnote::storage::Page page;
@@ -296,6 +328,8 @@ xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Quer
     statement.bind(2, after);
     statement.bind(3, static_cast<std::int64_t>(query.withDeleted));
     statement.bind(4, query.limit == 0 ? std::int64_t(-1) : static_cast<std::int64_t>(query.limit) + 1); // one more: is there a next page
+    statement.bind(5, query.prefix);
+    statement.bind(6, query.prefix + '\x7f'); // ids are ASCII below 0x7f: the end of the prefix range
     while (statement.step()) {
         Row row = row_of(statement);
 

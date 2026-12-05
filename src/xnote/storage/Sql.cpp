@@ -128,19 +128,19 @@ std::int64_t xnote::storage::Statement::integer(const int column) const // xstyl
 /* ------------------------------- Transaction ------------------------------- */
 
 xnote::storage::Transaction::Transaction(sqlite3* db)
-: _db{db}
+: _db{db}, _nested{sqlite3_get_autocommit(db) == 0}
 {
-    xnote::storage::sql::exec(db, "BEGIN IMMEDIATE");
+    if (!this->_nested) xnote::storage::sql::exec(db, "BEGIN IMMEDIATE");
 }
 
 xnote::storage::Transaction::~Transaction() noexcept
 {
-    if (!this->_done)
+    if (!this->_done && !this->_nested)
         (void)sqlite3_exec(this->_db, "ROLLBACK", nullptr, nullptr, nullptr);
 }
 
 void xnote::storage::Transaction::commit(void)
 {
-    xnote::storage::sql::exec(this->_db, "COMMIT");
+    if (!this->_nested) xnote::storage::sql::exec(this->_db, "COMMIT");
     this->_done = true;
 }
