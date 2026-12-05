@@ -18,6 +18,17 @@ Les mêmes paquets existent en RPM (Fedora), DEB (Debian / Ubuntu) et Arch (pacm
 > [!WARNING]
 > Les trois variantes installent le même `/usr/bin/xnote` : une seule à la fois.
 
+## Les deux binaires {#payload}
+
+Chaque paquet porte le binaire de son système et celui de l'autre, pour que l'[assistant d'installation](page:install-wizard#layout) puisse copier l'un ou l'autre. Ordre de recherche : le dossier du binaire lancé (liens résolus), puis `<lui>/../lib/xnote`, puis `<lui>/payload`.
+
+| Paquet | Binaire du système | Binaire de l'autre système |
+|---|---|---|
+| Linux (RPM, DEB, Arch) | `<libdir>/xnote/xnote` (`/usr/lib/xnote`, `/usr/lib64/xnote` sous Fedora), `/usr/bin/xnote` en étant un lien | `<libdir>/xnote/xnote.exe` |
+| Windows (`mingw64-`) | `<dir>\xnote.exe` | `<dir>\payload\xnote` |
+
+Avec les dépendances statiques (`XNOTE_STATIC_DEPS`) les paquets n'exigent plus `openssl`.
+
 ## Windows {#windows}
 
 Les mêmes paquets préfixés par `mingw64-` (`mingw64-xnote`...), compilés en croisé avec MinGW-w64 et installés dans le sysroot MinGW (`/usr/x86_64-w64-mingw32/sys-root/mingw` sur Fedora, `/usr/x86_64-w64-mingw32` sur Debian / Ubuntu). Il n'y a pas de variante `-as` : AddressSanitizer n'existe pas avec MinGW.
