@@ -3,7 +3,7 @@
 > [!TIP]
 > Documentation [TsukiNi22/xnote](https://tsukini22.github.io/xnote/docs/): getting started, the local server, the API, the storage and the interactive project graph.
 
-Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine, in the clear or in a sealed (encrypted) file. This is a pre-release: the Notebook works end to end, the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
+Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine, in the clear or in a sealed (encrypted) file. This is a pre-release: the Notebook works end to end, in its own window or in the terminal; the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
 
 C++20 executable built with CMake, `clang++`, ccache and [libutils](https://github.com/TsukiNi22/libutils); the exception codes are generated from JSON.
 Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template): Linux and Windows (MinGW-w64 cross compilation) builds, RPM / DEB / Arch (pacman) packages and the libutils workflows.
@@ -39,9 +39,16 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Duress passphrase**: opens a credible decoy base (`decoy`) or destroys the real one and opens an empty one (`wipe`), with no flag or timing hint.
 - **Protections** (`--heartbeat-ttl`, 2 to 600 s, default 20) while a sensitive base is unlocked: page heartbeat, idle timeout, sleep / hibernation, screen lock and unplugged medium all wipe or lock; no core dump, no error report, locked memory.
 - **Static OpenSSL**: the release packages link OpenSSL 3.5 LTS and zlib statically (`-DXNOTE_STATIC_DEPS=ON`).
+- **App window** (`--window auto|webview|app|browser|none`): WebKitGTK 6.0 / 4.1 on Linux (loaded at run time, nothing linked) and WebView2 on Windows, an ephemeral session with no cache, cookie or storage on disk; else a Chromium-like or Edge `--app` window on a RAM profile wiped at close; the default browser only for a non-sensitive base (a plain base or the demo); with nothing usable the address is printed. The window child dies with xnote.
+- **Install wizard** (main app): installs a base in a folder or on a removable key with `xnote` and / or `xnote.exe` beside it, with the mode, level, alias or display name, passphrase, duress passphrase and failure limit; the real progress is shown, the base is closed at once and the new copy is launched from the wizard.
+- **Roles**: the main app (a package install, no base next to the binary: wizard and discovery of Open bases), the launcher (a copy in an install folder, a base given on the command line or `--demo`: the picker and the bases of that install) and `serve`. Decided once at launch.
+- **Discovery of bases**: the main app searches the usual places or a chosen folder; Open bases open, sealed ones are shown with the warning and never opened.
+- **Settings lock and rename**: alias, display name and failure limit of a sealed base change only from the launcher, with the base unlocked; level and mode never change.
+- **Terminal UI** (`--tty`): the picker, unlock (no echo), Notebook pages (list, filter, read, create, edit), lock, settings and help, in English and French, 5 styles (rounded, rails, powerline, plain, phosphor), 16 / 256 / true color and `NO_COLOR`, mouse, resize, Linux and Windows consoles; `Esc` x3 is the panic key and every guard trigger erases the screen and its scrollback. An Open base is edited in `$VISUAL` / `$EDITOR`, an encrypted one only in the in-terminal editor (no file).
+- **Both binaries in every package**: the Linux and the Windows packages carry `xnote` and `xnote.exe` so the wizard can copy either one (see [Packages](#packages)).
 
 > [!NOTE]
-> Not there yet: a route to rename a base or change its failure limit (M3, settings lock), the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: search, import / export, the Profiler and Vault screens, a stored terminal UI style and language. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Known limits
 
@@ -56,6 +63,10 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Decoy**: credible only when it is filled and used like a real base.
 - **Open base of level 2**: sensitive but not encrypted.
 - **Open base lock**: it stays open until the app ends; its lock answers 409.
+- **Windows window**: the WebView2 window, the Edge `--app` fallback and the job-object kill of the child are only checked under wine until a real Windows run.
+- **No webview, no Chromium / Edge**: for a sensitive base xnote prints the address and never uses the default browser (it keeps traces).
+- **Terminal UI gaps**: no search beyond the title filter, no page delete, history or links, no stored settings, no automatic start when no window exists ([TTY.md](docs/dev/TTY.md)).
+- **Install job**: only the last install job is kept until the app ends.
 
 ## Dependencies
 
@@ -98,6 +109,13 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 
 > [!WARNING]
 > The three variants install the same `/usr/bin/xnote`: only one of them can be installed at a time.
+
+Every package carries both binaries, so the install wizard can copy the one of the other system:
+
+| Package | Binary of the system | Binary of the other system |
+| ------- | -------------------- | -------------------------- |
+| Linux (RPM / DEB / Arch) | `/usr/lib/xnote/xnote` (`/usr/lib64/xnote` on Fedora), linked from `/usr/bin/xnote` | `/usr/lib/xnote/xnote.exe` |
+| Windows (`mingw64-`) | `<dir>\xnote.exe` | `<dir>\payload\xnote` |
 
 **Windows** (MinGW-w64 cross compilation, installed in the MinGW sysroot: `/usr/x86_64-w64-mingw32/sys-root/mingw` on Fedora, `/usr/x86_64-w64-mingw32` on Debian/Ubuntu): the same packages prefixed with `mingw64-` (ex: `mingw64-xnote`), without the `-as` variants (no AddressSanitizer with MinGW).
 
@@ -188,10 +206,12 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 ### Run xnote
 
 ```bash
-xnote <folder>                    # app: open (or create) a base and show the UI in the browser
+xnote <folder>                    # app: open (or create) a base and show the UI in a window
 xnote                             # app on the picker of the bases of the install folder (--bases-dir)
 xnote --demo                      # app on a temporary base of fake data, deleted at exit
-xnote <folder> --no-window        # print the launch address instead of opening a browser
+xnote <folder> --no-window        # print the launch address instead of opening a window
+xnote <folder> --window app       # force a backend: auto, webview, app, browser or none
+xnote --tty                       # terminal UI (same bases, same guard)
 xnote serve <folder> [--port 8080] # the local server only, no window
 xnote --web-dir web               # serve the UI from a folder (development)
 xnote --version                   # version
@@ -202,8 +222,9 @@ xnote --licenses                  # third-party code and its licenses
 | -------- | ------- |
 | `<folder>` | Base folder to open; a missing or empty folder becomes a new Notebook base named after it, a folder with other files is refused. Without a folder and without `--demo`, xnote starts on the bases picker; not usable with `--demo` |
 | `serve` | Role: the server only, without a window |
-| `--tty` | Role: terminal UI (not available yet) |
-| `--no-window` | Print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM (clean stop, exit 0) |
+| `--tty` | Role: terminal UI (needs a terminal; the web address is in its settings screen) |
+| `--window <backend>` | `auto` (default), `webview`, `app`, `browser` or `none`; a sensitive base never gets `browser`; a forced backend that is missing is an error |
+| `--no-window` | Same as `--window none`: print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM (clean stop, exit 0) |
 | `-p`, `--port <port>` | Port of the local server, `0` (default) picks a random one |
 | `--web-dir <folder>` | Serve the UI from this folder at each request instead of the embedded one |
 | `--bases-dir <folder>` | Install folder where the picker looks for bases and creates new ones (else `bases` next to the binary, else the user data folder) |
@@ -228,10 +249,10 @@ xnote --licenses                  # third-party code and its licenses
 
 | Path | Content |
 | ---- | ------- |
-| `src/xnote/` | Sources by module: `core` (`App`, command line, run loop), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
+| `src/xnote/` | Sources by module: `core` (`App`, command line, run loop), `storage`, `crypto`, `install`, `server`, `api`, `notebook`, `ui`, `guard`, `window`, `tty`, `install`, `tty` |
 | `include/xnote/` | Public headers |
 | `web/` | Web UI (JavaScript), its fake backend `web/demo/` and its node tests |
-| `third_party/` | Vendored SQLite, yyjson and cpp-httplib |
+| `third_party/` | Vendored SQLite, yyjson, cpp-httplib and the WebView2 SDK header |
 | `tests/xnote/` | Unit tests (one file per module) |
 | `cmake/config/exceptions/*.json` | Project exception codes (`utils::exception::ExternalCode`) |
 | `cmake/scripts/` | Exception header generator (`generate_exception_header.py`, `const.py`), `check_files.sh` |
