@@ -62,6 +62,13 @@ _nodiscard static std::optional<std::string> heartbeatParsingHook(const std::str
     return std::nullopt;
 }
 
+// Backend of --window: auto, webview, app, browser or none
+_nodiscard static std::optional<std::string> windowParsingHook(const std::string& option)
+{
+    if (option == "auto" || option == "webview" || option == "app" || option == "browser" || option == "none") return std::nullopt;
+    return "Invalid window, should be (auto|webview|app|browser|none), but got: " + option;
+}
+
 // Install folder of --bases-dir: any word that is not a flag (created when the first base is made in it)
 _nodiscard static std::optional<std::string> basesDirParsingHook(const std::string& option)
 {
@@ -88,6 +95,7 @@ void xnote::core::App::init(const int argc, const char* const argv[])
     // Setup the flags
     parser.setFlag("tty", {"", "", "tty", ""}, {}, "Terminal UI instead of a window");
     parser.setFlag("no-window", {"", "", "no-window", ""}, {}, "Print the address instead of opening a window");
+    parser.setFlag("window", {"", "", "window", ""}, {{"backend", true, windowParsingHook}}, "Window backend auto|webview|app|browser|none (default: auto)");
     parser.setFlag("port", {"p", "", "port", ""}, {{"port", true, portParsingHook}}, "Port of the local server (default: 0 = random)");
     parser.setFlag("web-dir", {"", "", "web-dir", ""}, {{"folder", true, utils::arguments::defaultDirectoryParsingHook}}, "Serve the UI from this folder instead of the embedded one");
     parser.setFlag("bases-dir", {"", "", "bases-dir", ""}, {{"folder", true, basesDirParsingHook}}, "Install folder of the picker (default: bases next to the binary, else the user data folder)");
@@ -105,6 +113,7 @@ void xnote::core::App::init(const int argc, const char* const argv[])
             {"base", false},
             {"tty", false},
             {"no-window", false},
+            {"window", false},
             {"port", false},
             {"web-dir", false},
             {"bases-dir", false},
@@ -144,6 +153,7 @@ void xnote::core::App::init(const int argc, const char* const argv[])
         if (id == "base")           this->_options.base = std::filesystem::path(value);
         else if (id == "tty")       this->_options.role = xnote::core::Role::Tty;
         else if (id == "no-window") this->_options.noWindow = true;
+        else if (id == "window")    this->_options.windowChoice = value;
         else if (id == "port")      this->_options.port = static_cast<std::uint16_t>(std::stoul(value));
         else if (id == "web-dir")   this->_options.webDir = std::filesystem::path(value);
         else if (id == "bases-dir") this->_options.basesDir = std::filesystem::path(value);
