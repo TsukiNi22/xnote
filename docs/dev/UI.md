@@ -239,6 +239,23 @@ the POC ones. Strings: `23-install-strings.js` (`inst.*`, one table, EN and FR t
   `server.failJob`, `server.addFound`, `server.appRole`, `server.windowKind`, `server.binaries`, `server.launched`.
   Tests: `tests/install.test.js`; real browser check: headless Firefox over WebDriver BiDi on the demo.
 
+### M4: the Notebook on the real routes (`09b-media.js`, `11g..11i`, `00f`, `00g`, `demo/fake-api-m4.js`)
+The contracts are `docs/dev/api/M4-4A.md` (kinds), `M4-4B.md` (blobs), `M4-4C.md` (tables), `M4-4D.md` (graph, history, purge); `demo/fake-api-m4.js`
+follows them (same codes, limits and shapes), so the demo and the node tests run every view. What the web does:
+
+| Part | File | Rule |
+|---|---|---|
+| Binary upload | `11e-api.js` | `XN.api.upload(path, file, {onProgress, signal})`: the raw bytes of the `File` (no multipart, no JSON), `Content-Type` of the file, progress through `XMLHttpRequest`; the same error mapping. `XN.api.url(path)` gives a route URL. `table` joins the SSE event names |
+| Media | `09b-media.js`, `08-media.js` | `XN.media`: upload, then the `media` record (type from the answer, size from `blobs/{id}/info`, never stored); viewers and players point at `/api/v1/b/{b}/blobs/{id}` (`Range` by the browser), never a `blob:` URL; every element made is dropped at lock / wipe (`XN.media.release`); the POC type `3d` is `model`. A media without a blob (demo) keeps its drawn placeholder. PDF.js / three.js plug in through `XN.media.renderers.pdf / model` |
+| Decoy notice | `08-media.js` | on a base whose listing says `duress` is not `none`, the first import of the session says the decoy sees that other files exist and their sizes, not their content |
+| Content languages | `11g-content-sync.js` | `GET/PUT /b/{b}/settings/content` fill and follow the `content.*` and `author.default` preferences; a stale revision takes the base's version; `known` feeds the author completion |
+| Templates | `00g-use-template.js` | `POST /templates/{id}/use` writes the page or the journal entry (variables on the server); a journal day that exists asks, then appends with `If-Match` |
+| Tables | `00f-table-rows.js`, `11-tables.js`, `11b` | rows are records (`rows`, id `<table>.<row>`), never a member of the table. The page asks `GET /tables/{t}/rows` (filters, sorts, `q`, group, `sum` of the footer; 100 rows, "load more" by cursor); a cell edit is one `PATCH` of the row (merge patch, `If-Match` of the row); a new / deleted row is a `POST` / `DELETE`; a column type change asks a dry run, then one bulk write; the table the server answers replaces ours (`XN.store.adopt`); the `table` event drops the row cache |
+| Graph | `03-graph.js` | `GET /b/{b}/graph` is mapped to the model of the shared renderer (`nb.graphFromServer`); refetched after a `data` event; the POC model draws until the answer comes |
+| History | `11h-history.js`, `11i-history-ui.js` | drawer of the versions of a record (wiki "More", snippets, journal), the line diff against the current version, the revert with the current `If-Match`; the trash and the purge panels sit in the base settings of a real server (`POST /purge/plan`, then `POST /purge`, the `job` events, `GET /purge` finds a running one) |
+
+Row search of the tables, the table export and the wiki backlinks of table relations are not in the data set any more (the rows are the server's): M5 (search) and M8 (export) own them.
+
 ### Author (`11d-author.js`)
 - State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.
 - `XN.ui.authorField({value, label, help, names, onChange})` -> node with `.input`, `.value()`: in every edit form.
