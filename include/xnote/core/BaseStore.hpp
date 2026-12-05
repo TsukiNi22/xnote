@@ -65,7 +65,7 @@ class BaseStore final: public xnote::api::IRecordStore {
     public:
         // ---------- Pre-Function -------- //
         _hot xnote::storage::Record create(const std::string& kind, const std::string& id, const std::string& data, const xnote::storage::Author& author) override;
-        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author) override;
+        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override;
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override;
 
         // ------------ Function ---------- //

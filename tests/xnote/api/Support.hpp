@@ -136,16 +136,17 @@ class FakeStore final: public xnote::api::IRecordStore {
             return record;
         }
 
-        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author) override
+        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override
         {
             xnote::storage::Record* record = this->find_(kind, id);
 
-            if (record == nullptr || record->deleted) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound);
+            if (record == nullptr || (record->deleted && op != xnote::storage::Op::Revert)) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound);
             if (record->rev != rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict);
+            record->deleted = false;
             record->data = data;
             ++record->rev;
             this->lastAuthor = author;
-            this->notify_(xnote::storage::Op::Update, *record, author);
+            this->notify_(op, *record, author);
             return *record;
         }
 

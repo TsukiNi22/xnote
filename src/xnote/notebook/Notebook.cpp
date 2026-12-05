@@ -152,13 +152,13 @@ xnote::storage::Record xnote::notebook::Notebook::create(const std::string& kind
     return record;
 }
 
-xnote::storage::Record xnote::notebook::Notebook::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::notebook::Notebook::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
     const std::optional<xnote::storage::Record> old = this->_records.get(kind, id);
 
-    if (!old.has_value() || old->deleted) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound, id);
+    if (!old.has_value() || (old->deleted && op != xnote::storage::Op::Revert)) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound, id);
     const std::string clean = Check::normalize(kind, data, author);
-    const xnote::storage::Record record = this->_records.update(kind, id, clean, rev, author);
+    const xnote::storage::Record record = this->_records.update(kind, id, clean, rev, author, op);
 
     if (kind == "pages") {
         std::vector<std::string> titles = Page::titles(record.data);

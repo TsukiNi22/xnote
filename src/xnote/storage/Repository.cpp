@@ -309,7 +309,7 @@ xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Quer
     return page;
 }
 
-xnote::storage::Record xnote::storage::Repository::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::storage::Repository::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
     sqlite3* db = writable(this->_base);
     std::uint64_t number = 0;
@@ -321,14 +321,23 @@ xnote::storage::Record xnote::storage::Repository::update(const std::string& kin
 
     xnote::storage::Transaction transaction(db);
 
-    row = find_live(db, kind, id, rev);
+    if (op == xnote::storage::Op::Revert) { // a restore: the deleted record comes back
+        const std::optional<Row> found = find(db, kind, id);
+
+        if (!found) _unlikely
+            throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound);
+        if (found->record.rev != rev) _unlikely
+            throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict, "current revision " + std::to_string(found->record.rev));
+        row = *found;
+        row.record.deleted = false;
+    } else row = find_live(db, kind, id, rev);
     row.record.data = data;
     row.record.rev += 1;
     row.record.updated = xnote::storage::sql::now();
     save(db, row);
-    number = log_write(db, row, xnote::storage::Op::Update, author);
+    number = log_write(db, row, op, author);
     transaction.commit();
-    this->_changes.push_back({xnote::storage::Op::Update, kind, id, row.record.rev, number, author});
+    this->_changes.push_back({op, kind, id, row.record.rev, number, author});
     return row.record;
 }
 

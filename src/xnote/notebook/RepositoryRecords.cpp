@@ -38,9 +38,9 @@ xnote::storage::Page xnote::notebook::RepositoryRecords::list(const xnote::stora
     return this->_repository.list(query);
 }
 
-xnote::storage::Record xnote::notebook::RepositoryRecords::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author)
+xnote::storage::Record xnote::notebook::RepositoryRecords::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
-    return this->_repository.update(kind, id, data, rev, author);
+    return this->_repository.update(kind, id, data, rev, author, op);
 }
 
 xnote::storage::Record xnote::notebook::RepositoryRecords::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)

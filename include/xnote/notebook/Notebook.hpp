@@ -58,7 +58,7 @@ class Notebook {
 
         // ------------ Function ---------- //
         _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id = ""); // id empty: a ULID (journal: the date); NotebookInvalid / NotebookLimit / NotebookUnknownKind, StorageConflict
-        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author); // StorageNotFound, StorageConflict (from storage)
+        _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // op Revert: a restore, the record may be deleted; StorageNotFound, StorageConflict (from storage)
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author);
         _hot _nodiscard std::vector<xnote::notebook::Backlink> backlinks(const std::string& id) const; // pages and journal entries that link to the page of this id, sorted by kind then id
         _hot _nodiscard std::vector<std::string> outgoing(const std::string& kind, const std::string& id) const; // ids (or slugs of titles not resolved yet) a record links to

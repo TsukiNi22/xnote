@@ -45,7 +45,7 @@ class RepositoryRecords final: public xnote::notebook::IRecords {
         xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id) override;
         std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override;
         xnote::storage::Page list(const xnote::storage::Query& query) const override;
-        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author) override;
+        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override;
         xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override;
         void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) override;
         std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override;

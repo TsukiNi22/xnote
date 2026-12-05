@@ -92,12 +92,13 @@ class FakeRecords final: public xnote::notebook::IRecords {
             return page;
         }
 
-        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author&) override
+        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author&, const xnote::storage::Op op = xnote::storage::Op::Update) override
         {
             xnote::storage::Record* record = this->find(kind, id);
 
             if (record == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound, id);
             if (record->rev != rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict, id);
+            if (op == xnote::storage::Op::Revert) record->deleted = false;
             record->data = data;
             record->rev++;
             this->writes++;
