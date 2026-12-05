@@ -46,7 +46,7 @@ std::size_t count(const std::string_view kind)
 
 TEST(Demo, DataOfAKind) {
     EXPECT_EQ(Demo::data("nothing"), "");
-    for (const std::string_view kind: Notebook::kinds()) EXPECT_GT(count(kind), 0u) << kind;
+    for (const std::string_view kind: Notebook::kinds()) if (kind != "rows") EXPECT_GT(count(kind), 0u) << kind; // the rows are inline in the tables
     EXPECT_EQ(count("pages"), 23u);
 }
 
@@ -56,7 +56,9 @@ TEST(Demo, SeedWritesEveryRecord) {
     std::size_t expected = 0;
 
     for (const std::string_view kind: Notebook::kinds()) expected += count(kind);
+    expected += 9 + 7 + 9; // the rows of the three demo tables are records of their own
     EXPECT_EQ(Demo::seed(notebook), expected);
+    EXPECT_TRUE(records.get("rows", "projects.r1").has_value());
     EXPECT_TRUE(records.get("pages", "home").has_value()); // the ids of web/demo are kept
     EXPECT_TRUE(records.get("journal", "2026-12-02").has_value());
     EXPECT_TRUE(records.get("calendar", "ev1").has_value());

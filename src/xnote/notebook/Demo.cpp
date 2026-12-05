@@ -27,6 +27,8 @@ File Description:
 #include <cstddef>
 #include <cstdlib>
 #include <string>
+#include <vector>
+#include <utility>
 
 std::string_view xnote::notebook::Demo::data(const std::string_view kind)
 {
@@ -55,11 +57,33 @@ std::size_t xnote::notebook::Demo::seed(xnote::notebook::Notebook& notebook)
             const std::string id(yyjson_get_str(yyjson_obj_get(item, "id")));
 
             yyjson_mut_doc_set_root(out, copy);
+            std::vector<std::pair<std::string, std::string>> rows; // the rows of a demo table: records of their own (id, data)
+
             yyjson_mut_obj_remove_str(copy, "id"); // the id is the key of the record, not a field of its data
+            if (row.kind == "tables") {
+                yyjson_mut_val* inline_ = yyjson_mut_obj_remove_str(copy, "rows");
+                std::size_t at = 0;
+                std::size_t total = 0;
+                yyjson_mut_val* one = nullptr;
+
+                if (inline_ != nullptr && yyjson_mut_is_arr(inline_))
+                    yyjson_mut_arr_foreach(inline_, at, total, one) {
+                        std::size_t size = 0;
+                        char* cells = yyjson_mut_val_write(yyjson_mut_obj_get(one, "cells"), YYJSON_WRITE_NOFLAG, &size);
+
+                        if (cells == nullptr) continue;
+                        rows.emplace_back(id + "." + std::string(yyjson_mut_get_str(yyjson_mut_obj_get(one, "id"))), "{\"table\":\"" + id + "\",\"cells\":" + std::string(cells, size) + "}");
+                        std::free(cells);
+                    }
+            }
             json = yyjson_mut_write(out, YYJSON_WRITE_NOFLAG, &length);
             yyjson_mut_doc_free(out);
             try {
                 notebook.create(std::string(row.kind), std::string(json, length), author, id);
+                for (const std::pair<std::string, std::string>& one: rows) {
+                    notebook.create("rows", one.second, author, one.first);
+                    count++;
+                }
             } catch (...) {
                 std::free(json);
                 yyjson_doc_free(doc);

@@ -56,7 +56,7 @@ std::vector<std::string> back(const Notebook& notebook, const std::string& id)
 TEST(Notebook, KindsOfTheMode) {
     const std::vector<std::string_view>& kinds = Notebook::kinds();
 
-    EXPECT_EQ(kinds.size(), 9u);
+    EXPECT_EQ(kinds.size(), 10u);
     EXPECT_NE(std::find(kinds.begin(), kinds.end(), "pages"), kinds.end());
     EXPECT_NE(std::find(kinds.begin(), kinds.end(), "journal"), kinds.end());
     EXPECT_NE(std::find(kinds.begin(), kinds.end(), "calendar"), kinds.end()); // calendar events of the web views (/events is the SSE stream)
