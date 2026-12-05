@@ -414,6 +414,7 @@ TEST_P(RoutesTest, ARevertSendsAChangeEventWithTheRevertOp) {
     std::vector<std::string> changes;
     xnote::storage::Record record = this->page("a", "One");
 
+    this->settle(); // the create event of the page is delivered before the listener of the test replaces the one of the api
     this->_store->setListener([&changes](const xnote::storage::Change& change) {changes.push_back(std::to_string(static_cast<int>(change.op)) + change.id);});
     record = this->rewrite(record, "Two");
     ASSERT_EQ(this->call(Method::Post, "/b/main/pages/a/revert", R"({"rev":1})", "2").status, 200);
