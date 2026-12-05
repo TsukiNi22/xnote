@@ -18,7 +18,7 @@ Reverting writes a new revision with the data of an older one, like `git revert`
 
 ## Trash {#trash}
 
-A deleted record goes to the trash, listed newest first, by kind if you like. Restoring brings it back with its last data. A deleted table brings its rows back with it.
+A deleted record goes to the trash, listed newest first, by kind if you like. Restoring brings it back with its last data. A deleted table brings its rows back with it (a row deleted in the very same millisecond as its table comes back too).
 
 ## Purge {#purge}
 
@@ -28,7 +28,7 @@ Old revisions can be removed for good, from the base settings of a real server. 
 2. Confirm. The purge runs as a job with progress, in the stages revisions, trash, files, compaction and save.
 3. The base is compacted (`VACUUM`); on an Open base the write-ahead log is truncated too, and on a sealed base the file is saved again.
 
-A purge needs write access, and only one runs per base. Files no record or kept revision uses are removed. A sealed file never shrinks below about 2 MiB. Locking during a purge keeps the batches done and ends the job as failed; a panic wipe saves nothing. The file is always a whole old version or a whole new one.
+A purge needs write access, and only one runs per base. Files no record or kept revision uses are removed (the result says how many; a file uploaded in the last 24 hours is kept). A sealed file never shrinks below about 2 MiB. Locking during a purge keeps the batches done and ends the job as failed; a panic wipe saves nothing. The file is always a whole old version or a whole new one.
 
 > [!NOTE]
 > A purge is final. Flash, copy-on-write file systems and snapshots can keep old blocks, see [Known limits](page:known-limits#limits).

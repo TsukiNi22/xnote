@@ -20,6 +20,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## [v1.4.0-pre] - 2026-12-05
+### Added
+- `notebook`: validators for the journal (one entry per day, the id is the date), tasks (done date, priority, page, note), calendar events (start and end day and time, kind), bookmarks (http and https only, site, `preview: null`), snippets (`syntax`) and templates (texts or language objects, `kinds`), each with content-language translations
+- `notebook`: `GET /b/{b}/calendar?from=&to=` (events, tasks due and journal days of a range of 366 days at most), filters of `/b/{b}/tasks` and `/b/{b}/journal`, `POST /b/{b}/templates/{id}/use` (page or journal entry, variables `{{title}}`, `{{date}}`, `{{time}}`, `{{week}}`, `{{author}}`, dry run, append to a day), `GET /b/{b}/{kind}/{id}/backlinks`
+- `notebook`: content languages and default author of a base, `GET`, `PUT /b/{b}/settings/content` (kept per base, shared by every user of the base; per-device authors come with server mode)
+- `notebook`: `[[links]]` of tasks, calendar events, bookmarks and snippets, mentions of the journal and templates of pages as edges; the starter templates of a new Notebook base
+- `storage`: blobs, the files of the media and documents of a base (`<base folder>/blobs/<id>`, 32 hex id, 4 GiB at most): streamed upload straight into the envelope (never the whole file in memory, no plain temporary file on a sealed base), sniffed type (png, jpeg, webp, avif, gif, mp4, webm, ogg, mov, mp3, flac, wav, m4a, opus, pdf, glTF, OBJ, STL; svg, html and scripts refused), dedup by SHA-256 (Open) or HMAC-SHA-256 (sealed), one key per blob on a sealed base, ranged reads that open only the records they cover, deletion with one overwrite pass on an encrypted or sensitive base, an orphan sweep at open
+- `storage`: Padme padding of the blob files of a restricted (sensitive) sealed base, so a known file cannot be recognised by its exact size
+- `storage`: the `wipe` duress answers as fast as a real unlock whatever the blobs: the folder is renamed, a new empty one is made, and the old one is overwritten and removed in the background (a crash leaves it to the next open)
+- `api`: `POST /b/{b}/blobs` (raw streamed body), `GET /b/{b}/blobs/{id}` with `Range`, `If-Range`, `206`, `416`, `ETag` and `304` on an Open base and `no-store` without validators above level 0, `GET .../info`, `GET /b/{b}/blobs/usage`, `DELETE`; the `media` records check their blob and type
+- `notebook`: the `media` kind (`blob`, `type`, `title`, `caption`, `tags`, `poster`, `width`, `height`, `duration`, `pages`) with its validation
+- `server`: `POST /api/v1/b/{b}/blobs` reads a body of up to 4 GiB piece by piece; a body without a length is refused on the other routes
+- `web`: PDF.js 6.5.438 and three.js 0.187.0 (glTF, OBJ, STL loaders, orbit controls) vendored in `web/vendor` with their licenses and the SHA-256 of each file, checked by a node test
+- `notebook`: Notion-like tables as two record kinds: `tables` (typed columns, 11 types, table / cards / kanban / calendar views) and `rows` (one record per row, id `<table>.<row>`, sparse cells, 20 000 rows at most), so a table of 10 000 rows keeps small revisions and a history per row
+- `notebook`: every cell is checked against its column type on every write (`notebook.table_cell`), a table write keeps its columns and their types (`notebook.table_column`), the rows are checked against the stored table
+- `notebook`: server-side query of the rows (typed filters, stable sorts with empty values last, folded search words, groups and lanes, summaries, paging)
+- `notebook`: bulk column changes in one transaction: type change with a dry run that counts the values lost, column delete, option rename; deleting a table deletes its rows and restoring it brings them back
+- `notebook`: `relation` and `file` cells become `relation` and `file` edges (backlinks of pages and media); tables with inline rows (M1 to M3 bases) are split into row records
+- `storage`: `Query::prefix`, `Repository::count` and `Repository::batch` (writes in one transaction, all or nothing, nested transactions allowed)
+- `api`: codes `notebook.table_cell`, `notebook.table_column`, `notebook.table_query` (400), `notebook.table_missing` (404)
+- `graph`: the shared graph data of a base, `GET /b/{b}/graph`: nodes, edges and categories with their counts, filters by category, around a node with a depth, "categories only" with categories that open back, and a limit for big bases; the Notebook providers (pages, orphans, missing pages, journal, sections, tags, media) and a generic one for every kind an edge touches (tasks, calendar, templates, bookmarks, snippets, table rows), mode-neutral so the Profiler adds its own
+- `api`: history of a record (`GET .../history`, `.../history/{rev}`), revert (`POST .../revert`) that writes a new revision like git, restore of a deleted record, the trash list (`GET /b/{b}/trash`) and the purge of old revisions and of the trash (`POST /b/{b}/purge`, a job with progress events), with its plan (`POST /b/{b}/purge/plan`)
+- `storage`: `History` (every edge, one revision, the trash, purge by date or by count, compaction with `VACUUM`, the backup copy), on an Open and on a sealed base; the update of a record takes an `op` so a revert is recorded as a revert
+- `api`: `graph`, `trash`, `purge` and `settings` are routes of a base, no longer record kinds (400 `storage.invalid_kind`)
+- `web`: `XN.api.upload` (raw body, `Content-Type` of the file, progress) and `XN.api.url`; the media library imports files (button or drop) with a progress bar per file, the errors named (type, size, busy, space, read-only), the storage used, a delete that removes the record and its blob, and a one-time notice when a duress decoy exists
+- `web`: `XN.media`: viewers and players point at the blob route (`Range` served by the browser), no `blob:` URL, every element dropped at lock and wipe; the POC type `3d` is `model`
+- `web`: the tables on the server: rows listed, filtered, sorted, grouped and summed by `GET /tables/{t}/rows`, one `PATCH` per cell edit, a dry run before a column type change, the bulk column routes, the `table` event
+- `web`: content languages and the default author follow `GET/PUT /b/{b}/settings/content` (`XN.contentSync`); templates are used through `POST /templates/{id}/use` (page or journal entry, append to a day that exists)
+- `web`: the link graph is the answer of `GET /b/{b}/graph` on the shared renderer, with the journal category
+- `web`: history drawer (versions, line diff, revert) on wiki pages, snippets and journal entries; trash with restore and purge (plan, confirm, job progress) in the base settings of a real server
+- `web`: `demo/fake-api-m4.js` serves the four M4 contracts (kinds and their rules, backlinks, calendar range, task and journal filters, template use, content settings, blobs, tables, graph, history, revert, trash, purge); tests `m4api`, `media`, `tables`, `content`, `templates`, `graphserver`, `history`
+- `core`: the graph, history, revert, trash and purge routes (4.D) are mounted in the wiring; the purge job's blob stage calls the blob sweep of the base (`Api::sweepBlobs`), so a purge also removes the blobs no record refers to (after the 24 h grace of a fresh upload)
+- `core`: the Open base of the command line and of `--demo` has its blob routes (`OpenBase` builds the `BlobService`, sweeps orphans at open); before, `/b/{b}/blobs` answered 404 there
+- `web`: PDF.js draws a PDF page by page on a canvas and three.js turns a glTF / GLB, OBJ or STL model (`XN.media.renderers`, `web/js/core/09c-vendored.js`); modules load on first use from `web/vendor/`, no `blob:` URL, no eval, the worker is a file of the app; any failure shows the download fallback
+- `licenses`: `xnote --licenses` lists PDF.js 6.5.438, its Foxit and Liberation fallback fonts and three.js 0.187.0
+- `tests`: end to end test of the M4 routes on the real binary (`tests/e2e/M4.cpp`), `web/tests/firefox-real.mjs` (headless Firefox on the real binary and a temporary base: calendar, tasks, journal, a filtered table, PDF and 3D upload and view, graph, history, trash, purge)
+### Changed
+- `notebook`: a snippet's `lang` is now `syntax`; a record without `lang` takes the author language of the content settings; dates must be real days
+- `server`: a `Content-Security-Policy` set by a handler is no longer replaced by the page one
+- `storage`: migration 2 creates the `blobs` table
+- `api`: `IRecordStore::update`, `core::BaseStore`, `api::WorkerStore`, `notebook::Notebook::update` and `storage::Repository::update` take an optional `op`; `IWorkerAccess` gives the routes the base worker behind a store
+- `web`: snippets use `syntax` (not `lang`); tasks set `doneAt` when checked; the rows of a table are no longer a member of the table record; the row search and the table export of the page no longer read rows (M5 and M8)
+- `notebook`: `Check::normalize` sends `media` to `Media::check` (a `blob`, a `type` and a `title` are required); the demo media get a fake blob id, their files answer 404; the demo 3D type is `model`
+- `web`: the duress notice reads `duress` from `GET /b/{b}/blobs/usage` (real region only), never from the listing of the bases, which never carries it
+### Fixed
+- `web`: a 3D file picked in a browser has no type: the upload now declares `model/obj`, `model/stl`, `model/gltf+json` or `model/gltf-binary` from the extension (the server has no magic number for the text formats and refused them)
+- `web`: records the server stores without their empty lists (`tags`, `authors`...) are loaded with empty lists (a task without a tag broke the task and wiki views)
+### Known limits
+- Files: the plain pieces of a blob pass through cpp-httplib string buffers on upload and download; the webview's media pipeline and PDF.js keep decoded content out of reach of xnote's zeroing (the reload on lock is the mitigation); the dates of the blob files are visible; the file sizes of an encrypted (not restricted) base are exact; flash, copy-on-write file systems and snapshots keep old blocks after an overwrite; a duress base lists the blob files of both regions in one folder
+- A Notebook base is always Open: the 4.A routes are never served on a sealed base (Vault and Profiler keep their own kinds); the sealed path of the graph, history and purge routes is covered by the storage tests
+- A fresh blob nobody refers to stays 24 h before a purge removes it
+- PDF.js runs without the CJK maps and the WebAssembly image decoders (see `web/vendor/README.md`); decoded pages and meshes live in the page until the lock reloads it
+- A row deleted in the same millisecond as its table comes back on restore of the table
+- Headless checks: the 3D view falls back to a download link when the browser has no WebGL
+
 ## [v1.3.0-pre] - 2026-12-05
 ### Added
 - `window`: the backend chain of `--window auto|webview|app|browser|none` (system webview, Chromium-like `--app`, default browser, then the address is printed); a sensitive base never gets the default browser
