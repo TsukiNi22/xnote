@@ -16,7 +16,7 @@
         const code = h("textarea", { rows: 8, class: "mono" });
         ui.modal({ title: t("nb.snip.new"), width: 560, body: h("div.stack", ui.field(t("nb.snip.title"), title, { required: true }), ui.field(t("nb.snip.lang"), lang), ui.field(t("nb.snip.code"), code)),
             actions: [{ label: t("ui.cancel") }, { label: t("ui.save"), primary: true, onClick: function () {
-                const sn = { id: XN.util.uid("s"), title: title.value.trim() || t("nb.snip.untitled"), lang: lang.value, tags: [], desc: "", code: code.value };
+                const sn = { id: XN.util.uid("s"), title: title.value.trim() || t("nb.snip.untitled"), syntax: lang.value, tags: [], desc: "", code: code.value };
                 ctx.data.snippets.unshift(sn); nb.touch(); XN.router.go(XN.router.href("notebook.snippets", sn.id));
             } }] });
     }
@@ -40,15 +40,15 @@
             }
             const sel = XN.util.byId(all, ctx.params[0] || st.sel) || all[0];
             st.sel = sel.id;
-            const langs = Array.from(new Set(all.map(function (s) { return s.lang; }))).sort();
+            const langs = Array.from(new Set(all.map(function (s) { return s.syntax; }))).sort();
             const listBox = h("div");
             const count = h("span.muted.xs");
             function fillList() {
                 const key = XN.search.core.fold(st.q || "");
-                const shown = all.filter(function (s) { return (!st.lang || s.lang === st.lang) && (!key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0); });
+                const shown = all.filter(function (s) { return (!st.lang || s.syntax === st.lang) && (!key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0); });
                 count.textContent = t("nb.snip.count", { n: shown.length });
                 XN.clear(listBox);
-                listBox.appendChild(ui.list(shown.map(function (s) { return { icon: "code", title: s.title, sub: s.desc || s.tags.map(function (x) { return "#" + x; }).join(" "), badge: ui.tag(s.lang, "accent"), selected: s.id === sel.id, href: XN.router.href("notebook.snippets", s.id) }; }),
+                listBox.appendChild(ui.list(shown.map(function (s) { return { icon: "code", title: s.title, sub: s.desc || s.tags.map(function (x) { return "#" + x; }).join(" "), badge: ui.tag(s.syntax, "accent"), selected: s.id === sel.id, href: XN.router.href("notebook.snippets", s.id) }; }),
                     { dense: true, query: st.q || st.lang || "", onClear: function () { st.q = ""; st.lang = null; ctx.refresh(); } }));
             }
             fillList();
@@ -56,11 +56,11 @@
             const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.snip.search"), onInput: function (v) { st.q = v; fillList(); } }), count), chips, listBox);
 
             const pre = h("pre.nb-code", { tabindex: "0" }, h("code"));
-            pre.firstChild.innerHTML = XN.hl.highlight(sel.code, sel.lang);
+            pre.firstChild.innerHTML = XN.hl.highlight(sel.code, sel.syntax);
             const lines = sel.code.split("\n").length;
             const main = ui.panel({ title: sel.title, icon: "code", actions: [{ label: t("ui.copy"), icon: "copy", primary: true, onClick: function () { XN.util.copyText(sel.code); ui.toast(t("ui.copied")); } }],
                 footer: [h("span.grow", t("nb.snip.delete_hint")), ui.action({ label: t("ui.delete"), icon: "trash", danger: true, sm: true, onClick: function () { askDelete(ctx, sel); } })] },
-                ui.props([{ k: t("nb.snip.lang"), v: ui.tag(sel.lang, "accent") }, { k: t("nb.snip.lines_k"), v: t("nb.snip.lines", { n: lines }) }, { k: t("nb.wiki.tags"), v: sel.tags.length ? sel.tags.map(function (x) { return "#" + x; }).join(" ") : "-" }, { k: t("nb.wiki.id"), v: sel.id, mono: true, copy: true }]),
+                ui.props([{ k: t("nb.snip.lang"), v: ui.tag(sel.syntax, "accent") }, { k: t("nb.snip.lines_k"), v: t("nb.snip.lines", { n: lines }) }, { k: t("nb.wiki.tags"), v: sel.tags.length ? sel.tags.map(function (x) { return "#" + x; }).join(" ") : "-" }, { k: t("nb.wiki.id"), v: sel.id, mono: true, copy: true }]),
                 sel.desc ? h("p", sel.desc) : null, pre);
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.snippets"), lead: t("nb.snip.lead"), wide: true, primary: addBtn }, ui.split({ sideWidth: "320px", side: side, main: main }));
         },

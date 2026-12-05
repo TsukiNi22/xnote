@@ -156,7 +156,7 @@
         if (loading[mode]) { return loading[mode]; }
         loading[mode] = findBase(mode).then(function (base) {
             return Promise.all(KINDS[mode].map(function (kind) { return listAll(base.id, kind); })).then(function (lists) {
-                const set = { base: { id: base.id, name: base.name, owner: base.owner, created: base.created } };
+                const set = { base: { id: base.id, name: base.name, owner: base.owner, created: base.created, duress: base.duress } };
                 const revs = {};
                 KINDS[mode].forEach(function (kind, i) {
                     revs[kind] = {};
@@ -282,6 +282,25 @@
         if (XN.search && XN.search.invalidate) { XN.search.invalidate(mode); }
         return store.sync(mode).then(function (results) { outcome(results, kind, id); return record; });
     };
+    /* the revision of a record as the server confirmed it (what an If-Match of a route outside the store carries), undefined when unknown */
+    store.rev = function (kind, id) {
+        const mode = modeOf(kind);
+        const st = mode ? states[mode] : null;
+        const m = st && st.meta[kind] ? st.meta[kind][String(id)] : null;
+        return m ? m.rev : undefined;
+    };
+    /* a record the server answered by another route (a bulk column write): put it in the data set as the server has it, and announce it */
+    store.adopt = function (kind, item) {
+        const mode = modeOf(kind);
+        const st = mode ? states[mode] : null;
+        if (!st || !item) { return; }
+        const list = st.set[setKey(kind)];
+        const rec = fromItem(kind, item);
+        const at = findIndex(list, kind, String(item.id));
+        if (at >= 0) { replaceContents(list[at], rec); } else { list.push(rec); }
+        st.meta[kind][String(item.id)] = { rev: item.rev, snap: snapshot(kind, rec) };
+        touched(st);
+    };
     store.remove = function (kind, id) {
         const mode = modeOf(kind);
         const st = mode ? states[mode] : null;
@@ -318,6 +337,11 @@
     }
     function onEvent(st, ev) {
         if (!ev) { return; }
+        if (ev.type === "table" && ev.data && ev.data.table) { // a bulk write of the rows of a table: the table record moved too, the rows are asked again by the view
+            XN.bus.emit("api-event", ev);
+            st.chain = st.chain.then(function () { return applyChange(st, { kind: "tables", id: ev.data.table, op: "update", rev: ev.data.rev, base: ev.data.base }); });
+            return;
+        }
         if (ev.type !== "change") { XN.bus.emit("api-event", ev); return; }
         if (ev.data) { st.chain = st.chain.then(function () { return applyChange(st, ev.data); }); }
     }

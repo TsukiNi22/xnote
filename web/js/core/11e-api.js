@@ -5,13 +5,16 @@
      XN.api.use(transport), XN.api.transport(): who really talks (fetch to the server, or the fake backend of demo/)
        transport = { name, request({method, path, headers, body}) -> Promise<{status, body}>, events(onEvent) -> close() }
      XN.api.setE2E({seal(text) -> Promise<text>, open(text) -> Promise<text>}) | null: server mode, every body is {"e2e": text}
-     XN.api.events(onEvent) -> close(): the SSE stream (/events) as onEvent({type, data}) */
+     XN.api.events(onEvent) -> close(): the SSE stream (/events) as onEvent({type, data})
+     XN.api.upload(path, file, {onProgress(sent, total), signal}) -> Promise<{status, data, rev}>: the binary variant (M4, POST /b/{b}/blobs):
+       the raw bytes of a File, Content-Type of the file, no JSON wrap, progress; the same error mapping. transport.upload does it
+     XN.api.url(path) -> the URL of a route (what <img>, <video>, <audio> and the viewers point at: never a blob: URL) */
 (function () {
     "use strict";
 
     const XN = window.XN;
     const BASE = "/api/v1"; // Prefix of every route
-    const EVENT_TYPES = ["change", "job", "lock", "wipe", "heartbeat"]; // Names of the SSE events
+    const EVENT_TYPES = ["change", "job", "table", "lock", "wipe", "heartbeat"]; // Names of the SSE events
     const api = (XN.api = { BASE: BASE });
     let transport = null;
     let e2e = null;
@@ -34,9 +37,14 @@
     api.setE2E = function (hook) { e2e = hook || null; };
     api.e2e = function () { return e2e; };
 
+    /* ?a=1&b=2 ; an array repeats its key (filter=...&filter=...), an empty value is left out */
     function queryString(query) {
-        const parts = Object.keys(query || {}).filter(function (k) { return query[k] !== undefined && query[k] !== null && query[k] !== ""; })
-            .map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(query[k]); });
+        const parts = [];
+        Object.keys(query || {}).forEach(function (k) {
+            [].concat(query[k]).forEach(function (v) {
+                if (v !== undefined && v !== null && v !== "") { parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)); }
+            });
+        });
         return parts.length ? "?" + parts.join("&") : "";
     }
 
@@ -76,6 +84,17 @@
     api.put = function (path, body, rev) { return api.request("PUT", path, { body: body, rev: rev }); };
     api.patch = function (path, body, rev) { return api.request("PATCH", path, { body: body, rev: rev }); };
     api.del = function (path, rev, query) { return api.request("DELETE", path, { rev: rev, query: query }); };
+    api.url = function (path, query) { return BASE + path + queryString(query); };
+    /* the binary variant: no JSON, no E2E (server mode wraps it later), the file is streamed by the browser */
+    api.upload = function (path, file, opts) {
+        opts = opts || {};
+        if (!transport || typeof transport.upload !== "function") { return Promise.reject(ApiError(0, "net.no_transport", "No API transport")); }
+        const req = { method: "POST", path: BASE + path + queryString(opts.query), headers: { Accept: "application/json", "Content-Type": file.type || "application/octet-stream" }, file: file, onProgress: opts.onProgress || null, signal: opts.signal || null };
+        return transport.upload(req).then(answer, function (err) {
+            if (api.isError(err)) { throw err; }
+            throw ApiError(0, "net.unreachable", err && err.message ? err.message : "The server does not answer");
+        });
+    };
     api.events = function (onEvent) {
         return transport && transport.events ? transport.events(onEvent) : function () {};
     };
@@ -97,6 +116,25 @@
                         try { body = text ? JSON.parse(text) : {}; } catch (e) { body = { error: { code: "net.bad_response", message: "The answer of the server is not JSON" } }; }
                         return { status: res.status, body: body };
                     });
+                });
+            },
+            /* XMLHttpRequest, not fetch: only it reports the upload progress; the file is sent as it is (no multipart) */
+            upload: function (req) {
+                return new Promise(function (resolve, reject) {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open(req.method, req.path, true);
+                    xhr.withCredentials = true;
+                    Object.keys(req.headers).forEach(function (k) { xhr.setRequestHeader(k, req.headers[k]); });
+                    if (req.onProgress && xhr.upload) { xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) { req.onProgress(ev.loaded, ev.total); } }; }
+                    xhr.onload = function () {
+                        let body = null;
+                        try { body = xhr.responseText ? JSON.parse(xhr.responseText) : {}; } catch (e) { body = { error: { code: "net.bad_response", message: "The answer of the server is not JSON" } }; }
+                        resolve({ status: xhr.status, body: body });
+                    };
+                    xhr.onerror = function () { reject(new Error("The server does not answer")); };
+                    xhr.onabort = function () { reject(ApiError(0, "net.aborted", "Upload cancelled")); };
+                    if (req.signal) { req.signal.addEventListener("abort", function () { xhr.abort(); }); }
+                    xhr.send(req.file);
                 });
             },
             events: function (onEvent) {

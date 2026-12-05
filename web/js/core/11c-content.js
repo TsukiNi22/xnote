@@ -21,7 +21,7 @@
     const CODE = /^[a-z]{2}$/;
 
     content.LANGS = [{ id: "en", name: "English" }, { id: "fr", name: "Français" }, { id: "de", name: "Deutsch" }, { id: "es", name: "Español" }, { id: "it", name: "Italiano" }];
-    content.UNIVERSAL_KINDS = ["image", "gif", "video", "audio", "pdf", "3d", "media", "file"];
+    content.UNIVERSAL_KINDS = ["image", "gif", "video", "audio", "pdf", "3d", "model", "media", "file"];
     content.isUniversalKind = function (type) { return content.UNIVERSAL_KINDS.indexOf(String(type)) >= 0; };
     content.name = function (id) {
         const found = content.LANGS.filter(function (l) { return l.id === id; })[0];

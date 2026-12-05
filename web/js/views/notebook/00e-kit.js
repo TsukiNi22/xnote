@@ -138,11 +138,13 @@
     /* ---------- Page bodies: Markdown + embedded media (viewers) and tables ---------- */
     function tableEmbed(table) {
         const cols = table.columns.slice(0, 4);
-        const rows = table.rows.slice(0, 6);
         const labelOf = nb.valueLabel;
-        return h("div.table-wrap", h("table.tbl",
-            h("thead", h("tr", cols.map(function (c) { return h("th", { scope: "col" }, XN.i18n.pick(c.name)); }))),
-            h("tbody", rows.map(function (r) { return h("tr", cols.map(function (c) { return h("td", nb.tbl.display(c, r.cells[c.id], labelOf) || "-"); })); }))));
+        const body = h("tbody");
+        /* the first rows come from the server (GET /tables/{t}/rows): the preview fills in when they arrive */
+        nb.rowsApi.query(table, null, { limit: 6, cols: cols.map(function (c) { return c.id; }) }).then(function (res) {
+            res.rows.forEach(function (r) { body.appendChild(h("tr", cols.map(function (c) { return h("td", nb.tbl.display(c, r.cells[c.id], labelOf) || "-"); }))); });
+        }, function () { /* the table is not readable now: the header alone */ });
+        return h("div.table-wrap", h("table.tbl", h("thead", h("tr", cols.map(function (c) { return h("th", { scope: "col" }, XN.i18n.pick(c.name)); }))), body));
     }
     /* the figure of an embed: light = thumbnails only (live preview of the editor) */
     kit.embed = function (id, caption, light) {

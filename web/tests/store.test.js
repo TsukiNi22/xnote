@@ -79,7 +79,7 @@ check("only the records that changed are sent; an untouched base sends nothing",
 check("a new record is a POST with its id and the author; a deleted one is a DELETE", function () {
     const t = demo();
     const data = t.XN.data.get("notebook");
-    data.snippets.unshift({ id: "sn-new", title: "New one", lang: "js", body: "x", tags: [] });
+    data.snippets.unshift({ id: "sn-new", title: "New one", syntax: "js", body: "x", tags: [] });
     t.nb.touch();
     return settle(t.XN).then(function () {
         const w = lastWrite(t.server);
@@ -125,7 +125,7 @@ check("a refused update puts the record back; a refused create removes it; a ref
         assert.strictEqual(home.title, before);
         assert.strictEqual(list[0].code, "storage.io");
         assert.strictEqual(list[0].op, "update");
-        data.snippets.push({ id: "sn-lost", title: "L", lang: "js", body: "", tags: [] });
+        data.snippets.push({ id: "sn-lost", title: "L", syntax: "js", body: "", tags: [] });
         t.server.failNext(500, "storage.io", "disk full");
         t.nb.touch();
         return settle(t.XN);
@@ -190,7 +190,7 @@ check("the events of the server update, add and remove records, and tell the vie
     t.server.external("notebook", "pages", "home", home, "MCP");
     return settle(t.XN).then(function () {
         assert.strictEqual(t.nb.page("home").title, "From the MCP");
-        t.server.external("notebook", "snippets", "sn-mcp", { title: "Added by MCP", lang: "js", body: "", tags: [] }, "MCP");
+        t.server.external("notebook", "snippets", "sn-mcp", { title: "Added by MCP", syntax: "js", body: "", tags: [] }, "MCP");
         return settle(t.XN);
     }).then(function () {
         const sn = data.snippets.filter(function (s) { return s.id === "sn-mcp"; })[0];

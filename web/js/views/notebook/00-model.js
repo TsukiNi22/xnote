@@ -57,7 +57,7 @@
         nb.data().tasks.forEach(function (t) { if (t.page && fold(t.page) === key) { out.tasks.push(t); } });
         nb.data().tables.forEach(function (table) {
             table.columns.filter(function (c) { return c.type === "relation"; }).forEach(function (c) {
-                table.rows.forEach(function (r) { if ((r.cells[c.id] || []).indexOf(page.id) >= 0) { out.rows.push({ table: table, row: r }); } });
+                (table.rows || []).forEach(function (r) { if ((r.cells[c.id] || []).indexOf(page.id) >= 0) { out.rows.push({ table: table, row: r }); } });
             });
         });
         return out;
@@ -140,11 +140,11 @@
             docs.push({ id: "bm:" + b.id, section: "bookmarks", title: b.title, tags: b.tags, route: XN.router.href("notebook.bookmarks", b.id), icon: "bookmark", meta: b.site, fields: { body: b.excerpt + " " + (b.reader || []).join(" "), alias: b.site } });
         });
         data.snippets.forEach(function (s) {
-            docs.push({ id: "snip:" + s.id, section: "snippets", title: s.title, tags: s.tags.concat([s.lang]), route: XN.router.href("notebook.snippets", s.id), icon: "code", meta: s.lang, fields: { body: s.desc + " " + s.code } });
+            docs.push({ id: "snip:" + s.id, section: "snippets", title: s.title, tags: s.tags.concat([s.syntax]), route: XN.router.href("notebook.snippets", s.id), icon: "code", meta: s.syntax, fields: { body: s.desc + " " + s.code } });
         });
         data.tables.forEach(function (t) {
-            docs.push({ id: "table:" + t.id, section: "tables", title: XN.i18n.pick(t.name), route: XN.router.href("notebook.tables", t.id), icon: "table", meta: XN.t("nb.table.rows", { n: t.rows.length }), fields: { body: t.columns.map(function (c) { return XN.i18n.pick(c.name); }).join(" ") } });
-            t.rows.forEach(function (r) {
+            docs.push({ id: "table:" + t.id, section: "tables", title: XN.i18n.pick(t.name), route: XN.router.href("notebook.tables", t.id), icon: "table", meta: XN.t("mode.notebook"), fields: { body: t.columns.map(function (c) { return XN.i18n.pick(c.name); }).join(" ") } });
+            (t.rows || []).forEach(function (r) { // the rows are the server's: the search of their text is M5 (GET /search)
                 const first = r.cells[t.columns[0].id];
                 docs.push({ id: "row:" + t.id + ":" + r.id, section: "tables", title: String(first), route: XN.router.href("notebook.tables", t.id), icon: "table", meta: XN.i18n.pick(t.name),
                     fields: { body: Object.keys(r.cells).map(function (k) { return Array.isArray(r.cells[k]) ? r.cells[k].join(" ") : String(r.cells[k]); }).join(" ") } });

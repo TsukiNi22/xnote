@@ -89,7 +89,7 @@
                 link(p.id, "t:" + tag, true);
             });
             embedded(p).forEach(function (m) {
-                add({ id: "m:" + m.id, label: m.title, layer: 2, kind: "media", media: m, icon: XN.viewers.icon(m.type), badge: m.type === "3d" ? "3D" : "",
+                add({ id: "m:" + m.id, label: m.title, layer: 2, kind: "media", media: m, icon: XN.viewers.icon(m.type), badge: m.type === "model" || m.type === "3d" ? "3D" : "",
                     image: PICTURES.indexOf(m.type) >= 0 ? function () { return art(m.seed || m.id); } : null });
                 link(p.id, "m:" + m.id, true);
             });

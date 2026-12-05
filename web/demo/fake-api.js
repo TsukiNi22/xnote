@@ -18,7 +18,7 @@
     const ID_RE = /^[A-Za-z0-9._-]{1,128}$/; // Record ids
     const MAX_STREAMS = 3; // Open /events streams
     const HEARTBEAT_MS = 15000; // Between two heartbeat frames
-    const fakeApi = (XN.fakeApi = { PASS: "correct horse example" }); // PASS: the fake passphrase of the fake sealed bases
+    const fakeApi = (XN.fakeApi = Object.assign(XN.fakeApi || {}, { PASS: "correct horse example" })); // PASS: the fake passphrase of the fake sealed bases
 
     fakeApi.b64 = function (bytes) { // base64 of bytes, as the unlock and create bodies carry a passphrase
         const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -55,6 +55,14 @@
                     return { id: id, rev: 1, created: stamp, updated: stamp, data: data };
                 });
             });
+            /* M4: the rows of a table are their own records (kind "rows", id <table>.<row>), not a member of the table */
+            if (mode === "notebook") {
+                kinds.rows = [];
+                (kinds.tables || []).forEach(function (t) {
+                    (t.data.rows || (XN.demo && XN.demo.tableRows ? XN.demo.tableRows[t.id] : null) || []).forEach(function (r) { kinds.rows.push({ id: t.id + "." + r.id, rev: 1, created: stamp, updated: stamp, data: { table: t.id, cells: r.cells } }); });
+                    delete t.data.rows;
+                });
+            }
             bases[mode] = { info: { id: mode, alias: mode, mode: mode, name: set.base ? set.base.name : mode, owner: set.base ? set.base.owner : "", created: set.base ? set.base.created : "", kind: "open", level: 0, encrypted: false, sensitive: false, displayName: null, readOnly: false, locked: false, open: true, refused: false }, kinds: kinds, changes: 0 };
         });
 
@@ -78,6 +86,21 @@
             return out;
         }
         function bad(message) { return fail(400, "api.bad_request", message, { detail: message }); }
+
+        /* ---------- Revisions (M4 4.D: history, revert, trash, purge): every write is kept, a delete is a revision too ---------- */
+        function histOf(base, kind, id) {
+            const all = bases[base].hist || (bases[base].hist = {});
+            return all[kind + "/" + id] || (all[kind + "/" + id] = []);
+        }
+        /* the first revision of a record that the demo seeded (no write seen yet) */
+        function seedHist(base, kind, rec) {
+            const h = histOf(base, kind, rec.id);
+            if (!h.length) { h.push({ rev: rec.rev, date: rec.created, author: null, ai: false, op: "create", data: clone(rec.data) }); }
+            return h;
+        }
+        function record(base, kind, id, op, rev, author, data) {
+            histOf(base, kind, id).push({ rev: rev, date: now(), author: author || null, ai: false, op: op, data: data === null ? null : clone(data) });
+        }
 
         /* ---------- Bases, levels, lock and wipe (ARCHITECTURE section 6, M2): sealed fake bases, unlock, lock, panic, heartbeat ---------- */
         const THEME_NAMES = { animals: ["Otter", "Heron", "Lynx", "Marten"], objects: ["Lantern", "Compass", "Anvil", "Kettle"], plants: ["Fern", "Willow", "Sorrel", "Yarrow"], minerals: ["Basalt", "Quartz", "Garnet", "Jasper"] };
@@ -378,20 +401,33 @@
             const cut = url.indexOf("?");
             const parts = (cut >= 0 ? url.slice(0, cut) : url).split("/").filter(Boolean).map(decodeURIComponent);
             const query = {};
-            if (cut >= 0) { url.slice(cut + 1).split("&").forEach(function (kv) { const p = kv.split("="); query[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); }); }
+            const all = {}; // every value of a repeated parameter (filter=, sort=, sum=)
+            if (cut >= 0) {
+                url.slice(cut + 1).split("&").forEach(function (kv) {
+                    const at = kv.indexOf("=");
+                    const k = decodeURIComponent(at < 0 ? kv : kv.slice(0, at));
+                    const v = at < 0 ? "" : decodeURIComponent(kv.slice(at + 1).replace(/\+/g, " "));
+                    query[k] = v;
+                    (all[k] = all[k] || []).push(v);
+                });
+            }
+            Object.defineProperty(query, "_all", { value: all, enumerable: false });
             const write = req.method !== "GET";
             if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(req.method) < 0) { return fail(405, "server.method_not_allowed", req.method + " is not allowed"); }
             if (server.revoked) { return fail(401, "server.unauthorized", "The session was revoked"); }
             if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null, appRole: server.appRole, window: server.windowKind ? { kind: server.windowKind, name: "demo-" + server.windowKind } : undefined }, rev: 0 }); }
             if (parts[0] === "install" || parts[0] === "jobs") { return installRoutes(req, parts); }
             if (parts[0] === "bases" || parts[0] === "heartbeat" || parts[0] === "panic") { return baseRoutes(req, parts); }
-            if (parts[0] !== "b" || !parts[1] || !parts[2] || parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
+            if (parts[0] !== "b" || !parts[1] || !parts[2]) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
             const base = parts[1];
             const kind = parts[2];
             if (!bases[base]) { return fail(404, "api.base_not_found", "Unknown base " + base); }
             if (bases[base].info.locked) { return fail(423, "api.base_locked", "The base is locked"); }
             if (!/^[a-z0-9_]{1,32}$/.test(kind)) { return fail(400, "storage.invalid_kind", "Invalid kind", { detail: kind }); }
             if (kind === "events") { return fail(404, "server.not_found", "/b/{b}/events is the change stream, not a record list"); }
+            if (server.m4) { const out = server.m4(req, parts, query); if (out) { return out; } }
+            if (parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
+            if (kind === "settings" || kind === "blobs" || kind === "trash" || kind === "purge" || kind === "graph") { return fail(400, "storage.invalid_kind", "Reserved kind", { detail: kind }); }
             if (!bases[base].kinds[kind]) { bases[base].kinds[kind] = []; }
             if (write && server.readOnly) { return fail(403, "storage.read_only", "The base is open read-only"); }
             const list = bases[base].kinds[kind];
@@ -409,15 +445,18 @@
             const match = /^"?(\d+)"?$/.exec(String(raw));
             if (!match) { return bad("If-Match is not a revision"); }
             if (String(list[i].rev) !== match[1]) { return fail(409, "storage.conflict", "The record changed since revision " + match[1], { rev: list[i].rev }); }
+            seedHist(base, kind, list[i]);
             if (req.method === "DELETE") {
-                list.splice(i, 1);
-                emit(base, kind, parts[3], "delete", 0, author);
+                const gone = list.splice(i, 1)[0];
+                record(base, kind, parts[3], "delete", gone.rev + 1, author, null);
+                emit(base, kind, parts[3], "delete", gone.rev + 1, author);
                 return reply(200, { data: null, rev: bases[base].changes });
             }
             if (!req.body || typeof req.body.data !== "object" || req.body.data === null || Array.isArray(req.body.data)) { return bad("data is required"); }
             list[i].data = req.method === "PUT" ? clone(req.body.data) : mergePatch(list[i].data, req.body.data);
             list[i].rev += 1;
             list[i].updated = now();
+            record(base, kind, parts[3], "update", list[i].rev, author, list[i].data);
             emit(base, kind, parts[3], "update", list[i].rev, author);
             return reply(200, { data: item(list[i]), rev: list[i].rev });
         }
@@ -444,9 +483,12 @@
             if (find(base, kind, id) >= 0) { return fail(409, "storage.conflict", "The " + kind + " record " + id + " exists"); }
             const stamp = now();
             const rec = { id: id, rev: 1, created: stamp, updated: stamp, data: clone(body.data) };
+            const old = histOf(base, kind, id);
+            rec.rev = old.length ? old[old.length - 1].rev + 1 : 1;
             list.push(rec);
-            emit(base, kind, id, "create", 1, author);
-            return reply(201, { data: item(rec), rev: 1 });
+            record(base, kind, id, "create", rec.rev, author, rec.data);
+            emit(base, kind, id, "create", rec.rev, author);
+            return reply(201, { data: item(rec), rev: rec.rev });
         }
 
         /* ---------- Transport ---------- */
@@ -501,6 +543,11 @@
             list[i].rev += 1;
             emit(base, kind, String(id), "update", list[i].rev, author);
         };
+        if (typeof fakeApi.m4 === "function") {
+            server.m4 = fakeApi.m4({ server: server, bases: bases, find: find, emit: emit, item: item, now: now, clone: clone, reply: reply, fail: fail, bad: bad, mergePatch: mergePatch, histOf: histOf, seedHist: seedHist, record: record,
+                nextId: function () { clock += 1; return "r" + clock; }, readOnly: function () { return server.readOnly; }, send: send });
+            server.transport.upload = server.m4.upload;
+        }
         return server;
     };
 
@@ -513,7 +560,11 @@
         const sets = {};
         XN.store.modes().forEach(function (mode) { if (XN.demo.get(mode)) { sets[mode] = XN.demo.get(mode); } });
         const asked = /[?&]approle=(main|launcher|serve)(&|#|$)/.exec(search);
+        /* the rows of the demo tables become records of the fake server (kind "rows"); the data set the views read keeps the tables only */
+        XN.demo.tableRows = {};
+        ((sets.notebook || {}).tables || []).forEach(function (tb) { XN.demo.tableRows[tb.id] = tb.rows || []; });
         fakeApi.server = fakeApi.create(sets, asked ? { appRole: asked[1] } : {});
+        ((sets.notebook || {}).tables || []).forEach(function (tb) { delete tb.rows; });
         XN.api.use(fakeApi.server.transport);
         /* fake sealed bases of the demo (a fake passphrase: "correct horse example") */
         const fakePass = fakeApi.b64(new TextEncoder().encode(fakeApi.PASS));

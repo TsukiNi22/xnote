@@ -1,6 +1,7 @@
 /* xnote POC - Notebook > Tables: databases with typed columns. This file: the page (tables, views, toolbar, filter / sort /
    column panels, column menu, new column and view, row drawer). Values are 11a-table-cells.js, layouts 11b-table-views.js,
-   logic 00c-table-lib.js. Edits stay in memory.
+   logic 00c-table-lib.js. The rows are the server's (00f-table-rows.js): listed, filtered, sorted, grouped and summed by GET /tables/{t}/rows,
+   a cell edit is one PATCH of the row, a column change is a bulk route with a dry run first.
    Route: #/notebook/tables[/<table id>[/<row id>]]. View id: notebook.tables */
 (function () {
     "use strict";
@@ -94,6 +95,25 @@
     }
 
     /* ---------- Columns ---------- */
+    /* a type change converts every cell in one bulk write: a dry run counts what is lost, the person confirms, the table the server answers replaces ours */
+    function retypeColumn(api, col, type, list, done) {
+        const table = api.table;
+        const options = needsOptions(type) && list.length ? list : undefined;
+        nb.rowsApi.retype(table, col, type, { options: options, dryRun: true }).then(function (plan) {
+            const go = function () {
+                nb.rowsApi.retype(table, col, type, { options: options }).then(function (res) {
+                    XN.store.adopt("tables", res.table);
+                    table.views.forEach(function (v) { v.filters = v.filters.filter(function (f) { return f.col !== col.id; }); });
+                    ui.toast(t("nb.table.retyped", { n: res.rows }));
+                    done();
+                }, failed);
+            };
+            if (!plan.cleared) { go(); return; }
+            ui.confirmDanger(t("nb.table.retype_title", { name: pick(col.name) }), t("nb.table.retype_text", { n: plan.cleared, rows: plan.rows, sample: (plan.samples || []).map(function (s) { return JSON.stringify(s.from); }).join(", ") }), go);
+        }, failed);
+    }
+    function failed(err) { ui.toast(t("nb.table.err", { message: err && err.message ? err.message : String(err) })); }
+
     function columnForm(api, col) {
         const table = api.table;
         const name = h("input", { type: "text", value: col ? pick(col.name) : "" });
@@ -109,16 +129,17 @@
                 const label = name.value.trim() || t("nb.table.untitled_col");
                 const list = options.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
                 const target = col || { id: XN.util.uid("c"), name: {}, type: type.value };
-                if (!col) { table.columns.push(target); table.rows.forEach(function (r) { r.cells[target.id] = tbl.emptyValue(target); }); }
-                else if (col.type !== type.value) {
-                    tbl.retype(table, col, type.value);
-                    api.table.views.forEach(function (v) { v.filters = v.filters.filter(function (f) { return f.col !== col.id; }); });
-                }
-                if (!col || label !== pick(col.name)) { target.name = { en: label, fr: label }; }
-                if (needsOptions(target.type) && list.length) { target.options = list; }
-                else if (needsOptions(target.type) && !target.options) { target.options = []; }
-                nb.touch();
-                api.redraw("head:" + target.id);
+                const finish = function () {
+                    const now = col ? tbl.column(table, col.id) || col : target; // the table the server answered replaces the columns: look the column up again
+                    if (!col || label !== pick(now.name)) { now.name = { en: label, fr: label }; }
+                    if (needsOptions(now.type) && list.length) { now.options = list; }
+                    else if (needsOptions(now.type) && !now.options) { now.options = []; }
+                    nb.touch();
+                    api.redraw("head:" + now.id);
+                };
+                if (!col) { table.columns.push(target); finish(); }
+                else if (col.type !== type.value) { retypeColumn(api, col, type.value, list, finish); }
+                else { finish(); }
             } }] });
     }
 
@@ -146,14 +167,10 @@
         if (!first) {
             items.push({ label: t("nb.table.delete_col"), icon: "trash", onClick: function () {
                 ui.confirmDanger(t("nb.table.delete_col_title", { name: pick(col.name) }), t("nb.table.delete_col_text"), function () {
-                    table.columns.splice(table.columns.indexOf(col), 1);
-                    table.views.forEach(function (v) {
-                        v.filters = v.filters.filter(function (f) { return f.col !== col.id; });
-                        v.sorts = v.sorts.filter(function (s) { return s.col !== col.id; });
-                        if (v.groupBy === col.id) { v.groupBy = null; }
-                    });
-                    nb.touch();
-                    api.redraw("head:" + table.columns[0].id);
+                    nb.rowsApi.dropColumn(table, col).then(function (res) {
+                        XN.store.adopt("tables", res.table);
+                        api.redraw("head:" + table.columns[0].id);
+                    }, failed);
                 });
             } });
         }
@@ -185,7 +202,7 @@
         let drawer = null;
         let removed = false;
         const title = h("h3.nb-row-title", tcell.title(table, row));
-        const changed = function () { title.textContent = tcell.title(table, row); nb.touch(); };
+        const changed = function () { title.textContent = tcell.title(table, row); api.save(row, undefined, true); };
         const fields = table.columns.map(function (c) {
             const control = tcell.control(c, row, changed);
             return h("div.nb-prop", h("span.nb-prop-key", XN.icon(tbl.ICONS[c.type]), pick(c.name)), h("div.nb-prop-val", control, c.type === "url" && row.cells[c.id] ? nb.kit.link(row.cells[c.id]) : null));
@@ -200,16 +217,19 @@
             actions: [
                 { label: t("nb.table.delete_row"), icon: "trash", close: false, onClick: function () {
                     ui.confirmDanger(t("nb.table.delete_row_title"), t("nb.table.delete_row_text"), function () {
-                        table.rows.splice(table.rows.indexOf(row), 1);
-                        removed = true;
-                        nb.touch(); ui.toast(t("nb.table.row_deleted"));
-                        drawer.close();
+                        nb.rowsApi.remove(row).then(function () {
+                            delete caches[table.id];
+                            removed = true;
+                            ui.toast(t("nb.table.row_deleted"));
+                            drawer.close();
+                        }, failed);
                     });
                 } },
                 { label: t("nb.table.duplicate_row"), icon: "copy", onClick: function () {
-                    const copy = tbl.newRow(table, JSON.parse(JSON.stringify(row.cells)));
-                    table.rows.splice(table.rows.indexOf(row) + 1, 0, copy);
-                    nb.touch(); ui.toast(t("nb.table.row_added"));
+                    nb.rowsApi.create(table, JSON.parse(JSON.stringify(row.cells))).then(function (copy) {
+                        delete caches[table.id];
+                        ui.toast(t("nb.table.row_added"));
+                    }, failed);
                 } },
                 { label: t("nb.table.done"), icon: "check", primary: true },
             ],
@@ -220,21 +240,32 @@
     function addRow(api, preset, edit) {
         const table = api.table;
         const cells = Object.assign({}, preset);
-        const row = tbl.newRow(table, cells);
-        row.cells[table.columns[0].id] = t("nb.table.new_item");
-        table.rows.push(row);
-        nb.touch();
+        cells[table.columns[0].id] = t("nb.table.new_item");
         /* a new row must be visible: the search and the filters it does not match are dropped */
         api.view.search = "";
-        api.view.filters = api.view.filters.filter(function (f) { const col = tbl.column(table, f.col); return col && tbl.matches(row, f, col); });
-        if (api.view.type === "table") {
-            if (edit) { api.st.edit = row.id; }
-            api.redraw();
-        } else {
-            api.redraw();
-            openRow(api, row);
-        }
-        return row;
+        nb.rowsApi.create(table, cells).then(function (row) {
+            delete caches[table.id];
+            api.view.filters = api.view.filters.filter(function (f) { const col = tbl.column(table, f.col); return col && tbl.matches(row, f, col); });
+            if (api.view.type === "table") {
+                if (edit) { api.st.edit = row.id; }
+                api.redraw("data");
+            } else {
+                api.redraw("data");
+                openRow(api, row);
+            }
+        }, failed);
+    }
+
+    /* ---------- The rows of the page: asked to the server, kept while nothing changes the question ---------- */
+    const caches = {}; // table id -> {key, rows, total, tableRows, tableRev, groups, summaries, next}
+    XN.bus.on("data", function (ev) { if (ev && ev.remote) { Object.keys(caches).forEach(function (k) { delete caches[k]; }); } }); // another window, the MCP, a bulk write
+    const PAGE = { table: 100, cards: 200, kanban: 500, calendar: 500 };
+
+    function sumKinds(table, view, cols) {
+        const out = {};
+        view.sum = view.sum || {};
+        cols.forEach(function (c, i) { const kind = view.sum[c.id] || (i === 0 ? "count" : tbl.defaultSummary(c)); if (kind !== "none") { out[c.id] = kind; } });
+        return out;
     }
 
     XN.views.register("notebook.tables", {
@@ -250,14 +281,42 @@
             const api = { ctx: ctx, st: st, table: table, view: view, rows: [] };
             api.redraw = function (key) { nb.kit.redraw(ctx.refresh, key); };
             api.openRow = function (row) { return openRow(api, row); };
+            /* one PATCH of the row; a sort, a filter or a group on the edited column asks the server for the order again */
+            api.save = function (row, colId, quiet) {
+                return nb.rowsApi.save(table, row).then(function () {
+                    const used = function (id) { return view.sorts.some(function (s) { return s.col === id; }) || view.filters.some(function (f) { return f.col === id; }) || view.groupBy === id; };
+                    if (quiet) { delete caches[table.id]; } // the drawer redraws when it closes
+                    else if (colId === undefined || used(colId)) { delete caches[table.id]; api.redraw("data"); }
+                }, function (err) { delete caches[table.id]; failed(err); api.redraw("data"); });
+            };
+            api.load = function (more) { return loadRows(more); };
             api.addRow = function (preset, edit) { return addRow(api, preset, edit); };
             api.columnMenu = function (anchor, col) { columnMenu(api, anchor, col); };
 
             const out = h("div.nb-tbody");
             const count = h("span.muted.small", { "aria-live": "polite" });
-            function draw() {
-                api.rows = tbl.rows(table, view, nb.valueLabel);
-                count.textContent = t("nb.table.rows_shown", { shown: api.rows.length, total: table.rows.length });
+            const cols = tbl.columns(table, view);
+            function questions(extra) {
+                return Object.assign({ search: view.search || "", limit: PAGE[view.type] || 100, group: view.type === "kanban" ? (tbl.column(table, view.groupBy) || tbl.groupable(table)[0] || {}).id : (view.groupBy || undefined),
+                    sum: view.type === "table" ? sumKinds(table, view, cols) : undefined }, extra || {});
+            }
+            function loadRows(more) {
+                const asked = nb.rowsApi.params(table, view, questions(more && st.rows ? { cursor: st.rows.next } : null));
+                const key = JSON.stringify(Object.assign({}, asked, { cursor: "" }));
+                return nb.rowsApi.query(table, view, questions(more && st.rows ? { cursor: st.rows.next } : null)).then(function (res) {
+                    if (more && caches[table.id]) { res.rows = caches[table.id].rows.concat(res.rows); }
+                    res.key = key;
+                    caches[table.id] = res;
+                    return res;
+                });
+            }
+            function show(res) {
+                st.rows = res;
+                api.rows = res.rows;
+                api.summaries = res.summaries || {};
+                api.groupCounts = {};
+                (res.groups || []).forEach(function (g) { api.groupCounts[g.key] = g.count; });
+                count.textContent = t("nb.table.rows_shown", { shown: api.rows.length, total: res.total === res.tableRows ? res.tableRows : res.total + " / " + res.tableRows });
                 XN.clear(out);
                 const filtered = view.filters.length || view.search;
                 if (!api.rows.length && (filtered || view.type === "table" || view.type === "cards")) {
@@ -266,6 +325,23 @@
                     return;
                 }
                 out.appendChild(nb.tview[view.type](api));
+                if (res.next) { out.appendChild(h("button.btn.sm", { type: "button", "data-fk": "more", onclick: function () { loadRows(true).then(show, failed); } }, t("nb.table.load_more", { n: res.total - api.rows.length }))); }
+            }
+            function draw() {
+                const key = JSON.stringify(Object.assign({}, nb.rowsApi.params(table, view, questions()), { cursor: "" }));
+                const hit = caches[table.id];
+                if (hit && hit.key === key) { show(hit); return; }
+                api.rows = [];
+                count.textContent = t("nb.table.loading");
+                XN.clear(out);
+                out.appendChild(h("p.muted", { role: "status" }, t("nb.table.loading")));
+                loadRows(false).then(function (res) {
+                    show(res);
+                    if (st.cur) { nb.kit.focusKey(st.cur); }
+                }, function (err) {
+                    XN.clear(out);
+                    out.appendChild(ui.state({ kind: "empty", icon: "table", title: t("nb.table.err_title"), text: err && err.message ? err.message : String(err) }));
+                });
             }
 
             const search = ui.searchField({ value: view.search || "", placeholder: t("nb.table.search"), onInput: function (v) { view.search = v; draw(); } });
@@ -300,8 +376,7 @@
             const wanted = ctx.params[1];
             if (wanted && st.opened !== wanted) {
                 st.opened = wanted;
-                const row = XN.util.byId(table.rows, wanted);
-                if (row) { setTimeout(function () { openRow(api, row); }, 0); }
+                nb.rowsApi.one(table, wanted).then(function (row) { openRow(api, row); }, function () { /* a row that is gone: the table opens */ });
             } else if (!wanted) { st.opened = null; }
 
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.tables"), lead: t("nb.table.lead"), wide: true,

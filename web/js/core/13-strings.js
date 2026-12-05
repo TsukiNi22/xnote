@@ -54,7 +54,7 @@
             "viewer.play": "Play", "viewer.pause": "Pause", "viewer.seek": "Position", "viewer.speed": "Speed", "viewer.fit": "Fit", "viewer.zoom_in": "Zoom in", "viewer.zoom_out": "Zoom out",
             "viewer.prev": "Previous page", "viewer.next": "Next page", "viewer.page": "Page {n} / {total}", "viewer.loop_note": "Looping animation", "viewer.autorotate": "Auto-rotate",
             "viewer.drag_rotate": "Drag to rotate", "viewer.vertices": "vertices",
-            "media.type.image": "Image", "media.type.gif": "GIF", "media.type.video": "Video", "media.type.audio": "Audio", "media.type.pdf": "PDF", "media.type.3d": "3D model",
+            "media.type.image": "Image", "media.type.gif": "GIF", "media.type.video": "Video", "media.type.audio": "Audio", "media.type.pdf": "PDF", "media.type.3d": "3D model", "media.type.model": "3D model",
             "reader.cleaned": "Cleaned reader view: {n} trackers and scripts removed", "reader.archive": "Archive", "reader.sensitive_off": "Preview is off by default on a sensitive base: the site would see your IP address. This reader view is a simulation.",
         },
         fr: {
@@ -106,7 +106,7 @@
             "viewer.play": "Lecture", "viewer.pause": "Pause", "viewer.seek": "Position", "viewer.speed": "Vitesse", "viewer.fit": "Ajuster", "viewer.zoom_in": "Zoom avant", "viewer.zoom_out": "Zoom arrière",
             "viewer.prev": "Page précédente", "viewer.next": "Page suivante", "viewer.page": "Page {n} / {total}", "viewer.loop_note": "Animation en boucle", "viewer.autorotate": "Rotation auto",
             "viewer.drag_rotate": "Glisser pour tourner", "viewer.vertices": "sommets",
-            "media.type.image": "Image", "media.type.gif": "GIF", "media.type.video": "Vidéo", "media.type.audio": "Audio", "media.type.pdf": "PDF", "media.type.3d": "Modèle 3D",
+            "media.type.image": "Image", "media.type.gif": "GIF", "media.type.video": "Vidéo", "media.type.audio": "Audio", "media.type.pdf": "PDF", "media.type.3d": "Modèle 3D", "media.type.model": "Modèle 3D",
             "reader.cleaned": "Vue lecteur nettoyée : {n} pisteurs et scripts retirés", "reader.archive": "Archiver", "reader.sensitive_off": "L'aperçu est désactivé par défaut sur une base sensible : le site verrait votre adresse IP. Cette vue lecteur est une simulation.",
         },
     });
