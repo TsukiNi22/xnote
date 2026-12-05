@@ -35,7 +35,8 @@
 
     fakeApi.create = function (sets, opts) {
         opts = opts || {};
-        const server = { log: [], readOnly: false, e2e: opts.e2e || null, role: opts.role || "owner", revoked: false, beats: 0 };
+        const server = { log: [], readOnly: false, e2e: opts.e2e || null, role: opts.role || "owner", appRole: opts.appRole || (opts.role === "main" ? "main" : "launcher"), windowKind: opts.windowKind || null,
+            revoked: false, beats: 0, autoJobs: true, binaries: { linux: true, windows: true }, launched: [], installed: [], found: [], failJob: null };
         const bases = {}; // id -> {info, kinds: {kind: [{id, rev, created, updated, data}]}}
         const listeners = [];
         let failure = null;
@@ -91,7 +92,8 @@
             return bytes >= 1 && bytes <= 1024;
         }
         function levelOf(enc, sens) { return (enc ? 1 : 0) + (sens ? 2 : 0); }
-        function refusedFor(info) { return server.role === "main" && info.level > 0; }
+        function isMain() { return server.appRole === "main" || server.role === "main"; }
+        function refusedFor(info) { return isMain() && info.level > 0; }
         function listing() {
             return Object.keys(bases).map(function (id) { const info = clone(bases[id].info); info.refused = refusedFor(info); return info; })
                 .sort(function (a, b) { return a.alias.localeCompare(b.alias); });
@@ -109,7 +111,7 @@
             const id = spec.id || "b-" + ("000000000000" + (++counter).toString(16)).slice(-12);
             bases[id] = { info: { id: id, alias: spec.alias, displayName: spec.displayName || null, name: spec.locked === false ? spec.name : null, mode: spec.mode,
                 kind: enc ? "sealed" : "open", level: spec.level, encrypted: enc, sensitive: spec.level >= 2, readOnly: false, owner: spec.locked === false ? spec.owner || "" : null,
-                created: now(), locked: spec.locked !== false, open: spec.locked === false, refused: false }, kinds: {}, changes: 0, name: spec.name, owner: spec.owner || "" };
+                created: now(), locked: spec.locked !== false, open: spec.open === undefined ? spec.locked === false : spec.open, refused: false }, kinds: {}, changes: 0, name: spec.name, owner: spec.owner || "" };
             XN.store.KINDS[spec.mode] && XN.store.KINDS[spec.mode].forEach(function (kind) { bases[id].kinds[kind] = []; });
             if (enc) { secrets[id] = { pass: spec.pass, duress: spec.duress || null, action: spec.action || "decoy", max: spec.max === undefined ? 5 : spec.max, failures: spec.failures || 0 }; }
             return id;
@@ -132,7 +134,7 @@
             let sens = preset === "restricted" || (preset === "custom" && body.sensitive === true);
             const level = levelOf(enc, sens);
             if ((body.mode === "notebook" && level > 0) || (body.mode === "vault" && !enc)) { return fail(400, "install.invalid_level", "Level refused for this mode", { detail: body.mode + " " + level }); }
-            if (server.role === "main" && level > 0) { return fail(403, "install.level_refused", "The main application creates Open bases only"); }
+            if (isMain() && level > 0) { return fail(403, "install.level_refused", "The main application creates Open bases only"); }
             if (!enc && (body.alias !== undefined || body.theme !== undefined || body.displayName !== undefined || body.duress !== undefined || body.maxFailures !== undefined)) { return bad("sealed bases only"); }
             if (enc) {
                 if (body.displayName !== undefined && (body.displayNameAck !== true || !ALIAS_RE.test(body.displayName))) { return fail(400, "install.invalid_alias", "display name refused", { detail: "displayName" }); }
@@ -185,6 +187,165 @@
             entry.info.readOnly = !!(body && body.readOnly);
             return reply(200, { data: clone(entry.info), rev: 0 });
         }
+
+        /* ---------- Install, roles and settings (ARCHITECTURE section 6, "Install, roles and settings (M3 contract)") ---------- */
+        const jobs = {};
+        let jobCounter = 0;
+        function folderOf(path) { return String(path).replace(/\/+$/, "") || "/"; }
+        function basesAt(path) { return server.installed.filter(function (i) { return i.target === folderOf(path); }).length + (path === "/home/demo/Documents/xnote" ? 1 : 0); }
+        function targetsList() {
+            return { folders: [{ path: "/home/demo/xnote", bases: basesAt("/home/demo/xnote"), exists: false, writable: true }, { path: "/home/demo/Documents/xnote", bases: basesAt("/home/demo/Documents/xnote"), exists: true, writable: true },
+                { path: "/srv/readonly/xnote", bases: 0, exists: true, writable: false }],
+            removable: (server.removable || [{ label: "KEY-DEMO", device: "/dev/sdb1", path: "/run/media/demo/KEY-DEMO", fs: "exfat", freeBytes: 15900000000, totalBytes: 16000000000, writable: true, bases: 0 }]), default: "/home/demo/xnote" };
+        }
+        function installBody(body) { /* -> {target, enc, sens, level} | a failed reply */
+            const t = body.target;
+            if (!t || typeof t.path !== "string" || t.path.charAt(0) !== "/" || t.path.indexOf("..") >= 0 || t.path === "/" || ["folder", "removable"].indexOf(t.kind) < 0) { return fail(400, "install.invalid_target", "Invalid target"); }
+            const allowed = targetsList();
+            if (t.kind === "removable" && !allowed.removable.some(function (r) { return t.path === r.path || t.path.indexOf(r.path + "/") === 0; })) { return fail(400, "install.invalid_target", "Not a removable drive"); }
+            if (allowed.folders.some(function (f) { return f.path === t.path && !f.writable; })) { return fail(400, "install.invalid_target", "Not writable", { detail: "not writable" }); }
+            const os = body.os === undefined ? (server.binaries.linux && server.binaries.windows ? "both" : server.binaries.linux ? "linux" : "windows") : body.os;
+            if (["linux", "windows", "both"].indexOf(os) < 0) { return bad("os is linux, windows or both"); }
+            const missing = (os !== "windows" && !server.binaries.linux) ? "linux" : (os !== "linux" && !server.binaries.windows) ? "windows" : "";
+            if (missing) { return fail(409, "install.binary_missing", "Binary missing", { detail: missing }); }
+            if (["notebook", "profiler", "vault"].indexOf(body.mode) < 0 || ["open", "restricted", "custom"].indexOf(body.preset) < 0) { return bad("mode or preset is not valid"); }
+            const name = typeof body.name === "string" ? body.name.trim() : "";
+            if (!name || new TextEncoder().encode(name).length > 128) { return bad("name is 1 to 128 bytes"); }
+            const enc = body.preset === "restricted" || (body.preset === "custom" && body.encrypted === true);
+            const sens = body.preset === "restricted" || (body.preset === "custom" && body.sensitive === true);
+            const level = levelOf(enc, sens);
+            if ((body.mode === "notebook" && level > 0) || (body.mode === "vault" && !enc)) { return fail(400, "install.invalid_level", "Level refused for this mode"); }
+            if (!enc && (body.alias !== undefined || body.theme !== undefined || body.displayName !== undefined || body.duress !== undefined || body.maxFailures !== undefined)) { return bad("sealed bases only"); }
+            if (enc) {
+                if (body.displayName !== undefined && (body.displayNameAck !== true || !ALIAS_RE.test(body.displayName))) { return fail(400, "install.invalid_alias", "display name refused", { detail: "displayName" }); }
+                if (body.alias !== undefined && !ALIAS_RE.test(body.alias)) { return fail(400, "install.invalid_alias", "alias refused", { detail: "alias" }); }
+                if (body.maxFailures !== undefined && !(Number.isInteger(body.maxFailures) && body.maxFailures >= 0 && body.maxFailures <= 50)) { return fail(400, "storage.invalid_spec", "maxFailures is 0 to 50"); }
+            }
+            return { target: folderOf(t.path), os: os, enc: enc, sens: sens, level: level };
+        }
+        function installRoutes(req, parts) {
+            if (parts[0] === "install" && parts.length === 1 && req.method === "GET") {
+                const free = Object.keys(bases).length;
+                return reply(200, { data: { appRole: server.appRole, wizard: server.appRole === "main", folder: "/home/demo/.local/share/xnote/bases", portable: false, bases: free, binaries: clone(server.binaries) }, rev: 0 });
+            }
+            if (parts[0] === "jobs" && parts.length === 2 && req.method === "GET") { return jobs[parts[1]] ? reply(200, { data: clone(jobs[parts[1]].view), rev: 0 }) : fail(404, "server.not_found", "Unknown job"); }
+            if (parts[0] === "jobs" && parts.length === 3 && parts[2] === "launch" && req.method === "POST") {
+                if (!isMain()) { return fail(403, "install.role_refused", "The main application only"); }
+                const job = jobs[parts[1]];
+                if (!job) { return fail(404, "server.not_found", "Unknown job"); }
+                if (job.view.kind !== "install" || job.view.state !== "done") { return fail(409, "install.launch_refused", "Nothing to launch"); }
+                server.launched.push(job.view.result.launch);
+                return reply(202, { data: { launched: true }, rev: 0 });
+            }
+            if (parts[0] !== "install") { return fail(405, "server.method_not_allowed", req.method + " is not allowed here"); }
+            if (!isMain()) { return fail(403, "install.role_refused", "The main application only"); }
+            if (parts[1] === "targets" && parts.length === 2 && req.method === "GET") { return reply(200, { data: targetsList(), rev: 0 }); }
+            if (parts[1] === "check" && parts.length === 2 && req.method === "POST") {
+                const body = req.body || {};
+                if (body.passphrase !== undefined || (body.duress && body.duress.passphrase !== undefined)) { return bad("check takes no secret"); }
+                const ok = installBody(body);
+                if (!ok.target) { return ok; }
+                const warnings = [];
+                const there = basesAt(ok.target);
+                if (there) { warnings.push({ code: "exists", detail: String(there) }); }
+                if (server.installed.some(function (i) { return i.target === ok.target; })) { warnings.push({ code: "binaries_kept", detail: "" }); }
+                if (server.slow) { warnings.push({ code: "removable_slow", detail: "" }); }
+                return reply(200, { data: { ok: true, target: ok.target, warnings: warnings }, rev: 0 });
+            }
+            if (parts.length === 1 && req.method === "POST") { return startInstall(req.body || {}); }
+            return fail(404, "server.not_found", "Unknown route " + req.method + " " + parts.join("/"));
+        }
+        function startInstall(body) {
+            const ok = installBody(body);
+            if (!ok.target) { return ok; }
+            if (ok.enc && (!goodPass(body.passphrase) || (body.duress && (!goodPass(body.duress.passphrase) || body.duress.passphrase === body.passphrase)))) { return fail(400, "install.invalid_passphrase", "passphrase refused"); }
+            if (!ok.enc && body.passphrase !== undefined) { return bad("an Open base has no passphrase"); }
+            if (Object.keys(jobs).some(function (id) { return jobs[id].view.state === "running"; })) { return fail(409, "install.busy", "An install is running"); }
+            jobCounter += 1;
+            const id = "j" + jobCounter;
+            const stages = ["folder"].concat(ok.os !== "windows" ? ["linux"] : [], ok.os !== "linux" ? ["windows"] : [], ["base"], ok.enc ? ["key"] : [], ["sync"]);
+            const view = { id: id, kind: "install", state: "running", progress: 0, stage: stages[0], result: null, error: null };
+            jobs[id] = { view: view, stages: stages, at: 0, spec: { ok: ok, body: body } };
+            send("job", { id: id, kind: "install", state: "running", progress: 0, stage: stages[0] });
+            if (server.autoJobs) { const tick = function () { if (stepJob(id) && jobs[id].view.state === "running") { const timer = setTimeout(tick, 350); if (timer && timer.unref) { timer.unref(); } } }; const first = setTimeout(tick, 350); if (first && first.unref) { first.unref(); } }
+            return reply(202, { data: { job: id, kind: "install" }, rev: 0 });
+        }
+        /* one stage of the job done; true when the job ran on */
+        function stepJob(id) {
+            const job = jobs[id];
+            if (!job || job.view.state !== "running") { return false; }
+            const view = job.view;
+            const fault = server.failJob && server.failJob.stage === view.stage ? server.failJob : null;
+            if (fault) {
+                server.failJob = null;
+                view.state = "failed";
+                view.error = { code: fault.code || "install.io", message: "Install failed", info: { stage: view.stage } };
+                send("job", { id: id, kind: "install", state: "failed", progress: view.progress, stage: view.stage });
+                return true;
+            }
+            job.at += 1;
+            if (job.at >= job.stages.length) {
+                const ok = job.spec.ok;
+                const body = job.spec.body;
+                const launch = ok.target + (ok.os === "windows" ? "/xnote.exe" : "/xnote");
+                server.installed.push({ target: ok.target, alias: body.alias || uniqueAlias(body.theme), mode: body.mode, level: ok.level, name: body.name, maxFailures: body.maxFailures });
+                view.state = "done";
+                view.progress = 100;
+                view.result = { target: ok.target, binaries: job.stages.filter(function (s) { return s === "linux" || s === "windows"; }).map(function (s) { return { os: s, path: ok.target + (s === "linux" ? "/xnote" : "/xnote.exe"), skipped: false }; }),
+                    base: { alias: body.alias || "Otter", displayName: body.displayName || null, mode: body.mode, level: ok.level, folder: "bases/b-" + id }, launch: launch };
+                send("job", { id: id, kind: "install", state: "done", progress: 100, stage: view.stage });
+                return true;
+            }
+            view.stage = job.stages[job.at];
+            view.progress = Math.round(job.at / job.stages.length * 100);
+            send("job", { id: id, kind: "install", state: "running", progress: view.progress, stage: view.stage });
+            return true;
+        }
+        /* POST /bases/scan: the bases the "disk" holds join the catalog (a sealed one comes locked, and refused in the main role) */
+        function scanBases(body) {
+            if (!isMain()) { return fail(403, "install.role_refused", "The main application only"); }
+            if (body.path !== undefined && (typeof body.path !== "string" || body.path.charAt(0) !== "/")) { return fail(400, "install.invalid_target", "Invalid folder"); }
+            server.found.filter(function (f) { return !f.joined && (body.path === undefined || f.path === body.path); }).forEach(function (f) {
+                f.joined = true;
+                f.id = makeSealed({ alias: f.alias, mode: f.mode, level: f.level, pass: f.pass || "", name: f.name, owner: f.owner, locked: f.level === 0 ? false : true, open: false, max: 5 });
+            });
+            const wanted = server.found.filter(function (f) { return f.id && (body.path === undefined || f.path === body.path); }).map(function (f) { return f.id; });
+            const list = wanted.filter(function (id) { return bases[id]; }).map(function (id) { const info = clone(bases[id].info); info.refused = refusedFor(info); info.folder = "bases/" + id; return info; });
+            list.sort(function (a, b) { return a.alias.localeCompare(b.alias); });
+            return reply(200, { data: list, rev: 0, next: null });
+        }
+        function settingsOf(id) {
+            const entry = bases[id];
+            const secret = secrets[id];
+            let reason = null;
+            if (isMain()) { reason = "main_role"; } else if (!secret) { reason = "not_sealed"; } else if (entry.info.locked) { reason = "base_locked"; } else if (entry.info.readOnly) { reason = "read_only"; }
+            return { alias: entry.info.alias, displayName: entry.info.displayName, maxFailures: secret ? secret.max : 0, editable: reason === null, lockReason: reason };
+        }
+        function getSettings(id) {
+            if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }
+            if (!bases[id]) { return fail(404, "api.base_not_found", "Unknown base " + id); }
+            return reply(200, { data: settingsOf(id), rev: 0 });
+        }
+        function putSettings(id, body) {
+            if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }
+            if (!bases[id]) { return fail(404, "api.base_not_found", "Unknown base " + id); }
+            const state = settingsOf(id);
+            if (state.lockReason === "main_role") { return fail(403, "install.settings_locked", "Settings are locked"); }
+            if (state.lockReason === "base_locked") { return fail(423, "api.base_locked", "The base is locked"); }
+            if (state.lockReason === "read_only") { return fail(403, "storage.read_only", "The base is open read-only"); }
+            if (state.lockReason === "not_sealed") { return fail(409, "install.not_sealed", "The base is not encrypted"); }
+            if (body.alias !== undefined) {
+                if (typeof body.alias !== "string" || !ALIAS_RE.test(body.alias)) { return fail(400, "install.invalid_alias", "alias refused", { detail: "alias" }); }
+                if (Object.keys(bases).some(function (other) { return other !== id && bases[other].info.alias === body.alias; })) { return fail(409, "install.alias_taken", "alias taken"); }
+            }
+            if (body.displayName !== undefined && body.displayName !== null && (typeof body.displayName !== "string" || body.displayNameAck !== true || !ALIAS_RE.test(body.displayName))) { return fail(400, "install.invalid_alias", "display name refused", { detail: "displayName" }); }
+            if (body.maxFailures !== undefined && !(Number.isInteger(body.maxFailures) && body.maxFailures >= 0 && body.maxFailures <= 50)) { return fail(400, "storage.invalid_spec", "maxFailures is 0 to 50"); }
+            if (body.alias !== undefined) { bases[id].info.alias = body.alias; }
+            if (body.displayName !== undefined) { bases[id].info.displayName = body.displayName; }
+            if (body.maxFailures !== undefined) { secrets[id].max = body.maxFailures; }
+            return reply(200, { data: settingsOf(id), rev: 0 });
+        }
+
         function baseRoutes(req, parts) {
             if (parts[0] === "heartbeat" && parts.length === 1 && req.method === "POST") { server.beats += 1; return reply(200, { data: { ttl: 20 }, rev: 0 }); }
             if (parts[0] === "panic" && parts.length === 1 && req.method === "POST") {
@@ -196,6 +357,8 @@
             }
             if (parts[0] === "bases" && parts.length === 1 && req.method === "GET") { return reply(200, { data: listing(), rev: 0, next: null }); }
             if (parts[0] === "bases" && parts.length === 1 && req.method === "POST") { return createBase(req.body || {}); }
+            if (parts[0] === "bases" && parts.length === 2 && parts[1] === "scan" && req.method === "POST") { return scanBases(req.body || {}); }
+            if (parts[0] === "bases" && parts.length === 3 && parts[2] === "settings" && (req.method === "GET" || req.method === "PUT")) { return req.method === "GET" ? getSettings(parts[1]) : putSettings(parts[1], req.body || {}); }
             if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "unlock") { return unlockBase(parts[1], req.body); }
             if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "open") { return openBase(parts[1], req.body); }
             if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "lock") {
@@ -219,7 +382,8 @@
             const write = req.method !== "GET";
             if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(req.method) < 0) { return fail(405, "server.method_not_allowed", req.method + " is not allowed"); }
             if (server.revoked) { return fail(401, "server.unauthorized", "The session was revoked"); }
-            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null }, rev: 0 }); }
+            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null, appRole: server.appRole, window: server.windowKind || undefined }, rev: 0 }); }
+            if (parts[0] === "install" || parts[0] === "jobs") { return installRoutes(req, parts); }
             if (parts[0] === "bases" || parts[0] === "heartbeat" || parts[0] === "panic") { return baseRoutes(req, parts); }
             if (parts[0] !== "b" || !parts[1] || !parts[2] || parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
             const base = parts[1];
@@ -318,6 +482,9 @@
 
         /* ---------- Helpers of the tests ---------- */
         server.addSealed = function (spec) { return makeSealed(spec); }; // {alias, displayName?, mode, level (1..3), pass (base64), duress?, action?, max?, failures?, name, owner?}
+        server.stepJob = function (id) { return stepJob(id || "j" + jobCounter); }; // one stage of the install job (autoJobs off)
+        server.job = function (id) { return jobs[id] ? clone(jobs[id].view) : null; };
+        server.addFound = function (spec) { server.found.push(Object.assign({ path: "/home/demo/xnote", level: 0, owner: "", joined: false, id: null }, spec)); }; // a base the next scan finds: {alias, mode, level, name, path?}
         server.send = send; // an event of the stream: send("lock", {base}), send("heartbeat", {})
         server.base = function (id) { return bases[id] ? clone(bases[id].info) : null; };
         server.destroyed = function (id) { return !!destroyed[id]; };
@@ -345,12 +512,15 @@
     if (fakeApi.active) {
         const sets = {};
         XN.store.modes().forEach(function (mode) { if (XN.demo.get(mode)) { sets[mode] = XN.demo.get(mode); } });
-        fakeApi.server = fakeApi.create(sets);
+        const asked = /[?&]approle=(main|launcher|serve)(&|#|$)/.exec(search);
+        fakeApi.server = fakeApi.create(sets, asked ? { appRole: asked[1] } : {});
         XN.api.use(fakeApi.server.transport);
         /* fake sealed bases of the demo (a fake passphrase: "correct horse example") */
         const fakePass = fakeApi.b64(new TextEncoder().encode(fakeApi.PASS));
         fakeApi.server.addSealed({ id: "b-0000000000a1", alias: "Otter", mode: "vault", level: 1, pass: fakePass, max: 5, name: "Example vault", owner: "Ines Calder" });
         fakeApi.server.addSealed({ id: "b-0000000000a2", alias: "Basalt", displayName: "Field notes", mode: "profiler", level: 3, pass: fakePass, max: 3, name: "Example case", owner: "Ines Calder" });
+        fakeApi.server.addFound({ alias: "Harbour Notes", mode: "notebook", level: 0, name: "Harbour Notes", path: "/home/demo/xnote" });
+        fakeApi.server.addFound({ alias: "Heron", mode: "profiler", level: 3, name: "Case Blue Heron", path: "/home/demo/xnote" });
         Object.keys(sets).forEach(function (mode) { XN.store.attach(mode, sets[mode], { base: mode }); });
     } else {
         XN.api.use(XN.api.fetchTransport());

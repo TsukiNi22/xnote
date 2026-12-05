@@ -284,6 +284,7 @@
     XN.views.register("app.install", {
         titleKey: "app.nav.install", icon: "plus", nav: false, layout: "full",
         render: function (ctx) {
+            if (XN.install && XN.install.real()) { setTimeout(function () { XN.router.replace(XN.router.href("app.setup")); }, 0); return null; } // a real server: the real wizard (24-install-wizard.js)
             if (!ctx.local.st) { ctx.local.st = freshState(); }
             const st = ctx.local.st;
             if (!st.alias && flags(st).encrypted) { newAlias(st); }

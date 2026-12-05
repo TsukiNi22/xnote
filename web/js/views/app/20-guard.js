@@ -221,13 +221,14 @@
     guard.needsBoot = function () {
         return !(XN.fakeApi && XN.fakeApi.active && !/[?&]bases=1(&|#|$)/.test(location.search || ""));
     };
-    /* -> Promise<the open base | null>; no base open: the hash is the picker before the router starts (a mode view has no data to draw) */
+    /* -> Promise<the open base | null>; no base open: the hash is the screen of the role before the router starts (a mode view has no data to draw) */
     guard.boot = function () {
         if (!guard.needsBoot()) { return Promise.resolve(null); }
         return XN.bases.list().then(function (list) {
             const open = list.filter(function (b) { return b.open && !b.locked; })[0];
-            if (!open && !/^#\/app\//.test(location.hash || "")) { location.hash = "#/app/bases"; }
-            return open || null;
+            if (open || /^#\/app\//.test(location.hash || "")) { return open || null; }
+            /* no base open: the screen of the role (main: wizard and discovery, else the picker) */
+            return XN.install.loadSession().then(function () { location.hash = XN.router.href(XN.install.homeView()); return null; });
         }, function () { return null; });
     };
 })();

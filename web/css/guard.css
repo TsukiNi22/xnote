@@ -37,3 +37,6 @@
 .guard-lost-list { list-style: none; margin: 12px 0; padding: 0; text-align: left; display: inline-block; }
 .guard-lost-list li { display: flex; align-items: center; gap: 6px; }
 .guard-lost-list svg { width: 14px; height: 14px; color: var(--ok); }
+
+/* ---------- Native window (webview, --app): nothing that needs a browser tab ---------- */
+[data-xn-window] [data-browser-only] { display: none !important; }

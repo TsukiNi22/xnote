@@ -244,7 +244,7 @@
         XN.clear(inner);
         root.setAttribute("data-layout", view && view.layout === "full" ? "full" : "normal");
         inner.classList.toggle("wide", !!(view && view.wide));
-        document.title = shell.baseName(route.mode) + " - xnote POC";
+        document.title = XN.windowTitle ? XN.windowTitle(route) : shell.baseName(route.mode) + " - xnote POC";
         if (!view) { inner.appendChild(XN.ui.coming(route)); return; }
         try {
             const out = view.render(viewContext(view, route));
