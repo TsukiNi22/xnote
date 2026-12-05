@@ -59,7 +59,7 @@ class App {
         _cold void runLocal_(const bool window); // local server (the web UI mounted on it), then the window or the browser when asked; App and Serve roles
 
         // ------------ Function ---------- //
-        _cold void runTty_(void) {throw utils::exception::ErrorException(utils::exception::InternalCode::UndefinedCall, "the terminal UI is not built yet");}; // terminal UI on the same services
+        _cold void runTty_(void); // terminal UI on the same services (App-tty.cpp); the server runs beside it, the web UI can be opened from the address in the settings
 
     public:
         // ---------- Pre-Function -------- //

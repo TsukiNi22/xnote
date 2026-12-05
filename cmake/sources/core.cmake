@@ -7,6 +7,7 @@ set(SRC_CORE
     # Main
     src/xnote/core/App.cpp
     src/xnote/core/App-run.cpp
+    src/xnote/core/App-tty.cpp
     src/xnote/core/Signals.cpp
     src/xnote/core/Licenses.cpp
     src/xnote/core/BaseStore.cpp
