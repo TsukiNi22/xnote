@@ -1,0 +1,10 @@
+{
+    "errors": [
+        {
+            "code": "GuardDestroy",
+            "message": "The base could not be destroyed completely",
+            "info": "A file of the base folder could not be overwritten or removed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
