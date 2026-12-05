@@ -171,11 +171,11 @@ TEST(Wire, BaseShowsReadOnlyOnlyWhenUnlocked) {
 TEST(Wire, Session) {
     xnote::api::SessionInfo info;
 
-    info.version = "1.2.0";
+    info.version = "1.3.0";
     const std::string json = xnote::api::Wire::session(info);
 
     EXPECT_NE(json.find(R"("role":"owner")"), std::string::npos);
-    EXPECT_NE(json.find(R"("version":"1.2.0")"), std::string::npos);
+    EXPECT_NE(json.find(R"("version":"1.3.0")"), std::string::npos);
     EXPECT_NE(json.find(R"("route":"direct")"), std::string::npos);
     EXPECT_NE(json.find(R"("readOnly":false)"), std::string::npos);
     EXPECT_NE(json.find(R"("launchBase":null)"), std::string::npos);

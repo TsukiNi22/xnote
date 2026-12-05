@@ -38,6 +38,8 @@ cmake --build build-windows --parallel $(nproc)   # ./xnote.exe at the root
 WINEPATH=/usr/x86_64-w64-mingw32/sys-root/mingw/bin wine ./xnote.exe --help
 ```
 
+The Windows packages need `WebView2Loader.dll`: the configure downloads the pinned NuGet package `Microsoft.Web.WebView2` (network, SHA-256 checked); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy instead.
+
 ## Sources {#layout}
 
 | Path | Content |

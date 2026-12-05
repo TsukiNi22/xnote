@@ -44,8 +44,10 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Roles**: the main app (a package install, no base next to the binary: wizard and discovery of Open bases), the launcher (a copy in an install folder, a base given on the command line or `--demo`: the picker and the bases of that install) and `serve`. Decided once at launch.
 - **Discovery of bases**: the main app searches the usual places or a chosen folder; Open bases open, sealed ones are shown with the warning and never opened.
 - **Settings lock and rename**: alias, display name and failure limit of a sealed base change only from the launcher, with the base unlocked; level and mode never change.
-- **Terminal UI** (`--tty`): the picker, unlock (no echo), Notebook pages (list, filter, read, create, edit), lock, settings and help, in English and French, 5 styles (rounded, rails, powerline, plain, phosphor), 16 / 256 / true color and `NO_COLOR`, mouse, resize, Linux and Windows consoles; `Esc` x3 is the panic key and every guard trigger erases the screen and its scrollback. An Open base is edited in `$VISUAL` / `$EDITOR`, an encrypted one only in the in-terminal editor (no file).
-- **Both binaries in every package**: the Linux and the Windows packages carry `xnote` and `xnote.exe` so the wizard can copy either one (see [Packages](#packages)).
+- **Terminal UI** (`--tty`): the picker, unlock (no echo), Notebook pages (list, filter, read, create, edit), lock, settings and help, in English and French, 5 styles (rounded, rails, powerline, plain, phosphor), 16 / 256 / true color and `NO_COLOR`, mouse, resize, Linux and Windows consoles; `Esc` x3 is the panic key and every guard trigger erases the screen and its scrollback; the terminal also has the install wizard, the discovery of bases and the settings of an unlocked base. An Open base is edited in `$VISUAL` / `$EDITOR`, an encrypted one only in the in-terminal editor (no file).
+- **One front-end choice**: a forced `--tty` wins over `--window` (a note on stderr); with no webview and no Chromium / Edge, a sensitive base opens the terminal UI when stdin and stdout are a terminal, else the address is printed; a launcher refuses the default browser when any base of its install is not Open, unreadable, or the install is empty. The web and the terminal share one open base: joining an unlocked row, locking from either side locks both.
+- **Second launch**: starting the same install again raises the running window (webview, Chromium `--app`) or says to switch to the running copy (browser, terminal); not for `serve`, `--demo` or an address-only run. A 0600 record and a lock in a per-user runtime folder, loopback and a token; an empty `.lock` file stays after exit, by design.
+- **Both binaries in every package**: the Linux and the Windows packages carry `xnote` and `xnote.exe` (and `WebView2Loader.dll` beside `xnote.exe`) so the wizard can copy either one (see [Packages](#packages)).
 
 > [!NOTE]
 > Not there yet: search, import / export, the Profiler and Vault screens, a stored terminal UI style and language. See the [roadmap](docs/dev/ROADMAP.md).
@@ -63,9 +65,10 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Decoy**: credible only when it is filled and used like a real base.
 - **Open base of level 2**: sensitive but not encrypted.
 - **Open base lock**: it stays open until the app ends; its lock answers 409.
-- **Windows window**: the WebView2 window, the Edge `--app` fallback and the job-object kill of the child are only checked under wine until a real Windows run.
-- **No webview, no Chromium / Edge**: for a sensitive base xnote prints the address and never uses the default browser (it keeps traces).
-- **Terminal UI gaps**: no search beyond the title filter, no page delete, history or links, no stored settings, no automatic start when no window exists ([TTY.md](docs/dev/TTY.md)).
+- **Windows**: only a real Windows run can confirm the WebView2 window, Edge `--app`, the job-object kill at exit, `on_console_close` (console close, logoff, shutdown) and the breakaway of the wizard launch; until then they are checked under wine only.
+- **WebView2 loader**: `WebView2Loader.dll` is a file next to `xnote.exe`; without it or without the Evergreen runtime the Windows app uses Edge `--app`, then the browser (a built-in loader was not vendored).
+- **No webview, no Chromium / Edge**: for a sensitive base xnote opens the terminal UI when on a terminal, else prints the address; it never uses the default browser (it keeps traces). A browser opened on an install of only Open bases stays open if a sealed base is then created from the picker.
+- **Terminal UI gaps**: no search beyond the title filter, no page delete, history or links, no stored settings, and the terminal wizard has no duress passphrase, failure limit or alias at creation (the failure limit changes later in settings) ([TTY.md](docs/dev/TTY.md)).
 - **Install job**: only the last install job is kept until the app ends.
 
 ## Dependencies
@@ -85,6 +88,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 | `python3` | `>= 3.8` | `python3` | `python3` | `python` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
 | OpenSSL (dev builds; the release packages embed it) | `>= 3.2` (Argon2id) | `openssl-devel` | `libssl-dev` | `openssl` |
+| zlib (only with the static deps) | `>= 1.2.13` | `zlib-devel` | `zlib1g-dev` | `zlib` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | MinGW-w64 (Windows only) | GCC `>= 13` | `mingw64-gcc-c++ mingw64-libutils` | `g++-mingw-w64-x86-64` + libutils built for MinGW | — |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
@@ -118,6 +122,9 @@ Every package carries both binaries, so the install wizard can copy the one of t
 | Windows (`mingw64-`) | `<dir>\xnote.exe` | `<dir>\payload\xnote` |
 
 **Windows** (MinGW-w64 cross compilation, installed in the MinGW sysroot: `/usr/x86_64-w64-mingw32/sys-root/mingw` on Fedora, `/usr/x86_64-w64-mingw32` on Debian/Ubuntu): the same packages prefixed with `mingw64-` (ex: `mingw64-xnote`), without the `-as` variants (no AddressSanitizer with MinGW).
+
+> [!NOTE]
+> Building the Windows packages (and the Linux payload) downloads the `Microsoft.Web.WebView2` NuGet package at configure time (network, SHA-256 checked); `-DXNOTE_WEBVIEW2_LOADER=<path to WebView2Loader.dll>` uses a local copy instead.
 
 > [!NOTE]
 > The content of the packages is chosen at the top of the `CMakeLists.txt`: `XNOTE_KIND` (`binary`) sets the defaults of `XNOTE_PACKAGE_BIN` (executable), `XNOTE_PACKAGE_LIB` (library, `XNOTE_SHARED_LIB` for a `.so`) and `XNOTE_PACKAGE_DEV` (headers + CMake config), each one can be forced with `-D...=ON/OFF`.
@@ -222,7 +229,7 @@ xnote --licenses                  # third-party code and its licenses
 | -------- | ------- |
 | `<folder>` | Base folder to open; a missing or empty folder becomes a new Notebook base named after it, a folder with other files is refused. Without a folder and without `--demo`, xnote starts on the bases picker; not usable with `--demo` |
 | `serve` | Role: the server only, without a window |
-| `--tty` | Role: terminal UI (needs a terminal; the web address is in its settings screen) |
+| `--tty` | Role: terminal UI (needs a terminal; wins over `--window`; the web address is in its settings screen) |
 | `--window <backend>` | `auto` (default), `webview`, `app`, `browser` or `none`; a sensitive base never gets `browser`; a forced backend that is missing is an error |
 | `--no-window` | Same as `--window none`: print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM (clean stop, exit 0) |
 | `-p`, `--port <port>` | Port of the local server, `0` (default) picks a random one |

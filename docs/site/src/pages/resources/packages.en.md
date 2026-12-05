@@ -29,7 +29,9 @@ Every package carries the binary of its system and the one of the other system, 
 | Linux (RPM, DEB, Arch) | `<libdir>/xnote/xnote` (`/usr/lib/xnote`, `/usr/lib64/xnote` on Fedora), with `/usr/bin/xnote` a link to it | `<libdir>/xnote/xnote.exe` |
 | Windows (`mingw64-`) | `<dir>\xnote.exe` | `<dir>\payload\xnote` |
 
-With the static dependencies (`XNOTE_STATIC_DEPS`) the packages no longer require `openssl`.
+`WebView2Loader.dll` (BSD-3-Clause) sits beside `xnote.exe` in the Windows packages and in the Linux payload, and the wizard copies it next to the copied `xnote.exe`. Building the packages downloads the pinned `Microsoft.Web.WebView2` NuGet package at configure time (SHA-256 checked); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy of the DLL.
+
+With the static dependencies (`XNOTE_STATIC_DEPS`) the packages no longer require `openssl`; zlib is a system package only in that mode.
 
 ## Windows {#windows}
 

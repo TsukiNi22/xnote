@@ -20,6 +20,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## [v1.3.0-pre] - 2026-12-05
+### Added
+- `window`: the backend chain of `--window auto|webview|app|browser|none` (system webview, Chromium-like `--app`, default browser, then the address is printed); a sensitive base never gets the default browser
+- `window`: a native Linux window on WebKitGTK 6.0 or 4.1 loaded with `dlopen` (nothing linked): ephemeral session without cache, cookies or storage on disk, inspector in Debug builds only, navigation limited to the origin of the core, no context menu, `close` and a wipe end the run
+- `window`: Chromium-like `--app` window (`chromium`, `chromium-browser`, `google-chrome`, `brave`) with a private profile folder in `$XDG_RUNTIME_DIR` or `/dev/shm`, wiped at close, the browser dies with the core (`PR_SET_PDEATHSIG`)
+- `core`: `--window` option; the window options carry the `sensitive` flag of the base
+- `window`: WebView2 window on Windows through the COM API of the runtime (header `third_party/webview2`, `WebView2Loader.dll` loaded at run time from the folder of `xnote.exe`): InPrivate session, user data folder in the temp folder zeroed and removed at close (folders left by a crash are swept at the next start), no autofill and no saved password, inspector and menus in Debug builds only, navigation limited to the origin of the core, no new window and no permission, `close` and a wipe end the run
+- `window`: Edge `--app` fallback on Windows (`msedge.exe` from the registry or Program Files) through the Chromium launcher, refused for a sensitive base (the temp profile is on disk)
+- `window`: the child process of a window runs in a Job object with `KILL_ON_JOB_CLOSE` (it dies with the core, any way the core ends); the command line is quoted with the rules of `CommandLineToArgvW`, no shell
+- `window`: `on_console_close`, a hook for the console close, logoff and shutdown events (to be wired to the core stop)
+- `install`: the role of the launch is detected once (`Roles::detect`): `serve`, `launcher` (a base in the install folder, on the command line, or `--demo`) or `main` (the wizard, the discovery of Open bases); `GET /session` carries it as `appRole`
+- `install`: the install wizard (`Wizard`, `Targets`): `GET /install`, `GET /install/targets` (folders and removable drives: `/proc/self/mountinfo` + `/sys/block/*/removable` and the udisks mount points on Linux, `GetDriveTypeW` on Windows), `POST /install/check` (no write, no secret) and `POST /install` (a job with SSE progress `job {id, kind, state, progress, stage}` and `GET /jobs/{j}`); it copies `xnote` and / or `xnote.exe` (`.part`, fsync, rename), creates the base of any level through the catalog, closes it at once and removes what it wrote when it fails
+- `install`: `POST /jobs/{j}/launch` starts the copy a finished wizard job wrote (never a path from the client), detached, in its own session or process group
+- `install`: `POST /bases/scan` searches a folder or the usual places for bases and lists them; the main app role shows the encrypted and sensitive ones as refused and never opens them
+- `install`: the settings lock: `GET` and `PUT /bases/{b}/settings` rename a base (alias, display name) and change its failure limit over `BaseWorker::setListing`; editable only from the launcher role with the base unlocked (`lockReason` tells why not); level and mode never change
+- `install`: codes `install.invalid_target`, `install.role_refused`, `install.settings_locked`, `install.busy`, `install.binary_missing`, `install.launch_refused`, `install.alias_taken`, `install.io`
+- `build`: the packages carry both binaries (`XNOTE_PAYLOAD`): `<libdir>/xnote/xnote` and `xnote.exe` with a `bin/xnote` link on Linux, `xnote.exe` and `payload/xnote` on Windows; `build-packages.yml` builds the binary of the other system first
+- `tty`: `xnote --tty`, the terminal UI on the same services as the web UI: picker (levels, locked and refused bases), unlock (passphrase typed without echo straight into a `SecureBuffer`; wrong, attempts left, destroyed, busy), Notebook pages (list, title filter, pager, create and edit), lock, settings and help, in English and French
+- `tty`: the 5 TTY styles of the design (rounded, rails, powerline, plain, phosphor), 16 / 256 / true color and `NO_COLOR`, resize, UTF-8, mouse (wheel, click)
+- `tty`: pages of an Open base are edited in `$VISUAL` / `$EDITOR` on a private temporary file zeroed and removed after the run; pages of an encrypted base only in the in-terminal editor, never in a file
+- `tty`: the panic key (Esc x3 within 1.2 s) erases the screen and its scrollback and resets the terminal; a wipe from any guard trigger does the same and ends the UI; every key feeds the idle trigger and the loop is the heartbeat of the guard
+- `tty`: Windows console support (virtual terminal processing and input, UTF-8 code page)
+- `core`: `App::runTty_` starts the server and the guard beside the terminal; the settings screen shows the web address
+- `doc`: `docs/dev/TTY.md`
+- `web`: the app starts on the screen of its role (`appRole` of `GET /session`): the main app on a home with the install wizard and the discovery of bases, the others on the picker
+- `web`: the install wizard on the real routes: folder or removable key, OS (a missing payload is disabled), mode, level with the rules of the mode, alias or display name with the clear-text warning, passphrase twice, duress, failures, a summary checked by the server, the real progress from the job events, and the launch of the new copy
+- `web`: discovery of bases on the usual places or a chosen folder: Open bases open, sealed ones show the main app warning and no button
+- `web`: base settings through `GET` and `PUT /bases/{b}/settings`: alias, display name and failures before self-destruct, read-only with the reason while locked or in the main app
+- `web`: native window support: `document.title` is the listed name of the base, controls for a browser tab are hidden and a link never opens a tab
+- `web`: the fake backend answers the install, job, scan and settings routes and the `job` events, so the demo and the tests run the wizard without the server
+- `core`: the window, the terminal and the address run on one wiring (`Wiring`): the `sensitive` flag of the window chain comes from the role (main app: the default browser is allowed; launcher: refused when any base is not Open, unreadable, or the install is empty; `serve`: no window)
+- `core`: with no usable window backend the terminal UI starts when stdin and stdout are a terminal, else the address is printed; `--tty` ignores `--window` (said on stderr)
+- `core`: a second launch of the same install raises the window of the running copy and ends (`core::Handoff`: a lock held for the life of the process and a 0600 record in a private per-user folder, a random token, a proof, loopback only; a copy that crashed leaves nothing stale)
+- `api`: `GET /session` carries `window: {kind, name}` (`webview`, `app`, `browser`, `tty`, `none`); the `Window*` and `Tty*` codes have a status in the error table (`window.no_backend`, `window.sensitive_refused`, `tty.no_terminal`...)
+- `tty`: the install wizard of the main app role (folder or drive, system, mode, protection, name, passphrase twice, summary, run, launch of the copy), the discovery of a folder of bases (`d`), the listing settings of an unlocked encrypted base (listing name, display name, failure limit), and the joining of a base that the web UI unlocked (one open base for both front-ends)
+- `install`: the wizard copies `WebView2Loader.dll` beside the copied `xnote.exe` when the package carries it
+- `build`: the Windows packages and the Linux ones ship `WebView2Loader.dll` (pinned NuGet package, SHA-256 checked) next to `xnote.exe`; zlib is one of the static deps; `--licenses` lists the WebView2 SDK
+- `doc`: user pages of the docs site (install a base, roles, the app window, the terminal UI, base settings) and reference pages (install API with the `job` event, command line), in English and French; the package layout of both binaries in Packages
+- `doc`: `THIRD_PARTY_NOTICES.md` lists the WebView2 SDK header (BSD-3-Clause, `third_party/webview2`)
+### Changed
+- `core`: when no window backend is usable (or `--window none`), the address is printed, as with `--no-window`
+- `window`: on Windows the temp folder is the root of Chromium profiles and is refused (`WindowProfileRefused`) for a sensitive base
+- `core`: the main app role is wired (`BaseCatalog` main role when no base is next to the binary); the server streams the body of `POST /install` into a `SecureBuffer` like the one of `POST /bases`
+- `storage`: `Peek` and `BaseEntry` carry `maxFailures` (clear part of a sealed base); `IBaseOpener::setListing` is implemented by `core::BaseOpener`
+- `build`: with the static deps (`XNOTE_STATIC_DEPS`, `CI_WEB_READY`) the packages drop the `mingw64-openssl`, `libssl3` and Arch `openssl` requirements
+- `web`: passphrases of the wizard are read into `Uint8Array`, zeroed once sent, when the form becomes Open or when the wizard is left
+- `build`: building the packages downloads the pinned `Microsoft.Web.WebView2` NuGet package at configure time (`-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy); zlib is a system package only with the static deps
+- `core`: the web and the terminal share one open base
+- `window`: `--window app` on a sensitive base is `WindowSensitiveRefused` on Windows too; the console close, logoff and shutdown end the run like Ctrl+C
+- `doc`: README and the docs describe the windows, the install wizard, the roles, the settings lock, `--window`, `--tty` and the packages with both binaries
+### Known limits
+- Only a real Windows run can confirm the WebView2 window, Edge `--app`, the job-object kill at exit, `on_console_close` (console close, logoff, shutdown) and the breakaway of the wizard launch: they are checked under wine only
+- With no webview and no Chromium / Edge a sensitive base gets the terminal UI when on a terminal, else the address (the default browser keeps traces and is never used)
+- Terminal UI gaps: no search beyond the title filter, no page delete, history or links, no stored style or language, no duress passphrase, failure limit or alias in the terminal wizard
+- Only the last install job is kept until the app ends
+- The loader of WebView2 is a DLL next to `xnote.exe` (a built-in loader was not vendored: it cannot be tested without a real Windows); without it or without the Evergreen runtime the Windows app uses Edge `--app`, then the browser
+- A browser window opened on an install of Open bases stays open if a sealed base is then created from the picker
+- The handoff raises a webview or an `--app` window only where the backend can; with the browser or the terminal the second launch says to switch to the running copy
+
 ## [v1.2.0-pre] - 2026-12-05
 ### Added
 - `crypto`: `SecureBuffer`, the only home of a secret: whole pages locked out of the swap (`mlock` / `VirtualLock`), out of the core dumps (`MADV_DONTDUMP`), zeroed by `OPENSSL_cleanse` on free, shrink and move, move only with an explicit `clone`, constant time `equals`
