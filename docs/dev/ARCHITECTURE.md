@@ -13,7 +13,7 @@ One binary per OS, `xnote` (ELF) and `xnote.exe` (PE). The launch context picks 
 | Role | When | What runs |
 |---|---|---|
 | main app | no base next to the binary (ex: installed by `dnf`) | install wizard, base discovery (Open bases only), migration |
-| base launcher | bases in sub-folders of the binary's folder | picker (or the single base), then the app |
+| base launcher | the `bases` folder next to the binary (or `--bases-dir`, or a base given on the command line) holds a base | picker (or the single base), then the app |
 | `serve` | `xnote serve [--lan \| --tailscale \| --bind <addr>]` | the server only, no window |
 | `--tty` | forced, or no window backend with a terminal | terminal UI on the same services |
 | internal | `xnote --internal-tor <fd>` | the embedded Tor, a child of the core |
@@ -400,7 +400,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
   `fields` keeps only these members of `data`. `rev` of a list is the change number of the base when it was read.
 - `author`: the display name (string, 128 bytes at most). The server adds `ai` for MCP writes; histories give
   `{author, ai, date, op}`. `op`: `create`, `update`, `delete`, `revert`. `kind` of a base: `open` or `sealed`; `level`: see "Bases, levels, lock and wipe".
-- Events: `change` (above), `lock {base}`, `wipe {}`, `job {id, state, progress}`, `heartbeat {}` every 15 s. At most 3
+- Events: `change` (above), `lock {base}`, `wipe {}`, `job {id, kind, state, progress, stage}`, `heartbeat {}` every 15 s. At most 3
   streams are open at once. `lock` and `wipe` are detailed in "Bases, levels, lock and wipe".
 
 | Status | Code | When |
@@ -408,12 +408,14 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | 400 | `api.bad_request` | body not JSON or too deep, `data` missing or not an object, bad id, `If-Match`, `limit` or cursor |
 | 400 | `storage.invalid_kind`, `storage.invalid_id` | kind or id refused by the storage |
 | 400 | `install.invalid_level`, `install.invalid_alias`, `install.invalid_passphrase` | create or unlock body refused by the rules of "Bases, levels, lock and wipe" |
+| 400 | `install.invalid_target` | wizard or scan path: not absolute, not a folder, not writable, not a listed removable drive (`info.detail`) |
 | 400 | `storage.invalid_cursor` | `cursor` that is not the `next` of a previous page |
 | 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | Notebook data refused by its validation (shape, size, kind) |
 | 401 | `server.unauthorized` | no valid session cookie |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket` | `Host`, `Origin` / `Sec-Fetch-Site`, launch ticket refused |
 | 403 | `storage.read_only` | write on a read-only open |
 | 403 | `install.wrong_passphrase` | unlock refused (`info.remaining`), see "Bases, levels, lock and wipe" |
+| 403 | `install.role_refused`, `install.settings_locked` | wizard outside the main app role; settings of a base the main app role found (M3) |
 | 403 | `install.level_refused` | the main app role is asked to unlock a non-Open base (encrypted or sensitive) |
 | 404 | `server.not_found` | unknown route |
 | 404 | `api.base_not_found` | unknown base in `/b/{b}` |
@@ -421,6 +423,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | 405 | `server.method_not_allowed` | route exists for other methods (`Allow` lists them); also `OPTIONS` and `HEAD` |
 | 409 | `storage.conflict` | `If-Match` older than the record (`info.rev` = current), or the proposed id taken |
 | 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists` | see "Bases, levels, lock and wipe" |
+| 409 | `install.busy`, `install.binary_missing`, `install.alias_taken` | a wizard job is running; the binaries of an OS asked are not in the package; the new alias is used by another base of the install (M3) |
 | 410 | `install.base_destroyed` | the self-destruct counter reached 0: the base is gone |
 | 413 | `server.payload_too_large` | body over 8 MiB (blobs have their own route) |
 | 415 | `server.unsupported_media` | a body that is not `application/json` |
@@ -436,9 +439,13 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 ### Routes (`/api/v1`)
 | Route | Does |
 |---|---|
-| `GET /session` | role, version, UI language, route, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
+| `GET /session` | `role` (device), `appRole` (`main` / `launcher` / `serve`), version, UI language, route, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
 | `GET /bases`, `POST /bases` | bases of the install (alias, mode, level, locked); create one |
 | `POST /bases/{b}/unlock`, `POST /bases/{b}/open`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; open an Open base (no passphrase), read-only flag; wipe and close |
+| `GET /install`, `GET /install/targets` | install state (role, folder, binaries available); folders and removable drives the wizard can write to (M3) |
+| `POST /install/check`, `POST /install` | wizard: check the choices (no write, no secret); run it as a job (M3) |
+| `POST /bases/scan` | main app: search a folder or the usual places for bases and list them (M3) |
+| `GET`, `PUT /bases/{b}/settings` | alias, display name and failure limit of a base, with the settings lock (M3) |
 | `POST /heartbeat` | the page proves it is alive while a sensitive base is unlocked |
 | `GET /neutral` | blank page shown after a wipe (no cookie needed) |
 | `GET /b/{b}/{kind}`, `POST /b/{b}/{kind}` | list, create |
@@ -596,6 +603,138 @@ nor `--demo` serves the picker only. `xnote <folder>` with an encrypted base lis
 is held from the start under its mode as id, and the catalog never lists it a second time (even inside the install folder). `Api::setObserver` tells the guard (`Guard::opened(id, folder, sensitive)` for a base above
 level 0, `Guard::closed(id)` after a lock); the wipe steps are `Api::wipeAll` (zero) and `Api::lockBase` (lock). `--heartbeat-ttl <s>` (2 to 600, default 20) sets the heartbeat watchdog. See also [GUARD.md](GUARD.md).
 
+### Install, roles and settings (M3 contract)
+Owners: `install/` (task 3.C: role detection, wizard, targets, settings lock), `api/` (3.C: the handlers below), `web/` (3.E),
+`tty/` (3.D). Every route is under `/api/v1`, follows "Conventions" and is `no-store`. 3.D calls the same C++ services as the
+handlers (never the HTTP routes): `install::Roles::detect`, `install::Targets` (folders, removable drives, binaries),
+`install::Wizard` (`check`, `run` with a progress callback), `BaseCatalog::scan`, `BaseCatalog::setListing`.
+
+**Roles (final rule).** Detected once at launch, by `install::Roles::detect`, and fixed for the run:
+1. `xnote serve` is `serve`.
+2. `launcher` when the install folder holds at least one base, or a base folder is given on the command line, or `--demo`.
+   The install folder is the one of `install_roots` that is *explicit or portable*: `--bases-dir`, else `bases` next to the
+   binary when it exists. The user data folder (`$XDG_DATA_HOME/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`) never makes a
+   launcher.
+3. Otherwise `main` (a package install, a binary with no base): wizard, discovery of Open bases, migration.
+`--tty` does not change the role: the TTY asks the same function. The role is also the `BaseCatalog` `mainRole` flag (the main
+app opens Open bases only); the wizard still creates bases of any level (below).
+
+`GET /session` keeps `role` (`owner`, the device role) and gains `appRole`: `"main"`, `"launcher"` or `"serve"`.
+
+**Portable layout** written by the wizard in the target folder (`<target>`):
+```text
+<target>/xnote            Linux binary (mode 0755)       when os is linux or both
+<target>/xnote.exe        Windows binary                 when os is windows or both
+<target>/bases/<id>/      the base (id as in "Bases, levels, lock and wipe")
+```
+The bases live in `<target>/bases/` (not directly next to the binaries): this is the folder `install_roots` already looks for,
+and a key stays readable. A copy of the app launched from `<target>` has `appRole: "launcher"`.
+
+**Binaries to copy.** Each package carries both: the running OS's binary and the other one as a payload. Lookup of the
+payload folder, in order: the real folder of the running binary (symlinks resolved), `<it>/../lib/xnote`, `<it>/payload`.
+Packages: Linux `/usr/lib/xnote/xnote` and `/usr/lib/xnote/xnote.exe` with `/usr/bin/xnote` a symlink to `../lib/xnote/xnote`;
+Windows `<dir>\xnote.exe` and `<dir>\payload\xnote`. A file is copied to `<name>.part`, fsynced, renamed, the folder fsynced;
+an existing destination file is kept (`skipped: true`) unless `overwriteBinaries` is `true`; symbolic links are never followed.
+
+**`GET /install`** (every role): `{data: {appRole, wizard, folder, portable, bases, binaries: {linux, windows}}, rev: 0}`.
+`wizard`: `appRole` is `main`. `folder`: the install folder of the process (absolute). `portable`: it is the explicit or
+next-to-the-binary one. `bases`: how many it holds. `binaries.<os>`: `true` when the wizard can copy that OS's binary (the web
+disables an OS that is `false` and defaults to "both" only when both are).
+
+**`GET /install/targets`** (main role, else 403 `install.role_refused`): the places the wizard proposes.
+```text
+{ "data": { "folders": [ {"path": "/home/u/xnote", "bases": 0, "exists": false, "writable": true} ],
+            "removable": [ {"label": "KEY-DEMO", "device": "/dev/sdb1", "path": "/run/media/u/KEY-DEMO", "fs": "exfat",
+                            "freeBytes": 15900000000, "totalBytes": 16000000000, "writable": true, "bases": 0} ],
+            "default": "/home/u/xnote" }, "rev": 0 }
+```
+- `folders`: `~/xnote`, `~/Documents/xnote`, the user data folder, each with whether it exists, is writable (parent writable
+  when it does not exist yet) and how many bases it holds. Any other absolute path may be typed.
+- `removable`: Linux `/proc/self/mountinfo` joined with `/sys/block/*/removable` (and the `/run/media/$USER` mount points of
+  udisks); Windows `GetLogicalDrives` + `GetDriveTypeW == DRIVE_REMOVABLE`. The wizard target on a key is `<path>/xnote` by
+  default (the web builds it; the server does not add it).
+
+**`POST /install/check`** (main role): validates the choices without writing and without any secret. Body = the one of
+`POST /install` below minus `passphrase` and `duress.passphrase`. 200:
+`{data: {ok: true, target: <normalized absolute path>, warnings: [{code, detail}]}, rev: 0}`. `warnings.code`: `exists`
+(folder already holds `n` bases), `binaries_kept` (they are there), `no_space`, `removable_slow` (key with a slow file system).
+A refusal is an error (below). The web calls it at the end of the target step and again on the summary.
+
+**`POST /install`** (main role): runs the whole wizard as a job. 202 `{data: {job: "<id>", kind: "install"}, rev: 0}`.
+```text
+{ "target":  { "kind": "folder" | "removable", "path": "<absolute install folder>" },
+  "os": "linux" | "windows" | "both",              // default: "both" when both payloads exist, else the one that does
+  "overwriteBinaries": false,
+  "mode", "preset", "encrypted", "sensitive",      // as POST /bases
+  "name", "owner", "alias", "theme", "displayName", "displayNameAck",
+  "passphrase": "<base64>",                        // required when encrypted, streamed into a SecureBuffer (Request::secret)
+  "duress": { "passphrase": "<base64>", "action": "decoy" | "wipe" },
+  "maxFailures": 5 }                               // 0 = none, 1..50, default 5, sealed only
+```
+- Same member names, rules and errors as `POST /bases` ("Bases, levels, lock and wipe"): levels by mode, aliases, passphrase
+  and duress, `maxFailures`. The wizard is the one place the main app role creates a base above level 0: it writes it, then
+  **locks it at once** (sealed: saved, wiped, closed; Open: closed). Nothing is registered as open in the running process; the
+  user launches the copy in `<target>` and unlocks there.
+- `target.kind: "removable"` needs `path` to be on a drive of `GET /install/targets` (400 `install.invalid_target`). The path
+  is absolute, normalized (no `..`), not `/` or a drive root, not a file; `<target>` and `<target>/bases` are created when
+  missing (the parent must exist). Not writable: 400 `install.invalid_target`, `info.detail`.
+- One job at a time: 409 `install.busy`. An OS asked whose payload is missing: 409 `install.binary_missing`
+  (`info.detail` = `linux` or `windows`). Nothing is written before every check passed.
+- A failed job removes what it wrote (copied binaries of this run, the base folder, the target if it created it).
+
+**Progress.** The job answers `GET /jobs/{j}` and emits the event `job` on the stream (`job {id, kind, state, progress,
+stage}`): `state` is `running`, `done` or `failed`; `progress` 0 to 100; `stage` one of
+`folder`, `linux`, `windows`, `base`, `key`, `sync` (`linux` / `windows` only for the OSs asked, `key` only for an encrypted
+base: it is the Argon2id derivation, the slow one). The last event has `state` `done` or `failed`.
+```text
+GET /jobs/{j} -> {data: {id, kind: "install", state, progress, stage,
+                         result: null | {target, binaries: [{os, path, skipped}], base: {alias, displayName, mode, level,
+                                         folder: "bases/<id>"}, launch: "<target>/xnote" | "<target>/xnote.exe"},
+                         error: null | {code, message, info}}, rev: 0}
+```
+`launch` is the binary of the running OS (else the first copied). The `error` has the shape of "Conventions" (`info` carries
+`stage` for an I/O failure, never a path or a secret). Unknown job: 404 `server.not_found`; the last install job is kept
+until the app ends.
+
+**`POST /bases/scan`** (main role; the other roles 403 `install.role_refused`): body `{"path": "<absolute folder>"}`, or `{}`
+for the usual places (the install folder, the user data folder, `~/xnote`, `~/Documents/xnote`, the `xnote` folder of each
+removable drive). Searches one level: `<path>/<folder>/` holding a base, and `<path>` itself when it is a base (the same
+`install::Discovery`, symbolic links not followed, 256 bases per folder, 15 s). Every base found joins the catalog (it gets
+an id) and the answer lists them: `{data: [base + {folder}], rev: 0, next: null}`, sorted by `alias`. The main app opens Open
+bases only: a base above level 0 comes with `locked: true` and `refused: true` (the warning of the picker) and
+`POST /bases/{b}/open` / `unlock` of it stay 403 `install.level_refused`; an Open one opens with `POST /bases/{b}/open`.
+Not a folder, relative or unreadable path: 400 `install.invalid_target`. A scan never opens or decrypts a base.
+
+**Settings lock.** The settings of an install are, per base, `alias`, `displayName` and `maxFailures` (level, mode and name
+never change). They change only from the install's own place: the launcher role (or an app launched on that base), with the
+base unlocked in this session, i.e. the passphrase typed when it is encrypted. The main app role, which only discovers
+bases, can never change them.
+```text
+GET /bases/{b}/settings -> {data: {alias, displayName, maxFailures, editable, lockReason}, rev}
+PUT /bases/{b}/settings   {"alias"?, "displayName"?: "<text>" | null, "displayNameAck"?: true, "maxFailures"?: 0..50}
+```
+- `maxFailures` 0 = no self-destruct. `GET` works on a locked base too (clear header): `editable` is `false` and `lockReason`
+  one of `main_role`, `base_locked`, `not_sealed` (an Open base has no such settings), `read_only`; `editable` is `true` and
+  `lockReason` `null` otherwise. The web shows the fields read-only with the reason, and unlocks them by unlocking the base
+  (the usual passphrase prompt); there is no separate settings passphrase.
+- `PUT` is a partial update (a missing member is unchanged; `displayName: null` removes it) over `BaseWorker::setListing`; the
+  header is written with the next save (within 250 ms). 200 with the new `GET` shape; `GET /bases` shows the change at once.
+  The same rules as creation: alias 1 to 48 allowed characters (400 `install.invalid_alias`), a `displayName` needs
+  `displayNameAck: true` (the clear-text warning), `maxFailures` 0 to 50 (400 `storage.invalid_spec`). An alias used by
+  another base of the install: 409 `install.alias_taken` (creation adds a counter, a rename never does).
+- Refusals: main role 403 `install.settings_locked`; locked base 423 `api.base_locked`; read-only open 403
+  `storage.read_only`; Open base 409 `install.not_sealed`; unknown base 404 `api.base_not_found`; destroyed 410
+  `install.base_destroyed`.
+- `GET`, `PUT /settings` of the table stay the app settings of other tasks; this section only covers the install ones.
+
+**New codes** (`cmake/config/exceptions/install.json`): `InstallInvalidTarget` 400, `InstallRoleRefused` 403,
+`InstallSettingsLocked` 403, `InstallBusy` 409, `InstallBinaryMissing` 409, `InstallAliasTaken` 409, `InstallIo` 500 (wizard
+copy or write failed, no detail). Existing codes keep their meaning.
+
+**Interface changes of phase 2** (additive): `SessionInfo::appRole`, `Wire::session`; `IBaseOpener::setListing(entry, alias,
+displayName, maxFailures)` implemented in `core::BaseOpener` (a call of `BaseWorker::setListing`: one small change in
+`core/`, to be agreed with its owner); `BaseCatalog::scan`, `BaseCatalog::setListing`.
+
 ### MCP
 A second listener, off at every launch, port automatic or chosen, JSON-RPC 2.0 over streamable HTTP with a bearer
 token. The tools are thin wrappers of the services; the mode filters them (a tool outside the mode does not exist).
@@ -640,6 +779,8 @@ bytes with `Content-Encoding: gzip`. Debug builds take `--web-dir web` to serve 
 |---|---|---|
 | link | static except glibc (`-static-libstdc++ -static-libgcc`, static deps) | fully static (`-static`) |
 | window | WebKitGTK 4.1 / 6.0 by `dlopen`, ephemeral context | WebView2 (webview), InPrivate mode |
+| window chain | `window::Window.hpp`: `--window auto` = webview, Chromium-like `--app`, default browser (never when `sensitive`: `IWindow::leavesTraces`), else none (`serve` / `--tty`). Candidates: `window/linux/Candidates.cpp`, `window/windows/Candidates.cpp` | same |
+| Chromium `--app` | `Chromium.hpp`: `RamProfile` under `profile_root()`, argument array without shell, `ChildProcess` tied to the core | same, profile refused for a sensitive base |
 | RAM profile fallback | `--user-data-dir` in `$XDG_RUNTIME_DIR` or `/dev/shm` | temp folder wiped on close; refused for a sensitive base |
 | memory lock | `mlock`, `MADV_DONTDUMP`, `PR_SET_DUMPABLE` | `VirtualLock`, WER exclusion |
 | unplug / sleep | mount gone (`/proc/self/mountinfo`), clock jump | `WM_DEVICECHANGE`, `WM_POWERBROADCAST` |
