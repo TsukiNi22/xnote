@@ -21,6 +21,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/crypto/SecureBuffer.hpp"
 #include "xnote/server/Server.hpp"
 #include "xnote/api/Errors.hpp"
 #include <string_view>
@@ -34,6 +35,7 @@ File Description:
 #include <chrono>
 #include <memory>
 #include <string>
+#include <span>
 
 /* ------------------------------- helpers ------------------------------- */
 
@@ -43,6 +45,20 @@ const char* const CSP = "default-src 'self'; script-src 'self'; style-src 'self'
 const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
+const char* const SECRET_ROUTES = R"(/api/v1/bases(/[^/]+/unlock)?)"; // POST bodies holding a passphrase: streamed into a SecureBuffer
+const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
+constexpr std::size_t STACK_SCRUB = 32 << 10; // bytes of stack zeroed after a secret body was read (httplib reads into a 16 KiB stack buffer)
+
+// The reader of httplib copies each chunk through a stack buffer of its own frame (CPPHTTPLIB_RECV_BUFSIZ, 16 KiB), dead once
+// the reader returns: a deeper frame of zeros, called right after, overwrites it. Volatile: the stores are never elided
+_noinline void scrub_stack(void) noexcept
+{
+    volatile unsigned char area[STACK_SCRUB];
+
+    for (std::size_t i = 0; i < STACK_SCRUB; ++i)
+        area[i] = 0;
+    (void)area[0];
+}
 
 std::string lower(std::string text)
 {
@@ -101,6 +117,13 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
     const bool known = mutating || req.method == "GET";
 
     if (!access.hostAllowed(req.get_header_value("Host"))) return refuse(res, 403, "server.bad_host", "this Host is not served");
+    if (req.method == "GET" && req.path == "/neutral") { // after a wipe: blank, without cookie, and the browser drops its cache and storage
+        res.status = 200;
+        res.set_header("Cache-Control", "no-store");
+        res.set_header("Clear-Site-Data", "\"cache\", \"storage\"");
+        res.set_content(NEUTRAL_PAGE, "text/html; charset=utf-8");
+        return false;
+    }
     if (!known) {
         res.set_header("Allow", ALLOWED_METHODS);
         return refuse(res, 405, "server.method_not_allowed", "method not allowed");
@@ -194,6 +217,7 @@ xnote::server::Server::~Server() noexcept
 xnote::server::Response xnote::server::Server::serve_(xnote::server::Request& request) const
 {
     try {
+        if (this->_observer) this->_observer(request);
         if (this->_fallback && request.method == xnote::server::Method::Get && request.path != "/api" && !request.path.starts_with("/api/"))
             return this->_fallback(request);
         return this->_router.dispatch(request);
@@ -258,6 +282,36 @@ void xnote::server::Server::start(void)
     http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
         stream(this->_hub, req, res);
     });
+    // Before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
+    http.Post(SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+        const std::shared_ptr<xnote::crypto::SecureBuffer> secret = std::make_shared<xnote::crypto::SecureBuffer>();
+        const std::size_t limit = this->_config.maxSecretBody;
+        bool tooLarge = false;
+        bool read = false;
+
+        secret->reserve(limit); // no move to bigger pages while reading: one copy only
+        read = reader([&secret, &tooLarge, limit](const char* data, const std::size_t size) {
+            if (secret->size() + size > limit) {
+                tooLarge = true;
+                return false;
+            }
+            secret->append(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(data), size));
+            return true;
+        });
+        scrub_stack();
+        if (tooLarge) {
+            reply(res, xnote::api::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+            return;
+        }
+        if (!read) {
+            reply(res, xnote::api::Errors::response(400, "api.bad_request", "the request body could not be read"));
+            return;
+        }
+        xnote::server::Request request = convert(req);
+
+        request.secret = secret;
+        reply(res, this->serve_(request));
+    });
     for (const std::string method: {"GET", "POST", "PUT", "PATCH", "DELETE"}) {
         const httplib::Server::Handler handler = [this](const httplib::Request& req, httplib::Response& res) {
             xnote::server::Request request = convert(req);
@@ -291,6 +345,12 @@ void xnote::server::Server::stop(void) noexcept
     if (this->_thread.joinable()) this->_thread.join();
     this->_http.reset();
     this->_port = 0;
+}
+
+void xnote::server::Server::revoke(void) noexcept
+{
+    this->_access.revoke();
+    this->_hub.close(); // what was published (the event `wipe`) is drained first, then each stream ends
 }
 
 std::string xnote::server::Server::getLaunchUrl(void) const

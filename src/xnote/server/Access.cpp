@@ -91,7 +91,7 @@ std::optional<std::string> xnote::server::Access::redeem(const std::string_view 
     std::string session;
 
     this->_ticket.clear();
-    if (issued.empty() || this->_now() > this->_ticketExpiry) return std::nullopt;
+    if (this->_revoked || issued.empty() || this->_now() > this->_ticketExpiry) return std::nullopt;
     if (!xnote::server::Access::equals(issued, ticket)) return std::nullopt;
     session = xnote::server::Access::token_();
     this->_sessions.push_back(session);
@@ -114,6 +114,22 @@ bool xnote::server::Access::hasSession(const std::string_view cookieHeader) cons
 std::string xnote::server::Access::cookie(const std::string_view session) const
 {
     return std::string(XNOTE_COOKIE_NAME) + "=" + std::string(session) + "; Path=/; HttpOnly; SameSite=Strict";
+}
+
+void xnote::server::Access::revoke(void) noexcept
+{
+    std::lock_guard lock(this->_lock);
+
+    this->_revoked = true;
+    this->_sessions.clear();
+    this->_ticket.clear();
+}
+
+bool xnote::server::Access::revoked(void) const
+{
+    std::lock_guard lock(this->_lock);
+
+    return this->_revoked;
 }
 
 bool xnote::server::Access::hostAllowed(const std::string_view host) const
