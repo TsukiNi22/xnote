@@ -55,3 +55,15 @@ TEST(Licenses, PrintOneLinePerEntry) {
     for (const xnote::core::ThirdParty& code: xnote::core::third_party())
         EXPECT_NE(out.find(code.name), std::string::npos) << code.name;
 }
+
+TEST(Licenses, TheVendoredViewersAreListedWithTheirVersions) {
+    std::ostringstream os;
+
+    xnote::core::print_licenses(os);
+    const std::string out = os.str();
+
+    EXPECT_NE(out.find("PDF.js 6.5.438 (Apache-2.0)"), std::string::npos);
+    EXPECT_NE(out.find("three.js 0.187.0 (MIT)"), std::string::npos);
+    EXPECT_NE(out.find("Foxit"), std::string::npos);
+    EXPECT_NE(out.find("Liberation"), std::string::npos);
+}
