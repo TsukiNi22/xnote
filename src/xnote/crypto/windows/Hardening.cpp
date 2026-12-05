@@ -28,7 +28,7 @@ File Description:
 
 namespace {
 
-constexpr SIZE_T WORKING_SET_MIN = 512ull * 1024 * 1024; // VirtualLock holds at most the minimum working set
+constexpr SIZE_T WORKING_SET_MIN = 64ull * 1024 * 1024; // VirtualLock holds at most the minimum working set: the keys, the passphrases and a sensitive base of a notes app (a bigger one stays unlocked, isLocked tells it)
 constexpr SIZE_T WORKING_SET_MAX = 1024ull * 1024 * 1024;
 
 // A crash ends the process at once: Windows error reporting never gets it, so no dump of the memory is written
@@ -53,8 +53,8 @@ xnote::crypto::HardeningStatus xnote::crypto::hardening::hardenProcess(void) noe
     status.coreDumpsOff = true;
     SetErrorMode(SetErrorMode(0) | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     status.errorReportingOff = true;
-    if (GetProcessWorkingSetSize(GetCurrentProcess(), &minimum, &maximum) && minimum < WORKING_SET_MIN)
-        SetProcessWorkingSetSizeEx(GetCurrentProcess(), WORKING_SET_MIN, maximum > WORKING_SET_MAX ? maximum : WORKING_SET_MAX, QUOTA_LIMITS_HARDWS_MIN_DISABLE | QUOTA_LIMITS_HARDWS_MAX_DISABLE);
+    if (GetProcessWorkingSetSize(GetCurrentProcess(), &minimum, &maximum) && minimum < WORKING_SET_MIN) // a refusal is not fatal: the locks then stay under the system limit, lockLimit tells it
+        (void)SetProcessWorkingSetSizeEx(GetCurrentProcess(), WORKING_SET_MIN, maximum > WORKING_SET_MAX ? maximum : WORKING_SET_MAX, QUOTA_LIMITS_HARDWS_MIN_DISABLE | QUOTA_LIMITS_HARDWS_MAX_DISABLE);
     status.lockLimit = xnote::crypto::hardening::lockLimit();
     return status;
 }
