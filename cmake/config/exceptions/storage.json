@@ -101,6 +101,52 @@
             "message": "The zeroing SQLite allocator could not be installed",
             "info": "It must be installed before the first SQLite call",
             "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobNotFound",
+            "message": "No blob with this id",
+            "info": "Unknown id, a tag of another region, or its file is gone",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobTooLarge",
+            "message": "The blob is too large",
+            "info": "4 GiB at most",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobInUse",
+            "message": "A record still uses this blob",
+            "info": "The message names the kind and the id of the record",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobDamaged",
+            "message": "The file of this blob is damaged",
+            "info": "Its size or the tag of a record does not match",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobRange",
+            "message": "The range is outside the blob",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobBusy",
+            "message": "Too many uploads are running",
+            "info": "Two uploads at once at most",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageNoSpace",
+            "message": "Not enough free space in the base folder",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "StorageBlobMime",
+            "message": "This file type is not accepted",
+            "info": "The content does not match the declared type, or the type is not a supported media type",
+            "restrictions": ["Fatal", "Error", "Warning"]
         }
     ]
 }

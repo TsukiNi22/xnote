@@ -12,4 +12,12 @@ set(SRC_STORAGE
     src/xnote/storage/sealed/Allocator.cpp
     src/xnote/storage/sealed/Image.cpp
     src/xnote/storage/sealed/SealedFile.cpp
+    # Blobs
+    src/xnote/storage/blobs/Sniff.cpp
+    src/xnote/storage/blobs/Digest.cpp
+    src/xnote/storage/blobs/BlobFile.cpp
+    src/xnote/storage/blobs/BlobUpload.cpp
+    src/xnote/storage/blobs/BlobStore.cpp
+    src/xnote/storage/blobs/BlobTable.cpp
+    src/xnote/storage/blobs/BlobService.cpp
 )
