@@ -132,7 +132,8 @@
     /* ---------- Sidebar ---------- */
     function navItem(v, route, ctx) {
         const active = route.viewId === v.id;
-        const count = v.count ? v.count(ctx) : null;
+        let count = null;
+        if (v.count) { try { count = v.count(ctx); } catch (e) { count = null; } } // no base open: no data set to count (the picker is the screen)
         const a = h("a.nav-item" + (active ? ".active" : ""), { href: XN.router.href(v.id), title: XN.t(v.titleKey), "aria-current": active ? "page" : null, onclick: function () { refs.sidebar.classList.remove("open"); } },
             XN.icon(v.icon || "text"), h("span.grow", XN.t(v.titleKey)), count !== null && count !== undefined ? h("span.count", count) : null);
         return a;

@@ -8,11 +8,12 @@
     const h = XN.h;
     const app = XN.app;
 
-    /* "#/app" alone: the picker of the install next to the program */
+    /* "#/app" alone: the picker of the bases (the real one on a real server, the simulated install in the demo) */
     XN.views.register("app.home", {
         titleKey: "app.nav.bases", icon: "home", nav: false, layout: "full",
         render: function () {
-            setTimeout(function () { XN.router.replace(XN.router.href("app.picker")); }, 0);
+            const real = !(XN.fakeApi && XN.fakeApi.active);
+            setTimeout(function () { XN.router.replace(XN.router.href(real ? "app.bases" : "app.picker")); }, 0);
             return null;
         },
     });

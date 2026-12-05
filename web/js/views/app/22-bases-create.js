@@ -36,7 +36,6 @@
                 if (opts.type !== "password") { input.addEventListener("input", function () { form[name] = input.value; }); }
                 const f = XN.ui.field(opts.label, input, { help: opts.help || "", required: !!opts.required });
                 fields[name] = f;
-                f.control = input;
                 return f;
             }
             function chips(list, value, label, pick, disabledFn) {
@@ -51,9 +50,9 @@
 
             function submit() {
                 if (working) { return; }
-                const pass = fields.passphrase ? bases.secretFrom(fields.passphrase.control) : null;
-                const confirm = fields.confirm ? bases.secretFrom(fields.confirm.control) : null;
-                const duress = form.duressOn && fields.duress ? bases.secretFrom(fields.duress.control) : null;
+                const pass = fields.passphrase ? bases.secretFrom(fields.passphrase.input) : null;
+                const confirm = fields.confirm ? bases.secretFrom(fields.confirm.input) : null;
+                const duress = form.duressOn && fields.duress ? bases.secretFrom(fields.duress.input) : null;
                 const full = Object.assign({}, form, { passphrase: pass, confirm: confirm, duress: duress });
                 const bad = bases.validate(full, role);
                 Object.keys(fields).forEach(function (name) { setError(name, bad[name] || ""); });
@@ -62,7 +61,7 @@
                     [pass, confirm, duress].forEach(bases.zero); // the user retypes: nothing secret stays around
                     [pass, confirm, duress].forEach(function (b) { if (b) { XN.guard.forget(b); } });
                     const first = Object.keys(bad).filter(function (k) { return fields[k]; })[0];
-                    if (first && fields[first].control) { fields[first].control.focus(); }
+                    if (first && fields[first].input) { fields[first].input.focus(); }
                     return;
                 }
                 working = true;
@@ -108,7 +107,7 @@
                     const theme = h("select", { "aria-label": XN.t("bases.new.theme"), onchange: function (ev) { form.theme = ev.target.value; } },
                         [""].concat(bases.THEMES).map(function (t) { return h("option", { value: t, selected: t === form.theme }, XN.t("bases.new.theme." + (t || "random"))); }));
                     const ack = h("label.cluster.small", h("input", { type: "checkbox", checked: !!form.displayNameAck, onchange: function (ev) { form.displayNameAck = ev.target.checked; } }), h("span", XN.t("bases.new.display_ack")));
-                    fields.displayNameAck = { setError: function (msg) { ack.setAttribute("data-error", msg); ack.className = "cluster small" + (msg ? " bases-err" : ""); if (msg) { ack.title = msg; } }, control: ack.querySelector("input") };
+                    fields.displayNameAck = { setError: function (msg) { ack.setAttribute("data-error", msg); ack.className = "cluster small" + (msg ? " bases-err" : ""); if (msg) { ack.title = msg; } }, input: ack.querySelector("input") };
                     parts.push(XN.ui.panel({ title: XN.t("bases.new.listing"), icon: "tag" },
                         h("div.stack-l",
                             h("p.muted.small", XN.t("bases.new.listing_text")),
