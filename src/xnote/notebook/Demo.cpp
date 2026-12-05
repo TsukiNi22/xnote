@@ -25,10 +25,30 @@ File Description:
 #include <string_view>
 #include <yyjson.h>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
 #include <utility>
+
+namespace {
+
+// The demo media have no file: a stable fake blob id (32 hex characters, FNV-1a of the id) keeps the records valid, their files answer 404
+std::string fake_blob(const std::string& id)
+{
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+
+    for (std::uint64_t round = 0; round < 2; round++) {
+        std::uint64_t hash = 14695981039346656037ULL + round;
+
+        for (const char c: id) hash = (hash ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+        for (int shift = 60; shift >= 0; shift -= 4) out.push_back(digits[(hash >> shift) & 0xF]);
+    }
+    return out;
+}
+
+} // namespace
 
 std::string_view xnote::notebook::Demo::data(const std::string_view kind)
 {
@@ -60,6 +80,7 @@ std::size_t xnote::notebook::Demo::seed(xnote::notebook::Notebook& notebook)
             std::vector<std::pair<std::string, std::string>> rows; // the rows of a demo table: records of their own (id, data)
 
             yyjson_mut_obj_remove_str(copy, "id"); // the id is the key of the record, not a field of its data
+            if (row.kind == "media") (void)yyjson_mut_obj_add_strncpy(out, copy, "blob", fake_blob(id).c_str(), 32);
             if (row.kind == "tables") {
                 yyjson_mut_val* inline_ = yyjson_mut_obj_remove_str(copy, "rows");
                 std::size_t at = 0;

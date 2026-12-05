@@ -102,6 +102,13 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
 
     this->_worker = std::make_unique<xnote::storage::BaseWorker>(folder);
     this->_store = std::make_unique<xnote::core::BaseStore>(*this->_worker);
+    this->_blobStore = std::make_unique<xnote::storage::blobs::BlobStore>(folder, this->_worker->getBase().getLevel() > 0);
+    this->_blobs = std::make_unique<xnote::storage::blobs::BlobService>(*this->_worker, *this->_blobStore);
+    try {
+        (void)this->_blobs->sweep(); // orphans of a crash; a read-only open does nothing
+    } catch (...) {
+        /* the next open tries again */
+    }
 
     if (created) (void)this->_worker->submit([](xnote::storage::Repository& repository) {
         xnote::notebook::RepositoryRecords records(repository);
@@ -147,6 +154,8 @@ void xnote::core::OpenBase::close_(void) noexcept
 {
     std::error_code error;
 
+    this->_blobs.reset();
+    this->_blobStore.reset();
     this->_store.reset();
     this->_worker.reset();
     if (!this->_temporary.empty()) (void)std::filesystem::remove_all(this->_temporary, error);

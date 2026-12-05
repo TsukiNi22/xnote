@@ -141,6 +141,7 @@ class Api {
         _cold void addBlobs(const std::string& id, xnote::storage::blobs::BlobService& blobs); // the blob routes of a base added by addBase (tests, demo); the opener gives its own with the base
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
+        _cold _nodiscard std::uint64_t sweepBlobs(const std::string& id) const; // the blob sweep of an unlocked base (rows removed; 0 without blobs), the registry held shared so a lock waits for it
         _cold _nodiscard bool find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const; // an unlocked base of the registry (the terminal UI joins one the web UI unlocked); false when it is not there
         _cold void endJobs(void); // joins the wizard job when one is running (the core calls it before the opener ends)
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase

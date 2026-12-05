@@ -20,6 +20,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/Check.hpp"
+#include "xnote/notebook/Media.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>
@@ -531,7 +532,8 @@ std::string xnote::notebook::Check::normalize(const std::string_view kind, const
     if (kind == "bookmarks") return Check::bookmark(json, defaultLang);
     if (kind == "snippets") return Check::snippet(json, defaultLang);
     if (kind == "templates") return Check::templ(json);
-    if (kind == "media" || kind == "tables" || kind == "rows") return Check::other(json); // written through notebook::tables::Tables, which checks them
+    if (kind == "media") return Media::check(json);
+    if (kind == "tables" || kind == "rows") return Check::other(json); // written through notebook::tables::Tables, which checks them
     throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookUnknownKind, std::string(kind.substr(0, 32)));
 }
 

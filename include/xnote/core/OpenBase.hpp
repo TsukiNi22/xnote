@@ -29,6 +29,8 @@ File Description:
     #include "../storage/BaseWorker.hpp"    // xnote::storage::BaseWorker
     #include "../api/IRecordStore.hpp"      // xnote::api::IRecordStore
     #include "../api/ApiType.hpp"           // xnote::api::BaseInfo
+    #include "../storage/blobs/BlobService.hpp" // xnote::storage::blobs::BlobService
+    #include "../storage/blobs/BlobStore.hpp"   // xnote::storage::blobs::BlobStore
     #include "BaseStore.hpp"                // xnote::core::BaseStore
     #include "CoreType.hpp"                 // xnote::core::Options
     #include <filesystem>                   // std::filesystem::path
@@ -46,6 +48,8 @@ class OpenBase {
         std::filesystem::path _temporary; // folder of the demo base (empty = a real base)
         std::unique_ptr<xnote::storage::BaseWorker> _worker;
         std::unique_ptr<xnote::core::BaseStore> _store;
+        std::unique_ptr<xnote::storage::blobs::BlobStore> _blobStore; // an Open base: the files are plain
+        std::unique_ptr<xnote::storage::blobs::BlobService> _blobs; // the blob routes of the base
         xnote::api::BaseInfo _info;
         // ---------- Pre-Function -------- //
         _cold void open_(const xnote::core::Options& options); // the whole opening, undone by the constructor when it throws
@@ -55,6 +59,7 @@ class OpenBase {
         /* getter */
         _cold _nodiscard inline const xnote::api::BaseInfo& getInfo(void) const       {return this->_info;};
         _cold _nodiscard inline xnote::api::IRecordStore& getStore(void)              {return *this->_store;};
+        _cold _nodiscard inline xnote::storage::blobs::BlobService& getBlobs(void)    {return *this->_blobs;};
         _cold _nodiscard inline xnote::storage::BaseWorker& getWorker(void)           {return *this->_worker;};
         _cold _nodiscard inline const std::filesystem::path& getTemporary(void) const {return this->_temporary;};
         // ------------ Operator ---------- //
