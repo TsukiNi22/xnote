@@ -14,8 +14,14 @@ if(XNOTE_STATIC_DEPS)
     target_include_directories(xnote_zlib SYSTEM INTERFACE ${XNOTE_DEPS_PREFIX}/include)
     target_link_libraries(xnote_zlib INTERFACE ${ZLIB_STATIC_LIBRARY})
 else()
-    find_package(ZLIB 1.2.13 REQUIRED) # zlib-devel / zlib-ng-compat-devel, mingw64-zlib
+    # System package (zlib-devel / zlib-ng-compat-devel, mingw64-zlib): required with XNOTE_STATIC_DEPS only (the release CI, whose image
+    # has it); a build without it still works, nothing of the app includes zlib yet
+    find_package(ZLIB 1.2.13 QUIET)
     add_library(xnote_zlib INTERFACE)
-    target_link_libraries(xnote_zlib INTERFACE ZLIB::ZLIB)
+    if(ZLIB_FOUND)
+        target_link_libraries(xnote_zlib INTERFACE ZLIB::ZLIB)
+    else()
+        message(STATUS "zlib not found: xnote::zlib is empty (nothing uses it yet)")
+    endif()
 endif()
 add_library(xnote::zlib ALIAS xnote_zlib)
