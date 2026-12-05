@@ -133,3 +133,18 @@ check("a 3D file without a browser type is sent with the type of its extension (
         assert.strictEqual(api.typeOfName(""), "application/octet-stream");
     });
 });
+
+check("a record the server stores without its empty lists is loaded with them (tags, authors)", function () {
+    return served().then(function (t) {
+        const XN = t.XN;
+        return XN.api.post("/b/notebook/tasks", { author: "Ada Example", id: "t-bare", data: { title: "Bare task" } }).then(function () {
+            XN.store.forget("notebook");
+            return XN.store.load("notebook");
+        }).then(function (set) {
+            const task = set.tasks.filter(function (x) { return x.id === "t-bare"; })[0];
+            assert.ok(task, "the task is loaded");
+            assert.ok(Array.isArray(task.tags));
+            set.pages.forEach(function (p) { assert.ok(Array.isArray(p.tags) && Array.isArray(p.authors), p.id); });
+        });
+    });
+});

@@ -1,5 +1,5 @@
 // Headless Firefox over WebDriver BiDi on the REAL binary (own instance, own PIDs, killed at the end), on a temporary base with fake data:
-//   node web/tests/firefox-real.mjs <abs path of the xnote binary> <abs path of an EMPTY temporary folder>
+//   node web/tests/firefox-real.mjs <abs path of the xnote binary> <abs path of an EMPTY temporary folder> [abs path of web/ for a Debug build: --web-dir]
 // Covers the M4 screens: calendar, tasks, journal, a table with a filter, a PDF and a 3D model upload + view, graph, history + revert, trash + restore, purge.
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 const BIN = process.argv[2];
 const FOLDER = process.argv[3];
 const BP = 18482;
-const app = spawn(BIN, [FOLDER, "--no-window", "--port", "0"], { stdio: ["ignore", "pipe", "ignore"] });
+const app = spawn(BIN, [FOLDER, "--no-window", "--port", "0", ...(process.argv[4] ? ["--web-dir", process.argv[4]] : [])], { stdio: ["ignore", "pipe", "ignore"] });
 const appPid = app.pid;
 let launch = "";
 const launchUrl = await new Promise((ok, no) => {
@@ -85,8 +85,8 @@ await flow("tables: a view filter is answered by GET rows (one row of two), the 
 await flow("blobs: a PDF and a 3D model (.obj, no browser type) are uploaded and become media records", () => js(WAIT + `
     const pdf = '%PDF-1.4\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\\n4 0 obj<</Length 44>>stream\\nBT /F1 18 Tf 20 50 Td (Fake PDF) Tj ET\\nendstream endobj\\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\\ntrailer<</Root 1 0 R/Size 6>>\\n%%EOF';
     const obj = 'v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 0 1\\nf 1 2 3\\nf 1 2 4\\nf 1 3 4\\nf 2 3 4\\n';
-    const p = await XN.media.add(new File([pdf], 'sample.pdf', { type: 'application/pdf' }), { title: 'Fake PDF' });
-    const m = await XN.media.add(new File([obj], 'tetra.obj', { type: '' }), { title: 'Fake model' });
+    let p, m; try { p = await XN.media.add(new File([pdf], 'sample.pdf', { type: 'application/pdf' }), { title: 'Fake PDF' }); } catch (e) { return { error: 'pdf ' + e.code + ' ' + e.message }; }
+    try { m = await XN.media.add(new File([obj], 'tetra.obj', { type: '' }), { title: 'Fake model' }); } catch (e) { return { error: 'model ' + e.code + ' ' + e.message }; }
     window.__ff = { pdf: p, model: m };
     const usage = await XN.api.get('${P}/blobs/usage');
     return { pdf: p.type, model: m.type, usage: usage.data };`));

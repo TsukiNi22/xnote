@@ -47,7 +47,13 @@
         return copy;
     }
     function snapshot(kind, rec) { return JSON.stringify(strip(kind, rec)); }
-    function fromItem(kind, item) { return ID_FIELD[kind] ? Object.assign({}, item.data) : Object.assign({ id: item.id }, item.data); }
+    /* the server drops an empty optional member (a record without tag has no `tags`): the views read these lists as they are */
+    const LISTS = { pages: ["tags", "authors"], tasks: ["tags"], journal: ["tags", "tasks", "events"], calendar: ["tags"], bookmarks: ["tags"], snippets: ["tags"], media: ["tags"] };
+    function fromItem(kind, item) {
+        const out = ID_FIELD[kind] ? Object.assign({}, item.data) : Object.assign({ id: item.id }, item.data);
+        (LISTS[kind] || []).forEach(function (key) { if (!Array.isArray(out[key])) { out[key] = []; } });
+        return out;
+    }
     function replaceContents(target, source) {
         Object.keys(target).forEach(function (k) { delete target[k]; });
         Object.assign(target, source);
