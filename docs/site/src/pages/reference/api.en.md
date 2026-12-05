@@ -6,7 +6,7 @@ order = 2
 keywords = "api json rest records routes if-match revision patch cursor limit fields errors status codes events sse conflict 409"
 +++
 
-Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. This version serves the routes below.
+Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. This version serves the routes below; the install, jobs, scan and settings routes are in [Install API](page:install-api#routes).
 
 ## Conventions {#conventions}
 
@@ -21,7 +21,7 @@ Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/do
 
 | Route | Does |
 |---|---|
-| `GET /api/v1/session` | role, version, language, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
+| `GET /api/v1/session` | role, `appRole` (`main`, `launcher`, `serve`), version, language, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
 | `GET`, `POST /api/v1/b/{b}/{kind}` | list with cursor, create with an optional client id |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/b/{b}/{kind}/{id}` | read, replace, merge patch, delete |
 | `GET /api/v1/bases` | every base found, with its level and state (never opens one) |
@@ -32,7 +32,7 @@ Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/do
 | `POST /api/v1/panic` | wipes everything sensitive, then 401 until the next launch |
 | `POST /api/v1/heartbeat` | the page heartbeat of a sensitive base (`{ttl: 20}`) |
 | `GET /neutral` | a blank page without cookie, `Clear-Site-Data` |
-| `GET /api/v1/events` | server-sent events: `change`, `heartbeat`, `lock`, `wipe` |
+| `GET /api/v1/events` | server-sent events: `change`, `heartbeat`, `lock`, `wipe`, `job` |
 
 The Notebook kinds are `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` and `calendar`. A `kind` is `[a-z0-9_]{1,32}`; an `id` is `[A-Za-z0-9._-]{1,128}` and does not start with `.`.
 

@@ -2,7 +2,7 @@
 title = "Known limits"
 summary = "What a sealed or sensitive base does not protect against: locked memory, swap, flash and snapshots, offline copies, decoys."
 section = "guide"
-order = 4
+order = 9
 keywords = "limits known swap mlock memlock rlimit ssd flash wear btrfs snapshot copy-on-write offline counter decoy socket buffer threat model"
 +++
 
@@ -22,6 +22,10 @@ A sealed base protects the content against anyone holding the file without the p
 | Sensitive Open base | an Open base of level 2 is sensitive (hardened memory, wipes) but **not encrypted**: its folder is readable by anyone | use level 3 (Restricted) when the file itself must be protected |
 | Open base lock | an Open base stays open until the app ends and its Lock answers 409; only panic or exit closes it | quit the app |
 | Decoy | credible only when filled and used like a real base | fill it and open it from time to time |
+| Windows window | the WebView2 window, Edge `--app` and the job-object kill of the window child are checked under wine only until a real Windows run | report what you see on Windows |
+| No window backend | with no webview and no Chromium / Edge, a sensitive base gets no window: xnote prints the address and never uses the default browser (it keeps traces) | install WebKitGTK or a Chromium, or use `--tty` |
+| Terminal UI gaps | no search beyond the title filter, no delete, history or links of a page, no stored style or language, no automatic start when no window exists | use the web UI for those |
+| Install job | only the last install job is kept until the app ends | read its result before starting another |
 
 > [!NOTE]
 > The page, the browser and the window are outside xnote's reach: a sensitive base writes nothing to the browser storage, but a screenshot, a clipboard manager or the browser itself can still keep what you see.
