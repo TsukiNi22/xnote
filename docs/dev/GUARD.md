@@ -31,11 +31,14 @@ locked (`Guard::closed(id)`). Checked every second by the guard thread; the prob
 | signal | `SIGINT` / `SIGTERM` while a sensitive base is unlocked | core, after the run loop |
 
 ## Self-destruct and duress
-The failure counter and the duress slot are the sealed base's (2.B). The destruction is `guard::Destruct`: `shred(folder)`
-overwrites every file with random bytes, flushes, removes the files and the folder (links are removed, never followed);
-`duress(action, folder, recreate)` does nothing for `decoy`, and for `wipe` shreds then calls `recreate` (a fresh empty
-base of the same mode in the same folder). Known limit: flash wear levelling and copy-on-write file systems may keep old
-blocks; the Argon2id cost is what protects an offline copy.
+Both run inside the sealed format (`storage/sealed`, task 2.B), not in the guard: after `maxFailures` failed unlocks the two key
+slots of `base.xnote`, `base.prev` and the temporary file are overwritten in place, the files and the folder are removed and
+the unlock answers `Destroyed` (410 on that same attempt); the `wipe` duress passphrase destroys the real slot inside
+`SealedFile::unlock` and opens a fresh empty base of the same mode; a `decoy` one opens the decoy region. `core::BaseOpener`
+only reports them (the catalog turns `Destroyed` into 410). `guard::Destruct::shred(folder)` stays for what the format does
+not know: after a `Destroyed` outcome the opener shreds what is left of the folder (an unknown file kept it): every file
+overwritten with random bytes, flushed, removed (links are removed, never followed). Known limit: flash wear levelling and
+copy-on-write file systems may keep old blocks; the Argon2id cost is what protects an offline copy.
 
 ## Server hooks
 - `Request::secret`: the body of `POST /api/v1/bases` and `POST /api/v1/bases/{b}/unlock`, streamed by a cpp-httplib
