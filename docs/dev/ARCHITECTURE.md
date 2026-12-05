@@ -28,7 +28,7 @@ xnote (core)  HTTP 127.0.0.1:<random port>, services, open bases, workers
 
 - Children die with the core: `PR_SET_PDEATHSIG` on Linux, a Job object with `KILL_ON_JOB_CLOSE` on Windows.
 - The core stops when the window closes, on `SIGINT` / `SIGTERM` / console close, or on a wipe trigger.
-- One core per base folder: `<base>/.lock` holds the PID and a random token; a second launch focuses the running window.
+- One core per install: a second launch focuses the running window and ends (see "Second launch" below).
 - Window order (SPEC "UI"): system webview, Chromium-like `--app` with a RAM profile, default browser, `--tty` / `serve`.
   The browser is never used for a sensitive base.
 
@@ -439,7 +439,7 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 ### Routes (`/api/v1`)
 | Route | Does |
 |---|---|
-| `GET /session` | `role` (device), `appRole` (`main` / `launcher` / `serve`), version, UI language, route, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
+| `GET /session` | `role` (device), `appRole` (`main` / `launcher` / `serve`), `window` (`{kind, name}`), version, UI language, route, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
 | `GET /bases`, `POST /bases` | bases of the install (alias, mode, level, locked); create one |
 | `POST /bases/{b}/unlock`, `POST /bases/{b}/open`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; open an Open base (no passphrase), read-only flag; wipe and close |
 | `GET /install`, `GET /install/targets` | install state (role, folder, binaries available); folders and removable drives the wizard can write to (M3) |
@@ -615,10 +615,43 @@ handlers (never the HTTP routes): `install::Roles::detect`, `install::Targets` (
    given on the command line, or `--demo`, or the `bases` folder next to the binary holds at least one base. The user data folder (`$XDG_DATA_HOME/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`) never makes a
    launcher.
 3. Otherwise `main` (a package install, a binary with no base): wizard, discovery of Open bases, migration.
+**Front-end of the run** (`core/Front.hpp`, one `core::Wiring` builds the server, the API, the catalog, the wizard and the guard
+for all three). `--tty` is the terminal (`--window` is then ignored, said on stderr). `xnote serve`, `--no-window` and
+`--window none` print the address. Otherwise the window chain runs; with no usable backend the terminal starts when stdin and
+stdout are a terminal (`xnote::tty::is_terminal`), else the address is printed. The `sensitive` flag of the chain comes from the
+role: main app false (it opens Open bases only, the default browser is allowed); launcher true when the base of the command line
+is sealed, when any base of the install is not Open or cannot be read, or when the install holds no base and no Open base is
+given (a sealed one can be created from the picker); false when only Open bases exist; `serve` has no window. `GET /session`
+says what runs: `window: {kind, name}`, `kind` = `webview`, `app`, `browser`, `tty` or `none` (the address is printed).
+A browser opened on an install of Open bases stays open if the user then creates a sealed base from the picker: the creation
+form tells it (known limit).
+
+**Second launch.** One running copy per install (its install folder, or the base folder given on the command line; never
+the demo, `serve` or an address-only run). `core::Handoff`:
+- Everything lives in a per-user folder, not in the install (a removable drive or a shared folder is not private):
+  `$XDG_RUNTIME_DIR/xnote`, else `/tmp/xnote-<uid>` on Linux, `%LOCALAPPDATA%\xnote\run` on Windows. The folder is created
+  0700 and refused when it is a link, owned by someone else or open to others (then the handoff is off and the app starts
+  as before).
+- `<key>.lock` (key = 16 hex characters from a digest of the install path) is held for the life of the process: `flock`
+  on Linux, an open with no sharing on Windows. The system frees it when the process dies, so a crash leaves nothing stale
+  and two launches at the same time cannot both own it.
+- `<key>.run`: `port`, `token` (32 random bytes in hex) and `pid`, mode 0600, replaced atomically once the server listens.
+- A launch that finds the lock taken waits up to 5 s for the record, then `POST http://127.0.0.1:<port>/handoff` with the
+  header `X-Xnote-Handoff: <token>`. The running copy compares in constant time; right token: `204`, `X-Xnote-Proof` (HKDF
+  of the token) and `X-Xnote-Focused: 1|0` after `IWindow::focus()`; wrong token: `403`. The caller believes only a valid
+  proof (the port may belong to anything else), and only a record that is a regular file of its own user closed to the
+  others. The route does one thing, raise the window: it opens nothing and returns no data; it has no cookie, its own token.
+- The caller prints `xnote already runs on this install (pid N): its window was raised.` (or `switch to it.` with a browser
+  or the terminal, which cannot be raised) and exits 0; a copy that holds the lock and does not answer: exit 1.
+- Not covered: two launches in the same instant that both found no lock cannot happen (the lock is taken first); a
+  local attacker running as the same user can do anything the user can anyway.
+
 `--tty` does not change the role: the TTY asks the same function. The role is also the `BaseCatalog` `mainRole` flag (the main
 app opens Open bases only); the wizard still creates bases of any level (below).
 
-`GET /session` keeps `role` (`owner`, the device role) and gains `appRole`: `"main"`, `"launcher"` or `"serve"`.
+`GET /session` keeps `role` (`owner`, the device role) and gains `appRole`: `"main"`, `"launcher"` or `"serve"`, and `window`:
+`{kind, name}` (`kind` = `webview` / `app` / `browser` / `tty` / `none`, `name` the backend such as `webkitgtk-6.0`; the web UI treats `browser`,
+`tty`, `none` as a tab of a browser). `web/demo/fake-api.js` answers the same shape.
 
 **Portable layout** written by the wizard in the target folder (`<target>`):
 ```text
@@ -742,6 +775,17 @@ PUT /bases/{b}/settings   {"alias"?, "displayName"?: "<text>" | null, "displayNa
 **New codes** (`cmake/config/exceptions/install.json`): `InstallInvalidTarget` 400, `InstallRoleRefused` 403,
 `InstallSettingsLocked` 403, `InstallBusy` 409, `InstallBinaryMissing` 409, `InstallLaunchRefused` 409, `InstallAliasTaken` 409, `InstallIo` 500 (wizard
 copy or write failed, no detail). Existing codes keep their meaning.
+
+**Integration (3.Z).** `Window*` and `Tty*` codes are in the table of `api/Errors.cpp` (`window.no_backend` 503, `window.sensitive_refused` 403,
+`tty.no_terminal` 503, ...; they only appear at the start of the app, the web shows any `code` it knows). `--window app` on a sensitive
+base is `WindowSensitiveRefused` on both systems. `WebView2Loader.dll` (Microsoft.Web.WebView2, BSD-3-Clause, pinned NuGet package
+with its SHA-256 in `cmake/package/webview2_loader.cmake`) is shipped next to `xnote.exe` in the Windows packages and next to the
+payload `xnote.exe` in the Linux ones; the wizard copies it beside the copied `xnote.exe` (`Payload::windowsLoader`). A built-in loader
+(the registry lookup of the Evergreen runtime and `EmbeddedBrowserWebView.dll`, as `WEBVIEW_MSWEBVIEW2_BUILTIN_IMPL` does) was not
+vendored: it is undocumented Microsoft API surface that cannot be tested without a real Windows, a failure would take every window
+with it, and the DLL is one file the wizard copies. The terminal UI and the web UI share an unlocked encrypted base: the API registry
+holds it (`Api::find`), the terminal joins it. `core::Handoff`, `core::Wiring`, `core::Front` are new in `core/`; `Server::setHandoff`,
+`Api::find`, `SessionInfo::windowKind` / `windowName` are additive.
 
 **Interface changes of phase 2** (additive): `SessionInfo::appRole`, `Wire::session`; `IBaseOpener::setListing(entry, alias,
 displayName, maxFailures)` implemented in `core::BaseOpener` (a call of `BaseWorker::setListing`: one small change in
