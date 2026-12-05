@@ -129,9 +129,9 @@ class Process {
             return false;
         }
 
-        bool start(const std::vector<std::string>& arguments)
+        bool start(const std::vector<std::string>& arguments, const std::string& binary = XNOTE_E2E_BIN)
         {
-            std::vector<std::string> words = {XNOTE_E2E_BIN};
+            std::vector<std::string> words = {binary};
             std::vector<char*> argv;
             posix_spawn_file_actions_t actions;
             int fds[2] = {-1, -1};
@@ -144,7 +144,7 @@ class Process {
             (void)posix_spawn_file_actions_init(&actions);
             (void)posix_spawn_file_actions_adddup2(&actions, fds[1], STDOUT_FILENO);
             (void)posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-            const int error = posix_spawn(&this->_pid, XNOTE_E2E_BIN, &actions, nullptr, argv.data(), environ);
+            const int error = posix_spawn(&this->_pid, binary.c_str(), &actions, nullptr, argv.data(), environ);
 
             (void)posix_spawn_file_actions_destroy(&actions);
             (void)::close(fds[1]);
@@ -235,10 +235,10 @@ class E2eTest: public ::testing::Test {
         std::string _url; // launch address, with its ticket
 
         // Starts the binary with these arguments and logs in with the ticket of its first line
-        void launch(std::vector<std::string> arguments)
+        void launch(std::vector<std::string> arguments, const std::string& binary = XNOTE_E2E_BIN)
         {
             arguments.push_back("--no-window");
-            ASSERT_TRUE(this->_process.start(arguments)) << "cannot start " << XNOTE_E2E_BIN;
+            ASSERT_TRUE(this->_process.start(arguments, binary)) << "cannot start " << binary;
 
             const std::optional<std::string> line = this->_process.readLine(std::chrono::seconds(30));
 

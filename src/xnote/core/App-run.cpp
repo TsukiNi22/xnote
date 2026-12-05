@@ -24,6 +24,9 @@ File Description:
 #include "xnote/server/ServerType.hpp"
 #include "xnote/core/BaseOpener.hpp"
 #include "xnote/guard/GuardType.hpp"
+#include "xnote/install/wizard/Wizard.hpp"
+#include "xnote/install/wizard/Targets.hpp"
+#include "xnote/install/wizard/Roles.hpp"
 #include "xnote/install/Levels.hpp"
 #include "xnote/window/IWindow.hpp"
 #include "xnote/server/Server.hpp"
@@ -38,6 +41,8 @@ File Description:
 #include "xnote/core/App.hpp"
 #include "xnote/api/Api.hpp"
 #include <condition_variable>
+#include <cstdlib>
+#include <string>
 #include <optional>
 #include <string_view>
 #include <stop_token>
@@ -112,7 +117,25 @@ void xnote::core::App::runLocal_(const bool window)
     xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
     xnote::api::Api api;
     xnote::core::BaseOpener opener; // the bases unlocked here stop with it, after the catalog and before the routes and the server
-    xnote::install::BaseCatalog catalog(opener, xnote::core::install_roots(this->_options));
+    xnote::install::RoleFacts facts; // the role of the launch (ARCHITECTURE section 6, "Install, roles and settings"): the main app opens Open bases only and runs the wizard
+    const std::string home = std::getenv("HOME") != nullptr ? std::getenv("HOME") : (std::getenv("USERPROFILE") != nullptr ? std::getenv("USERPROFILE") : "");
+    const std::string user = std::getenv("USER") != nullptr ? std::getenv("USER") : (std::getenv("USERNAME") != nullptr ? std::getenv("USERNAME") : "");
+
+    facts.serve = this->_options.role == xnote::core::Role::Serve;
+    facts.baseGiven = this->_options.base.has_value();
+    facts.demo = this->_options.demo;
+    facts.basesDir = this->_options.basesDir;
+    facts.program = xnote::core::program_folder();
+    const xnote::install::AppRole appRole = xnote::install::Roles::detect(facts, opener);
+    xnote::install::BaseCatalog catalog(opener, xnote::core::install_roots(this->_options), appRole == xnote::install::AppRole::Main);
+    xnote::install::TargetsConfig targetsConfig;
+
+    targetsConfig.program = facts.program;
+    targetsConfig.home = home;
+    targetsConfig.data = xnote::core::install_roots(xnote::core::Options{}, {}).front().parent_path();
+    if (!user.empty()) targetsConfig.mediaRoots = {std::filesystem::path("/run/media") / user, std::filesystem::path("/media") / user};
+    xnote::install::Targets targets(opener, targetsConfig);
+    xnote::install::Wizard wizard(opener, targets); // after the opener (it ends first): a wizard job is joined by api.endJobs() before the end
     std::optional<xnote::core::OpenBase> base; // the base of the command line or the demo; none: the picker only
     std::unique_ptr<xnote::window::IWindow> backend;
     xnote::api::SessionInfo session;
@@ -159,7 +182,9 @@ void xnote::core::App::runLocal_(const bool window)
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
     session.version = XNOTE_VERSION;
     session.readOnly = base.has_value() && base->getInfo().readOnly;
+    session.appRole = std::string(xnote::install::Roles::name(appRole));
     api.setSession(session);
+    api.setInstall({&wizard, &targets, appRole, xnote::core::install_roots(this->_options).front(), xnote::install::Roles::portableFolder(facts).has_value()});
     api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
     api.setCatalog(catalog);
     api.setObserver([&guard, &catalog](const std::string& id, const bool opened) {
@@ -201,4 +226,5 @@ void xnote::core::App::runLocal_(const bool window)
     // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
     if (xnote::core::stop_signalled() && guard.armed()) (void)guard.wipe(xnote::guard::Reason::Signal);
     xnote::core::restore_stop_signals();
+    api.endJobs(); // a wizard job still running uses the opener and the catalog: it ends before them
 }

@@ -45,7 +45,7 @@ const char* const CSP = "default-src 'self'; script-src 'self'; style-src 'self'
 const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
-const char* const SECRET_ROUTES = R"(/api/v1/bases(/[^/]+/unlock)?)"; // POST bodies holding a passphrase: streamed into a SecureBuffer
+const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
 const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
 constexpr std::size_t STACK_SCRUB = 32 << 10; // bytes of stack zeroed after a secret body was read (httplib reads into a 16 KiB stack buffer)
 

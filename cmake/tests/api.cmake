@@ -6,4 +6,5 @@ set(TESTS_API
     xnote/api/Api.cpp
     xnote/api/BasesBody.cpp
     xnote/api/Bases.cpp
+    xnote/api/Install.cpp
 )
