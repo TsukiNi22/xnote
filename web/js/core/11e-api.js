@@ -85,11 +85,14 @@
     api.patch = function (path, body, rev) { return api.request("PATCH", path, { body: body, rev: rev }); };
     api.del = function (path, rev, query) { return api.request("DELETE", path, { rev: rev, query: query }); };
     api.url = function (path, query) { return BASE + path + queryString(query); };
+    /* a browser gives no type to the 3D files (.glb .gltf .obj .stl): the server, which has no magic number for the text ones, needs it declared */
+    const BY_NAME = { glb: "model/gltf-binary", gltf: "model/gltf+json", obj: "model/obj", stl: "model/stl" };
+    api.typeOfName = function (name) { const m = /\.([a-z0-9]+)$/i.exec(name || ""); return (m && BY_NAME[m[1].toLowerCase()]) || "application/octet-stream"; };
     /* the binary variant: no JSON, no E2E (server mode wraps it later), the file is streamed by the browser */
     api.upload = function (path, file, opts) {
         opts = opts || {};
         if (!transport || typeof transport.upload !== "function") { return Promise.reject(ApiError(0, "net.no_transport", "No API transport")); }
-        const req = { method: "POST", path: BASE + path + queryString(opts.query), headers: { Accept: "application/json", "Content-Type": file.type || "application/octet-stream" }, file: file, onProgress: opts.onProgress || null, signal: opts.signal || null };
+        const req = { method: "POST", path: BASE + path + queryString(opts.query), headers: { Accept: "application/json", "Content-Type": file.type || api.typeOfName(file.name) }, file: file, onProgress: opts.onProgress || null, signal: opts.signal || null };
         return transport.upload(req).then(answer, function (err) {
             if (api.isError(err)) { throw err; }
             throw ApiError(0, "net.unreachable", err && err.message ? err.message : "The server does not answer");

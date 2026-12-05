@@ -17,12 +17,15 @@
     function errorText(err) { return ERRORS[err.code] ? t(ERRORS[err.code]) : t("nb.media.err.failed", { message: err.message }); }
 
     /* a base with a duress decoy: said once, before the first file goes into the real region */
+    /* the flag comes from GET blobs/usage only (true on the unlocked real region), never from the listing of the bases */
     function decoyNotice(next) {
-        const base = (XN.store.data("notebook").base || {});
         const id = XN.store.baseId("notebook");
-        if (!base.duress || base.duress === "none" || decoyShown[id]) { next(); return; }
-        decoyShown[id] = true;
-        ui.modal({ title: t("nb.media.decoy_title"), width: 480, body: h("p", t("nb.media.decoy_text")), actions: [{ label: t("ui.cancel") }, { label: t("nb.media.decoy_ok"), primary: true, onClick: function () { next(); } }] });
+        if (decoyShown[id]) { next(); return; }
+        XN.api.get("/b/" + encodeURIComponent(id) + "/blobs/usage").then(function (res) { return !!(res.data && res.data.duress); }, function () { return false; }).then(function (duress) {
+            if (!duress) { next(); return; }
+            decoyShown[id] = true;
+            ui.modal({ title: t("nb.media.decoy_title"), width: 480, body: h("p", t("nb.media.decoy_text")), actions: [{ label: t("ui.cancel") }, { label: t("nb.media.decoy_ok"), primary: true, onClick: function () { next(); } }] });
+        });
     }
     function importFiles(files, ctx) {
         const list = Array.prototype.slice.call(files || []);
