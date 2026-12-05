@@ -20,11 +20,13 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/server/ServerType.hpp"
+#include "xnote/guard/GuardType.hpp"
 #include "xnote/window/IWindow.hpp"
 #include "xnote/server/Server.hpp"
 #include "xnote/window/Window.hpp"
 #include "xnote/core/OpenBase.hpp"
 #include "xnote/core/Signals.hpp"
+#include "xnote/guard/Guard.hpp"
 #include "xnote/api/ApiType.hpp"
 #include "xnote/ui/Assets.hpp"
 #include "xnote/core/App.hpp"
@@ -105,9 +107,20 @@ void xnote::core::App::runLocal_(const bool window)
     xnote::core::OpenBase base(this->_options);
     std::unique_ptr<xnote::window::IWindow> backend;
     xnote::api::SessionInfo session;
+    xnote::guard::WipeSteps steps;
+
+    // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
+    steps.announce = [&server]() {server.publish("wipe", "{}");};
+    steps.revoke = [&server]() {server.revoke();};
+    steps.close = [this]() {this->requestStop();};
+    // zero and lock: the unlocked sealed bases of the catalog (task 2.C) once it is wired here; the M1 base is an Open one
+
+    xnote::guard::Guard guard(xnote::guard::GuardConfig{}, std::move(steps), {});
 
     // The web UI answers every GET that is not an API route (one handler, not one route per file)
     server.setFallback([&assets](const xnote::server::Request& request) {return assets.serve(request);});
+    guard.setOnSensitive([&assets]() {assets.setNoStore();});
+    server.setObserver([&guard](const xnote::server::Request& request) {guard.observe(request);});
 
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
     session.version = XNOTE_VERSION;
@@ -116,12 +129,13 @@ void xnote::core::App::runLocal_(const bool window)
     api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
     api.addBase(base.getInfo(), base.getStore());
     api.install(server.getRouter());
+    guard.install(server.getRouter());
     if (window) backend = xnote::window::make_window();
 
     const xnote::core::Service service = {
-        [&server]() {server.start();},
+        [&server, &guard]() {server.start(); guard.start();},
         [&server]() {return server.getLaunchUrl();},
-        [&server]() {server.stop();},
+        [&server, &guard]() {guard.stop(); server.stop();},
     };
 
     // Ctrl+C or a termination signal ends the loop; the handlers are removed at the end (a second Ctrl+C kills at once)
@@ -133,5 +147,7 @@ void xnote::core::App::runLocal_(const bool window)
         xnote::core::restore_stop_signals();
         throw;
     }
+    // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
+    if (xnote::core::stop_signalled() && guard.armed()) (void)guard.wipe(xnote::guard::Reason::Signal);
     xnote::core::restore_stop_signals();
 }
