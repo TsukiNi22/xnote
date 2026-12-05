@@ -204,6 +204,41 @@ backend answers the same routes). Views: `app.bases` (`#/app/bases`, the picker)
 - The window of a real server starts on the picker when no base is open (`XN.guard.boot`, called by `14-app.js`); the fake page keeps
   the POC landing (`?bases=1` starts it on the picker too, `?view=app/bases` opens it).
 
+### Install, roles and settings (`js/views/app/23..27`)
+The M3 screens; the contract is ARCHITECTURE section 6, "Install, roles and settings (M3 contract)". On a real server (or the fake backend
+with `?bases=1`, `XN.install.real()`) they replace the simulated POC screens `#/app/install` and `#/app/settings`; the plain demo keeps
+the POC ones. Strings: `23-install-strings.js` (`inst.*`, one table, EN and FR together).
+- Roles: `GET /session` gives `appRole` (`main`, `launcher`, `serve`; `role` stays `owner`). `XN.install.loadSession()` reads it once
+  (through `XN.bases.loadRole`, which now sets `bases.role = "main"` for the main app); `homeView()` is the first screen of the role:
+  `app.start` for `main` (the home with the wizard and the discovery), `app.bases` (the picker) for the others. `#/app` (`app.home`) and
+  `XN.guard.boot` (no base open) both follow it. The demo picks a role with `?approle=main|launcher|serve`.
+- `XN.install` (`23-install-model.js`): the calls (`info`, `targets`, `check`, `run`, `job`, `launch`, `watch`, `scan`, `settings.get / put`)
+  and the pure rules (`fit`, `steps`, `problem`, `body`, `validate`, `message`). Passphrases live in a `Uint8Array` (`form.pass`,
+  `form.duress`), registered in `XN.guard`, zeroed by `run` whatever the answer, and by `dropSecrets` when the form becomes Open.
+- Wizard (`24-install-wizard.js`, view `app.setup`, `#/app/setup/<step>`, `progress`): target (folders and removable drives of
+  `GET /install/targets`, or a typed absolute path; the server checks it before the step ends with a stand-in name), system (an OS whose
+  payload is missing is disabled), mode, level (the rules of the mode: notebook Open only, vault encrypted, profiler free), name (real
+  name, alias or theme, display name with the clear-text warning and its acknowledgement), passphrase twice, duress, failures
+  (0 to 50), summary (a second `check`, its warnings, the "replace the programs" switch when they are already there). An Open base skips
+  passphrase, duress and failures. The passphrase fields become bytes when the step is left and are emptied; leaving the wizard (another
+  view) or a failed job zeroes them and a sealed base is sent back to the passphrase step. Progress comes from the `job` events of the
+  stream with a 1.5 s poll behind them (`XN.install.watch`); done shows the result and "Start the new copy" (`POST /jobs/{j}/launch`).
+  A finished install starts over empty on the next visit.
+- Home of the main app (`25-install-home.js`, view `app.start`): the wizard entry, the facts of `GET /install`, the discovery
+  (`POST /bases/scan` on the usual places or one typed folder): Open bases open (read-only too), a refused one shows its warning and no button.
+- Settings (`26-base-settings.js`, `XN.install.settingsView`, `#/app/settings/<baseId>`): alias, display name (acknowledgement) and
+  maxFailures through `GET / PUT /bases/{b}/settings`, only the changed fields are sent; mode, level and name are read-only. While
+  `editable` is false (`main_role`, `base_locked`, `not_sealed`, `read_only`) the fields are disabled and the reason is shown, with the
+  usual unlock prompt for a locked base. Appearance (theme, language) stays on the page.
+- Native window (`27-window.js`): `XN.install.windowed` / `backend` come from the session (`window` or `backend` member, else a window
+  without location and menu bar); the root gets `data-xn-window` and `[data-browser-only]` controls are hidden by `css/guard.css`; a link
+  with a target is refused (no tab); `XN.windowTitle` gives `document.title`: the listed name of the open base (alias or display name,
+  never the real name) + `xnote`, else `xnote`.
+- Fake backend (`demo/fake-api.js`): `install`, `install/targets`, `install/check`, `install` (job), `jobs/{j}`, `jobs/{j}/launch`,
+  `bases/scan`, `bases/{b}/settings`, the `job` events; `server.autoJobs` (false in the tests: `server.stepJob()` runs one stage),
+  `server.failJob`, `server.addFound`, `server.appRole`, `server.windowKind`, `server.binaries`, `server.launched`.
+  Tests: `tests/install.test.js`; real browser check: headless Firefox over WebDriver BiDi on the demo.
+
 ### Author (`11d-author.js`)
 - State: `author.default` ("Anonymous"). `XN.author.get(), set, known, remember, addSource(fn), stamp(name?)` -> `{author, date}`.
 - `XN.ui.authorField({value, label, help, names, onChange})` -> node with `.input`, `.value()`: in every edit form.
