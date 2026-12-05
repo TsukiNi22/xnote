@@ -105,3 +105,31 @@ check("the strings of the media view exist in both languages", function () {
         });
     });
 });
+
+check("the duress flag comes from GET blobs/usage only, never from the listing of the bases", function () {
+    const store = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "core", "11f-store.js"), "utf8");
+    assert.ok(!/duress: base\.duress/.test(store), "the store does not copy a duress flag of the listing");
+    return served().then(function (t) {
+        const id = t.XN.store.baseId("notebook");
+        return t.XN.api.get("/bases").then(function (res) {
+            assert.ok(!JSON.stringify(res).includes("duress"), "the listing of the bases never carries the flag");
+            assert.ok(!("duress" in (t.XN.store.data("notebook").base || {})));
+            return t.XN.api.get("/b/" + id + "/blobs/usage");
+        }).then(function (res) {
+            assert.deepStrictEqual(Object.keys(res.data).sort(), ["bytes", "count", "duress"]);
+            assert.strictEqual(res.data.duress, false);
+        });
+    });
+});
+
+check("a 3D file without a browser type is sent with the type of its extension (the server cannot sniff .obj and .stl)", function () {
+    return served().then(function (t) {
+        const api = t.XN.api;
+        assert.strictEqual(api.typeOfName("hull.OBJ"), "model/obj");
+        assert.strictEqual(api.typeOfName("part.stl"), "model/stl");
+        assert.strictEqual(api.typeOfName("a.gltf"), "model/gltf+json");
+        assert.strictEqual(api.typeOfName("a.glb"), "model/gltf-binary");
+        assert.strictEqual(api.typeOfName("a.bin"), "application/octet-stream");
+        assert.strictEqual(api.typeOfName(""), "application/octet-stream");
+    });
+});

@@ -162,7 +162,7 @@
         if (loading[mode]) { return loading[mode]; }
         loading[mode] = findBase(mode).then(function (base) {
             return Promise.all(KINDS[mode].map(function (kind) { return listAll(base.id, kind); })).then(function (lists) {
-                const set = { base: { id: base.id, name: base.name, owner: base.owner, created: base.created, duress: base.duress } };
+                const set = { base: { id: base.id, name: base.name, owner: base.owner, created: base.created } }; // no duress here: the listing of the bases never carries it
                 const revs = {};
                 KINDS[mode].forEach(function (kind, i) {
                     revs[kind] = {};

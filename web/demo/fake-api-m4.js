@@ -439,6 +439,10 @@
             const table = blobs[base] || (blobs[base] = {});
             const id = parts[3];
             if (req.method === "POST") { return bad("A file is sent with the upload of the transport"); }
+            if (req.method === "GET" && id === "usage" && parts.length === 4) { /* the one route that tells the duress: only the unlocked real region */
+                const used = Object.keys(table).map(function (k) { return table[k]; });
+                return reply(200, { data: { count: used.length, bytes: used.reduce(function (sum, b) { return sum + b.size; }, 0), duress: !!bases[base].duress }, rev: rev(base) });
+            }
             if (!/^[0-9a-f]{32}$/.test(id || "") || !table[id]) { return fail(404, "storage.blob_not_found", "No such blob"); }
             if (req.method === "GET" && parts[4] === "info") { const b = table[id]; return reply(200, { data: { id: b.id, size: b.size, mime: b.mime, type: b.type, created: b.created }, rev: rev(base) }); }
             if (req.method === "GET") { return reply(200, { data: { demo: true }, rev: rev(base) }); }
