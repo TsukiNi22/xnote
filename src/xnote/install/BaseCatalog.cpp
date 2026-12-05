@@ -210,6 +210,27 @@ xnote::install::BaseEntry xnote::install::BaseCatalog::find(const std::string& i
     throw ErrorException(ExternalCode::ApiBaseNotFound);
 }
 
+void xnote::install::BaseCatalog::addFolder(const std::filesystem::path& folder)
+{
+    this->_discovery.addFolder(folder);
+}
+
+void xnote::install::BaseCatalog::exclude(const std::filesystem::path& folder)
+{
+    this->_discovery.exclude(folder);
+}
+
+std::string xnote::install::BaseCatalog::idOf(const std::filesystem::path& folder)
+{
+    std::error_code error;
+    const fs::path real = fs::weakly_canonical(folder, error);
+
+    for (const xnote::install::BaseEntry& entry: this->list()) {
+        if (fs::weakly_canonical(entry.folder, error) == (real.empty() ? folder : real)) return entry.id;
+    }
+    return {};
+}
+
 bool xnote::install::BaseCatalog::isUnlocked(const std::string& id) const
 {
     std::lock_guard<std::mutex> lock(this->_lock);

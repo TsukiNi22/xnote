@@ -68,6 +68,9 @@ class BaseCatalog {
         _cold _nodiscard std::vector<xnote::install::BaseEntry> list(void); // every base, sorted by alias, none opened
         _cold _nodiscard xnote::install::BaseEntry find(const std::string& id); // ApiBaseNotFound, InstallBaseDestroyed
         _cold void checkUnlock(const xnote::install::BaseEntry& entry) const; // InstallLevelRefused (main role, level above 0), InstallNotSealed
+        _cold void addFolder(const std::filesystem::path& folder); // a base outside the roots (the one of the command line): listed with the others
+        _cold void exclude(const std::filesystem::path& folder); // a base the app holds open under its own id: never listed here
+        _cold _nodiscard std::string idOf(const std::filesystem::path& folder); // the id of the listed base in this folder ("" when none)
         _cold _nodiscard bool isUnlocked(const std::string& id) const;
         _cold _nodiscard xnote::install::OpenedBase create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress); // the rules of the level, aliases and secrets; 201 of POST /bases
         _cold _nodiscard xnote::install::UnlockOutcome unlock(const std::string& id, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly); // InstallAlreadyUnlocked, InstallUnlockBusy + checkUnlock; a wrong passphrase is an outcome

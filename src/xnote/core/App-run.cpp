@@ -29,6 +29,7 @@ File Description:
 #include "xnote/server/Server.hpp"
 #include "xnote/window/Window.hpp"
 #include "xnote/core/OpenBase.hpp"
+#include "xnote/storage/Base.hpp"
 #include "xnote/core/Signals.hpp"
 #include "xnote/core/Roots.hpp"
 #include "xnote/guard/Guard.hpp"
@@ -128,7 +129,26 @@ void xnote::core::App::runLocal_(const bool window)
     xnote::guard::GuardConfig config;
 
     if (this->_options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*this->_options.heartbeatTtl);
-    if (this->_options.base.has_value() || this->_options.demo) base.emplace(this->_options);
+
+    // The base of the command line. An encrypted one cannot be opened without its passphrase: it is listed with the others and
+    // the picker selects it. An Open one is held from the start under its own id, so the catalog must not list it a second time
+    bool sealedBase = false;
+
+    if (this->_options.base.has_value()) {
+        std::optional<xnote::storage::Peek> peek;
+
+        try {
+            peek = xnote::storage::Base::peek(*this->_options.base);
+        } catch (const utils::exception::IException&) { // damaged: OpenBase below says why
+            peek.reset();
+        }
+        if (peek.has_value() && peek->kind == xnote::storage::BaseKind::Sealed) {
+            catalog.addFolder(*this->_options.base);
+            session.launchBase = catalog.idOf(*this->_options.base);
+            sealedBase = true;
+        } else catalog.exclude(*this->_options.base);
+    }
+    if ((this->_options.base.has_value() && !sealedBase) || this->_options.demo) base.emplace(this->_options);
     xnote::guard::Guard guard(config, std::move(steps), {});
 
     // The web UI answers every GET that is not an API route (one handler, not one route per file)

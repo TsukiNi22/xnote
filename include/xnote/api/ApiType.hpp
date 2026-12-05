@@ -54,6 +54,7 @@ struct SessionInfo {
     std::string lang = "en"; // UI language
     std::string route = "direct"; // network route: direct, tor
     bool readOnly = false;
+    std::string launchBase; // id of the locked base given on the command line: the picker selects it and asks its passphrase (empty = none)
 };
 
 } // namespace end

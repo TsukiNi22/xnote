@@ -33,21 +33,28 @@ File Description:
     #include <cstddef>           // std::size_t
     #include <string>            // std::string
     #include <vector>            // std::vector
+    #include <mutex>             // std::mutex
 
 namespace xnote::install { // namespace start
 //----------------------------------------------------------------//
 /* CLASS */
 
-// One level only: root/<folder>/ holds a base. Symbolic links are not followed; a folder that is not a base or that
+// One level only: root/<folder>/ holds a base. A folder added by hand (the base of the command line) is probed too, wherever
+// it is; a folder excluded is never listed (a base the app already holds open under its own id). Symbolic links are not followed; a folder that is not a base or that
 // cannot be probed is skipped. The result is sorted by folder, ids are left empty
 class Discovery {
     private:
         const xnote::install::IBaseOpener& _opener;
         std::vector<std::filesystem::path> _roots;
         std::size_t _maxPerRoot;
+        mutable std::mutex _lock; // the two lists below
+        std::vector<std::filesystem::path> _folders; // bases added by hand, as given
+        std::vector<std::filesystem::path> _excluded; // canonical paths never listed
 
     public:
         // ---------- Pre-Function -------- //
+        _cold void addFolder(const std::filesystem::path& folder); // a base folder outside the roots: probed at each scan
+        _cold void exclude(const std::filesystem::path& folder); // never listed (its real path is what counts)
         _cold _nodiscard std::vector<xnote::install::BaseEntry> scan(void) const; // the folders found in every root, the same real folder once
         _cold _nodiscard static std::string slug(const std::string_view name); // [a-z0-9-]{1,64}: lower case, other characters become "-", never empty ("base")
 
