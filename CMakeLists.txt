@@ -547,7 +547,7 @@ if(WIN32)
     set(CPACK_RPM_PACKAGE_ARCHITECTURE "noarch") # Windows binaries: no host architecture
     set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "all")
     set(CPACK_RPM_PACKAGE_AUTOREQPROV OFF)
-    set(CPACK_RPM_SPEC_MORE_DEFINE "%define __os_install_post %{nil}\n%define debug_package %{nil}") # no host strip / debuginfo
+    set(CPACK_RPM_SPEC_MORE_DEFINE "%define __os_install_post %{nil}\n%define debug_package %{nil}\n%define _binaries_in_noarch_packages_terminate_build 0") # the Linux xnote of the wizard payload is in the noarch package # no host strip / debuginfo
     set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
         /usr/x86_64-w64-mingw32
         /usr/x86_64-w64-mingw32/sys-root
