@@ -171,6 +171,20 @@
             info.readOnly = !!(body && body.readOnly);
             return reply(200, { data: clone(info), rev: 0 });
         }
+        /* POST /bases/{b}/open: an Open base (level 0 or 2) of the picker, no passphrase; read-only when asked */
+        function openBase(id, body) {
+            const entry = bases[id];
+            if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }
+            if (!entry) { return fail(404, "api.base_not_found", "Unknown base " + id); }
+            if (secrets[id]) { return fail(409, "install.sealed", "The base is encrypted: unlock it with its passphrase"); }
+            if (refusedFor(entry.info)) { return fail(403, "install.level_refused", "The main application opens Open bases only"); }
+            if (entry.info.open) { return fail(409, "install.already_unlocked", "Already open"); }
+            if (body && body.passphrase !== undefined) { return bad("an Open base has no passphrase"); }
+            Object.keys(bases).forEach(function (other) { bases[other].info.open = false; });
+            entry.info.open = true;
+            entry.info.readOnly = !!(body && body.readOnly);
+            return reply(200, { data: clone(entry.info), rev: 0 });
+        }
         function baseRoutes(req, parts) {
             if (parts[0] === "heartbeat" && parts.length === 1 && req.method === "POST") { server.beats += 1; return reply(200, { data: { ttl: 20 }, rev: 0 }); }
             if (parts[0] === "panic" && parts.length === 1 && req.method === "POST") {
@@ -183,6 +197,7 @@
             if (parts[0] === "bases" && parts.length === 1 && req.method === "GET") { return reply(200, { data: listing(), rev: 0, next: null }); }
             if (parts[0] === "bases" && parts.length === 1 && req.method === "POST") { return createBase(req.body || {}); }
             if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "unlock") { return unlockBase(parts[1], req.body); }
+            if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "open") { return openBase(parts[1], req.body); }
             if (parts[0] === "bases" && parts.length === 3 && req.method === "POST" && parts[2] === "lock") {
                 const id = parts[1];
                 if (destroyed[id]) { return fail(410, "install.base_destroyed", "The base was destroyed"); }

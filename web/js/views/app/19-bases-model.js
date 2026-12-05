@@ -2,6 +2,7 @@
      XN.bases.list() -> Promise<[base]>            GET /bases (never opens one)
      XN.bases.create(form) -> Promise<base>        POST /bases, the secrets of the form are zeroed whatever happens
      XN.bases.unlock(base, bytes, {readOnly}) -> Promise<base>   POST /bases/{b}/unlock, `bytes` (Uint8Array) zeroed whatever happens
+     XN.bases.open(base, {readOnly}) -> Promise<base>   POST /bases/{b}/open, an Open base (level 0 or 2): no passphrase
      XN.bases.lock(base) -> Promise<base>          POST /bases/{b}/lock
      XN.bases.secretFrom(input) -> Uint8Array      the text of a password field as UTF-8 bytes, the field is emptied
      XN.bases.zero(bytes), same(a, b), b64(bytes)  secrets live in Uint8Array only, zeroed after use
@@ -134,6 +135,10 @@
         try { body = { passphrase: bases.b64(bytes), readOnly: !!(opts && opts.readOnly) }; } finally { release(bytes); }
         return api.post("/bases/" + encodeURIComponent(base.id) + "/unlock", body).then(function (res) { body = null; return res.data; }, function (err) { body = null; throw err; });
     };
+    /* an Open base has no passphrase: the picker asks the server to open it (read-only when asked) */
+    bases.open = function (base, opts) {
+        return api.post("/bases/" + encodeURIComponent(base.id) + "/open", { readOnly: !!(opts && opts.readOnly) }).then(function (res) { return res.data; });
+    };
     bases.lock = function (base) {
         return api.post("/bases/" + encodeURIComponent(base.id) + "/lock", {}).then(function (res) { return res.data; });
     };
@@ -145,7 +150,7 @@
         if (code === "install.wrong_passphrase") {
             return info.remaining === null || info.remaining === undefined ? XN.t("bases.err.wrong") : XN.i18n.tn("bases.err.wrong_left", Number(info.remaining));
         }
-        const known = { "install.base_destroyed": "destroyed", "install.unlock_busy": "busy", "install.already_unlocked": "unlocked", "install.not_sealed": "not_sealed",
+        const known = { "install.base_destroyed": "destroyed", "install.unlock_busy": "busy", "install.already_unlocked": "unlocked", "install.not_sealed": "not_sealed", "install.sealed": "sealed", "storage.base_locked": "in_use", "storage.not_sealed": "not_sealed",
             "install.level_refused": "refused", "install.base_exists": "exists", "install.invalid_level": "level", "install.invalid_alias": "alias",
             "install.invalid_passphrase": "pass_bad", "api.timeout": "timeout", "net.unreachable": "net", "storage.io": "io" }[code];
         if (known) { return XN.t("bases.err." + known, { name: base ? bases.label(base) : "" }); }

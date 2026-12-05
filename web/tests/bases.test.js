@@ -688,4 +688,89 @@ check("the new strings exist in English and French and the screens render in Fre
     });
 });
 
+/* ---------- open: an Open base from the picker ---------- */
+check("open sends readOnly to POST /bases/{b}/open and the fake server opens the Open base", function () {
+    const t = page();
+    return t.XN.bases.unlock({ id: OTTER }, bytesOf(PASS), {}).then(function () { // another base takes the window: notebook is not open any more
+        assert.strictEqual(t.server.base("notebook").open, false);
+        return t.XN.bases.open({ id: "notebook" }, { readOnly: true });
+    }).then(function (base) {
+        assert.strictEqual(base.id, "notebook");
+        assert.strictEqual(base.open, true);
+        assert.strictEqual(base.readOnly, true);
+        const sent = t.server.log.filter(function (l) { return /notebook\/open$/.test(l.path); });
+        assert.strictEqual(sent.length, 1);
+        assert.strictEqual(sent[0].body.readOnly, true);
+        return rejected(t.XN.bases.open({ id: "notebook" }, {}));
+    }).then(function (e) {
+        assert.strictEqual(e.code, "install.already_unlocked");
+    });
+});
+
+check("open refuses an encrypted base with install.sealed, a refused one for the main role, an unknown one", function () {
+    const t = page();
+    return rejected(t.XN.bases.open({ id: OTTER }, {})).then(function (e) {
+        assert.strictEqual(e.code, "install.sealed");
+        assert.ok(/encrypted/.test(t.XN.bases.message(e)));
+        t.server.role = "main";
+        return rejected(t.XN.bases.open({ id: "nothing" }, {}));
+    }).then(function (e) {
+        assert.strictEqual(e.code, "api.base_not_found");
+    });
+});
+
+check("the picker opens an Open base through the server, then works on it; a read-only button is there", function () {
+    const t = page();
+    return t.XN.bases.unlock({ id: OTTER }, bytesOf(PASS), {}).then(function () {
+        t.env.go("#/app/bases");
+        return settle();
+    }).then(function () {
+        const row = t.env.all(".bases-row").filter(function (r) { return r.getAttribute("data-base") === "notebook"; })[0];
+        const buttons = t.env.all("button", row);
+        assert.strictEqual(buttons.length, 2);
+        assert.ok(/read-only/i.test(buttons[0].textContent));
+        buttons[1].click();
+        return settle();
+    }).then(function () {
+        assert.ok(t.server.log.some(function (l) { return /notebook\/open$/.test(l.path); }));
+        assert.strictEqual(t.XN.guard.current().id, "notebook");
+        assert.strictEqual(t.server.base("notebook").open, true);
+    });
+});
+
+/* ---------- boot on a real server ---------- */
+check("boot: the demo needs nothing from the server, a real server asks what is open", function () {
+    assert.strictEqual(page().XN.guard.needsBoot(), false);
+    assert.strictEqual(page({ search: "?bases=1" }).XN.guard.needsBoot(), true);
+});
+
+check("boot: no base open starts on the picker before the router runs, an open base is returned and the hash stays", function () {
+    const t = page({ search: "?bases=1" });
+    t.env.location._hash = "";
+    return t.XN.guard.boot().then(function (open) {
+        assert.strictEqual(open.id, "notebook"); // the Open base given on the command line is open from the start
+        assert.strictEqual(t.env.location.hash, "");
+        return t.XN.bases.unlock({ id: OTTER }, bytesOf(PASS), {});
+    }).then(function () { return t.XN.bases.lock({ id: OTTER }); }).then(function () {
+        t.env.location._hash = "";
+        return t.XN.guard.boot();
+    }).then(function (open) {
+        assert.strictEqual(open, null);
+        assert.strictEqual(t.env.location.hash, "#/app/bases");
+        t.env.location._hash = "#/app/newbase"; // already on a screen of the application: left alone
+        return t.XN.guard.boot();
+    }).then(function () {
+        assert.strictEqual(t.env.location.hash, "#/app/newbase");
+    });
+});
+
+/* ---------- found in a real browser (Firefox) ---------- */
+check("no screen assigns .control on a field: HTMLLabelElement.control is read-only and throws in strict mode (use .input)", function () {
+    const dir = path.join(ROOT, "js");
+    const files = [];
+    (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(function (e) { if (e.isDirectory()) { walk(path.join(d, e.name)); } else if (/\.js$/.test(e.name)) { files.push(path.join(d, e.name)); } }); })(dir);
+    const bad = files.filter(function (f) { return /\b(f|el|field|fields\[[^\]]+\])\.control\s*=[^=]/.test(fs.readFileSync(f, "utf8")); });
+    assert.deepStrictEqual(bad, []);
+});
+
 chain.then(function () { /* all done */ });

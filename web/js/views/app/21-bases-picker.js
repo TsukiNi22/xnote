@@ -84,7 +84,12 @@
         let action = null;
         if (refused) { action = null; }
         else if (locked) { action = XN.ui.action({ label: XN.t("bases.unlock"), icon: "unlock", primary: true, onClick: function () { handlers.unlock(base); } }); }
-        else { action = XN.ui.action({ label: XN.t("bases.open"), icon: "right", primary: true, onClick: function () { handlers.open(base); } }); }
+        else if (base.open) { action = XN.ui.action({ label: XN.t("bases.open"), icon: "right", primary: true, onClick: function () { handlers.enter(base); } }); }
+        else if (!sealed) {
+            action = h("div.cluster.xs",
+                XN.ui.action({ label: XN.t("bases.open_ro"), icon: "eye", onClick: function () { handlers.open(base, true); } }),
+                XN.ui.action({ label: XN.t("bases.open"), icon: "right", primary: true, onClick: function () { handlers.open(base, false); } }));
+        } else { action = XN.ui.action({ label: XN.t("bases.open"), icon: "right", primary: true, onClick: function () { handlers.enter(base); } }); }
         return h("li.bases-row" + (refused ? ".refused" : "") + (base.open ? ".current" : ""), { "data-base": base.id },
             h("div.bases-icon", XN.icon(sealed ? (locked ? "lock" : "unlock") : (MODE_ICON[base.mode] || "database"))),
             h("div.bases-main",
@@ -104,7 +109,10 @@
         render: function () {
             const holder = h("div.bases-holder", { "aria-busy": "true" }, h("p.muted", XN.t("bases.loading")));
             const handlers = {
-                open: function (base) { XN.guard.activate(base); },
+                enter: function (base) { XN.guard.activate(base); }, /* already open in the server: this window works on it */
+                open: function (base, readOnly) { /* an Open base, not open yet: the server opens it, then this window works on it */
+                    bases.open(base, { readOnly: readOnly }).then(function (opened) { XN.guard.activate(opened); }, function (err) { XN.ui.toast(bases.message(err, base), "warn"); load(); });
+                },
                 unlock: function (base) {
                     bases.unlockDialog(base, {
                         onDone: function (unlocked) { XN.ui.toast(XN.t("bases.unlock.title", { name: bases.label(unlocked) })); XN.guard.activate(unlocked); },

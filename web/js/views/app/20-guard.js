@@ -217,11 +217,16 @@
     };
 
     /* ---------- Boot: the window of a real server starts on the picker when no base is open ---------- */
+    /* true when the server decides the first screen (a real server, or the fake one asked with ?bases=1) */
+    guard.needsBoot = function () {
+        return !(XN.fakeApi && XN.fakeApi.active && !/[?&]bases=1(&|#|$)/.test(location.search || ""));
+    };
+    /* -> Promise<the open base | null>; no base open: the hash is the picker before the router starts (a mode view has no data to draw) */
     guard.boot = function () {
-        if (XN.fakeApi && XN.fakeApi.active && !/[?&]bases=1(&|#|$)/.test(location.search || "")) { return Promise.resolve(null); }
+        if (!guard.needsBoot()) { return Promise.resolve(null); }
         return XN.bases.list().then(function (list) {
             const open = list.filter(function (b) { return b.open && !b.locked; })[0];
-            if (open && (Number(open.level) || 0) > 0) { guard.activate(open); } else if (!open && XN.router.current && XN.router.current.mode !== "app") { XN.router.go("#/app/bases"); }
+            if (!open && !/^#\/app\//.test(location.hash || "")) { location.hash = "#/app/bases"; }
             return open || null;
         }, function () { return null; });
     };
