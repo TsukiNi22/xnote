@@ -174,7 +174,14 @@ void xnote::core::App::runLocal_(const bool window)
     if (base.has_value()) api.addBase(base->getInfo(), base->getStore());
     api.install(server.getRouter());
     guard.install(server.getRouter());
-    if (window) backend = xnote::window::make_window();
+    // The window of the chain; a sensitive base is or may be opened (the picker lists sealed bases) unless a plain base or the demo is the only one given.
+    // No usable backend (nullptr): the address is printed, as with --no-window
+    if (window) {
+        xnote::window::WindowOptions windowOptions;
+
+        windowOptions.sensitive = sealedBase || !(base.has_value() && base->getInfo().level == XNOTE_LEVEL_OPEN);
+        backend = xnote::window::make_window(xnote::window::parse_choice(this->_options.windowChoice), windowOptions);
+    }
 
     const xnote::core::Service service = {
         [&server, &guard]() {server.start(); guard.start();},
