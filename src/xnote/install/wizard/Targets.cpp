@@ -310,7 +310,10 @@ xnote::install::Payload xnote::install::Targets::payload(void) const
     dirs = {this->_config.program, (this->_config.program / ".." / "lib" / "xnote").lexically_normal(), this->_config.program / "payload"};
     for (const fs::path& dir: dirs) {
         if (found.linuxBinary.empty() && fs::is_regular_file(dir / "xnote", error)) found.linuxBinary = dir / "xnote";
-        if (found.windowsBinary.empty() && fs::is_regular_file(dir / "xnote.exe", error)) found.windowsBinary = dir / "xnote.exe";
+        if (found.windowsBinary.empty() && fs::is_regular_file(dir / "xnote.exe", error)) {
+            found.windowsBinary = dir / "xnote.exe";
+            if (fs::is_regular_file(dir / "WebView2Loader.dll", error)) found.windowsLoader = dir / "WebView2Loader.dll";
+        }
     }
     return found;
 }

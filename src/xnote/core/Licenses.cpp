@@ -38,6 +38,7 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"SQLite", "3.54.1", "Public domain", "https://sqlite.org"},
         {"yyjson", "0.13.0", "MIT", "https://github.com/ibireme/yyjson"},
         {"cpp-httplib", "0.69.0", "MIT", "https://github.com/yhirose/cpp-httplib"},
+        {"WebView2 SDK", "1.0.4314.35", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2"}, // the header, and WebView2Loader.dll shipped beside xnote.exe (Windows)
     };
     return list;
 }
