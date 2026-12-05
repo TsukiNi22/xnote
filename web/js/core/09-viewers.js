@@ -1,6 +1,6 @@
-/* xnote POC - viewers for every mode: image, gif, video, audio, pdf, 3d, link (reader).
+/* xnote POC - viewers for every mode: image, gif, video, audio, pdf, model (3D), link (reader).
    Everything is a simulated placeholder drawn from a seed: no real media file exists in the POC.
-   media = {id, type: image|gif|video|audio|pdf|3d, title, ext, size, seed, duration?, pages?, shape?, caption?, tags?}
+   media = {id, type: image|gif|video|audio|pdf|model, title, ext, size, seed, duration?, pages?, shape?, caption?, tags?}
    XN.viewers.frame(media) -> full viewer frame;  XN.viewers.thumb(media) -> small static preview;
    XN.viewers.reader(bookmark, opts) -> cleaned reader view of a link.
    Public API (unchanged): frame, thumb, open, icon, types, reader.
@@ -55,9 +55,9 @@
         },
     });
 
-    const TYPE_ICON = { image: "image", gif: "gif", video: "video", audio: "audio", pdf: "pdf", "3d": "cube" };
+    const TYPE_ICON = { image: "image", gif: "gif", video: "video", audio: "audio", pdf: "pdf", model: "cube", "3d": "cube" }; // "3d" is the POC name of "model" (the Profiler data still uses it)
     viewers.icon = function (type) { return TYPE_ICON[type] || "media"; };
-    viewers.types = ["image", "gif", "video", "audio", "pdf", "3d"];
+    viewers.types = ["image", "gif", "video", "audio", "pdf", "model"];
 
     function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
@@ -79,13 +79,15 @@
     }
 
     viewers.thumb = function (media) {
+        const real = XN.media ? XN.media.thumb(media) : null; // a stored file of a real server: the browser draws it (09b-media.js)
+        if (real) { return real; }
         const box = h("div.thumb");
         if (media.type === "pdf") {
             const sheet = h("div.vw-sheet", { style: { width: "46%", padding: "8% 6%" } }, h("i.h"), h("i"), h("i"), h("i"), h("i"));
             box.appendChild(sheet);
         } else if (media.type === "audio") {
             box.appendChild(waveNode(media, 0, 18));
-        } else if (media.type === "3d") {
+        } else if (media.type === "model" || media.type === "3d") {
             box.appendChild(XN.icon("cube", 44));
         } else {
             box.appendChild(art(media, false));
@@ -419,17 +421,27 @@
     }
 
     viewers.frame = function (media) {
-        const fn = { video: viewVideo, gif: viewGif, image: viewImage, audio: viewAudio, pdf: viewPdf, "3d": view3d }[media.type] || viewImage;
+        const real = XN.media ? XN.media.frame(media) : null;
+        if (real) { return real; }
+        const fn = { video: viewVideo, gif: viewGif, image: viewImage, audio: viewAudio, pdf: viewPdf, model: view3d, "3d": view3d }[media.type] || viewImage;
         return fn(media);
     };
 
     /* modal showing a media viewer + its caption */
-    viewers.open = function (media) {
+    viewers.open = function (media, opts) {
+        opts = opts || {};
+        const size = h("span", media.size ? util.fmtSize(media.size) : "");
+        if (XN.media && XN.media.live(media)) {
+            XN.media.info(media).then(function (info) { size.textContent = info ? util.fmtSize(info.size) + " - " + info.mime : ""; }, function () { size.textContent = ""; });
+        }
+        const actions = [{ label: XN.t("ui.close") }];
+        if (opts.onDelete) { actions.unshift({ label: XN.t("nb.media.delete"), danger: true, onClick: function () { opts.onDelete(media); } }); }
         XN.ui.modal({
-            title: media.title, width: 820,
+            title: XN.i18n.pick(media.title), width: 820,
             body: h("div.stack-l", viewers.frame(media),
-                h("div.cluster.small.muted", XN.ui.badge(XN.t("media.type." + media.type)), media.ext ? h("span", "." + media.ext) : null, media.size ? h("span", util.fmtSize(media.size)) : null, media.caption ? h("span", media.caption) : null),
+                h("div.cluster.small.muted", XN.ui.badge(XN.t("media.type." + media.type)), media.ext ? h("span", "." + media.ext) : null, size, media.caption ? h("span", XN.i18n.pick(media.caption)) : null),
                 media.tags && media.tags.length ? h("div.cluster", media.tags.map(function (t) { return XN.ui.chip("#" + t); })) : null),
+            actions: actions, onClose: function () { if (XN.media) { XN.media.pauseAll(); } },
         });
     };
 

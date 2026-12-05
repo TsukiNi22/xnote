@@ -112,7 +112,7 @@
         }
         function write(row, col, value, focus) {
             row.cells[col.id] = value;
-            nb.touch();
+            api.save(row, col.id);
             api.redraw(focus || "cell:" + row.id + ":" + col.id);
         }
 
@@ -124,7 +124,7 @@
             const key = keyOf(pos.r, pos.c);
             if (col.type === "checkbox") { write(row, col, !row.cells[col.id]); return; }
             if (col.type === "rating") { write(row, col, ((Number(row.cells[col.id]) || 0) + 1) % 6); return; }
-            if (INLINE.indexOf(col.type) < 0) { tcell.choose(td, col, row, function (changed) { if (changed) { nb.touch(); api.redraw(key); } else { nb.kit.focusKey(key); } }); return; }
+            if (INLINE.indexOf(col.type) < 0) { tcell.choose(td, col, row, function (changed) { if (changed) { api.save(row, col.id); api.redraw(key); } else { nb.kit.focusKey(key); } }); return; }
             const typed = first !== undefined && col.type !== "date";
             const input = h("input.nb-cellinput", { type: col.type === "date" ? "date" : "text", inputmode: col.type === "number" ? "decimal" : null, "aria-label": pick(col.name) });
             input.value = typed ? first : (tbl.isEmpty(row.cells[col.id]) ? "" : String(row.cells[col.id]));
@@ -202,7 +202,8 @@
         view.sum = view.sum || {};
         const foot = h("tfoot", h("tr", cols.map(function (c, i) {
             const kind = view.sum[c.id] || (i === 0 ? "count" : tbl.defaultSummary(c));
-            const value = kind === "none" ? "" : tbl.summary(api.rows, c, kind);
+            const got = kind === "none" || !api.summaries ? undefined : api.summaries[c.id];
+            const value = kind === "none" ? "" : (got === undefined || got === null ? "" : got); // computed by the server on every matching row, not on this page
             const shown = c.type === "date" && /^\d{4}-/.test(value) ? XN.i18n.date(value) : value;
             return h((i === 0 ? "td.frozen" : "td"), h("button.nb-sum", { type: "button", "aria-haspopup": "menu", "aria-label": t("nb.table.summary_of", { name: pick(c.name) }) + ": " + t("nb.table.sum." + kind) + " " + shown, "data-fk": "sum:" + c.id,
                 onclick: function (ev) {
@@ -291,7 +292,7 @@
         function move(row, from, to) {
             if (from === to) { return; }
             tbl.setGroup(row, col, from, to);
-            nb.touch();
+            api.save(row, col.id);
             api.redraw(keyOf(row, to));
         }
         const label = function (key) {
@@ -311,7 +312,7 @@
             const preset = {};
             if (g.key !== "") { preset[col.id] = col.type === "multiselect" ? [g.key] : g.key; }
             const lane = h("section.nb-lane", { "aria-label": col.type === "checkbox" ? t("nb.table.bool." + g.key) : String(g.key === "" ? t("nb.table.no_value") : g.key) },
-                h("h3.nb-lane-head", label(g.key), h("span.nb-tree-count", String(g.rows.length))),
+                h("h3.nb-lane-head", label(g.key), h("span.nb-tree-count", String(api.groupCounts && api.groupCounts[g.key] !== undefined ? api.groupCounts[g.key] : g.rows.length))),
                 h("div.nb-lane-cards", cards),
                 h("button.btn.ghost.sm", { type: "button", "data-fk": "add:" + g.key, onclick: function () { api.addRow(preset, true); } }, XN.icon("plus"), h("span", t("nb.table.add_card"))));
             lane.addEventListener("dragover", function (ev) { if (drag) { ev.preventDefault(); lane.classList.add("drop"); } });
@@ -323,7 +324,7 @@
             const from = Number(el.getAttribute("data-lane"));
             const to = from + dir;
             if (to < 0 || to >= groups.length) { return; }
-            move(XN.util.byId(table.rows, el.getAttribute("data-id")), groups[from].key, groups[to].key);
+            move(XN.util.byId(api.rows, el.getAttribute("data-id")), groups[from].key, groups[to].key);
         });
         startTab([].concat.apply([], laneCards), api.st.cur);
         return board;
@@ -359,7 +360,7 @@
         st.day = sel;
         let drag = null;
         const show = function (iso, focus) { st.day = iso; api.redraw(focus); };
-        function move(row, iso, focus) { row.cells[col.id] = iso; st.day = iso; nb.touch(); api.redraw(focus); }
+        function move(row, iso, focus) { row.cells[col.id] = iso; st.day = iso; api.save(row, col.id); api.redraw(focus); }
         const grid = h("div.nb-month-grid", { role: "grid", "aria-label": t("nb.cal.grid", { title: nb.monthTitle(sel) }) });
         grid.appendChild(h("div.nb-month-row.head", { role: "row" }, nb.weekdayNames("short").map(function (n) { return h("div.nb-month-wd", { role: "columnheader" }, n); })));
         cal.monthWeeks(sel).forEach(function (week) {

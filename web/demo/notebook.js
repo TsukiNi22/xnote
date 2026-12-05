@@ -407,10 +407,10 @@ A loose page that nothing links to (it shows up as an orphan in the graph).
         { id: "m-harbour-sounds", type: "audio", title: "Harbour ambience recording", ext: "flac", size: 22000000, seed: "harbour", duration: 150, tags: ["photo"] },
         { id: "m-datasheet", type: "pdf", title: "Pressure sensor datasheet", ext: "pdf", size: 880000, seed: "datasheet", pages: 12, tags: ["hardware"] },
         { id: "m-permit-form", type: "pdf", title: "Mooring permit form (blank)", ext: "pdf", size: 240000, seed: "permit", pages: 3, tags: ["admin"] },
-        { id: "m-hull-3d", type: "3d", title: "Buoy hull shell", ext: "gltf", size: 1250000, seed: "hull", shape: "torus", tags: ["lanternfish", "hardware"] },
-        { id: "m-bracket-3d", type: "3d", title: "Antenna bracket (print file)", ext: "stl", size: 410000, seed: "bracket", shape: "pyramid", tags: ["hardware"] },
-        { id: "m-gear-3d", type: "3d", title: "Winch gear", ext: "obj", size: 330000, seed: "gear", shape: "gear", tags: ["hardware"] },
-        { id: "m-cube-3d", type: "3d", title: "Electronics housing", ext: "gltf", size: 520000, seed: "housing", shape: "cube", tags: ["hardware"] },
+        { id: "m-hull-3d", type: "model", title: "Buoy hull shell", ext: "gltf", size: 1250000, seed: "hull", shape: "torus", tags: ["lanternfish", "hardware"] },
+        { id: "m-bracket-3d", type: "model", title: "Antenna bracket (print file)", ext: "stl", size: 410000, seed: "bracket", shape: "pyramid", tags: ["hardware"] },
+        { id: "m-gear-3d", type: "model", title: "Winch gear", ext: "obj", size: 330000, seed: "gear", shape: "gear", tags: ["hardware"] },
+        { id: "m-cube-3d", type: "model", title: "Electronics housing", ext: "gltf", size: 520000, seed: "housing", shape: "cube", tags: ["hardware"] },
     ];
 
     const bookmarks = [
@@ -437,7 +437,7 @@ A loose page that nothing links to (it shows up as an orphan in the graph).
     ];
 
     const snippets = [
-        { id: "s1", title: "Debounce a function", lang: "js", tags: ["web"], desc: "Wait for a pause before calling.", code:
+        { id: "s1", title: "Debounce a function", syntax: "js", tags: ["web"], desc: "Wait for a pause before calling.", code:
 `function debounce(fn, ms) {
     let timer = 0;
     return function (...args) {
@@ -445,19 +445,19 @@ A loose page that nothing links to (it shows up as an orphan in the graph).
         timer = setTimeout(() => fn.apply(this, args), ms);
     };
 }` },
-        { id: "s2", title: "Read a CSV with the standard library", lang: "python", tags: ["data"], desc: "No dependency needed.", code:
+        { id: "s2", title: "Read a CSV with the standard library", syntax: "python", tags: ["data"], desc: "No dependency needed.", code:
 `import csv
 
 def read_rows(path: str) -> list[dict]:
     with open(path, newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))` },
-        { id: "s3", title: "Nightly backup with rsync", lang: "bash", tags: ["ops"], desc: "Mirror the workshop folder to the NAS.", code:
+        { id: "s3", title: "Nightly backup with rsync", syntax: "bash", tags: ["ops"], desc: "Mirror the workshop folder to the NAS.", code:
 `#!/bin/bash
 set -euo pipefail
 SRC="$HOME/workshop/"
 DST="nas.home.example:/backups/workshop/"
 rsync -a --delete --info=stats1 "$SRC" "$DST"` },
-        { id: "s4", title: "RAII timer", lang: "cpp", tags: ["cpp"], desc: "Measure a scope.", code:
+        { id: "s4", title: "RAII timer", syntax: "cpp", tags: ["cpp"], desc: "Measure a scope.", code:
 `#include <chrono>
 #include <iostream>
 
@@ -471,7 +471,7 @@ class ScopeTimer {
     private:
         std::chrono::steady_clock::time_point _start;
 };` },
-        { id: "s5", title: "Daily average per sensor", lang: "sql", tags: ["data"], desc: "Group readings by day.", code:
+        { id: "s5", title: "Daily average per sensor", syntax: "sql", tags: ["data"], desc: "Group readings by day.", code:
 `SELECT sensor_id,
        date(ts) AS day,
        avg(level_cm) AS avg_level,
@@ -480,19 +480,19 @@ FROM readings
 WHERE ts >= date('now', '-30 days')
 GROUP BY sensor_id, day
 ORDER BY day DESC;` },
-        { id: "s6", title: "Parse a key=value line", lang: "rust", tags: ["rust"], desc: "Returns None when malformed.", code:
+        { id: "s6", title: "Parse a key=value line", syntax: "rust", tags: ["rust"], desc: "Returns None when malformed.", code:
 `fn parse_pair(line: &str) -> Option<(&str, &str)> {
     let (key, value) = line.split_once('=')?;
     Some((key.trim(), value.trim()))
 }` },
-        { id: "s7", title: "Logger settings", lang: "json", tags: ["config"], desc: "Example configuration of a buoy.", code:
+        { id: "s7", title: "Logger settings", syntax: "json", tags: ["config"], desc: "Example configuration of a buoy.", code:
 `{
     "sample_seconds": 60,
     "flush_every": 10,
     "radio": { "channel": 7, "retries": 3 },
     "calibration": { "slope": 0.9984, "offset": -1.2 }
 }` },
-        { id: "s8", title: "Dark mode tokens", lang: "css", tags: ["web"], desc: "Variables switched by an attribute.", code:
+        { id: "s8", title: "Dark mode tokens", syntax: "css", tags: ["web"], desc: "Variables switched by an attribute.", code:
 `:root { --bg: #ffffff; --text: #1d1f23; }
 :root[data-theme="dark"] {
     --bg: #15171b;

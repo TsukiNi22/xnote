@@ -59,14 +59,14 @@
         const cell = function (v) { return String(Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : pick(v)).replace(/\|/g, "\\|").replace(/\n/g, " "); };
         const line = function (cells) { return "| " + cells.join(" | ") + " |"; };
         return ["## " + pick(table.name), "", line(table.columns.map(function (c) { return cell(c.name); })), line(table.columns.map(function () { return "---"; }))]
-            .concat(table.rows.map(function (r) { return line(table.columns.map(function (c) { return cell(r.cells[c.id]); })); })).join("\n");
+            .concat((table.rows || []).map(function (r) { return line(table.columns.map(function (c) { return cell(r.cells[c.id]); })); })).join("\n");
     }
     const MARKDOWN = {
         pages: function (list) { return list.map(function (p) { return String(pick(p.body)).trim(); }).join("\n\n---\n\n"); },
         journal: function (list) { return "# Journal\n\n" + list.map(function (e) { return "## " + e.date + "\n\n" + pick(e.body); }).join("\n\n"); },
         tasks: function (list) { return "# Tasks\n\n" + list.map(function (k) { return "- [" + (k.done ? "x" : " ") + "] " + pick(k.title) + (k.due ? " (" + k.due + ")" : ""); }).join("\n"); },
         bookmarks: function (list) { return "# Bookmarks\n\n" + list.map(function (b) { return "- [" + pick(b.title) + "](" + b.url + ")"; }).join("\n"); },
-        snippets: function (list) { return "# Snippets\n\n" + list.map(function (s) { return "## " + pick(s.title) + "\n\n```" + s.lang + "\n" + s.code + "\n```"; }).join("\n\n"); },
+        snippets: function (list) { return "# Snippets\n\n" + list.map(function (s) { return "## " + pick(s.title) + "\n\n```" + (s.syntax || "text") + "\n" + s.code + "\n```"; }).join("\n\n"); },
         tables: function (list) { return list.map(tableMarkdown).join("\n\n"); },
     };
     /* headings, lists, code blocks and paragraphs: enough for a readable page */
