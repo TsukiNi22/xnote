@@ -10,6 +10,10 @@ keywords = "bases picker levels open encrypted sensitive restricted sealed creat
 
 xnote lists the bases it finds next to the binary and in the install folder without opening any. Each one shows its name (the display name if it has one, else its alias), its mode, its level, and whether it is locked, open or read-only. A base the main application cannot open (a level above Open) is flagged: open it with the role that accepts it.
 
+## The install folder {#folder}
+
+The picker looks in the install folder: `--bases-dir <folder>` if given, else a `bases` folder next to the binary if it exists, else `$XDG_DATA_HOME/xnote/bases` (`~/.local/share/xnote/bases`) on Linux or `%LOCALAPPDATA%\xnote\bases` on Windows. It also lists the bases next to the binary. With no base open, xnote starts on the picker.
+
 ## Levels {#levels}
 
 A level is two switches, *encrypted* and *sensitive*.
@@ -45,9 +49,13 @@ The new base is created already unlocked, in a random folder named `b-` and 12 h
 > [!NOTE]
 > Argon2id costs about 64 MiB of memory and a moment of CPU: an unlock or a create takes a second or more, on purpose. One derivation runs at a time.
 
+## Open a base {#open}
+
+An Open base has nothing to unlock: the picker offers to open it, also read-only (`POST /bases/{b}/open`, every write is then refused). An encrypted base answers 409 `install.sealed` there: use unlock. An Open base stays open until the app ends, and Lock on it answers 409 `install.not_sealed`.
+
 ## Unlock and lock {#unlock}
 
-Unlock asks for the passphrase and can open the base read-only (every write is then refused). A wrong passphrase shows the attempts left; at zero the base is destroyed and disappears from the picker. Lock saves the base, zeroes every secret and returns to the picker; the page forgets its data.
+Unlock (sealed bases) asks for the passphrase and can open the base read-only (every write is then refused). A wrong passphrase shows the attempts left; at zero the base is destroyed and disappears from the picker. Lock saves the base, zeroes every secret and returns to the picker; the page forgets its data.
 
 > [!WARNING]
 > The unlock and the lock work on sealed bases. A lock that cannot save still locks: the writes since the last save (at most 250 ms of them, a save follows every commit) are lost.

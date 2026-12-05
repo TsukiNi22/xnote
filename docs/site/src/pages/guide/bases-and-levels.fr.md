@@ -8,6 +8,10 @@ keywords = "bases sélecteur niveaux ouvert chiffré sensible restreint scellée
 
 xnote liste les bases trouvées à côté du binaire et dans le dossier d'installation sans en ouvrir aucune. Chacune montre son nom (le nom affiché s'il existe, sinon son alias), son mode, son niveau, et si elle est verrouillée, ouverte ou en lecture seule. Une base que l'application principale ne peut pas ouvrir (niveau au-dessus d'Ouvert) est signalée : ouvrez-la avec le rôle qui l'accepte.
 
+## Le dossier d'installation {#folder}
+
+Le sélecteur regarde dans le dossier d'installation : `--bases-dir <dossier>` s'il est donné, sinon un dossier `bases` à côté du binaire s'il existe, sinon `$XDG_DATA_HOME/xnote/bases` (`~/.local/share/xnote/bases`) sous Linux ou `%LOCALAPPDATA%\xnote\bases` sous Windows. Il liste aussi les bases à côté du binaire. Sans base ouverte, xnote démarre sur le sélecteur.
+
 ## Niveaux {#levels}
 
 Un niveau est deux interrupteurs, *chiffré* et *sensible*.
@@ -43,9 +47,13 @@ La nouvelle base est créée déjà déverrouillée, dans un dossier aléatoire 
 > [!NOTE]
 > Argon2id coûte environ 64 Mio de mémoire et un moment de CPU : un déverrouillage ou une création prend une seconde ou plus, volontairement. Une seule dérivation à la fois.
 
+## Ouvrir une base {#open}
+
+Une base Ouverte n'a rien à déverrouiller : le sélecteur propose de l'ouvrir, aussi en lecture seule (`POST /bases/{b}/open`, toute écriture est alors refusée). Une base chiffrée répond 409 `install.sealed` : utilisez le déverrouillage. Une base Ouverte reste ouverte jusqu'à la fin de l'application, et Verrouiller dessus répond 409 `install.not_sealed`.
+
 ## Déverrouiller et verrouiller {#unlock}
 
-Le déverrouillage demande la phrase de passe et peut ouvrir la base en lecture seule (toute écriture est alors refusée). Une mauvaise phrase montre les essais restants ; à zéro la base est détruite et disparaît du sélecteur. Verrouiller enregistre la base, met à zéro tous les secrets et revient au sélecteur ; la page oublie ses données.
+Le déverrouillage (bases scellées) demande la phrase de passe et peut ouvrir la base en lecture seule (toute écriture est alors refusée). Une mauvaise phrase montre les essais restants ; à zéro la base est détruite et disparaît du sélecteur. Verrouiller enregistre la base, met à zéro tous les secrets et revient au sélecteur ; la page oublie ses données.
 
 > [!WARNING]
 > Le déverrouillage et le verrou concernent les bases scellées. Un verrou qui ne peut pas enregistrer verrouille quand même : les écritures depuis le dernier enregistrement (250 ms au plus, un enregistrement suit chaque validation) sont perdues.

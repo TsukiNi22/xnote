@@ -26,6 +26,7 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 | `GET /api/v1/bases` | toutes les bases trouvées, avec niveau et état (n'en ouvre aucune) |
 | `POST /api/v1/bases` | crée une base, déjà déverrouillée (201) |
 | `POST /api/v1/bases/{b}/unlock` | déverrouille une base scellée (`passphrase` en base64, `readOnly` facultatif) |
+| `POST /api/v1/bases/{b}/open` | ouvre une base Ouverte (sans phrase de passe), `readOnly` facultatif |
 | `POST /api/v1/bases/{b}/lock` | l'enregistre, met à zéro et la verrouille |
 | `POST /api/v1/panic` | efface tout le sensible, puis 401 jusqu'au prochain lancement |
 | `POST /api/v1/heartbeat` | battement de la page d'une base sensible (`{ttl: 20}`) |
@@ -47,7 +48,7 @@ Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `s
 | 409 | `storage.conflict` | `If-Match` plus ancien que l'enregistrement (`info.rev` est l'actuel), ou l'id proposé est pris |
 | 400 | `install.invalid_level`, `install.invalid_alias`, `install.invalid_passphrase` | création refusée : règle de niveau du mode, alias, phrase de passe (base64, 1 à 1024 octets, différente de celle de contrainte) |
 | 403 | `install.wrong_passphrase`, `install.level_refused` | mauvaise phrase (`info.remaining` essais restants, `null` sans limite) ; base non Ouverte dans l'application principale |
-| 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists` | verrou ou déverrouillage d'une base Ouverte, base déjà déverrouillée, déverrouillage en cours, dossier pris |
+| 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists`, `install.sealed` | verrou ou déverrouillage d'une base Ouverte, ouverture d'une base chiffrée (utiliser le déverrouillage), base déjà déverrouillée, déverrouillage en cours, dossier pris |
 | 410 | `install.base_destroyed` | l'autodestruction a eu lieu : cette réponse et toutes les suivantes |
 | 413 | `server.payload_too_large` | corps de phrase de passe de plus de 16 Kio |
 | 428 | `api.precondition_required` | écriture sans `If-Match` |
