@@ -27,6 +27,7 @@ File Description:
 #include <functional>
 #include <filesystem>
 #include <stop_token>
+#include <algorithm>
 #include <exception>
 #include <optional>
 #include <utility>
@@ -38,6 +39,12 @@ File Description:
 #include <vector>
 #include <deque>
 #include <mutex>
+
+namespace {
+
+constexpr std::chrono::milliseconds SAVE_RETRY_MAX(30000); // longest wait between two tries of a failed save
+
+}
 
 xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, const bool read_only)
 : BaseWorker(folder, [read_only](xnote::storage::Base& base) {base.open(read_only);})
@@ -89,7 +96,9 @@ xnote::storage::BaseWorker::~BaseWorker() noexcept
 
 void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
 {
+    const std::chrono::milliseconds window(xnote::storage::sealed::SAVE_DELAY_MS);
     std::optional<std::chrono::steady_clock::time_point> due; // armed save of a sealed base
+    std::chrono::milliseconds retry = window; // wait before trying a failed save again, doubled up to SAVE_RETRY_MAX
     std::deque<std::function<void(const bool)>> cancelled;
 
     while (true) {
@@ -106,8 +115,12 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
                 lock.unlock();
                 try {
                     this->_base.save();
-                } catch (...) {} // still dirty: tried again at the next trigger, seal() reports it
-                due.reset();
+                    due.reset();
+                    retry = window;
+                } catch (...) { // still dirty (a reader holding the file, a full disk): tried again later, seal() reports a last failure
+                    retry = std::min<std::chrono::milliseconds>(retry * 2, SAVE_RETRY_MAX);
+                    due = std::chrono::steady_clock::now() + retry;
+                }
                 continue;
             }
             if (this->_jobs.empty()) break; // stop requested and nothing left
@@ -117,7 +130,7 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
         job(false);
         this->publish_();
         if (!due && this->_base.isDirty())
-            due = std::chrono::steady_clock::now() + std::chrono::milliseconds(xnote::storage::sealed::SAVE_DELAY_MS);
+            due = std::chrono::steady_clock::now() + window;
     }
     if (this->_wipeNow.load()) {
         {

@@ -42,6 +42,10 @@ File Description:
 namespace {
 
 constexpr std::size_t IO_STEP = 1 << 30; // largest read or write of one call
+#ifdef _WIN32
+    constexpr DWORD REPLACE_TRIES = 10; // MoveFileExW refused by a reader of the target: 1.1 s of waits at most
+    constexpr DWORD REPLACE_WAIT_MS = 25; // wait before the try n + 1: n times this
+#endif
 
 // StorageIo with the file name and the system message
 [[noreturn]] void fail(const std::filesystem::path& path, const std::string& what)
@@ -214,8 +218,14 @@ std::uint64_t xnote::storage::sealed::File::size(void) const
 void xnote::storage::sealed::File::replace(const std::filesystem::path& from, const std::filesystem::path& to)
 {
     #ifdef _WIN32
-        if (!MoveFileExW(from.wstring().c_str(), to.wstring().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) _unlikely
-            fail(to, "cannot replace");
+        for (DWORD attempt = 1; !MoveFileExW(from.wstring().c_str(), to.wstring().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); ++attempt) {
+            const DWORD error = GetLastError();
+
+            // A reader without FILE_SHARE_DELETE (an antivirus, an indexer, a backup) holds the file for a moment
+            if (attempt >= REPLACE_TRIES || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION)) _unlikely
+                fail(to, "cannot replace");
+            Sleep(REPLACE_WAIT_MS * attempt);
+        }
     #else
         if (::rename(from.c_str(), to.c_str()) != 0) _unlikely
             fail(to, "cannot replace");
