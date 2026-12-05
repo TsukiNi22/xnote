@@ -31,15 +31,17 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Bases picker**: the bases next to the binary and in the install folder are listed without being opened (alias or display name, mode, level, locked / open / read-only); a base the main application refuses is flagged.
 - **Levels**: Open (clear SQLite folder), Encrypted (sealed file, passphrase), Restricted (encrypted and sensitive: lives only in locked RAM, nothing in the browser storage, wiped on every trigger). Notebook is Open only, Vault is encrypted at least, Profiler takes any level.
 - **Sealed bases**: one `base.xnote` file, AES-256-GCM, Argon2id passphrase key, Padme padding, the image kept in memory only; the real name stays encrypted behind a generated alias (`Otter`, `Otter (2)`...), a display name in clear needs an explicit acknowledgement.
+- **Install folder**: `--bases-dir`, else a `bases` folder next to the binary, else `$XDG_DATA_HOME/xnote/bases` (`%LOCALAPPDATA%\xnote\bases` on Windows); with no base open, xnote starts on the picker.
+- **Open**: an Open base is opened from the picker, also read-only (`POST /bases/{b}/open`).
 - **Create, unlock, lock**: the passphrase goes from the field to the server as base64 and into a locked, zeroed-on-free buffer; Lock saves, zeroes every secret and returns to the picker; a base can be opened read-only.
 - **Panic**: `Esc` three times (or `POST /panic`) wipes every unlocked sensitive base without a final save, drops the session and blanks the page on a neutral address.
 - **Failure counter and self-destruct**: written before each key derivation; at the limit (default 5, 0 = none) both key slots are overwritten and the files removed.
 - **Duress passphrase**: opens a credible decoy base (`decoy`) or destroys the real one and opens an empty one (`wipe`), with no flag or timing hint.
-- **Protections** while a sensitive base is unlocked: page heartbeat, idle timeout, sleep / hibernation, screen lock and unplugged medium all wipe or lock; no core dump, no error report, locked memory.
+- **Protections** (`--heartbeat-ttl`, 2 to 600 s, default 20) while a sensitive base is unlocked: page heartbeat, idle timeout, sleep / hibernation, screen lock and unplugged medium all wipe or lock; no core dump, no error report, locked memory.
 - **Static OpenSSL**: the release packages link OpenSSL 3.5 LTS and zlib statically (`-DXNOTE_STATIC_DEPS=ON`).
 
 > [!NOTE]
-> Not there yet: the install wizard, the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: `xnote <sealed folder>` on the command line (use the picker), a route to rename a base or change its failure limit, the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Known limits
 
@@ -52,6 +54,8 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Offline copy**: the failure counter does not stop guessing on a copy of the file; only the passphrase strength and Argon2id do.
 - **Two copies** of a file taken at different times show which region changed.
 - **Decoy**: credible only when it is filled and used like a real base.
+- **Open base of level 2**: sensitive but not encrypted.
+- **Open base lock**: it stays open until the app ends; its lock answers 409.
 
 ## Dependencies
 
@@ -185,6 +189,7 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 
 ```bash
 xnote <folder>                    # app: open (or create) a base and show the UI in the browser
+xnote                             # app on the picker of the bases of the install folder (--bases-dir)
 xnote --demo                      # app on a temporary base of fake data, deleted at exit
 xnote <folder> --no-window        # print the launch address instead of opening a browser
 xnote serve <folder> [--port 8080] # the local server only, no window
@@ -195,12 +200,14 @@ xnote --licenses                  # third-party code and its licenses
 
 | Argument | Content |
 | -------- | ------- |
-| `<folder>` | Base folder to open; a missing or empty folder becomes a new Notebook base named after it, a folder with other files is refused. Required without `--demo` (the install wizard and base discovery come with M2); not usable with `--demo` |
+| `<folder>` | Base folder to open; a missing or empty folder becomes a new Notebook base named after it, a folder with other files is refused. Without a folder and without `--demo`, xnote starts on the bases picker; not usable with `--demo` |
 | `serve` | Role: the server only, without a window |
 | `--tty` | Role: terminal UI (not available yet) |
 | `--no-window` | Print the launch address (`http://127.0.0.1:<port>/?ticket=...`) and wait for Ctrl+C or SIGTERM (clean stop, exit 0) |
 | `-p`, `--port <port>` | Port of the local server, `0` (default) picks a random one |
 | `--web-dir <folder>` | Serve the UI from this folder at each request instead of the embedded one |
+| `--bases-dir <folder>` | Install folder where the picker looks for bases and creates new ones (else `bases` next to the binary, else the user data folder) |
+| `--heartbeat-ttl <s>` | Seconds without a page heartbeat before a sensitive base is wiped, 2 to 600, `20` by default |
 | `--demo` | Open a temporary Notebook base of fake data, deleted when xnote stops |
 | `--licenses` | Print the third-party code and its licenses |
 | `--version` | Print the version |

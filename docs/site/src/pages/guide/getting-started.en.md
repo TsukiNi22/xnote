@@ -55,6 +55,7 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 | Command | Effect |
 |---|---|
 | `xnote <folder>` | the app: opens a base folder; a missing or empty folder becomes a new Notebook base named after it, a folder holding other files is refused (`storage.base_not_found`) |
+| `xnote` | the app on the picker of the bases found in the [install folder](page:bases-and-levels#folder) |
 | `xnote --demo` | the app on a temporary Notebook base of fake data, deleted at exit (not with a folder) |
 | `xnote <folder> --no-window` | prints the launch address instead of opening a browser |
 | `xnote serve <folder>` | the local server only, no window |
@@ -65,6 +66,8 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 |---|---|
 | `-p`, `--port <port>` | port of the server, `0` (default) picks a random one |
 | `--tty` | terminal UI (not available yet) |
+| `--bases-dir <folder>` | the install folder where the picker looks for bases and creates new ones |
+| `--heartbeat-ttl <s>` | seconds without a page heartbeat before a sensitive base is wiped, 2 to 600, `20` by default |
 | `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
 | `-h`, `--help` | displays the help and exits |
 
@@ -72,7 +75,7 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 > The launch address holds a ticket that works once, for 30 seconds. Open it on the same machine; a second use is refused.
 
 > [!NOTE]
-> Without a folder and without `--demo`, xnote stops with an `InvalidArgument` error (exit 255): the install wizard and base discovery come with M2. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
+> Without a folder and without `--demo`, xnote starts on the bases picker: create a base, unlock or open one. `xnote <sealed folder>` is not supported yet (it fails with `storage.base_locked`): start xnote without a folder and unlock the base from the picker. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
 
 > [!NOTE]
 > The Notebook works end to end. The Profiler and Vault screens show demo data until their milestones ([roadmap](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).
