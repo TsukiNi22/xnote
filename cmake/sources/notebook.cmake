@@ -8,4 +8,5 @@ set(SRC_NOTEBOOK
     src/xnote/notebook/RepositoryRecords.cpp
     src/xnote/notebook/Demo.cpp
     src/xnote/notebook/DemoData.cpp
+    src/xnote/notebook/tables/Tables.cpp
 )

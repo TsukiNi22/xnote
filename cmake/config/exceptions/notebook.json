@@ -16,6 +16,30 @@
             "code": "NotebookUnknownKind",
             "message": "This record kind does not belong to the Notebook",
             "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookTableCell",
+            "message": "A cell value is not valid for its column type",
+            "info": "The message names the column and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookTableColumn",
+            "message": "A column of a table is unknown or cannot be changed this way",
+            "info": "The message names the column and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookTableQuery",
+            "message": "A parameter of a table query is not valid",
+            "info": "The message names the parameter",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NotebookTableMissing",
+            "message": "The table of this row does not exist",
+            "info": "The message names the table",
+            "restrictions": ["Fatal", "Error", "Warning"]
         }
     ]
 }
