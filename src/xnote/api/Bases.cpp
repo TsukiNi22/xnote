@@ -56,60 +56,7 @@ namespace {
 
 xnote::api::BaseInfo to_info(const xnote::install::BaseEntry& entry)
 {
-    xnote::api::BaseInfo info;
-
-    info.id = entry.id;
-    info.alias = entry.alias;
-    info.displayName = entry.displayName;
-    info.mode = entry.mode;
-    info.kind = entry.kind;
-    info.level = entry.level;
-    info.name = entry.name;
-    info.owner = entry.owner;
-    info.created = entry.created;
-    info.locked = entry.locked;
-    info.open = !entry.locked;
-    info.readOnly = entry.readOnly;
-    info.refused = entry.refused;
-    return info;
-}
-
-// A member that may be absent or null
-std::optional<std::string> opt_string(const xnote::api::Json& json, const std::string_view key)
-{
-    if (!json.has(key) || json.getRaw(key).value_or("null") == "null") return std::nullopt;
-    const std::optional<std::string> value = json.getString(key);
-
-    if (!value) bad_request(std::string(key));
-    return value;
-}
-
-std::optional<bool> opt_bool(const xnote::api::Json& json, const std::string_view key)
-{
-    if (!json.has(key)) return std::nullopt;
-    const std::string raw = json.getRaw(key).value_or("null");
-
-    if (raw == "null") return std::nullopt;
-    if (raw != "true" && raw != "false") bad_request(std::string(key));
-    return raw == "true";
-}
-
-// The body of create and unlock: the server streams it into request.secret (a SecureBuffer, request.body stays empty)
-std::string_view secret_text(const xnote::server::Request& request)
-{
-    if (request.secret == nullptr) return {};
-    if (request.secret->size() > XNOTE_BODY_MAX) throw ErrorException(ExternalCode::ServerPayloadTooLarge);
-    return std::string_view(reinterpret_cast<const char*>(request.secret->data()), request.secret->size());
-}
-
-xnote::api::Json parse_body(const xnote::api::BasesBodyParts& parts)
-{
-    xnote::api::Json json = xnote::api::Json::parse(parts.redacted, XNOTE_BODY_MAX);
-
-    if (!json.isObject()) bad_request("body");
-    // a passphrase the scanner did not take (a repeated key, an escaped key) would stay in the clear: refused
-    if (json.has("passphrase") && (!parts.hasPassphrase || json.getString("passphrase").value_or("x") != "")) bad_request("passphrase");
-    return json;
+    return xnote::api::Wire::infoOf(entry);
 }
 
 xnote::server::Response base_response(const xnote::api::BaseInfo& info, const int status)
@@ -218,35 +165,10 @@ xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::
 xnote::server::Response xnote::api::Api::createBase_(const xnote::server::Request& request) const
 {
     if (this->_catalog == nullptr) throw ErrorException(ExternalCode::ServerNotFound);
-    xnote::api::BasesBodyParts parts = xnote::api::BasesBody::split(secret_text(request));
-    const xnote::api::Json json = parse_body(parts);
-    xnote::install::CreateRequest create;
+    xnote::api::BasesBodyParts parts = xnote::api::BasesBody::split(xnote::api::BasesBody::secretText(request));
+    const xnote::api::Json json = xnote::api::BasesBody::parse(parts);
+    const xnote::install::CreateRequest create = xnote::api::BasesBody::createRequest(json, parts);
 
-    create.mode = json.getString("mode").value_or("");
-    create.preset = json.getString("preset").value_or("");
-    create.encrypted = opt_bool(json, "encrypted");
-    create.sensitive = opt_bool(json, "sensitive");
-    create.name = json.getString("name").value_or("");
-    create.owner = opt_string(json, "owner").value_or("");
-    create.alias = opt_string(json, "alias");
-    create.theme = opt_string(json, "theme");
-    create.displayName = opt_string(json, "displayName");
-    create.displayNameAck = opt_bool(json, "displayNameAck").value_or(false);
-    if (json.has("maxFailures")) {
-        const std::optional<std::int64_t> failures = json.getInt("maxFailures");
-
-        if (!failures || *failures < 0 || *failures > 1000) bad_request("maxFailures");
-        create.maxFailures = static_cast<int>(*failures);
-    }
-    create.hasPassphrase = parts.hasPassphrase;
-    if (json.has("duress") && json.getRaw("duress").value_or("null") != "null") {
-        if (!json.isObject("duress")) bad_request("duress");
-        const xnote::api::Json inner = xnote::api::Json::parse(json.getRaw("duress").value_or("{}"), XNOTE_BODY_MAX);
-
-        if (!parts.hasDuress || inner.getString("passphrase").value_or("x") != "") throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");
-        create.hasDuress = true;
-        create.duressAction = inner.getString("action").value_or("");
-    }
     xnote::install::OpenedBase opened = this->_catalog->create(create, parts.hasPassphrase ? &parts.passphrase : nullptr, parts.hasDuress ? &parts.duress : nullptr);
     xnote::api::BaseInfo info = to_info(opened.entry);
 
@@ -264,9 +186,9 @@ xnote::server::Response xnote::api::Api::unlockBase_(const xnote::server::Reques
 
     this->_catalog->checkUnlock(entry); // before the body: a refused base never reads its passphrase
     if (this->_catalog->isUnlocked(id)) throw ErrorException(ExternalCode::InstallAlreadyUnlocked);
-    xnote::api::BasesBodyParts parts = xnote::api::BasesBody::split(secret_text(request));
-    const xnote::api::Json json = parse_body(parts);
-    const bool readOnly = opt_bool(json, "readOnly").value_or(false);
+    xnote::api::BasesBodyParts parts = xnote::api::BasesBody::split(xnote::api::BasesBody::secretText(request));
+    const xnote::api::Json json = xnote::api::BasesBody::parse(parts);
+    const bool readOnly = xnote::api::BasesBody::optBool(json, "readOnly").value_or(false);
 
     if (!parts.hasPassphrase) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "passphrase");
     xnote::install::UnlockOutcome outcome = this->_catalog->unlock(id, parts.passphrase, readOnly);
@@ -303,7 +225,7 @@ xnote::server::Response xnote::api::Api::openBase_(const xnote::server::Request&
         const xnote::api::Json json = xnote::api::Json::parse(request.body, XNOTE_BODY_MAX);
 
         if (!json.isObject() || json.has("passphrase")) bad_request("body");
-        readOnly = opt_bool(json, "readOnly").value_or(false);
+        readOnly = xnote::api::BasesBody::optBool(json, "readOnly").value_or(false);
     }
     opened = this->_catalog->open(id, readOnly);
     xnote::api::BaseInfo info = to_info(opened.entry);

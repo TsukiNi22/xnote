@@ -28,6 +28,7 @@ File Description:
     #include <utils/utils.hpp>               // _hot, _nodiscard
     #include "../storage/StorageType.hpp"    // xnote::storage::Record, Page, Change, Op
     #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
+    #include "../install/InstallType.hpp"      // xnote::install::BaseEntry
     #include <string_view>                   // std::string_view
     #include <cstdint>                       // std::int64_t
     #include <string>                        // std::string
@@ -46,7 +47,8 @@ class Wire {
         _hot _nodiscard static std::string list(const xnote::storage::Page& page, const std::vector<std::string>& fields = {}); // {data: [record], rev: change number, next: cursor | null}
         _hot _nodiscard static std::string change(const std::string_view base, const xnote::storage::Change& change); // {base, kind, id, op, rev, author}: data of the "change" event
         _hot _nodiscard static std::string base(const xnote::api::BaseInfo& info); // {id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}
-        _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, version, lang, route, readOnly}
+        _hot _nodiscard static xnote::api::BaseInfo infoOf(const xnote::install::BaseEntry& entry); // the listing entry as a BaseInfo (open = not locked)
+        _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, appRole, version, lang, route, readOnly, launchBase}
 
         // ------------ Operator ---------- //
         Wire& operator=(const Wire& other) = delete;

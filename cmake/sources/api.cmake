@@ -4,6 +4,8 @@ set(SRC_API
     src/xnote/api/RecordRoutes.cpp
     src/xnote/api/Bases.cpp
     src/xnote/api/BasesBody.cpp
+    src/xnote/api/Install.cpp
+    src/xnote/api/Settings.cpp
     src/xnote/api/WorkerStore.cpp
     src/xnote/api/Errors.cpp
     src/xnote/api/Wire.cpp

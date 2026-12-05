@@ -50,6 +50,7 @@ struct BaseInfo {
 // GET /session
 struct SessionInfo {
     std::string role = "owner"; // owner, or a paired device in server mode
+    std::string appRole = "launcher"; // main, launcher, serve (ARCHITECTURE section 6, "Install, roles and settings")
     std::string version; // the xnote version
     std::string lang = "en"; // UI language
     std::string route = "direct"; // network route: direct, tor

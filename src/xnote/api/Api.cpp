@@ -47,6 +47,15 @@ void xnote::api::Api::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Post, base + "/bases/{b}/unlock", this->guard_(&xnote::api::Api::unlockBase_));
     router.add(xnote::server::Method::Post, base + "/bases/{b}/open", this->guard_(&xnote::api::Api::openBase_));
     router.add(xnote::server::Method::Post, base + "/bases/{b}/lock", this->guard_(&xnote::api::Api::lockBase_));
+    router.add(xnote::server::Method::Get, base + "/install", this->guard_(&xnote::api::Api::getInstall_));
+    router.add(xnote::server::Method::Get, base + "/install/targets", this->guard_(&xnote::api::Api::getTargets_));
+    router.add(xnote::server::Method::Post, base + "/install/check", this->guard_(&xnote::api::Api::checkInstall_));
+    router.add(xnote::server::Method::Post, base + "/install", this->guard_(&xnote::api::Api::runInstall_));
+    router.add(xnote::server::Method::Get, base + "/jobs/{j}", this->guard_(&xnote::api::Api::getJob_));
+    router.add(xnote::server::Method::Post, base + "/jobs/{j}/launch", this->guard_(&xnote::api::Api::launchJob_));
+    router.add(xnote::server::Method::Post, base + "/bases/scan", this->guard_(&xnote::api::Api::scanBases_));
+    router.add(xnote::server::Method::Get, base + "/bases/{b}/settings", this->guard_(&xnote::api::Api::getSettings_));
+    router.add(xnote::server::Method::Put, base + "/bases/{b}/settings", this->guard_(&xnote::api::Api::putSettings_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::listRecords_));
     router.add(xnote::server::Method::Post, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::createRecord_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}/{id}", this->guard_(&xnote::api::Api::getRecord_));

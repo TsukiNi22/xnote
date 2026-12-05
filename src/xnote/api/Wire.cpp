@@ -123,10 +123,31 @@ std::string xnote::api::Wire::base(const xnote::api::BaseInfo& info)
     return out;
 }
 
+xnote::api::BaseInfo xnote::api::Wire::infoOf(const xnote::install::BaseEntry& entry)
+{
+    xnote::api::BaseInfo info;
+
+    info.id = entry.id;
+    info.alias = entry.alias;
+    info.displayName = entry.displayName;
+    info.mode = entry.mode;
+    info.kind = entry.kind;
+    info.level = entry.level;
+    info.name = entry.name;
+    info.owner = entry.owner;
+    info.created = entry.created;
+    info.locked = entry.locked;
+    info.open = !entry.locked;
+    info.readOnly = entry.readOnly;
+    info.refused = entry.refused;
+    return info;
+}
+
 std::string xnote::api::Wire::session(const xnote::api::SessionInfo& info)
 {
     std::string out = "{\"role\":" + xnote::api::Json::escape(info.role);
 
+    out += ",\"appRole\":" + xnote::api::Json::escape(info.appRole);
     out += ",\"version\":" + xnote::api::Json::escape(info.version);
     out += ",\"lang\":" + xnote::api::Json::escape(info.lang);
     out += ",\"route\":" + xnote::api::Json::escape(info.route);

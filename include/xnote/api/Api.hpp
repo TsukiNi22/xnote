@@ -31,6 +31,13 @@ File Description:
     #include "../server/Router.hpp"        // xnote::server::Router
     #include "IRecordStore.hpp"            // xnote::api::IRecordStore
     #include "ApiType.hpp"                 // xnote::api::BaseInfo, SessionInfo
+    #include "../install/wizard/Wizard.hpp"  // xnote::install::Wizard, WizardResult
+    #include "../install/wizard/Roles.hpp"   // xnote::install::AppRole
+    #include <filesystem>                  // std::filesystem::path
+    #include <thread>                      // std::jthread
+    #include <memory>                      // std::shared_ptr
+    #include <vector>                      // std::vector
+    #include <mutex>                       // std::mutex
     #include <shared_mutex>                // std::shared_mutex
     #include <string_view>                 // std::string_view
     #include <functional>                  // std::function
@@ -48,10 +55,25 @@ using Publisher = std::function<void(const std::string_view type, const std::str
 using BaseObserver = std::function<void(const std::string& id, const bool opened)>;
 
 //----------------------------------------------------------------//
+/* STRUCT */
+
+// What the install routes need (set by the core; none: these routes answer 404)
+struct InstallContext {
+    xnote::install::Wizard* wizard = nullptr;
+    const xnote::install::Targets* targets = nullptr;
+    xnote::install::AppRole role = xnote::install::AppRole::Launcher;
+    std::filesystem::path folder; // the install folder of the process
+    bool portable = false;        // explicit or next to the binary
+};
+
+//----------------------------------------------------------------//
 /* CLASS */
 
 // Routes of ARCHITECTURE section 6; the stores stay owned by the caller (remove a base only once the server is stopped)
 class Api {
+    public:
+        struct Job; // a wizard run: its state, its result, its thread (defined in Install.cpp)
+
     private:
         struct Entry {
             xnote::api::BaseInfo info;
@@ -64,6 +86,9 @@ class Api {
         xnote::install::BaseCatalog* _catalog = nullptr; // discovery, create, unlock, lock (none: only the bases added by addBase)
         mutable std::map<std::string, xnote::api::Api::Entry> _bases; // by id; changed by the unlock and lock routes
         mutable std::shared_mutex _lock;
+        xnote::api::InstallContext _install;
+        mutable std::mutex _jobLock;
+        mutable std::shared_ptr<xnote::api::Api::Job> _job; // the last one; declared last: it ends (joins its thread) before the members above
 
         // ---------- Pre-Function -------- //
         /* tools */
@@ -73,7 +98,19 @@ class Api {
         _cold void notify_(const std::string& id, const bool opened) const; // the observer, outside the registry lock; its exception is lost
         _hot _nodiscard xnote::server::Handler guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const); // route + the answer of its exceptions
 
+        _cold void mainOnly_(void) const; // InstallRoleRefused outside the main app role, ServerNotFound without install context
+        _cold void publishJob_(const xnote::api::Api::Job& job) const; // event job
+
         /* routes */
+        _cold _nodiscard xnote::server::Response getInstall_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response getTargets_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response checkInstall_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response runInstall_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response getJob_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response launchJob_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response scanBases_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response getSettings_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response putSettings_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response getSession_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response getBases_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response createBase_(const xnote::server::Request& request) const;
@@ -92,6 +129,7 @@ class Api {
         _cold void install(xnote::server::Router& router); // adds the routes; the api must outlive the router
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
+        _cold void endJobs(void); // joins the wizard job when one is running (the core calls it before the opener ends)
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
         _cold void setObserver(xnote::api::BaseObserver observer); // call before install: the bases of the catalog that open (create, unlock, open) and lock; not the ones of addBase
         _cold void lockBase(const std::string& id) const; // what POST /bases/{b}/lock does (idle lock of the guard): registry, opener, event `lock`; the opener's exception comes last
@@ -99,6 +137,7 @@ class Api {
 
         // ------------ Function ---------- //
         /* setter */
+        _cold inline void setInstall(const xnote::api::InstallContext& install) {this->_install = install;}; // before install
         _cold inline void setSession(const xnote::api::SessionInfo& session) {this->_session = session;}; // before install
         _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)   {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
 
@@ -113,7 +152,7 @@ class Api {
         Api(Api&& other) = delete;
 
         // ----------- Destructor --------- //
-        ~Api() = default;
+        ~Api(); // ends the wizard job first
 };
 
 } // namespace end

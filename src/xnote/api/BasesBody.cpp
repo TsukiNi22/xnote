@@ -191,3 +191,75 @@ xnote::api::BasesBodyParts xnote::api::BasesBody::split(const std::string_view r
     }
     return parts;
 }
+
+/* ------------------------------- request bodies ------------------------------- */
+
+#define XNOTE_BODY_MAX 16384 // bytes of the body of create, unlock and install
+
+std::string_view xnote::api::BasesBody::secretText(const xnote::server::Request& request)
+{
+    if (request.secret == nullptr) return {};
+    if (request.secret->size() > XNOTE_BODY_MAX) throw ErrorException(ExternalCode::ServerPayloadTooLarge);
+    return std::string_view(reinterpret_cast<const char*>(request.secret->data()), request.secret->size());
+}
+
+xnote::api::Json xnote::api::BasesBody::parse(const xnote::api::BasesBodyParts& parts)
+{
+    xnote::api::Json json = xnote::api::Json::parse(parts.redacted, XNOTE_BODY_MAX);
+
+    if (!json.isObject()) bad_request("body");
+    // a passphrase the scanner did not take (a repeated key, an escaped key) would stay in the clear: refused
+    if (json.has("passphrase") && (!parts.hasPassphrase || json.getString("passphrase").value_or("x") != "")) bad_request("passphrase");
+    return json;
+}
+
+std::optional<std::string> xnote::api::BasesBody::optString(const xnote::api::Json& json, const std::string_view key)
+{
+    if (!json.has(key) || json.getRaw(key).value_or("null") == "null") return std::nullopt;
+    const std::optional<std::string> value = json.getString(key);
+
+    if (!value) bad_request(std::string(key));
+    return value;
+}
+
+std::optional<bool> xnote::api::BasesBody::optBool(const xnote::api::Json& json, const std::string_view key)
+{
+    if (!json.has(key)) return std::nullopt;
+    const std::string raw = json.getRaw(key).value_or("null");
+
+    if (raw == "null") return std::nullopt;
+    if (raw != "true" && raw != "false") bad_request(std::string(key));
+    return raw == "true";
+}
+
+xnote::install::CreateRequest xnote::api::BasesBody::createRequest(const xnote::api::Json& json, const xnote::api::BasesBodyParts& parts, const bool withoutSecrets)
+{
+    xnote::install::CreateRequest create;
+
+    create.mode = json.getString("mode").value_or("");
+    create.preset = json.getString("preset").value_or("");
+    create.encrypted = xnote::api::BasesBody::optBool(json, "encrypted");
+    create.sensitive = xnote::api::BasesBody::optBool(json, "sensitive");
+    create.name = json.getString("name").value_or("");
+    create.owner = xnote::api::BasesBody::optString(json, "owner").value_or("");
+    create.alias = xnote::api::BasesBody::optString(json, "alias");
+    create.theme = xnote::api::BasesBody::optString(json, "theme");
+    create.displayName = xnote::api::BasesBody::optString(json, "displayName");
+    create.displayNameAck = xnote::api::BasesBody::optBool(json, "displayNameAck").value_or(false);
+    if (json.has("maxFailures")) {
+        const std::optional<std::int64_t> failures = json.getInt("maxFailures");
+
+        if (!failures || *failures < 0 || *failures > 1000) bad_request("maxFailures");
+        create.maxFailures = static_cast<int>(*failures);
+    }
+    create.hasPassphrase = parts.hasPassphrase;
+    if (json.has("duress") && json.getRaw("duress").value_or("null") != "null") {
+        if (!json.isObject("duress")) bad_request("duress");
+        const xnote::api::Json inner = xnote::api::Json::parse(json.getRaw("duress").value_or("{}"), XNOTE_BODY_MAX);
+
+        if (!withoutSecrets && (!parts.hasDuress || inner.getString("passphrase").value_or("x") != "")) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");
+        create.hasDuress = true;
+        create.duressAction = inner.getString("action").value_or("");
+    }
+    return create;
+}
