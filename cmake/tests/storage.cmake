@@ -4,4 +4,9 @@ set(TESTS_STORAGE
     xnote/storage/Base.cpp
     xnote/storage/Repository.cpp
     xnote/storage/BaseWorker.cpp
+    # Sealed base
+    xnote/storage/sealed/Format.cpp
+    xnote/storage/sealed/Allocator.cpp
+    xnote/storage/sealed/SealedFile.cpp
+    xnote/storage/sealed/SealedBase.cpp
 )
