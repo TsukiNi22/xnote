@@ -77,6 +77,9 @@ class BaseCatalog {
         _cold _nodiscard xnote::install::OpenedBase open(const std::string& id, const bool readOnly); // an Open base (level 0 or 2) from the picker: InstallLevelRefused, InstallAlreadyUnlocked, InstallUnlockBusy, InstallSealed (use unlock)
         _cold _nodiscard xnote::install::BaseEntry lock(const std::string& id); // idempotent; the entry locked; the opener's exception (StorageIo) comes after the base is locked
 
+        _cold _nodiscard std::vector<xnote::install::BaseEntry> scan(const std::vector<std::filesystem::path>& places); // POST /bases/scan: the bases of each place (one level, or the place itself) join the catalog; sorted by alias, none opened
+        _cold _nodiscard xnote::install::BaseEntry setListing(const std::string& id, const xnote::install::ListingChange& change); // alias, display name, failure limit of an unlocked sealed base: InstallSettingsLocked (main role), InstallNotSealed, ApiBaseLocked, StorageReadOnly, InstallInvalidAlias, InstallAliasTaken, StorageInvalidSpec
+        _cold _nodiscard static int validate(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress, const bool secrets = true); // the shape and level rules of create (nothing written); secrets = false: the passphrases are not given, only their flags are checked. Returns the level
         _cold void wipeAll(void); // panic: every unlocked sealed or sensitive base zeroed without a final save (the opener's wipe), then locked; never throws
 
         // ------------ Operator ---------- //

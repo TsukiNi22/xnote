@@ -81,6 +81,7 @@ class Targets {
         _cold _nodiscard xnote::install::Payload payload(void) const; // the running binary and the other one: <program>, <program>/../lib/xnote, <program>/payload
         _cold _nodiscard std::filesystem::path defaultFolder(void) const; // ~/xnote
         _cold _nodiscard bool isRemovable(const std::filesystem::path& path) const; // the path is on a drive of removable()
+        _cold _nodiscard static bool writableAt(const std::filesystem::path& path); // the folder is writable, or does not exist yet and its parent is
         _cold _nodiscard static std::filesystem::path normalize(const std::filesystem::path& path); // InstallInvalidTarget: relative, "..", empty, a root
         _cold _nodiscard static std::vector<xnote::install::MountEntry> parseMountinfo(const std::string_view text); // malformed lines skipped, at most 4096 lines
         _cold _nodiscard static std::string blockOf(const std::string_view device); // /dev/sdb1 -> sdb, /dev/nvme0n1p2 -> nvme0n1, /dev/mmcblk0p1 -> mmcblk0, "" when not a /dev one

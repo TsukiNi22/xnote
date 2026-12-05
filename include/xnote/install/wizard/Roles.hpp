@@ -48,7 +48,7 @@ struct RoleFacts {
 class Roles {
     public:
         // ---------- Pre-Function -------- //
-        _cold _nodiscard static xnote::install::AppRole detect(const xnote::install::RoleFacts& facts, const xnote::install::IBaseOpener& opener); // serve; else launcher when a base is given, --demo, or the portable folder holds a base; else main
+        _cold _nodiscard static xnote::install::AppRole detect(const xnote::install::RoleFacts& facts, const xnote::install::IBaseOpener& opener); // serve; else launcher when a base is given, --demo, --bases-dir, or the bases folder next to the binary holds a base; else main
         _cold _nodiscard static std::optional<std::filesystem::path> portableFolder(const xnote::install::RoleFacts& facts); // --bases-dir, else <program>/bases when it exists; none: the user data folder is the only one
         _cold _nodiscard static std::string_view name(const xnote::install::AppRole role); // main, launcher, serve (GET /session appRole)
         // ------------ Operator ---------- //

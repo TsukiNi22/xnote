@@ -66,6 +66,7 @@ struct BaseEntry {
     std::string name;                  // real name, empty while the base is locked
     std::string owner;                 // empty while the base is locked
     std::string created;               // ISO date, empty while the base is locked
+    int maxFailures = -1;              // sealed: failures allowed before the self-destruct (0 = off), clear part; -1 = not known
     bool locked = false;               // sealed and not unlocked
     bool refused = false;              // the main app role does not open it (level above 0)
     bool readOnly = false;             // the unlocked base was opened read-only
@@ -89,6 +90,13 @@ struct CreateRequest {
     bool hasDuress = false;
 };
 
+// PUT /bases/{b}/settings: a member that is not set stays as it is
+struct ListingChange {
+    std::optional<std::string> alias;
+    std::optional<std::string> displayName;   // "" removes it
+    bool displayNameAck = false;
+    std::optional<int> maxFailures;           // 0 = off, 1..50
+};
 // What the opener needs to write a new base (the secrets travel apart)
 struct CreateSpec {
     std::string mode;

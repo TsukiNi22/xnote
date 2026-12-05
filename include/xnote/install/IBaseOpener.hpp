@@ -30,6 +30,7 @@ File Description:
     #include "InstallType.hpp"                  // BaseEntry, CreateSpec, OpenedBase, UnlockOutcome
     #include <filesystem>                       // std::filesystem::path
     #include <optional>                         // std::optional
+    #include <string>                       // std::string
 
 namespace xnote::install { // namespace start
 //----------------------------------------------------------------//
@@ -47,6 +48,7 @@ class IBaseOpener {
         _cold virtual xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) = 0; // an Open base (level 0 or 2): no passphrase; StorageBaseLocked when another process holds it
         _cold virtual void lock(const xnote::install::BaseEntry& entry) = 0; // stop the writes, save, zero, close; StorageIo when the last save failed (the base is locked anyway)
 
+        _cold virtual void setListing(const xnote::install::BaseEntry& entry, const std::string& alias, const std::string& displayName, const int maxFailures) = 0; // the clear fields of an unlocked sealed base, written with its next save; ApiBaseLocked (not unlocked here), StorageNotSealed, StorageReadOnly, StorageInvalidSpec
         _cold virtual void wipe(const xnote::install::BaseEntry& entry) = 0; // panic: zero and close at once, no final save (at most the last 250 ms of writes are lost)
 
         // ------------ Operator ---------- //

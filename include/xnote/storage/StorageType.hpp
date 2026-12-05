@@ -64,6 +64,7 @@ struct Peek {
     std::string name; // Open only, empty for a sealed base
     std::string owner; // Open only
     std::string created; // Open only: unix time (ms) as text
+    int maxFailures = -1; // sealed only (clear): failures allowed before the self-destruct, 0 = off; -1 = not known
 };
 
 struct Author {
