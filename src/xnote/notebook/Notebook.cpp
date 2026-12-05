@@ -24,6 +24,7 @@ File Description:
 #include "xnote/notebook/Check.hpp"
 #include "xnote/notebook/Links.hpp"
 #include "xnote/notebook/Page.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include <string_view>
 #include <algorithm>
 #include <optional>
@@ -90,7 +91,7 @@ xnote::notebook::Notebook::Notebook(xnote::notebook::IRecords& records) : _recor
 // ---------- Pre-Function ---------- //
 const std::vector<std::string_view>& xnote::notebook::Notebook::kinds(void)
 {
-    static const std::vector<std::string_view> list = {"pages", "journal", "tasks", "media", "bookmarks", "snippets", "tables", "templates", "calendar"};
+    static const std::vector<std::string_view> list = {"pages", "journal", "tasks", "media", "bookmarks", "snippets", "tables", "rows", "templates", "calendar"};
     return list;
 }
 
@@ -176,6 +177,7 @@ std::string xnote::notebook::Notebook::defaultLang(void) const
 // ---------- Function ---------- //
 xnote::storage::Record xnote::notebook::Notebook::create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id)
 {
+    if (xnote::notebook::tables::Tables::isKind(kind)) return xnote::notebook::tables::Tables(this->_records).create(kind, data, author, id);
     const std::string clean = Check::normalize(kind, data, author, this->defaultLang());
     // A journal entry is the one of its day: its id is its date
     const std::string key = kind == "journal" ? Page::string(clean, "date") : id;
@@ -190,6 +192,7 @@ xnote::storage::Record xnote::notebook::Notebook::create(const std::string& kind
 
 xnote::storage::Record xnote::notebook::Notebook::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
+    if (xnote::notebook::tables::Tables::isKind(kind)) return xnote::notebook::tables::Tables(this->_records).update(kind, id, data, rev, author, op);
     const std::optional<xnote::storage::Record> old = this->_records.get(kind, id);
 
     if (!old.has_value() || (old->deleted && op != xnote::storage::Op::Revert)) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound, id);
@@ -209,6 +212,7 @@ xnote::storage::Record xnote::notebook::Notebook::update(const std::string& kind
 
 xnote::storage::Record xnote::notebook::Notebook::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)
 {
+    if (xnote::notebook::tables::Tables::isKind(kind)) return xnote::notebook::tables::Tables(this->_records).remove(kind, id, rev, author);
     const std::optional<xnote::storage::Record> old = this->_records.get(kind, id);
     const xnote::storage::Record record = this->_records.remove(kind, id, rev, author);
 
