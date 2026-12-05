@@ -84,3 +84,13 @@ TEST(Window, ForcedChoiceAndNone) {
     EXPECT_EQ(xnote::window::choose_window(xnote::window::Choice::App, {}, chain(true, true))->name(), "app");
     EXPECT_THROW((void)xnote::window::choose_window(xnote::window::Choice::Webview, {}, chain(false, true)), utils::exception::ErrorException);
 }
+
+TEST(Window, ACandidateThatCannotStartIsSkipped) {
+    xnote::window::Candidate broken = {xnote::window::Kind::Webview, "webview", []() {return true;}, [](const xnote::window::WindowOptions&) -> std::unique_ptr<xnote::window::IWindow> {
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowNoBackend, "no display");
+    }};
+    const std::vector<xnote::window::Candidate> candidates = {broken, fake(xnote::window::Kind::Browser, "browser", true, true)};
+
+    EXPECT_EQ(xnote::window::choose_window(xnote::window::Choice::Auto, {}, candidates)->name(), "browser"); // the chain goes on
+    EXPECT_THROW((void)xnote::window::choose_window(xnote::window::Choice::Webview, {}, candidates), utils::exception::ErrorException); // forced: the reason
+}

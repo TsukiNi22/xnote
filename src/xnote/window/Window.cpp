@@ -23,6 +23,7 @@ File Description:
 #include "xnote/window/Browser.hpp"
 #include "xnote/window/Window.hpp"
 #include <string_view>
+#include <exception>
 #include <string>
 #include <memory>
 #include <vector>
@@ -43,6 +44,7 @@ std::unique_ptr<xnote::window::IWindow> xnote::window::choose_window(const xnote
 
     const bool forced = choice != xnote::window::Choice::Auto;
     bool refused = false;
+    std::exception_ptr lastError;
 
     for (int rank = 0; rank <= static_cast<int>(xnote::window::Kind::Browser); rank++) {
         const xnote::window::Kind kind = static_cast<xnote::window::Kind>(rank);
@@ -52,8 +54,14 @@ std::unique_ptr<xnote::window::IWindow> xnote::window::choose_window(const xnote
             if (candidate.kind != kind || !candidate.make) continue;
             if (candidate.available && !candidate.available()) continue;
 
-            std::unique_ptr<xnote::window::IWindow> window = candidate.make(options);
+            std::unique_ptr<xnote::window::IWindow> window;
 
+            try {
+                window = candidate.make(options);
+            } catch (const utils::exception::IException&) { // this one cannot start here (no display, no library): the next one
+                lastError = std::current_exception();
+                continue;
+            }
             if (window == nullptr) continue;
             if (options.sensitive && window->leavesTraces()) {
                 refused = true; // never for a sensitive base
@@ -63,6 +71,7 @@ std::unique_ptr<xnote::window::IWindow> xnote::window::choose_window(const xnote
         }
     }
     if (refused && forced) throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowSensitiveRefused, "this window leaves traces: not for a sensitive base");
+    if (forced && lastError) std::rethrow_exception(lastError);
     if (forced) throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowNoBackend, "the window asked with --window is not available here");
     return nullptr;
 }

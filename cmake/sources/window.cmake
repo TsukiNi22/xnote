@@ -22,5 +22,6 @@ else()
         src/xnote/window/linux/ChildProcess.cpp
         src/xnote/window/linux/ProfileRoot.cpp
         src/xnote/window/linux/Candidates.cpp
+        src/xnote/window/linux/WebKitGtk.cpp
     )
 endif()

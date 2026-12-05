@@ -32,6 +32,7 @@ File Description:
     #include <filesystem>                    // std::filesystem::path
     #include <string>                        // std::string
     #include <vector>                        // std::vector
+    #include <mutex>                         // std::mutex
 
 namespace xnote::window { // namespace start
 //----------------------------------------------------------------//
@@ -55,6 +56,7 @@ _cold _nodiscard std::vector<std::string> chromium_arguments(const std::filesyst
 class RamProfile final {
     private:
         std::filesystem::path _path; // empty when not created or already wiped
+        std::mutex _mutex; // wait() and close() may both wipe
 
     public:
         // ---------- Pre-Function -------- //
