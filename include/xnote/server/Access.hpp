@@ -48,6 +48,7 @@ class Access {
         std::string _ticket; // empty = none issued
         std::chrono::steady_clock::time_point _ticketExpiry;
         std::vector<std::string> _sessions; // cookie values (the last 16)
+        bool _revoked = false; // after a wipe: no session, no ticket, until the next launch
         std::chrono::seconds _ttl;
         std::function<std::chrono::steady_clock::time_point(void)> _now;
         mutable std::mutex _lock;
@@ -65,6 +66,8 @@ class Access {
         _cold _nodiscard std::optional<std::string> redeem(const std::string_view ticket); // the cookie value, once: the ticket dies on the first try, right or wrong
         _hot _nodiscard bool hasSession(const std::string_view cookieHeader) const; // the Cookie header carries a live session
         _hot _nodiscard std::string cookie(const std::string_view session) const; // Set-Cookie value: HttpOnly, SameSite=Strict, Path=/
+        _cold void revoke(void) noexcept; // every session and the ticket dropped for good: later calls are 401, a ticket never redeems again
+        _hot _nodiscard bool revoked(void) const;
 
         /* checks */
         _hot _nodiscard bool hostAllowed(const std::string_view host) const;

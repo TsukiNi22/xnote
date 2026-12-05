@@ -31,6 +31,7 @@ File Description:
     #include "Router.hpp"      // xnote::server::Router
     #include "Access.hpp"      // xnote::server::Access
     #include <string_view>     // std::string_view
+    #include <functional>      // std::function
     #include <utility>         // std::move
     #include <cstdint>         // std::uint16_t
     #include <memory>          // std::unique_ptr
@@ -55,6 +56,7 @@ class Server {
         mutable xnote::server::Access _access; // locked inside: a launch url can be asked from a const reference
         xnote::server::EventHub _hub;
         xnote::server::Handler _fallback; // GET outside /api: the assets (empty = 404)
+        std::function<void(const xnote::server::Request&)> _observer; // sees every routed request before its handler (the guard's idle deadline)
         std::unique_ptr<httplib::Server> _http; // cpp-httplib stays out of the headers
         std::uint16_t _port = 0; // bound port, 0 = not started
         std::jthread _thread;
@@ -67,6 +69,7 @@ class Server {
         _cold void start(void); // loopback only (ServerNotLoopback), bind host:port (0 = random, ServerBind), then serve on its own threads
         _cold void stop(void) noexcept; // closes the event streams, ends the threads; start can be called again
         _cold _nodiscard std::string getLaunchUrl(void) const; // http://127.0.0.1:<port>/?ticket=<single use ticket> (ServerNotStarted)
+        _cold void revoke(void) noexcept; // after a wipe: every session cookie and the ticket dropped, the event streams closed (drained first); 401 until the next launch
 
         // ------------ Function ---------- //
         /* events */
@@ -77,7 +80,8 @@ class Server {
         _cold _nodiscard inline std::uint16_t getPort(void) const      {return this->_port;};
 
         /* setter */
-        _cold inline void setFallback(xnote::server::Handler fallback) {this->_fallback = std::move(fallback);}; // before start: not thread safe
+        _cold inline void setFallback(xnote::server::Handler fallback)                             {this->_fallback = std::move(fallback);}; // before start: not thread safe
+        _cold inline void setObserver(std::function<void(const xnote::server::Request&)> observer) {this->_observer = std::move(observer);}; // before start: not thread safe; must not throw
 
         // ------------ Operator ---------- //
         Server& operator=(const Server& other) = delete;
