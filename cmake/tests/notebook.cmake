@@ -5,4 +5,7 @@ set(TESTS_NOTEBOOK
     xnote/notebook/Check.cpp
     xnote/notebook/Page.cpp
     xnote/notebook/Demo.cpp
+    xnote/notebook/Kinds.cpp
+    xnote/notebook/Agenda.cpp
+    xnote/notebook/Templates.cpp
 )

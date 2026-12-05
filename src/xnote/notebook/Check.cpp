@@ -24,11 +24,13 @@ File Description:
 #include <string_view>
 #include <algorithm>
 #include <yyjson.h>
+#include <utility>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include <ctime>
 
 namespace {
 
@@ -259,10 +261,19 @@ void bodies(const Work& work, const std::size_t max)
     putString(work, root, "body", value);
 }
 
-void languages(const Work& work)
+// A translated member of a kind: its key, its size limit and whether it is one line
+struct Member {
+    const char* name;
+    std::size_t max;
+    bool line;
+};
+
+// `lang` (the source language, `fallback` when missing) and `tr` ({lang: {members}}); a translation with nothing in it is dropped.
+// `key`: the member that must not be empty for a translation to be kept (nullptr: any member)
+void languages(const Work& work, const std::vector<Member>& members, const char* key, const std::string_view fallback)
 {
     yyjson_mut_val* root = work.root;
-    std::string source = "en";
+    std::string source(fallback);
 
     if (getString(root, "lang", "lang", source)) source = trimmed(source);
     if (!xnote::notebook::Check::isLang(source)) invalid("lang", "must be a language code of 2 or 3 lower case letters");
@@ -277,27 +288,188 @@ void languages(const Work& work)
     yyjson_mut_val* clean = yyjson_mut_obj(work.doc());
     std::size_t index = 0;
     std::size_t max = 0;
-    yyjson_mut_val* key = nullptr;
+    yyjson_mut_val* name = nullptr;
     yyjson_mut_val* entry = nullptr;
     std::size_t kept = 0;
 
-    yyjson_mut_obj_foreach(tr, index, max, key, entry) {
-        const std::string lang(yyjson_mut_get_str(key), yyjson_mut_get_len(key));
+    yyjson_mut_obj_foreach(tr, index, max, name, entry) {
+        const std::string lang(yyjson_mut_get_str(name), yyjson_mut_get_len(name));
         const std::string path = "tr." + lang;
 
         if (!xnote::notebook::Check::isLang(lang)) invalid("tr", "the key '" + cut(lang, 16) + "' is not a language code");
-        if (!yyjson_mut_is_obj(entry)) invalid(path, "must be an object {title, body}");
-        std::string body = text(entry, "body", path + ".body", Limits::body, false);
-        const std::string title = line(entry, "title", path + ".title", Limits::title);
-        if (lang == source || trimmed(body).empty()) continue; // no translation: the page falls back to its source
+        if (!yyjson_mut_is_obj(entry)) invalid(path, "must be an object of the translated members");
+        std::vector<std::pair<const char*, std::string>> values;
+        bool filled = key == nullptr;
+        for (const Member& member: members) {
+            const std::string value = member.line ? line(entry, member.name, path + "." + member.name, member.max) : text(entry, member.name, path + "." + member.name, member.max, false);
+
+            if (key != nullptr && std::string_view(key) == member.name) filled = !trimmed(value).empty();
+            if (key == nullptr && !trimmed(value).empty()) filled = true;
+            if (!value.empty() && !trimmed(value).empty()) values.emplace_back(member.name, value);
+        }
+        if (lang == source || !filled) continue; // no translation: the record falls back to its source
         if (++kept + 1 > Limits::languages) limit("tr", "over " + std::to_string(Limits::languages - 1) + " translations");
         yyjson_mut_val* item = yyjson_mut_obj(work.doc());
-        if (!title.empty()) putString(work, item, "title", title);
-        putString(work, item, "body", body);
-        yyjson_mut_obj_add(clean, yyjson_mut_strncpy(work.doc(), lang.data(), lang.size()), item); // the key is copied: `lang` is a local
+        for (const std::pair<const char*, std::string>& value: values) putString(work, item, value.first, value.second);
+        yyjson_mut_obj_add(clean, yyjson_mut_strncpy(work.doc(), lang.data(), lang.size()), item);
     }
     if (kept == 0) yyjson_mut_obj_remove_str(root, "tr");
     else put(work, root, "tr", clean);
+}
+
+const std::vector<Member> pageMembers = {{"title", Limits::title, true}, {"body", Limits::body, false}};
+
+// ---------- Values of the new kinds ---------- //
+bool isTime(const std::string_view text)
+{
+    if (text.size() != 5 || text[2] != ':') return false;
+    for (const std::size_t i: {0u, 1u, 3u, 4u})
+        if (text[i] < '0' || text[i] > '9') return false;
+    return (text[0] - '0') * 10 + (text[1] - '0') < 24 && (text[3] - '0') * 10 + (text[4] - '0') < 60;
+}
+
+bool isId(const std::string_view id)
+{
+    if (id.empty() || id.size() > 128 || id.front() == '.') return false;
+    return std::all_of(id.begin(), id.end(), [](const char c) {return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';});
+}
+
+// The string of a member, empty when missing or not a string
+std::string read(yyjson_mut_val* object, const char* key)
+{
+    yyjson_mut_val* value = yyjson_mut_obj_get(object, key);
+
+    return value != nullptr && yyjson_mut_is_str(value) ? std::string(yyjson_mut_get_str(value), yyjson_mut_get_len(value)) : std::string();
+}
+
+// A member that is an empty text counts as missing (the POC forms send "")
+void blank(yyjson_mut_val* object, const char* key)
+{
+    if (trimmed(read(object, key)).empty() && yyjson_mut_is_str(yyjson_mut_obj_get(object, key))) yyjson_mut_obj_remove_str(object, key);
+}
+
+void timeOf(yyjson_mut_val* object, const char* key)
+{
+    blank(object, key);
+    yyjson_mut_val* value = yyjson_mut_obj_get(object, key);
+    if (value == nullptr || yyjson_mut_is_null(value)) {
+        yyjson_mut_obj_remove_str(object, key);
+        return;
+    }
+    if (!yyjson_mut_is_str(value) || !isTime(std::string_view(yyjson_mut_get_str(value), yyjson_mut_get_len(value)))) invalid(key, "must be a time HH:MM");
+}
+
+// A text member put back trimmed, removed when empty
+void optional(const Work& work, const char* key, const std::size_t max, const bool oneLine)
+{
+    const std::string value = oneLine ? line(work.root, key, key, max) : text(work.root, key, key, max, true);
+
+    if (value.empty()) yyjson_mut_obj_remove_str(work.root, key);
+    else putString(work, work.root, key, value);
+}
+
+// A list of record ids (200 at most, doubles dropped)
+void ids(const Work& work, const char* key)
+{
+    yyjson_mut_val* list = yyjson_mut_obj_get(work.root, key);
+
+    if (list == nullptr || yyjson_mut_is_null(list)) {
+        yyjson_mut_obj_remove_str(work.root, key);
+        return;
+    }
+    if (!yyjson_mut_is_arr(list)) invalid(key, "must be a list of record ids");
+    std::unordered_set<std::string> seen;
+    yyjson_mut_val* clean = yyjson_mut_arr(work.doc());
+    std::size_t index = 0;
+    std::size_t max = 0;
+    yyjson_mut_val* item = nullptr;
+
+    yyjson_mut_arr_foreach(list, index, max, item) {
+        if (!yyjson_mut_is_str(item)) invalid(std::string(key) + "[" + std::to_string(index) + "]", "must be a record id");
+        const std::string id(yyjson_mut_get_str(item), yyjson_mut_get_len(item));
+
+        if (!isId(id)) invalid(std::string(key) + "[" + std::to_string(index) + "]", "not a record id");
+        if (!seen.insert(id).second) continue;
+        if (seen.size() > 200) limit(key, "over 200 ids");
+        yyjson_mut_arr_add_strncpy(work.doc(), clean, id.data(), id.size());
+    }
+    put(work, work.root, key, clean);
+}
+
+// The host of an http(s) URL, lower case without "www." and port; empty when the URL is not one
+std::string hostOf(const std::string_view url)
+{
+    std::size_t from = 0;
+
+    if (url.starts_with("https://")) from = 8;
+    else if (url.starts_with("http://")) from = 7;
+    else return {};
+    std::size_t end = url.find_first_of("/?#", from);
+    std::string host(url.substr(from, end == std::string_view::npos ? std::string_view::npos : end - from));
+    const std::size_t at = host.rfind('@');
+
+    if (at != std::string::npos) host.erase(0, at + 1);
+    const std::size_t colon = host.rfind(':');
+    if (colon != std::string::npos && host.find(']') == std::string::npos) host.erase(colon);
+    std::transform(host.begin(), host.end(), host.begin(), [](const char c) {return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;});
+    if (host.starts_with("www.")) host.erase(0, 4);
+    if (host.empty() || host.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-[]:") != std::string::npos) return {};
+    return host;
+}
+
+// A text or a {lang: text} object (the templates): cleaned, empty entries dropped
+void localized(const Work& work, const char* key, const std::size_t max, const bool required, const bool trim)
+{
+    yyjson_mut_val* value = yyjson_mut_obj_get(work.root, key);
+
+    if (value == nullptr || yyjson_mut_is_null(value)) {
+        if (required) invalid(key, "is required");
+        yyjson_mut_obj_remove_str(work.root, key);
+        return;
+    }
+    if (yyjson_mut_is_str(value)) {
+        std::string body(yyjson_mut_get_str(value), yyjson_mut_get_len(value));
+
+        if (trim) body = trimmed(body);
+        if (body.size() > max) limit(key, "over " + std::to_string(max) + " bytes");
+        if (trim && hasControl(body)) invalid(key, "no line break or control character");
+        if (trimmed(body).empty()) {
+            if (required) invalid(key, "is required");
+            yyjson_mut_obj_remove_str(work.root, key);
+            return;
+        }
+        putString(work, work.root, key, body);
+        return;
+    }
+    if (!yyjson_mut_is_obj(value)) invalid(key, "must be a text or an object of texts by language");
+    yyjson_mut_val* clean = yyjson_mut_obj(work.doc());
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_mut_val* name = nullptr;
+    yyjson_mut_val* entry = nullptr;
+    std::size_t kept = 0;
+
+    yyjson_mut_obj_foreach(value, index, count, name, entry) {
+        const std::string lang(yyjson_mut_get_str(name), yyjson_mut_get_len(name));
+        const std::string path = std::string(key) + "." + lang;
+
+        if (!xnote::notebook::Check::isLang(lang)) invalid(key, "the key '" + cut(lang, 16) + "' is not a language code");
+        if (!yyjson_mut_is_str(entry)) invalid(path, "must be a text");
+        std::string body(yyjson_mut_get_str(entry), yyjson_mut_get_len(entry));
+
+        if (trim) body = trimmed(body);
+        if (body.size() > max) limit(path, "over " + std::to_string(max) + " bytes");
+        if (trim && hasControl(body)) invalid(path, "no line break or control character");
+        if (trimmed(body).empty()) continue;
+        if (++kept > Limits::languages) limit(key, "over " + std::to_string(Limits::languages) + " languages");
+        yyjson_mut_obj_add(clean, yyjson_mut_strncpy(work.doc(), lang.data(), lang.size()), yyjson_mut_strncpy(work.doc(), body.data(), body.size()));
+    }
+    if (kept == 0) {
+        if (required) invalid(key, "is required");
+        yyjson_mut_obj_remove_str(work.root, key);
+        return;
+    }
+    put(work, work.root, key, clean);
 }
 
 } // namespace
@@ -335,9 +507,13 @@ bool xnote::notebook::Check::isDate(const std::string_view text)
     if (text.size() != 10 || text[4] != '-' || text[7] != '-') return false;
     for (const std::size_t i: {0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u})
         if (text[i] < '0' || text[i] > '9') return false;
+    const int year = (text[0] - '0') * 1000 + (text[1] - '0') * 100 + (text[2] - '0') * 10 + (text[3] - '0');
     const int month = (text[5] - '0') * 10 + (text[6] - '0');
     const int day = (text[8] - '0') * 10 + (text[9] - '0');
-    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    const int days[12] = {31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+    return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
 }
 
 bool xnote::notebook::Check::isLang(const std::string_view text)
@@ -346,17 +522,20 @@ bool xnote::notebook::Check::isLang(const std::string_view text)
 }
 
 // ---------- Kinds ---------- //
-std::string xnote::notebook::Check::normalize(const std::string_view kind, const std::string_view json, const xnote::storage::Author& author)
+std::string xnote::notebook::Check::normalize(const std::string_view kind, const std::string_view json, const xnote::storage::Author& author, const std::string_view defaultLang)
 {
-    if (kind == "pages") return Check::page(json, author);
-    if (kind == "journal") return Check::journal(json);
-    if (kind == "tasks") return Check::task(json);
-    if (kind == "calendar") return Check::calendar(json);
-    if (kind == "media" || kind == "bookmarks" || kind == "snippets" || kind == "tables" || kind == "templates") return Check::other(json);
+    if (kind == "pages") return Check::page(json, author, defaultLang);
+    if (kind == "journal") return Check::journal(json, defaultLang);
+    if (kind == "tasks") return Check::task(json, defaultLang);
+    if (kind == "calendar") return Check::calendar(json, defaultLang);
+    if (kind == "bookmarks") return Check::bookmark(json, defaultLang);
+    if (kind == "snippets") return Check::snippet(json, defaultLang);
+    if (kind == "templates") return Check::templ(json);
+    if (kind == "media" || kind == "tables" || kind == "rows") return Check::other(json); // written through notebook::tables::Tables, which checks them
     throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookUnknownKind, std::string(kind.substr(0, 32)));
 }
 
-std::string xnote::notebook::Check::page(const std::string_view json, const xnote::storage::Author& author)
+std::string xnote::notebook::Check::page(const std::string_view json, const xnote::storage::Author& author, const std::string_view defaultLang)
 {
     const Work work(json);
     yyjson_mut_val* root = work.root;
@@ -380,11 +559,11 @@ std::string xnote::notebook::Check::page(const std::string_view json, const xnot
         yyjson_mut_arr_add_strncpy(work.doc(), array, writer.data(), writer.size());
         put(work, root, "authors", array);
     }
-    languages(work);
+    languages(work, pageMembers, "body", defaultLang);
     return work.write();
 }
 
-std::string xnote::notebook::Check::journal(const std::string_view json)
+std::string xnote::notebook::Check::journal(const std::string_view json, const std::string_view defaultLang)
 {
     const Work work(json);
     yyjson_mut_val* root = work.root;
@@ -395,10 +574,13 @@ std::string xnote::notebook::Check::journal(const std::string_view json)
     bodies(work, Limits::journalBody);
     integer(root, "mood", "mood", 0, 5);
     tags(work, "journal");
+    ids(work, "tasks");
+    ids(work, "events");
+    languages(work, {{"body", Limits::journalBody, false}}, "body", defaultLang);
     return work.write();
 }
 
-std::string xnote::notebook::Check::task(const std::string_view json)
+std::string xnote::notebook::Check::task(const std::string_view json, const std::string_view defaultLang)
 {
     const Work work(json);
     yyjson_mut_val* root = work.root;
@@ -408,13 +590,25 @@ std::string xnote::notebook::Check::task(const std::string_view json)
     putString(work, root, "title", title);
     boolean(root, "done", "done");
     integer(root, "priority", "priority", 1, 3);
+    if (yyjson_mut_obj_get(root, "priority") == nullptr || yyjson_mut_is_null(yyjson_mut_obj_get(root, "priority"))) put(work, root, "priority", yyjson_mut_sint(work.doc(), 2));
+    blank(root, "due");
     date(root, "due", "due", true);
-    (void)line(root, "page", "page", Limits::title);
+    blank(root, "doneAt");
+    date(root, "doneAt", "doneAt", true);
+    yyjson_mut_val* done = yyjson_mut_obj_get(root, "done");
+    if (done != nullptr && yyjson_mut_is_true(done)) {
+        if (read(root, "doneAt").empty()) putString(work, root, "doneAt", Check::today());
+    } else {
+        yyjson_mut_obj_remove_str(root, "doneAt");
+    }
+    optional(work, "page", Limits::title, true);
+    optional(work, "note", 64u << 10, false);
     tags(work, "task");
+    languages(work, {{"title", 500, true}, {"note", 64u << 10, false}}, nullptr, defaultLang);
     return work.write();
 }
 
-std::string xnote::notebook::Check::calendar(const std::string_view json)
+std::string xnote::notebook::Check::calendar(const std::string_view json, const std::string_view defaultLang)
 {
     const Work work(json);
     yyjson_mut_val* root = work.root;
@@ -424,9 +618,105 @@ std::string xnote::notebook::Check::calendar(const std::string_view json)
     putString(work, root, "title", title);
     if (yyjson_mut_obj_get(root, "date") == nullptr) invalid("date", "is required");
     date(root, "date", "date", false);
+    blank(root, "end");
     date(root, "end", "end", true);
-    (void)line(root, "time", "time", 16);
+    timeOf(root, "time");
+    timeOf(root, "endTime");
+    const std::string start = read(root, "date");
+    const std::string end = read(root, "end");
+    if (yyjson_mut_is_null(yyjson_mut_obj_get(root, "end"))) yyjson_mut_obj_remove_str(root, "end");
+    if (!end.empty() && end < start) invalid("end", "must not be before date");
+    if (!read(root, "endTime").empty()) {
+        if (read(root, "time").empty()) invalid("endTime", "needs a start time");
+        if ((end.empty() || end == start) && read(root, "endTime") <= read(root, "time")) invalid("endTime", "must be after time");
+    }
+    const std::string kind = line(root, "kind", "kind", 16);
+    if (kind.empty()) putString(work, root, "kind", "meeting");
+    else if (kind != "meeting" && kind != "deadline" && kind != "personal" && kind != "travel" && kind != "focus") invalid("kind", "must be meeting, deadline, personal, travel or focus");
+    optional(work, "note", 64u << 10, false);
     tags(work, "calendar");
+    languages(work, {{"title", Limits::title, true}, {"note", 64u << 10, false}}, nullptr, defaultLang);
+    return work.write();
+}
+
+std::string xnote::notebook::Check::bookmark(const std::string_view json, const std::string_view defaultLang)
+{
+    const Work work(json);
+    yyjson_mut_val* root = work.root;
+    const std::string url = line(root, "url", "url", 2048);
+
+    if (url.empty()) invalid("url", "is required");
+    if (url.find(' ') != std::string::npos) invalid("url", "no space");
+    const std::string site = hostOf(url);
+    if (site.empty()) invalid("url", "must be an http or https address with a host");
+    putString(work, root, "url", url);
+    putString(work, root, "site", site);
+    const std::string title = line(root, "title", "title", Limits::title);
+    putString(work, root, "title", title.empty() ? site : title);
+    optional(work, "notes", 64u << 10, false);
+    tags(work, "bookmark");
+    blank(root, "saved");
+    date(root, "saved", "saved", true);
+    if (read(root, "saved").empty()) putString(work, root, "saved", Check::today());
+    put(work, root, "preview", yyjson_mut_null(work.doc())); // filled by the link tools of a later version
+    languages(work, {{"title", Limits::title, true}, {"notes", 64u << 10, false}}, nullptr, defaultLang);
+    return work.write();
+}
+
+std::string xnote::notebook::Check::snippet(const std::string_view json, const std::string_view defaultLang)
+{
+    const Work work(json);
+    yyjson_mut_val* root = work.root;
+    const std::string title = line(root, "title", "title", Limits::title);
+
+    if (title.empty()) invalid("title", "is required");
+    putString(work, root, "title", title);
+    std::string syntax = line(root, "syntax", "syntax", 32);
+    std::transform(syntax.begin(), syntax.end(), syntax.begin(), [](const char c) {return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;});
+    if (syntax.empty()) syntax = "text";
+    if (syntax.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789+#._-") != std::string::npos) invalid("syntax", "must be a name of a-z, 0-9, + # . _ -");
+    putString(work, root, "syntax", syntax);
+    putString(work, root, "code", text(root, "code", "code", 512u << 10, false));
+    optional(work, "desc", 4096, false);
+    tags(work, "snippet");
+    languages(work, {{"title", Limits::title, true}, {"desc", 4096, false}}, nullptr, defaultLang);
+    return work.write();
+}
+
+std::string xnote::notebook::Check::templ(const std::string_view json)
+{
+    const Work work(json);
+    yyjson_mut_val* root = work.root;
+
+    localized(work, "name", Limits::title, true, true);
+    localized(work, "desc", 1000, false, true);
+    localized(work, "body", Limits::body, true, false);
+    std::string icon = line(root, "icon", "icon", 32);
+    if (icon.empty()) icon = "template";
+    if (icon.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) invalid("icon", "must be a name of a-z, 0-9, -");
+    putString(work, root, "icon", icon);
+    yyjson_mut_val* kinds = yyjson_mut_obj_get(root, "kinds");
+    yyjson_mut_val* clean = yyjson_mut_arr(work.doc());
+    bool pages = false;
+    bool days = false;
+
+    if (kinds != nullptr && !yyjson_mut_is_null(kinds)) {
+        if (!yyjson_mut_is_arr(kinds)) invalid("kinds", "must be a list: pages, journal");
+        std::size_t index = 0;
+        std::size_t max = 0;
+        yyjson_mut_val* item = nullptr;
+        yyjson_mut_arr_foreach(kinds, index, max, item) {
+            const std::string value = yyjson_mut_is_str(item) ? std::string(yyjson_mut_get_str(item), yyjson_mut_get_len(item)) : std::string();
+
+            if (value == "pages") pages = true;
+            else if (value == "journal") days = true;
+            else invalid("kinds", "only pages or journal");
+        }
+    }
+    if (!pages && !days) pages = true;
+    if (pages) yyjson_mut_arr_add_str(work.doc(), clean, "pages");
+    if (days) yyjson_mut_arr_add_str(work.doc(), clean, "journal");
+    put(work, root, "kinds", clean);
     return work.write();
 }
 
@@ -435,4 +725,19 @@ std::string xnote::notebook::Check::other(const std::string_view json)
     const Work work(json);
 
     return work.write();
+}
+
+std::string xnote::notebook::Check::today(void)
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    char text[16] = {0};
+
+    #ifdef _WIN32
+        localtime_s(&local, &now);
+    #else
+        localtime_r(&now, &local);
+    #endif
+    (void)std::strftime(text, sizeof(text), "%Y-%m-%d", &local);
+    return text;
 }

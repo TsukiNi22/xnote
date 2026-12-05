@@ -24,9 +24,12 @@ File Description:
     /* INCLUDE */
 
     /* type */
-    #include <unordered_map> // std::unordered_map
-    #include <cstddef>       // std::size_t
-    #include <string>        // std::string
+    #include "xnote/storage/StorageType.hpp" // xnote::storage::Record, Author
+    #include <unordered_map>                 // std::unordered_map
+    #include <cstdint>                       // std::uint64_t
+    #include <cstddef>                       // std::size_t
+    #include <string>                        // std::string
+    #include <vector>                        // std::vector
 
 namespace xnote::notebook { // namespace start
 //----------------------------------------------------------------//
@@ -47,6 +50,9 @@ struct Limits {
     static constexpr std::size_t languages = 16;    // per page, the source one included
     static constexpr std::size_t links = 2000;      // [[links]] read per record
     static constexpr std::size_t templateId = 64;   // bytes
+    static constexpr std::size_t agenda = 5000;     // events or tasks of one calendar range
+    static constexpr std::size_t backlinks = 2000;  // per page
+    static constexpr int rangeDays = 366;           // of one calendar range
 };
 
 // One [[target#heading|alias]] of a body
@@ -61,6 +67,69 @@ struct Backlink {
     std::string id; // record id of the source
     std::string kind; // pages or journal
     std::string title; // title of the page, date of the journal entry
+    std::string edge; // link, mention or template
+    std::string date; // journal date, event date, task due date; empty otherwise
+};
+
+// What the calendar shows between two days
+struct Range {
+    std::vector<xnote::storage::Record> events; // overlapping the range
+    std::vector<xnote::storage::Record> tasks; // due in the range
+    std::vector<xnote::storage::Record> journal; // entries of the range
+    bool truncated = false; // events or tasks were cut at Limits::agenda
+    std::uint64_t rev = 0; // change number of the base when read
+};
+
+// GET /b/{b}/tasks parameters
+struct TaskQuery {
+    std::vector<std::string> states; // open, overdue, today, week, later, someday, done (union); empty = all
+    std::string tag;
+    std::string page; // id of a page
+    std::string from; // due range, each bound optional
+    std::string to;
+    std::string today; // the day of the client
+    std::string sort = "due"; // due, priority, title, created
+};
+
+// GET /b/{b}/journal parameters
+struct JournalQuery {
+    std::string from;
+    std::string to;
+    std::string tag;
+    int mood = -1; // -1 = any
+    bool ascending = false;
+};
+
+// Records sorted and filtered, with the change number they were read at
+struct Found {
+    std::vector<xnote::storage::Record> records;
+    std::uint64_t rev = 0;
+};
+
+// POST /b/{b}/templates/{id}/use
+struct UseRequest {
+    std::string into; // pages or journal; empty = the first kind of the template
+    std::string title;
+    std::string date; // empty = today
+    std::string time; // empty = now
+    std::string lang; // empty = the default language
+    std::string id; // page id wanted
+    std::string data = "{}"; // JSON object: more members of the new record
+    std::string defaultLang = "en";
+    std::string today; // the day of the client
+    bool dryRun = false;
+    bool append = false; // the journal entry exists and the request carried If-Match
+    std::uint64_t rev = 0; // If-Match
+    xnote::storage::Author author;
+};
+
+// What a template use did
+struct Used {
+    xnote::storage::Record record; // the page or the entry written (empty id on a dry run)
+    std::string kind; // pages or journal
+    std::string data; // what would be written (dry run)
+    bool created = false; // false: a journal entry appended to
+    bool dry = false;
 };
 
 // Folded title -> record id of the page (see Links::fold)
