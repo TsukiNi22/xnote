@@ -21,7 +21,7 @@ Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/do
 
 | Route | Does |
 |---|---|
-| `GET /api/v1/session` | role, version, language, flags of the open base |
+| `GET /api/v1/session` | role, version, language, flags of the open base, `launchBase` (id of the locked base given on the command line, else `null`) |
 | `GET`, `POST /api/v1/b/{b}/{kind}` | list with cursor, create with an optional client id |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/b/{b}/{kind}/{id}` | read, replace, merge patch, delete |
 | `GET /api/v1/bases` | every base found, with its level and state (never opens one) |

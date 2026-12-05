@@ -19,7 +19,7 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 
 | Route | Rôle |
 |---|---|
-| `GET /api/v1/session` | rôle, version, langue, drapeaux de la base ouverte |
+| `GET /api/v1/session` | rôle, version, langue, drapeaux de la base ouverte, `launchBase` (id de la base verrouillée donnée en ligne de commande) |
 | `GET /api/v1/bases` | les bases de l'installation |
 | `GET`, `POST /api/v1/b/{b}/{kind}` | liste avec curseur, création avec un id client optionnel |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/b/{b}/{kind}/{id}` | lire, remplacer, merge patch, supprimer |
