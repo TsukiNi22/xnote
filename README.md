@@ -3,13 +3,14 @@
 > [!TIP]
 > Documentation [TsukiNi22/xnote](https://tsukini22.github.io/xnote/docs/): getting started, the local server, the API, the storage and the interactive project graph.
 
-Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine. This is a pre-release: the Notebook works end to end, the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
+Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine, in the clear or in a sealed (encrypted) file. This is a pre-release: the Notebook works end to end, the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
 
 C++20 executable built with CMake, `clang++`, ccache and [libutils](https://github.com/TsukiNi22/libutils); the exception codes are generated from JSON.
 Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template): Linux and Windows (MinGW-w64 cross compilation) builds, RPM / DEB / Arch (pacman) packages and the libutils workflows.
 
 ### Table of Contents
  - [Features](#features)
+ - [Known limits](#known-limits)
  - [Dependencies](#dependencies)
  - [Packages](#packages)
  - [Quick Setup - 1 (all)](#quick-setup---1-all)
@@ -27,9 +28,30 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Notebook**: validated pages, journal, tasks and calendar, `[[links]]` turned into edges, backlinks.
 - **Web UI** embedded in the binary (or served from a folder with `--web-dir`), English and French, Graphite themes.
 - **Demo**: `--demo` opens a temporary base of fake data, deleted at exit.
+- **Bases picker**: the bases next to the binary and in the install folder are listed without being opened (alias or display name, mode, level, locked / open / read-only); a base the main application refuses is flagged.
+- **Levels**: Open (clear SQLite folder), Encrypted (sealed file, passphrase), Restricted (encrypted and sensitive: lives only in locked RAM, nothing in the browser storage, wiped on every trigger). Notebook is Open only, Vault is encrypted at least, Profiler takes any level.
+- **Sealed bases**: one `base.xnote` file, AES-256-GCM, Argon2id passphrase key, Padme padding, the image kept in memory only; the real name stays encrypted behind a generated alias (`Otter`, `Otter (2)`...), a display name in clear needs an explicit acknowledgement.
+- **Create, unlock, lock**: the passphrase goes from the field to the server as base64 and into a locked, zeroed-on-free buffer; Lock saves, zeroes every secret and returns to the picker; a base can be opened read-only.
+- **Panic**: `Esc` three times (or `POST /panic`) wipes every unlocked sensitive base without a final save, drops the session and blanks the page on a neutral address.
+- **Failure counter and self-destruct**: written before each key derivation; at the limit (default 5, 0 = none) both key slots are overwritten and the files removed.
+- **Duress passphrase**: opens a credible decoy base (`decoy`) or destroys the real one and opens an empty one (`wipe`), with no flag or timing hint.
+- **Protections** while a sensitive base is unlocked: page heartbeat, idle timeout, sleep / hibernation, screen lock and unplugged medium all wipe or lock; no core dump, no error report, locked memory.
+- **Static OpenSSL**: the release packages link OpenSSL 3.5 LTS and zlib statically (`-DXNOTE_STATIC_DEPS=ON`).
 
 > [!NOTE]
-> Not there yet: encryption (sealed bases), the install wizard and base discovery (a folder is required), the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: the install wizard, the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+
+## Known limits
+
+> [!WARNING]
+> A sealed base protects a copy of the file, not a compromised running machine (keylogger, root). Details: [Known limits](https://tsukini22.github.io/xnote/docs/known-limits.html).
+
+- **Locked memory**: pages stay out of the swap only within `RLIMIT_MEMLOCK` (often 8 MiB; 64 KiB in containers). Past it they are zeroed and kept out of core dumps but may be swapped: raise the limit or use an encrypted swap.
+- **Socket buffer**: the HTTP library reads the first bytes of a passphrase request through a 4 KiB buffer that is freed without zeroing.
+- **Flash, SSD, btrfs**: wear leveling, copy-on-write (btrfs, ZFS, APFS) and snapshots can keep old slot bytes after a self-destruct or a duress wipe; they still need the passphrase and the Argon2id cost.
+- **Offline copy**: the failure counter does not stop guessing on a copy of the file; only the passphrase strength and Argon2id do.
+- **Two copies** of a file taken at different times show which region changed.
+- **Decoy**: credible only when it is filled and used like a real base.
 
 ## Dependencies
 
@@ -47,6 +69,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `python3` | `>= 3.8` | `python3` | `python3` | `python` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
+| OpenSSL (dev builds; the release packages embed it) | `>= 3.2` (Argon2id) | `openssl-devel` | `libssl-dev` | `openssl` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | MinGW-w64 (Windows only) | GCC `>= 13` | `mingw64-gcc-c++ mingw64-libutils` | `g++-mingw-w64-x86-64` + libutils built for MinGW | — |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
