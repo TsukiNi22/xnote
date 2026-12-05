@@ -14,6 +14,9 @@ license; `xnote --licenses` lists the ones linked into the binary.
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | 0.69.0 | MIT | compiled in (`third_party/httplib`) |
 | [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (header `WebView2.h`) | 1.0.4314.35 | BSD-3-Clause | header only, Windows window (`third_party/webview2`) |
 | `WebView2Loader.dll` (same NuGet package, `runtimes/win-x64/native/`) | 1.0.4314.35 | BSD-3-Clause | binary shipped beside `xnote.exe` in the Windows packages and in the Linux payload (the wizard copies it next to the copied `xnote.exe`); the NuGet file is pinned by SHA-256 `90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4` |
+| [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | 6.5.438 | Apache-2.0 | vendored in `web/vendor/pdfjs` (PDF viewer, worker and standard fonts), served from the app's own origin |
+| PDF.js standard fonts: Foxit (`*.pfb`), Liberation Sans (`*.ttf`) | with PDF.js 6.5.438 | Foxit license, Liberation license (GPLv2 with the font exception), texts in `web/vendor/pdfjs/standard_fonts/` | fallback fonts of the PDF viewer, served as data files, never linked into the binary |
+| [three.js](https://threejs.org) | 0.187.0 | MIT | vendored in `web/vendor/three` (core, glTF / OBJ / STL loaders, orbit controls), served from the app's own origin |
 
 ## c2dmp
 
@@ -86,7 +89,15 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## MIT license text (libutils, yyjson, cpp-httplib)
+## PDF.js
+
+Copyright Mozilla Foundation and the PDF.js contributors. Apache License 2.0, full text in `web/vendor/pdfjs/LICENSE`. The files `pdf.min.mjs` and `pdf.worker.min.mjs` of `pdfjs-dist` 6.5.438 are vendored unchanged, with the 16 files of `standard_fonts` and their two license texts (`LICENSE_FOXIT`, `LICENSE_LIBERATION`). The fonts are fallbacks for PDF files that do not embed theirs. Source and SHA-256 of every file: `web/vendor/README.md`.
+
+## three.js
+
+Copyright (c) 2010-2026 three.js authors. MIT license, text in `web/vendor/three/LICENSE` and below. `three.module.js`, `three.core.js` and the `examples/jsm` files (glTF, OBJ and STL loaders, orbit controls, two utils) of `three` 0.187.0 are vendored; the only change is the specifier `from 'three';` rewritten to a relative path (`web/vendor/README.md`).
+
+## MIT license text (libutils, yyjson, cpp-httplib, three.js)
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
