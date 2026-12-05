@@ -14,14 +14,17 @@ File Name:
 ##  @file Candidates.cpp
 
 File Description:
-##  Window backends of this system, webview first (Windows (task 3.B))
+##  Window backends of this system, webview first: WebView2, Edge --app, the default browser (Windows)
 \**************************************************************/
 
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/window/Window.hpp"
+#include "xnote/window/WebView2.hpp"
+#include "xnote/window/Chromium.hpp"
 #include "xnote/window/Browser.hpp"
+#include "xnote/window/Win32.hpp"
 #include <memory>
 #include <vector>
 
@@ -29,7 +32,16 @@ std::vector<xnote::window::Candidate> xnote::window::platform_candidates(void)
 {
     std::vector<xnote::window::Candidate> candidates;
 
-    /* Phase 2: the webview, then the Chromium-like --app, then the browser (always last) */
+    /* WebView2: the loader next to xnote.exe and the Evergreen runtime. Not there: the next one is tried */
+    candidates.push_back({xnote::window::Kind::Webview, "webview2", []() {return xnote::window::webview2_available();}, [](const xnote::window::WindowOptions& options) -> std::unique_ptr<xnote::window::IWindow> {return std::make_unique<xnote::window::WebView2Window>(options);}});
+
+    /* Edge --app: a temp profile on disk, so never for a sensitive base (nullptr: skipped, the chain goes on) */
+    candidates.push_back({xnote::window::Kind::App, "edge", []() {return !xnote::window::edge_executable().empty();}, [](const xnote::window::WindowOptions& options) -> std::unique_ptr<xnote::window::IWindow> {
+        if (options.sensitive) return nullptr;
+        return std::make_unique<xnote::window::Chromium>(xnote::window::edge_executable(), options);
+    }});
+
+    /* The default browser, always the last one */
     candidates.push_back({xnote::window::Kind::Browser, "browser", []() {return true;}, [](const xnote::window::WindowOptions&) -> std::unique_ptr<xnote::window::IWindow> {return std::make_unique<xnote::window::Browser>();}});
     return candidates;
 }
