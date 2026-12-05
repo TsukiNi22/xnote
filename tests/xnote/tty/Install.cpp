@@ -108,7 +108,7 @@ TEST_F(TtyInstall, TheMainAppStartsOnTheWizardWhenNothingIsInstalled) {
     this->make(true);
     EXPECT_EQ(this->_tty->screen(), Screen::Wizard);
     EXPECT_NE(this->frame().find("Where to install"), std::string::npos);
-    EXPECT_NE(this->frame().find("xnote-tests-"), std::string::npos); // the proposed folders (a long path may be cut at the end of its row)
+    EXPECT_NE(this->frame().find(fs::temp_directory_path().filename().string()), std::string::npos) << this->frame(); // a proposed folder (a long path is cut at the end of its row, whichever the system)
 }
 
 TEST_F(TtyInstall, TheWizardInstallsAnOpenBaseOnAChosenFolder) {
