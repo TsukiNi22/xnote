@@ -4,7 +4,7 @@ summary = "Résumé des conventions de /api/v1, des routes d'enregistrements, de
 keywords = "api json rest enregistrements routes if-match révision patch curseur limit fields erreurs statuts codes événements sse conflit 409"
 +++
 
-Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. Cette version sert les routes ci-dessous.
+Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. Cette version sert les routes ci-dessous ; les routes d'installation, de tâches, de recherche et de réglages sont dans l'[API d'installation](page:install-api#routes).
 
 ## Conventions {#conventions}
 
@@ -19,7 +19,7 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 
 | Route | Rôle |
 |---|---|
-| `GET /api/v1/session` | rôle, version, langue, drapeaux de la base ouverte, `launchBase` (id de la base verrouillée donnée en ligne de commande) |
+| `GET /api/v1/session` | rôle, `appRole` (`main`, `launcher`, `serve`), version, langue, drapeaux de la base ouverte, `launchBase` (id de la base verrouillée donnée en ligne de commande) |
 | `GET /api/v1/bases` | les bases de l'installation |
 | `GET`, `POST /api/v1/b/{b}/{kind}` | liste avec curseur, création avec un id client optionnel |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/b/{b}/{kind}/{id}` | lire, remplacer, merge patch, supprimer |
@@ -31,7 +31,7 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 | `POST /api/v1/panic` | efface tout le sensible, puis 401 jusqu'au prochain lancement |
 | `POST /api/v1/heartbeat` | battement de la page d'une base sensible (`{ttl: 20}`) |
 | `GET /neutral` | page blanche sans cookie, `Clear-Site-Data` |
-| `GET /api/v1/events` | événements serveur : `change`, `heartbeat`, `lock`, `wipe` |
+| `GET /api/v1/events` | événements serveur : `change`, `heartbeat`, `lock`, `wipe`, `job` |
 
 Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` et `calendar`. Un `kind` est `[a-z0-9_]{1,32}` ; un `id` est `[A-Za-z0-9._-]{1,128}` et ne commence pas par `.`.
 

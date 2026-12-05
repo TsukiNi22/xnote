@@ -17,6 +17,7 @@ changelog = "../../CHANGELOG.md"
 links = [
     { href = "getting-started.html", text = { en = "Getting started", fr = "Premiers pas" } },
     { href = "local-server.html", text = { en = "Local server", fr = "Serveur local" } },
+    { href = "install-wizard.html", text = { en = "Install a base", fr = "Installer une base" } },
     { href = "api.html", text = { en = "API", fr = "API" } },
     { href = "development.html", text = { en = "Development", fr = "Développement" } },
     { href = "graph.html", text = { en = "Project graph", fr = "Graphe du projet" } },
@@ -26,7 +27,7 @@ links = [
 [[sections]]
 id = "guide"
 title = { en = "User guide", fr = "Guide utilisateur" }
-desc = { en = "Install xnote and run it.", fr = "Installer xnote et le lancer." }
+desc = { en = "Install xnote, run it, windows and terminal.", fr = "Installer xnote, le lancer, fenêtres et terminal." }
 icon = '<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>'
 
 [[sections]]

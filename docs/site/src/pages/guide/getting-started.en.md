@@ -24,7 +24,7 @@ sudo dnf install xnote          # or: sudo apt install xnote / sudo pacman -S xn
 | `--windows` | selects the Windows packages `mingw64-xnote` (rpm / deb only) |
 | `--no-sudo` | runs without `sudo` (the script must already run as root) |
 
-The variants of the packages are in [Packages](page:packages#packages).
+Every package carries both the Linux and the Windows binary for the wizard. The variants of the packages are in [Packages](page:packages#packages).
 
 ## Build from the sources {#sources}
 
@@ -50,14 +50,15 @@ The Windows build is in [Development](page:development#windows).
 xnote --demo
 ```
 
-xnote starts its [local server](page:local-server#listen), opens the launch address in the default browser and stops when the window closes, on Ctrl+C or on SIGTERM. `--demo` opens a generated base of fake data: nothing is written to your own bases.
+xnote starts its [local server](page:local-server#listen), opens the UI in [its window](page:window#backends) (the default browser only for a plain base) and stops when the window closes, on Ctrl+C or on SIGTERM. `--demo` opens a generated base of fake data: nothing is written to your own bases.
 
 | Command | Effect |
 |---|---|
 | `xnote <folder>` | the app: opens a base folder; a missing or empty folder becomes a new Notebook base named after it, a folder holding other files is refused (`storage.base_not_found`) |
-| `xnote` | the app on the picker of the bases found in the [install folder](page:bases-and-levels#folder) |
+| `xnote` | the app: the [main app](page:roles#main) with the [install wizard](page:install-wizard#steps) when no base is around, else the picker of the [install folder](page:bases-and-levels#folder) |
 | `xnote --demo` | the app on a temporary Notebook base of fake data, deleted at exit (not with a folder) |
-| `xnote <folder> --no-window` | prints the launch address instead of opening a browser |
+| `xnote <folder> --no-window` | prints the launch address instead of opening a window |
+| `xnote --tty` | the [terminal UI](page:terminal-ui#screens) |
 | `xnote serve <folder>` | the local server only, no window |
 | `xnote --web-dir <folder>` | serves the UI from a folder at each request (development) |
 | `xnote --version`, `--licenses` | the version; the third-party code and its licenses |
@@ -65,7 +66,8 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 | Flag | Effect |
 |---|---|
 | `-p`, `--port <port>` | port of the server, `0` (default) picks a random one |
-| `--tty` | terminal UI (not available yet) |
+| `--window <backend>` | `auto` (default), `webview`, `app`, `browser` or `none` |
+| `--tty` | terminal UI |
 | `--bases-dir <folder>` | the install folder where the picker looks for bases and creates new ones |
 | `--heartbeat-ttl <s>` | seconds without a page heartbeat before a sensitive base is wiped, 2 to 600, `20` by default |
 | `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
@@ -75,7 +77,7 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 > The launch address holds a ticket that works once, for 30 seconds. Open it on the same machine; a second use is refused.
 
 > [!NOTE]
-> Without a folder and without `--demo`, xnote starts on the bases picker: create a base, unlock or open one. `xnote <encrypted folder>` adds that folder to the picker wherever it is, selects the base and asks its passphrase. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
+> Without a folder and without `--demo`, xnote starts on the bases picker: create a base, unlock or open one. `xnote <encrypted folder>` adds that folder to the picker wherever it is, selects the base and asks its passphrase. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
 
 > [!NOTE]
 > The Notebook works end to end. The Profiler and Vault screens show demo data until their milestones ([roadmap](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

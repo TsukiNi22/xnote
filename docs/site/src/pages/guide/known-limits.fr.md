@@ -20,6 +20,10 @@ Une base scellée protège le contenu contre qui détient le fichier sans la phr
 | Base Ouverte sensible | une base Ouverte de niveau 2 est sensible (mémoire durcie, effacements) mais **pas chiffrée** : son dossier est lisible par tous | utiliser le niveau 3 (Restreint) quand le fichier lui-même doit être protégé |
 | Verrou d'une base Ouverte | une base Ouverte reste ouverte jusqu'à la fin de l'application et son Verrouiller répond 409 ; seule la panique ou la sortie la ferme | quitter l'application |
 | Leurre | crédible seulement rempli et utilisé comme une vraie base | le remplir et l'ouvrir de temps en temps |
+| Fenêtre Windows | la fenêtre WebView2, Edge `--app` et la mort par objet Job du processus de la fenêtre ne sont vérifiés que sous wine jusqu'à un vrai essai sous Windows | signaler ce que vous voyez sous Windows |
+| Aucun moteur de fenêtre | sans webview ni Chromium / Edge, une base sensible n'a pas de fenêtre : xnote affiche l'adresse et n'utilise jamais le navigateur par défaut (il garde des traces) | installer WebKitGTK ou un Chromium, ou utiliser `--tty` |
+| Manques du terminal | pas de recherche au-delà du filtre de titre, pas de suppression, d'historique ni de liens d'une page, pas de style ni de langue mémorisés, pas de démarrage automatique sans fenêtre | utiliser l'interface web pour cela |
+| Tâche d'installation | seule la dernière est conservée jusqu'à la fin de l'application | lire son résultat avant d'en lancer une autre |
 
 > [!NOTE]
 > La page, le navigateur et la fenêtre sont hors de portée de xnote : une base sensible n'écrit rien dans le stockage du navigateur, mais une capture d'écran, un gestionnaire de presse-papiers ou le navigateur lui-même peuvent garder ce que vous voyez.
