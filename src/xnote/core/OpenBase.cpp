@@ -23,6 +23,7 @@ File Description:
 #include "xnote/notebook/RepositoryRecords.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/notebook/Notebook.hpp"
+#include "xnote/notebook/Starter.hpp"
 #include "xnote/core/OpenBase.hpp"
 #include "xnote/notebook/Demo.hpp"
 #include "xnote/storage/Base.hpp"
@@ -86,18 +87,28 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "give a base folder or --demo (the install wizard comes with a later version)");
 
     // The base of the demo is a new folder; a given folder holds a base already, or becomes one when it is free
+    bool created = false; // a new Notebook base: it starts with the starter templates
     if (options.demo) {
         this->_temporary = temporary_folder();
         folder = this->_temporary;
         xnote::storage::Base::create(folder, xnote::storage::Mode::Notebook, "Demo");
     } else {
         folder = *options.base;
-        if (!xnote::storage::Base::isBase(folder) && is_free(folder))
+        if (!xnote::storage::Base::isBase(folder) && is_free(folder)) created = true;
+        if (created)
             xnote::storage::Base::create(folder, xnote::storage::Mode::Notebook, folder.filename().string().empty() ? "Notebook" : folder.filename().string());
     }
 
     this->_worker = std::make_unique<xnote::storage::BaseWorker>(folder);
     this->_store = std::make_unique<xnote::core::BaseStore>(*this->_worker);
+
+    if (created) (void)this->_worker->submit([](xnote::storage::Repository& repository) {
+        xnote::notebook::RepositoryRecords records(repository);
+        xnote::notebook::Notebook notebook(records);
+
+        xnote::notebook::Starter::seed(notebook);
+        return 0;
+    }).get();
 
     // Fake data goes in before the changes are published: nobody listens yet
     if (options.demo) {

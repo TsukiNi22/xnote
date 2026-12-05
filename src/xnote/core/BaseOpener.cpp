@@ -20,8 +20,11 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/notebook/RepositoryRecords.hpp"
 #include "xnote/storage/sealed/SealedType.hpp"
 #include "xnote/install/InstallType.hpp"
+#include "xnote/notebook/Notebook.hpp"
+#include "xnote/notebook/Starter.hpp"
 #include "xnote/core/BaseOpener.hpp"
 #include "xnote/guard/Destruct.hpp"
 #include "xnote/storage/Base.hpp"
@@ -150,22 +153,34 @@ xnote::install::OpenedBase xnote::core::BaseOpener::create(const std::filesystem
 {
     const xnote::storage::Mode mode = mode_of(spec.mode);
 
+    std::unique_ptr<xnote::storage::BaseWorker> worker;
+
     if ((spec.level & XNOTE_LEVEL_ENCRYPTED) == 0) {
         xnote::storage::Base::create(folder, mode, spec.name, spec.level, spec.owner);
-        return this->adopt_(folder, std::make_unique<xnote::storage::BaseWorker>(folder));
-    }
-    xnote::storage::sealed::CreateSpec sealed;
+        worker = std::make_unique<xnote::storage::BaseWorker>(folder);
+    } else {
+        xnote::storage::sealed::CreateSpec sealed;
 
-    sealed.mode = mode;
-    sealed.level = spec.level;
-    sealed.name = spec.name;
-    sealed.owner = spec.owner;
-    sealed.alias = spec.alias;
-    sealed.displayName = spec.displayName;
-    sealed.maxFailures = spec.maxFailures;
-    sealed.duress = duress_of(spec.duressAction);
-    sealed.params = this->_params;
-    return this->adopt_(folder, xnote::storage::BaseWorker::createSealed(folder, sealed, passphrase, duress));
+        sealed.mode = mode;
+        sealed.level = spec.level;
+        sealed.name = spec.name;
+        sealed.owner = spec.owner;
+        sealed.alias = spec.alias;
+        sealed.displayName = spec.displayName;
+        sealed.maxFailures = spec.maxFailures;
+        sealed.duress = duress_of(spec.duressAction);
+        sealed.params = this->_params;
+        worker = xnote::storage::BaseWorker::createSealed(folder, sealed, passphrase, duress);
+    }
+    // A new Notebook base starts with the templates of the starter set: once, here, never when a base is opened
+    if (mode == xnote::storage::Mode::Notebook) (void)worker->submit([](xnote::storage::Repository& repository) {
+        xnote::notebook::RepositoryRecords records(repository);
+        xnote::notebook::Notebook notebook(records);
+
+        xnote::notebook::Starter::seed(notebook);
+        return 0;
+    }).get();
+    return this->adopt_(folder, std::move(worker));
 }
 
 /* ------------------------------- unlock, open ------------------------------- */
