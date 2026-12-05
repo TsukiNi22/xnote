@@ -423,7 +423,7 @@ This section is the contract of `XN.api` / `XN.store` (`docs/dev/UI.md` points h
 | 405 | `server.method_not_allowed` | route exists for other methods (`Allow` lists them); also `OPTIONS` and `HEAD` |
 | 409 | `storage.conflict` | `If-Match` older than the record (`info.rev` = current), or the proposed id taken |
 | 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists` | see "Bases, levels, lock and wipe" |
-| 409 | `install.busy`, `install.binary_missing`, `install.alias_taken` | a wizard job is running; the binaries of an OS asked are not in the package; the new alias is used by another base of the install (M3) |
+| 409 | `install.busy`, `install.binary_missing`, `install.launch_refused`, `install.alias_taken` | a wizard job is running; the binaries of an OS asked are not in the package; the job to launch is not a finished install job or its binary is gone; the new alias is used by another base of the install (M3) |
 | 410 | `install.base_destroyed` | the self-destruct counter reached 0: the base is gone |
 | 413 | `server.payload_too_large` | body over 8 MiB (blobs have their own route) |
 | 415 | `server.unsupported_media` | a body that is not `application/json` |
@@ -443,7 +443,7 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 | `GET /bases`, `POST /bases` | bases of the install (alias, mode, level, locked); create one |
 | `POST /bases/{b}/unlock`, `POST /bases/{b}/open`, `POST /bases/{b}/lock` | passphrase in a `SecureBuffer`, read-only flag; open an Open base (no passphrase), read-only flag; wipe and close |
 | `GET /install`, `GET /install/targets` | install state (role, folder, binaries available); folders and removable drives the wizard can write to (M3) |
-| `POST /install/check`, `POST /install` | wizard: check the choices (no write, no secret); run it as a job (M3) |
+| `POST /install/check`, `POST /install`, `POST /jobs/{j}/launch` | wizard: check the choices (no write, no secret); run it as a job; start the copy it wrote (M3) |
 | `POST /bases/scan` | main app: search a folder or the usual places for bases and list them (M3) |
 | `GET`, `PUT /bases/{b}/settings` | alias, display name and failure limit of a base, with the settings lock (M3) |
 | `POST /heartbeat` | the page proves it is alive while a sensitive base is unlocked |
@@ -607,7 +607,7 @@ level 0, `Guard::closed(id)` after a lock); the wipe steps are `Api::wipeAll` (z
 Owners: `install/` (task 3.C: role detection, wizard, targets, settings lock), `api/` (3.C: the handlers below), `web/` (3.E),
 `tty/` (3.D). Every route is under `/api/v1`, follows "Conventions" and is `no-store`. 3.D calls the same C++ services as the
 handlers (never the HTTP routes): `install::Roles::detect`, `install::Targets` (folders, removable drives, binaries),
-`install::Wizard` (`check`, `run` with a progress callback), `BaseCatalog::scan`, `BaseCatalog::setListing`.
+`install::Wizard` (`check`, `run` with a progress callback, `launch`), `BaseCatalog::scan`, `BaseCatalog::setListing`.
 
 **Roles (final rule).** Detected once at launch, by `install::Roles::detect`, and fixed for the run:
 1. `xnote serve` is `serve`.
@@ -680,6 +680,7 @@ A refusal is an error (below). The web calls it at the end of the target step an
   missing (the parent must exist). Not writable: 400 `install.invalid_target`, `info.detail`.
 - One job at a time: 409 `install.busy`. An OS asked whose payload is missing: 409 `install.binary_missing`
   (`info.detail` = `linux` or `windows`). Nothing is written before every check passed.
+- Secrets: the passphrases stay in `SecureBuffer`s (the `Request::secret` of the route, which `Server.cpp` also streams for `POST /install`).
 - A failed job removes what it wrote (copied binaries of this run, the base folder, the target if it created it).
 
 **Progress.** The job answers `GET /jobs/{j}` and emits the event `job` on the stream (`job {id, kind, state, progress,
@@ -695,6 +696,14 @@ GET /jobs/{j} -> {data: {id, kind: "install", state, progress, stage,
 `launch` is the binary of the running OS (else the first copied). The `error` has the shape of "Conventions" (`info` carries
 `stage` for an I/O failure, never a path or a secret). Unknown job: 404 `server.not_found`; the last install job is kept
 until the app ends.
+
+**`POST /jobs/{j}/launch`** (main role): starts the copy the finished wizard job `{j}` wrote, nothing else (the client never
+sends a path). The binary is the `launch` of the job result (the running OS's), started with an argument array and no shell,
+detached (Linux: its own session, no parent-death signal; Windows: its own process group, outside the Job object of the
+core), stdio closed, working folder `<target>`, its own free port (`--port 0`, its own window). The main app keeps running
+(the user closes it). 202 `{data: {launched: true}, rev: 0}`. 409 `install.launch_refused` when the job is not an install job,
+is not `done`, or its binary is gone or is no more a regular file; 404 `server.not_found` for an unknown job; main role only,
+else 403 `install.role_refused`. Launching twice starts two copies (the second one finds the first one's lock and focuses it).
 
 **`POST /bases/scan`** (main role; the other roles 403 `install.role_refused`): body `{"path": "<absolute folder>"}`, or `{}`
 for the usual places (the install folder, the user data folder, `~/xnote`, `~/Documents/xnote`, the `xnote` folder of each
@@ -728,7 +737,7 @@ PUT /bases/{b}/settings   {"alias"?, "displayName"?: "<text>" | null, "displayNa
 - `GET`, `PUT /settings` of the table stay the app settings of other tasks; this section only covers the install ones.
 
 **New codes** (`cmake/config/exceptions/install.json`): `InstallInvalidTarget` 400, `InstallRoleRefused` 403,
-`InstallSettingsLocked` 403, `InstallBusy` 409, `InstallBinaryMissing` 409, `InstallAliasTaken` 409, `InstallIo` 500 (wizard
+`InstallSettingsLocked` 403, `InstallBusy` 409, `InstallBinaryMissing` 409, `InstallLaunchRefused` 409, `InstallAliasTaken` 409, `InstallIo` 500 (wizard
 copy or write failed, no detail). Existing codes keep their meaning.
 
 **Interface changes of phase 2** (additive): `SessionInfo::appRole`, `Wire::session`; `IBaseOpener::setListing(entry, alias,
