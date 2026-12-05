@@ -9,4 +9,9 @@ set(TESTS_NOTEBOOK
     xnote/notebook/Kinds.cpp
     xnote/notebook/Agenda.cpp
     xnote/notebook/Templates.cpp
+    xnote/notebook/tables/Cell.cpp
+    xnote/notebook/tables/TableCheck.cpp
+    xnote/notebook/tables/RowEngine.cpp
+    xnote/notebook/tables/Tables.cpp
+    xnote/notebook/tables/TablesBase.cpp
 )
