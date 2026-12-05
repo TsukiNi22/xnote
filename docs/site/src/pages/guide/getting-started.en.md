@@ -75,7 +75,7 @@ xnote starts its [local server](page:local-server#listen), opens the launch addr
 > The launch address holds a ticket that works once, for 30 seconds. Open it on the same machine; a second use is refused.
 
 > [!NOTE]
-> Without a folder and without `--demo`, xnote starts on the bases picker: create a base, unlock or open one. `xnote <sealed folder>` is not supported yet (it fails with `storage.base_locked`): start xnote without a folder and unlock the base from the picker. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
+> Without a folder and without `--demo`, xnote starts on the bases picker: create a base, unlock or open one. `xnote <encrypted folder>` adds that folder to the picker wherever it is, selects the base and asks its passphrase. `--tty` comes with M3. Ctrl+C and SIGTERM stop xnote cleanly (exit 0).
 
 > [!NOTE]
 > The Notebook works end to end. The Profiler and Vault screens show demo data until their milestones ([roadmap](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

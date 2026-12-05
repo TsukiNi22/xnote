@@ -73,7 +73,7 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 > L'adresse de lancement contient un ticket qui ne marche qu'une fois, pendant 30 secondes. Ouvrez-la sur la même machine ; un second usage est refusé.
 
 > [!NOTE]
-> Sans dossier et sans `--demo`, xnote démarre sur le sélecteur de bases : créer une base, en déverrouiller ou en ouvrir une. `xnote <dossier scellé>` n'est pas encore géré (il échoue avec `storage.base_locked`) : lancez xnote sans dossier et déverrouillez la base depuis le sélecteur. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
+> Sans dossier et sans `--demo`, xnote démarre sur le sélecteur de bases : créer une base, en déverrouiller ou en ouvrir une. `xnote <dossier chiffré>` ajoute ce dossier au sélecteur où qu'il soit, sélectionne la base et demande sa phrase de passe. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
 
 > [!NOTE]
 > Le Notebook fonctionne de bout en bout. Les écrans Profiler et Vault montrent des données de démonstration jusqu'à leurs jalons ([feuille de route](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).
