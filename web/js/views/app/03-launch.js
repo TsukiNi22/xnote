@@ -8,13 +8,14 @@
     const h = XN.h;
     const app = XN.app;
 
-    /* "#/app" alone: the picker of the bases (the real one on a real server, the simulated install in the demo) */
+    /* "#/app" alone: the screen of the role on a real server (home of the main app, picker), the simulated picker in the demo */
     XN.views.register("app.home", {
         titleKey: "app.nav.bases", icon: "home", nav: false, layout: "full",
         render: function () {
-            const real = !(XN.fakeApi && XN.fakeApi.active);
-            setTimeout(function () { XN.router.replace(XN.router.href(real ? "app.bases" : "app.picker")); }, 0);
-            return null;
+            if (!XN.install || !XN.install.real()) { setTimeout(function () { XN.router.replace(XN.router.href("app.picker")); }, 0); return null; }
+            /* the role decides: the main app starts on its home (wizard and discovery), the others on the picker */
+            XN.install.loadSession().then(function () { XN.router.replace(XN.router.href(XN.install.homeView())); });
+            return XN.ui.page({ title: "xnote" }, XN.ui.state({ kind: "loading", title: XN.t("inst.loading") }));
         },
     });
 

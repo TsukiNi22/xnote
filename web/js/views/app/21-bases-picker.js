@@ -104,6 +104,8 @@
             action ? h("div.bases-act", action) : null);
     }
 
+    bases.row = row; /* the row of a base, shared with the discovery of the main app (25-install-home.js) */
+
     XN.views.register("app.bases", {
         titleKey: "bases.nav", icon: "database", section: "app", order: 15, nav: true, layout: "full", wide: true,
         render: function () {

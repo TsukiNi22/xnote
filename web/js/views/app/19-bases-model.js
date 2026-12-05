@@ -60,7 +60,11 @@
     bases.loadRole = function () {
         if (bases.role) { return Promise.resolve(bases.role); }
         return api.get("/session").then(function (res) {
-            bases.role = (res.data && res.data.role) || "owner";
+            /* appRole (main | launcher | serve) decides what this window may do; role stays the device role ("owner") */
+            bases.session = res.data || {};
+            const appRole = res.data && res.data.appRole;
+            bases.appRole = appRole || null;
+            bases.role = appRole === "main" ? "main" : (res.data && res.data.role) || "owner";
             bases.launchBase = (res.data && res.data.launchBase) || null; /* the locked base given on the command line: the picker selects it */
             return bases.role;
         }, function () { return "owner"; });

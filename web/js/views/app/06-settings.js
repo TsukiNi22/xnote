@@ -151,6 +151,7 @@
     XN.views.register("app.settings", {
         titleKey: "app.nav.settings", icon: "settings", section: "app", order: 10, nav: true,
         render: function (ctx) {
+            if (XN.install && XN.install.real()) { return XN.install.settingsView(ctx); } // a real server: the real settings of the base (26-base-settings.js)
             const base = ctx.params[2] ? (app.findBase(ctx.params[2]) || app.currentBase()) : app.currentBase();
             /* a locked base must not show the name of another base in the top bar */
             const shown = app.isUnlocked(base) && base === app.currentBase();
