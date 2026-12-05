@@ -183,6 +183,7 @@ set(XNOTE_DEPS
     yyjson
     httplib
     openssl
+    zlib
 )
 foreach(dep ${XNOTE_DEPS})
     include(${CMAKE_SOURCE_DIR}/cmake/deps/${dep}.cmake)
@@ -386,6 +387,9 @@ if(XNOTE_PACKAGE_BIN)
             RENAME xnote.exe
             COMPONENT bin
         )
+        # The wizard copies xnote.exe to the other system: the loader of its WebView2 window goes with it (same folder, found by Targets::payload)
+        include(${CMAKE_SOURCE_DIR}/cmake/package/webview2_loader.cmake)
+        install(FILES "${XNOTE_WEBVIEW2_LOADER_FILE}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/xnote COMPONENT bin)
         install(CODE "
             file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
             file(CREATE_LINK \"../${CMAKE_INSTALL_LIBDIR}/xnote/xnote\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/xnote\" SYMBOLIC)
@@ -394,6 +398,10 @@ if(XNOTE_PACKAGE_BIN)
         install(TARGETS ${TARGET}
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
         )
+        if(WIN32 AND XNOTE_PAYLOAD) # the WebView2 window of xnote.exe: its loader in the same folder
+            include(${CMAKE_SOURCE_DIR}/cmake/package/webview2_loader.cmake)
+            install(FILES "${XNOTE_WEBVIEW2_LOADER_FILE}" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin)
+        endif()
         if(XNOTE_PAYLOAD) # Windows: the Linux binary in <bin>/payload/xnote
             install(PROGRAMS "${XNOTE_PAYLOAD}"
                 DESTINATION ${CMAKE_INSTALL_BINDIR}/payload

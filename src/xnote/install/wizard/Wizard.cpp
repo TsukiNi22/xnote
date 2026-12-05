@@ -246,6 +246,13 @@ xnote::install::WizardResult xnote::install::Wizard::run(const xnote::install::W
             (void)this->copy_(linux ? payload.linuxBinary : payload.windowsBinary, to, request.overwriteBinaries, skipped);
             if (!skipped) written.file(to);
             result.binaries.push_back({linux ? "linux" : "windows", to, skipped});
+            if (!linux && !payload.windowsLoader.empty()) { // the window of xnote.exe loads it from its own folder: the copy stays one working folder
+                bool loaderSkipped = false;
+                const fs::path loader = plan.target / "WebView2Loader.dll";
+
+                (void)this->copy_(payload.windowsLoader, loader, request.overwriteBinaries, loaderSkipped);
+                if (!loaderSkipped) written.file(loader);
+            }
             percent += both ? 20 : 40;
         }
         tell("base", 55);

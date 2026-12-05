@@ -419,3 +419,28 @@ TEST_F(WizardTest, LaunchRefusesAFileThatIsGone) {
         EXPECT_FALSE(read_all(this->_root.sub("copy/launched.txt")).empty());
     }
 #endif
+
+/* ------------------------------- the WebView2 loader ------------------------------- */
+
+TEST_F(WizardTest, TheLoaderOfTheWindowsWindowIsCopiedBesideTheWindowsBinary) {
+    this->put(this->_root.sub("program/payload/WebView2Loader.dll"), "fake loader");
+    this->rebuild();
+    EXPECT_FALSE(this->_targets->payload().windowsLoader.empty());
+    (void)this->run(this->open());
+    EXPECT_EQ(read_all(this->_root.sub("install/WebView2Loader.dll")), "fake loader");
+    EXPECT_TRUE(fs::is_regular_file(this->_root.sub("install/xnote.exe")));
+}
+
+TEST_F(WizardTest, WithoutALoaderInThePackageNothingIsCopiedForIt) {
+    EXPECT_TRUE(this->_targets->payload().windowsLoader.empty());
+    (void)this->run(this->open());
+    EXPECT_FALSE(fs::exists(this->_root.sub("install/WebView2Loader.dll")));
+}
+
+TEST_F(WizardTest, ALoaderAlreadyThereIsKeptLikeTheBinaries) {
+    this->put(this->_root.sub("program/payload/WebView2Loader.dll"), "fake loader");
+    this->put(this->_root.sub("install/WebView2Loader.dll"), "older loader");
+    this->rebuild();
+    (void)this->run(this->open());
+    EXPECT_EQ(read_all(this->_root.sub("install/WebView2Loader.dll")), "older loader");
+}

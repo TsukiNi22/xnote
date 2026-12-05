@@ -57,6 +57,7 @@ struct MountEntry {
 struct Payload {
     std::filesystem::path linuxBinary;
     std::filesystem::path windowsBinary;
+    std::filesystem::path windowsLoader; // WebView2Loader.dll beside the Windows binary (the window of Windows loads it from the folder of xnote.exe); empty = not shipped
 };
 // Where it all lives (the tests give their own folders and fixture files)
 struct TargetsConfig {
