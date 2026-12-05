@@ -13,7 +13,7 @@ One binary per OS, `xnote` (ELF) and `xnote.exe` (PE). The launch context picks 
 | Role | When | What runs |
 |---|---|---|
 | main app | no base next to the binary (ex: installed by `dnf`) | install wizard, base discovery (Open bases only), migration |
-| base launcher | the `bases` folder next to the binary (or `--bases-dir`, or a base given on the command line) holds a base | picker (or the single base), then the app |
+| base launcher | `--bases-dir`, a base given on the command line, or a base in the `bases` folder next to the binary | picker (or the single base), then the app |
 | `serve` | `xnote serve [--lan \| --tailscale \| --bind <addr>]` | the server only, no window |
 | `--tty` | forced, or no window backend with a terminal | terminal UI on the same services |
 | internal | `xnote --internal-tor <fd>` | the embedded Tor, a child of the core |
@@ -611,9 +611,8 @@ handlers (never the HTTP routes): `install::Roles::detect`, `install::Targets` (
 
 **Roles (final rule).** Detected once at launch, by `install::Roles::detect`, and fixed for the run:
 1. `xnote serve` is `serve`.
-2. `launcher` when the install folder holds at least one base, or a base folder is given on the command line, or `--demo`.
-   The install folder is the one of `install_roots` that is *explicit or portable*: `--bases-dir`, else `bases` next to the
-   binary when it exists. The user data folder (`$XDG_DATA_HOME/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`) never makes a
+2. `launcher` when `--bases-dir` is given (the app is pointed at an install: its picker, even an empty one), or a base folder is
+   given on the command line, or `--demo`, or the `bases` folder next to the binary holds at least one base. The user data folder (`$XDG_DATA_HOME/xnote/bases`, `%LOCALAPPDATA%\xnote\bases`) never makes a
    launcher.
 3. Otherwise `main` (a package install, a binary with no base): wizard, discovery of Open bases, migration.
 `--tty` does not change the role: the TTY asks the same function. The role is also the `BaseCatalog` `mainRole` flag (the main
@@ -632,8 +631,9 @@ and a key stays readable. A copy of the app launched from `<target>` has `appRol
 
 **Binaries to copy.** Each package carries both: the running OS's binary and the other one as a payload. Lookup of the
 payload folder, in order: the real folder of the running binary (symlinks resolved), `<it>/../lib/xnote`, `<it>/payload`.
-Packages: Linux `/usr/lib/xnote/xnote` and `/usr/lib/xnote/xnote.exe` with `/usr/bin/xnote` a symlink to `../lib/xnote/xnote`;
-Windows `<dir>\xnote.exe` and `<dir>\payload\xnote`. A file is copied to `<name>.part`, fsynced, renamed, the folder fsynced;
+Packages (CMake `XNOTE_PAYLOAD`, the binary of the other system, built by the first jobs of `build-packages.yml`): Linux
+`<libdir>/xnote/xnote` and `<libdir>/xnote/xnote.exe` (`/usr/lib/xnote`, `/usr/lib64/xnote` on Fedora) with `<bindir>/xnote` a symlink
+to the real binary; Windows `<dir>\xnote.exe` and `<dir>\payload\xnote`. A file is copied to `<name>.part`, fsynced, renamed, the folder fsynced;
 an existing destination file is kept (`skipped: true`) unless `overwriteBinaries` is `true`; symbolic links are never followed.
 
 **`GET /install`** (every role): `{data: {appRole, wizard, folder, portable, bases, binaries: {linux, windows}}, rev: 0}`.
@@ -655,7 +655,10 @@ disables an OS that is `false` and defaults to "both" only when both are).
   default (the web builds it; the server does not add it).
 
 **`POST /install/check`** (main role): validates the choices without writing and without any secret. Body = the one of
-`POST /install` below minus `passphrase` and `duress.passphrase`. 200:
+`POST /install` below minus `passphrase` and `duress.passphrase`, and **partial**: every member is optional and only what is sent
+is checked (the web sends the target and the OS at the end of the target step, with a stand-in `name`, then everything at the
+summary). Without `target`: no target check (folder, space, existing install); without `os`: the default OS; without `mode` and
+`preset` together: the level and name rules are skipped; a member that is sent must be valid. `POST /install` always checks it all. 200:
 `{data: {ok: true, target: <normalized absolute path>, warnings: [{code, detail}]}, rev: 0}`. `warnings.code`: `exists`
 (folder already holds `n` bases), `binaries_kept` (they are there), `no_space`, `removable_slow` (key with a slow file system).
 A refusal is an error (below). The web calls it at the end of the target step and again on the summary.
@@ -707,7 +710,7 @@ else 403 `install.role_refused`. Launching twice starts two copies (the second o
 
 **`POST /bases/scan`** (main role; the other roles 403 `install.role_refused`): body `{"path": "<absolute folder>"}`, or `{}`
 for the usual places (the install folder, the user data folder, `~/xnote`, `~/Documents/xnote`, the `xnote` folder of each
-removable drive). Searches one level: `<path>/<folder>/` holding a base, and `<path>` itself when it is a base (the same
+removable drive). A `path` that is an install folder is searched in its `bases` folder too. Searches one level: `<path>/<folder>/` holding a base, and `<path>` itself when it is a base (the same
 `install::Discovery`, symbolic links not followed, 256 bases per folder, 15 s). Every base found joins the catalog (it gets
 an id) and the answer lists them: `{data: [base + {folder}], rev: 0, next: null}`, sorted by `alias`. The main app opens Open
 bases only: a base above level 0 comes with `locked: true` and `refused: true` (the warning of the picker) and
