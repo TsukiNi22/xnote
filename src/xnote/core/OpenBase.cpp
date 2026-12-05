@@ -23,6 +23,7 @@ File Description:
 #include "xnote/notebook/RepositoryRecords.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/notebook/Notebook.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/Starter.hpp"
 #include "xnote/core/OpenBase.hpp"
 #include "xnote/notebook/Demo.hpp"
@@ -109,6 +110,19 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
         xnote::notebook::Starter::seed(notebook);
         return 0;
     }).get();
+
+    // Tables of older bases keep their rows inside: split once (idempotent, nothing to do on a current base)
+    if (!created && this->_worker->getBase().getMode() == xnote::storage::Mode::Notebook && !this->_worker->getBase().isReadOnly()) {
+        try {
+            (void)this->_worker->submit([](xnote::storage::Repository& repository) {
+                xnote::notebook::RepositoryRecords records(repository);
+
+                return xnote::notebook::tables::Tables(records).split();
+            }).get();
+        } catch (...) {
+            /* the next open tries again */
+        }
+    }
 
     // Fake data goes in before the changes are published: nobody listens yet
     if (options.demo) {

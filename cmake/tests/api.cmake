@@ -9,4 +9,5 @@ set(TESTS_API
     xnote/api/Install.cpp
     xnote/api/NotebookRoutes.cpp
     xnote/api/Blobs.cpp
+    xnote/api/TablesRoutes.cpp
 )

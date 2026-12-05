@@ -25,6 +25,8 @@ File Description:
 #include "xnote/install/InstallType.hpp"
 #include "xnote/notebook/Notebook.hpp"
 #include "xnote/notebook/Starter.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
+#include "xnote/notebook/RepositoryRecords.hpp"
 #include "xnote/core/BaseOpener.hpp"
 #include "xnote/guard/Destruct.hpp"
 #include "xnote/storage/blobs/BlobService.hpp"
@@ -112,6 +114,17 @@ xnote::install::OpenedBase xnote::core::BaseOpener::adopt_(const std::filesystem
         live.blobStore = std::make_unique<xnote::storage::blobs::BlobStore>(folder, std::move(keys.first), std::move(keys.second), (base.getLevel() & 2) != 0);
     } else live.blobStore = std::make_unique<xnote::storage::blobs::BlobStore>(folder, base.getLevel() > 0);
     live.blobs = std::make_unique<xnote::storage::blobs::BlobService>(*live.worker, *live.blobStore);
+    if (base.getMode() == xnote::storage::Mode::Notebook && !base.isReadOnly()) { // tables of older bases keep their rows inside: split once (idempotent, cheap when there is nothing to do)
+        try {
+            (void)live.worker->submit([](xnote::storage::Repository& repository) {
+                xnote::notebook::RepositoryRecords records(repository);
+
+                return xnote::notebook::tables::Tables(records).split();
+            }).get();
+        } catch (...) {
+            /* the next open tries again */
+        }
+    }
     opened.blobs = live.blobs.get();
     try {
         (void)live.blobs->sweep(); // orphans of a crash; a read-only open does nothing
