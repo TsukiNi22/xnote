@@ -59,6 +59,7 @@ class WorkerStore final: public xnote::api::IRecordStore {
         // ---------- Pre-Function -------- //
         _hot _nodiscard std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override;
         _hot _nodiscard xnote::storage::Page list(const xnote::storage::Query& query) const override;
+        _hot _nodiscard std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override;
         _hot xnote::storage::Record create(const std::string& kind, const std::string& id, const std::string& data, const xnote::storage::Author& author) override;
         _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override;
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override;
