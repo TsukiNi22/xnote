@@ -1,0 +1,23 @@
++++
+title = "Limites connues"
+summary = "Ce qu'une base scellée ou sensible ne protège pas : mémoire verrouillée, swap, flash et instantanés, copies hors ligne, leurres."
+keywords = "limites connues swap mlock memlock rlimit ssd flash usure btrfs instantané copy-on-write hors ligne compteur leurre tampon socket modèle de menace"
++++
+
+Une base scellée protège le contenu contre qui détient le fichier sans la phrase de passe, et contre les essais via xnote. Elle ne protège pas une machine déjà compromise (enregistreur de frappe, root). Les limites ci-dessous sont honnêtes ; les trois premières peuvent être réduites par votre configuration.
+
+## Limites {#limits}
+
+| Limite | Ce qui se passe | Que faire |
+|---|---|---|
+| Mémoire verrouillée | les secrets restent hors du swap seulement dans la limite de `RLIMIT_MEMLOCK` (souvent 8 Mio sur un poste, 64 Kio en conteneur ; l'ensemble de travail minimum sous Windows). Au-delà ils sont quand même mis à zéro et gardés hors des core dumps mais peuvent être swappés | relever la limite (`ulimit -l`, `LimitMEMLOCK=`, `/etc/security/limits.conf`) pour une grande base |
+| Swap | la mémoire SQLite d'une base scellée est effacée à la libération mais pas verrouillée ; le zram de Fedora est en RAM seulement, un swap disque garde d'anciennes pages | utiliser zram ou un swap chiffré |
+| Tampon de socket | la bibliothèque HTTP lit les premiers octets d'une requête, phrase de passe comprise, dans un tampon de 4 Kio (tas) libéré avec la connexion sans mise à zéro ; son tampon de pile de 16 Kio est écrasé juste après la lecture | rien ; il vit le temps d'une requête |
+| Flash, SSD | le nivellement d'usure garde d'anciens blocs : les octets d'emplacement écrasés peuvent survivre à une autodestruction ou un effacement sous contrainte | il faut encore la phrase et le coût d'Argon2id ; chiffrer le disque entier |
+| Systèmes de fichiers à copie sur écriture, instantanés | btrfs, ZFS, APFS, instantanés et sauvegardes gardent le fichier précédent après une destruction ou un effacement sous contrainte | idem, et garder les bases hors des volumes à instantanés |
+| Copie hors ligne | le compteur d'échecs n'est pas authentifié et une copie n'en a pas : il n'arrête que les essais via xnote | une longue phrase ; le coût d'Argon2id fait le reste |
+| Deux copies | deux copies du fichier prises à des moments différents montrent quelle région a changé | garder les copies hors de portée |
+| Leurre | crédible seulement rempli et utilisé comme une vraie base | le remplir et l'ouvrir de temps en temps |
+
+> [!NOTE]
+> La page, le navigateur et la fenêtre sont hors de portée de xnote : une base sensible n'écrit rien dans le stockage du navigateur, mais une capture d'écran, un gestionnaire de presse-papiers ou le navigateur lui-même peuvent garder ce que vous voyez.
