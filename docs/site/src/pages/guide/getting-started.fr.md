@@ -22,7 +22,7 @@ sudo dnf install xnote          # ou : sudo apt install xnote / sudo pacman -S x
 | `--windows` | choisit les paquets Windows `mingw64-xnote` (rpm / deb seulement) |
 | `--no-sudo` | sans `sudo` (le script doit déjà tourner en root) |
 
-Les variantes des paquets sont dans [Paquets](page:packages#packages).
+Chaque paquet porte les binaires Linux et Windows pour l'assistant. Les variantes des paquets sont dans [Paquets](page:packages#packages).
 
 ## Compiler depuis les sources {#sources}
 
@@ -48,14 +48,15 @@ Le build Windows est dans [Développement](page:development#windows).
 xnote --demo
 ```
 
-xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de lancement dans le navigateur par défaut et s'arrête à la fermeture de la fenêtre, sur Ctrl+C ou sur SIGTERM. `--demo` ouvre une base générée de fausses données : rien n'est écrit dans vos propres bases.
+xnote démarre son [serveur local](page:local-server#listen), ouvre l'interface dans [sa fenêtre](page:window#backends) (le navigateur par défaut seulement pour une base simple) et s'arrête à la fermeture de la fenêtre, sur Ctrl+C ou sur SIGTERM. `--demo` ouvre une base générée de fausses données : rien n'est écrit dans vos propres bases.
 
 | Commande | Effet |
 |---|---|
 | `xnote <dossier>` | l'application : ouvre un dossier de base ; un dossier absent ou vide devient une nouvelle base Notebook à son nom, un dossier contenant d'autres fichiers est refusé (`storage.base_not_found`) |
-| `xnote` | l'application sur le sélecteur des bases trouvées dans le [dossier d'installation](page:bases-and-levels#folder) |
+| `xnote` | l'application : l'[application principale](page:roles#main) avec l'[assistant d'installation](page:install-wizard#steps) quand aucune base n'est autour, sinon le sélecteur du [dossier d'installation](page:bases-and-levels#folder) |
 | `xnote --demo` | l'application sur une base Notebook temporaire de fausses données, supprimée à la sortie (pas avec un dossier) |
-| `xnote <dossier> --no-window` | affiche l'adresse de lancement au lieu d'ouvrir un navigateur |
+| `xnote <dossier> --no-window` | affiche l'adresse de lancement au lieu d'ouvrir une fenêtre |
+| `xnote --tty` | l'[interface terminal](page:terminal-ui#screens) |
 | `xnote serve <dossier>` | le serveur local seul, sans fenêtre |
 | `xnote --web-dir <dossier>` | sert l'interface depuis un dossier à chaque requête (développement) |
 | `xnote --version`, `--licenses` | la version ; le code tiers et ses licences |
@@ -63,7 +64,8 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 | Option | Effet |
 |---|---|
 | `-p`, `--port <port>` | port du serveur, `0` (défaut) en choisit un au hasard |
-| `--tty` | interface terminal (pas encore disponible) |
+| `--window <moteur>` | `auto` (défaut), `webview`, `app`, `browser` ou `none` |
+| `--tty` | interface terminal |
 | `--bases-dir <dossier>` | le dossier d'installation où le sélecteur cherche les bases et crée les nouvelles |
 | `--heartbeat-ttl <s>` | secondes sans battement de la page avant l'effacement d'une base sensible, 2 à 600, `20` par défaut |
 | `-v`, `--verbose <niveau>` | `none`, `basic` (défaut), `advanced` ou `debug` |
@@ -73,7 +75,7 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 > L'adresse de lancement contient un ticket qui ne marche qu'une fois, pendant 30 secondes. Ouvrez-la sur la même machine ; un second usage est refusé.
 
 > [!NOTE]
-> Sans dossier et sans `--demo`, xnote démarre sur le sélecteur de bases : créer une base, en déverrouiller ou en ouvrir une. `xnote <dossier chiffré>` ajoute ce dossier au sélecteur où qu'il soit, sélectionne la base et demande sa phrase de passe. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
+> Sans dossier et sans `--demo`, xnote démarre sur le sélecteur de bases : créer une base, en déverrouiller ou en ouvrir une. `xnote <dossier chiffré>` ajoute ce dossier au sélecteur où qu'il soit, sélectionne la base et demande sa phrase de passe. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
 
 > [!NOTE]
 > Le Notebook fonctionne de bout en bout. Les écrans Profiler et Vault montrent des données de démonstration jusqu'à leurs jalons ([feuille de route](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).
