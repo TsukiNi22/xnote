@@ -21,7 +21,102 @@ env:
   PACKAGE_DEV: "OFF"
 
 jobs:
+  # The wizard of the app copies the binary of the other system: each package carries it (XNOTE_PAYLOAD). These two jobs build it
+  # (the Optimized binary only) for the package jobs below
+  build-payload-windows:
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/mingw64-ci:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-mingw64-${{ hashFiles('**/*.cpp', '**/*.hpp', 'cmake/config/exceptions/*.json', 'CMakeLists.txt') }}
+          restore-keys: |
+            ccache-mingw64-
+
+      - name: Restore static deps
+        if: vars.CI_WEB_READY == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: /github/home/.cache/xnote-deps/x86_64-w64-mingw32
+          key: xnote-deps-x86_64-w64-mingw32-mingw64-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          fail-on-cache-miss: true
+
+      - name: Build the Windows binary (Optimized, MinGW-w64)
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-payload -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake --build build-payload --target xnote --parallel $(nproc)
+          test -f xnote.exe
+        timeout-minutes: 8
+
+      - name: Upload the payload
+        uses: actions/upload-artifact@v6
+        with:
+          name: payload-windows
+          path: xnote.exe
+          retention-days: 1
+
+  build-payload-linux:
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/ci:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('**/*.cpp', '**/*.hpp', 'cmake/config/exceptions/*.json', 'CMakeLists.txt') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Restore static deps
+        if: vars.CI_WEB_READY == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: /github/home/.cache/xnote-deps/x86_64-linux-gnu
+          key: xnote-deps-x86_64-linux-gnu-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+          fail-on-cache-miss: true
+
+      - name: Build the Linux binary (Optimized)
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-payload -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake --build build-payload --target xnote --parallel $(nproc)
+          test -f xnote
+        timeout-minutes: 6
+
+      - name: Upload the payload
+        uses: actions/upload-artifact@v6
+        with:
+          name: payload-linux
+          path: xnote
+          retention-days: 1
+
   build-packages:
+    needs: [build-payload-windows]
     runs-on: ${{ vars.RUNNER }}
     defaults:
       run:
@@ -67,10 +162,16 @@ jobs:
           key: xnote-deps-x86_64-linux-gnu-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
           fail-on-cache-miss: true
 
+      - name: Download the Windows binary (payload)
+        uses: actions/download-artifact@v7
+        with:
+          name: payload-windows
+          path: payload
+
       - name: Build packages (Release)
         run: |
           set -e
-          cmake -S . -B build -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build -DXNOTE_PAYLOAD=$PWD/payload/xnote.exe -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
           cmake --build build --target package_release --parallel $(nproc)
         timeout-minutes: 6
 
@@ -147,6 +248,7 @@ jobs:
           retention-days: 1
 
   build-packages-windows:
+    needs: [build-payload-linux]
     runs-on: ${{ vars.RUNNER }}
     defaults:
       run:
@@ -178,10 +280,16 @@ jobs:
           key: xnote-deps-x86_64-w64-mingw32-mingw64-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
           fail-on-cache-miss: true
 
+      - name: Download the Linux binary (payload)
+        uses: actions/download-artifact@v7
+        with:
+          name: payload-linux
+          path: payload
+
       - name: Build packages (Release, MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_PAYLOAD=$PWD/payload/xnote -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
           cmake --build build --target package_release --parallel $(nproc)
         timeout-minutes: 8
 
