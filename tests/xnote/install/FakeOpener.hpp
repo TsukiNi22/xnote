@@ -131,10 +131,12 @@ class FakeOpener final: public xnote::install::IBaseOpener {
         std::function<void(void)> unlockHook; // runs inside unlock (before the answer)
         std::optional<xnote::crypto::SecureBuffer> lastPassphrase;
         std::atomic<int> unlocks{0};
+        std::atomic<int> opens{0};
         std::atomic<int> locks{0};
         std::atomic<int> wipes{0};
         bool failCreate = false;
         bool failLock = false;
+        bool failOpen = false;
 
         std::optional<xnote::install::BaseEntry> probe(const std::filesystem::path& folder) const override
         {
@@ -199,6 +201,18 @@ class FakeOpener final: public xnote::install::IBaseOpener {
             outcome.status = xnote::install::UnlockStatus::WrongPassphrase;
             if (fake.maxFailures > 0) outcome.remaining = fake.maxFailures - fake.failures;
             return outcome;
+        }
+
+        xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) override
+        {
+            Fake& fake = this->bases.at(entry.folder);
+
+            this->opens++;
+            if (this->failOpen) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseLocked);
+            xnote::install::OpenedBase opened = {fake.store.get(), fake.entry};
+
+            opened.entry.readOnly = readOnly;
+            return opened;
         }
 
         void lock(const xnote::install::BaseEntry& entry) override

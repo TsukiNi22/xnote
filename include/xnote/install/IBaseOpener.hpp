@@ -14,7 +14,7 @@ File Name:
 ##  @file IBaseOpener.hpp
 
 File Description:
-##  Interface between the picker and the bases: probe, create, unlock, lock (the sealed base of storage/sealed implements it)
+##  Interface between the picker and the bases: probe, create, unlock, open, lock (core::BaseOpener implements it over storage)
 \**************************************************************/
 
 #ifndef IBASEOPENER_H
@@ -44,6 +44,7 @@ class IBaseOpener {
         _cold _nodiscard virtual std::optional<xnote::install::BaseEntry> probe(const std::filesystem::path& folder) const = 0; // clear part only, never decrypts; id and folder left empty; nullopt = not a base
         _cold virtual xnote::install::OpenedBase create(const std::filesystem::path& folder, const xnote::install::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress) = 0; // the folder exists and is empty; StorageBaseExists, StorageIo; the new base is unlocked
         _cold virtual xnote::install::UnlockOutcome unlock(const xnote::install::BaseEntry& entry, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly) = 0; // Argon2id: slow; a wrong passphrase is an outcome, not an exception (the real or the duress one open alike)
+        _cold virtual xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) = 0; // an Open base (level 0 or 2): no passphrase; StorageBaseLocked when another process holds it
         _cold virtual void lock(const xnote::install::BaseEntry& entry) = 0; // stop the writes, save, zero, close; StorageIo when the last save failed (the base is locked anyway)
 
         _cold virtual void wipe(const xnote::install::BaseEntry& entry) = 0; // panic: zero and close at once, no final save (at most the last 250 ms of writes are lost)

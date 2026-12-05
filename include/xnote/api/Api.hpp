@@ -44,6 +44,9 @@ namespace xnote::api { // namespace start
 // Sends an event of the SSE stream: type (change, job, lock, wipe), data (JSON text)
 using Publisher = std::function<void(const std::string_view type, const std::string_view json)>;
 
+// A base of the catalog was unlocked, created or opened (true), or locked (false): the guard watches it from then on, or no more
+using BaseObserver = std::function<void(const std::string& id, const bool opened)>;
+
 //----------------------------------------------------------------//
 /* CLASS */
 
@@ -57,6 +60,7 @@ class Api {
 
         xnote::api::SessionInfo _session;
         xnote::api::Publisher _publisher;
+        xnote::api::BaseObserver _observer;
         xnote::install::BaseCatalog* _catalog = nullptr; // discovery, create, unlock, lock (none: only the bases added by addBase)
         mutable std::map<std::string, xnote::api::Api::Entry> _bases; // by id; changed by the unlock and lock routes
         mutable std::shared_mutex _lock;
@@ -66,6 +70,7 @@ class Api {
         _hot _nodiscard xnote::api::Api::Entry resolve_(const xnote::server::Request& request, const bool write) const; // ApiBaseNotFound, ApiBaseLocked, StorageReadOnly
         _cold void register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) const; // the entry of a base that is now unlocked
         _cold void publish_(const std::string_view type, const std::string_view json) const;
+        _cold void notify_(const std::string& id, const bool opened) const; // the observer, outside the registry lock; its exception is lost
         _hot _nodiscard xnote::server::Handler guard_(xnote::server::Response (xnote::api::Api::*route)(const xnote::server::Request&) const); // route + the answer of its exceptions
 
         /* routes */
@@ -73,6 +78,7 @@ class Api {
         _cold _nodiscard xnote::server::Response getBases_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response createBase_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response unlockBase_(const xnote::server::Request& request) const;
+        _cold _nodiscard xnote::server::Response openBase_(const xnote::server::Request& request) const;
         _cold _nodiscard xnote::server::Response lockBase_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response listRecords_(const xnote::server::Request& request) const;
         _hot _nodiscard xnote::server::Response createRecord_(const xnote::server::Request& request) const;
@@ -87,6 +93,7 @@ class Api {
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
+        _cold void setObserver(xnote::api::BaseObserver observer); // call before install: the bases of the catalog that open (create, unlock, open) and lock; not the ones of addBase
         _cold void lockBase(const std::string& id) const; // what POST /bases/{b}/lock does (idle lock of the guard): registry, opener, event `lock`; the opener's exception comes last
         _cold void wipeAll(void) const; // panic: every sealed or sensitive base zeroed (no final save) and locked, no event (the guard publishes `wipe` first); never throws
 

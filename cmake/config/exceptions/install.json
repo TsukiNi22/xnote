@@ -31,6 +31,11 @@
             "restrictions": ["Fatal", "Error", "Warning"]
         },
         {
+            "code": "InstallSealed",
+            "message": "This base is encrypted: unlock it with its passphrase",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
             "code": "InstallAlreadyUnlocked",
             "message": "This base is already unlocked",
             "restrictions": ["Fatal", "Error", "Warning"]
