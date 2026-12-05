@@ -40,6 +40,10 @@ option(XNOTE_PACKAGE_LIB "Build and package the library (lib<name>-op / -db / -a
 option(XNOTE_PACKAGE_DEV "Package the public headers and the CMake config (lib<name>-dev)" ${KIND_DEV})
 option(XNOTE_SHARED_LIB "Shared library (.so / .dll) instead of a static one (.a)" OFF)
 
+# The binary of the other system, copied by the install wizard (ARCHITECTURE section 6, "Install, roles and settings"): a
+# Linux package carries xnote.exe, a Windows one carries the Linux xnote. Empty: the package carries its own binary only
+set(XNOTE_PAYLOAD "" CACHE FILEPATH "Binary of the other system packaged beside the executable (the MinGW xnote.exe for Linux packages, the Linux xnote for Windows ones)")
+
 # Package building (set by the package_release target)
 option(XNOTE_DEV_PACKAGE "Build development package only" OFF)
 option(XNOTE_PACKAGE "Build global package" OFF)
@@ -369,9 +373,35 @@ include(CMakePackageConfigHelpers)
 
 # Executable (component bin): Optimized only, same path for every variant (packages in conflict)
 if(XNOTE_PACKAGE_BIN)
-    install(TARGETS ${TARGET}
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
-    )
+    if(XNOTE_PAYLOAD AND NOT EXISTS "${XNOTE_PAYLOAD}")
+        message(FATAL_ERROR "XNOTE_PAYLOAD '${XNOTE_PAYLOAD}' does not exist")
+    endif()
+    if(XNOTE_PAYLOAD AND NOT WIN32)
+        # Linux: both binaries in <prefix>/lib/xnote (the wizard looks there), bin/xnote is a link to the real one
+        install(TARGETS ${TARGET}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_LIBDIR}/xnote COMPONENT bin
+        )
+        install(PROGRAMS "${XNOTE_PAYLOAD}"
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/xnote
+            RENAME xnote.exe
+            COMPONENT bin
+        )
+        install(CODE "
+            file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
+            file(CREATE_LINK \"../${CMAKE_INSTALL_LIBDIR}/xnote/xnote\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/xnote\" SYMBOLIC)
+        " COMPONENT bin)
+    else()
+        install(TARGETS ${TARGET}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
+        )
+        if(XNOTE_PAYLOAD) # Windows: the Linux binary in <bin>/payload/xnote
+            install(PROGRAMS "${XNOTE_PAYLOAD}"
+                DESTINATION ${CMAKE_INSTALL_BINDIR}/payload
+                RENAME xnote
+                COMPONENT bin
+            )
+        endif()
+    endif()
 
     # licenses: the code compiled in and the c2dmp grant (THIRD_PARTY_NOTICES.md)
     install(
@@ -532,7 +562,11 @@ if(WIN32)
     set(LIBUTILS_PACKAGE "mingw64-libutils")
     set(SYSTEM_DEPENDS "") # no Debian package of the MinGW OpenSSL
     set(DEB_RUNTIME_DEPENDS "")
-    set(RPM_SYSTEM_REQUIRES ", mingw64-openssl") # dll of the sysroot needed by libutils
+    if(XNOTE_STATIC_DEPS) # CI_WEB_READY: OpenSSL and zlib are linked in
+        set(RPM_SYSTEM_REQUIRES "")
+    else()
+        set(RPM_SYSTEM_REQUIRES ", mingw64-openssl") # dll of the sysroot needed by libutils
+    endif()
 else()
     set(PACKAGE_PREFIX "")
     set(LIBUTILS_PACKAGE "libutils")
@@ -541,6 +575,11 @@ else()
     # Debian (no dpkg-shlibdeps on the build image). Update it with the libraries linked (readelf -d <binary>)
     set(DEB_RUNTIME_DEPENDS "libc6, libgcc-s1, libstdc++6, libssl3")
     set(RPM_SYSTEM_REQUIRES "") # found by the RPM auto requires (openssl-libs)
+    set(ARCH_RUNTIME_DEPENDS "openssl") # shared libraries of OpenSSL used by libutils
+    if(XNOTE_STATIC_DEPS) # CI_WEB_READY: OpenSSL and zlib are linked in, only the system libraries stay
+        set(DEB_RUNTIME_DEPENDS "libc6, libgcc-s1, libstdc++6")
+        set(ARCH_RUNTIME_DEPENDS "")
+    endif()
 endif()
 
 # Package bases: the executable <name>, the library lib<name>, the headers with the library (else with the executable)
@@ -715,7 +754,7 @@ else()
             endforeach()
         endforeach()
         set(CPACK_ARCH_BIN_PACKAGE_CONFLICTS ${BIN_CONFLICTS}) # list
-        set(CPACK_ARCH_BIN_PACKAGE_DEPENDS "openssl") # shared libraries of OpenSSL used by libutils
+        set(CPACK_ARCH_BIN_PACKAGE_DEPENDS "${ARCH_RUNTIME_DEPENDS}") # shared libraries of OpenSSL used by libutils (none with the static deps)
         list(JOIN BIN_CONFLICTS ", " BIN_CONFLICTS)
         if(XNOTE_STABLE_RELEASE)
             set(CPACK_RPM_BIN_PACKAGE_OBSOLETES "${PACKAGE_BIN}-${VARIANT}${MIRROR_CHANNEL} <= ${PROJECT_VERSION}")
