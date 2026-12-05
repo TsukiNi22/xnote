@@ -72,6 +72,18 @@ CREATE INDEX edges_to ON edges (to_kind, to_id);
 INSERT INTO meta (key, value) VALUES ('change', 0);
 )sql";
 
+
+// 2 (M4, blobs): one row per file of <base folder>/blobs, the dedup hash in hex (SHA-256, or HMAC-SHA-256 on a sealed base)
+constexpr std::string_view MIGRATION_2 = R"sql(
+CREATE TABLE blobs (
+    id TEXT PRIMARY KEY NOT NULL,
+    size INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE,
+    created INTEGER NOT NULL
+) WITHOUT ROWID;
+)sql";
+
 }
 
 /* ------------------------------- Schema ------------------------------- */
@@ -80,6 +92,7 @@ const std::vector<std::string_view>& xnote::storage::Schema::getMigrations(void)
 {
     static const std::vector<std::string_view> migrations = {
         MIGRATION_1,
+        MIGRATION_2,
     };
 
     return migrations;

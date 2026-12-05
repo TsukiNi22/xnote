@@ -406,6 +406,15 @@ xnote::storage::sealed::UnlockResult xnote::storage::Base::unseal(const xnote::c
     return result;
 }
 
+xnote::crypto::SecureBuffer xnote::storage::Base::subKey(const std::string_view info) const
+{
+    if (!this->_db) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed, "the base is closed");
+    if (!this->_sealed) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotSealed, xnote::storage::sql::utf8(this->_folder));
+    return this->_sealed->subKey(info);
+}
+
 void xnote::storage::Base::save(void)
 {
     std::int64_t changes = 0;

@@ -32,7 +32,6 @@ File Description:
     #include "BlobType.hpp"                 // xnote::storage::blobs::Blob, ByteRange, BodyPump
     #include <string_view>                  // std::string_view
     #include <cstdint>                      // std::uint64_t
-    #include <cstddef>                      // std::size_t
     #include <chrono>                       // std::chrono::seconds
 
 namespace xnote::storage::blobs { // namespace start
@@ -62,7 +61,8 @@ class BlobService {
         _hot _nodiscard xnote::storage::blobs::Blob info(const std::string_view id) const; // StorageBlobNotFound (unknown or not a valid id)
         _hot void read(const xnote::storage::blobs::Blob& blob, const xnote::storage::blobs::ByteRange range, const xnote::crypto::ByteSink& sink) const;
         _hot void remove(const std::string_view id); // StorageReadOnly, StorageBlobNotFound, StorageBlobInUse (a live record uses it); the row, then the file
-        _cold std::size_t sweep(void); // BlobTable::unused removed (row, then file), then BlobStore::sweep over the files; at open and after a purge
+        _cold _nodiscard xnote::storage::blobs::SweepResult sweep(void); // BlobTable::unused removed (row, then file), then BlobStore::sweep over the files; at open and after a purge (4.D's purge calls it). The result counts rows only, never files of the folder
+        _hot _nodiscard xnote::storage::blobs::Usage usage(void) const; // the rows of the region
 
         // ------------ Operator ---------- //
         BlobService& operator=(const BlobService& other) = delete;

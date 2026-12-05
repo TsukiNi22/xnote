@@ -39,7 +39,7 @@ namespace xnote::storage::blobs { // namespace start
 //----------------------------------------------------------------//
 /* CLASS */
 
-// Migration 2 (ARCHITECTURE section 4 Blobs): blobs (id TEXT PRIMARY KEY, size, mime, type, hash BLOB UNIQUE, created).
+// Migration 2 (ARCHITECTURE section 4 Blobs): blobs (id TEXT PRIMARY KEY, size, mime, hash TEXT UNIQUE (hex), created); the type is derived from the mime.
 // Runs on the base worker (a job: Repository gives its Base, hook of phase 2); no file access
 class BlobTable {
     private:
@@ -53,7 +53,8 @@ class BlobTable {
         _hot bool remove(const std::string_view id); // the row only; true when it existed
         _hot _nodiscard std::set<std::string> ids(void) const; // every row (the sweep)
         _hot _nodiscard std::optional<xnote::storage::Ref> liveUser(const std::string_view id) const; // a record that is not deleted and holds this id in `blob` or `poster` (kind `media`): refuses the delete (StorageBlobInUse)
-        _hot _nodiscard std::set<std::string> unused(void) const; // rows no record (deleted ones included) and no revision snapshot mentions: the automatic sweep removes these after the grace
+        _hot _nodiscard xnote::storage::blobs::Usage usage(void) const; // count and bytes of the rows, and meta `duress` (decoy or wipe) of this region
+        _hot _nodiscard std::vector<xnote::storage::blobs::Blob> unused(const std::int64_t before) const; // rows created before `before` (unix ms) that no record (deleted ones included) and no revision snapshot mentions: the automatic sweep removes these
 
         // ------------ Operator ---------- //
         BlobTable& operator=(const BlobTable& other) = delete;

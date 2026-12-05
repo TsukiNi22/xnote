@@ -9,4 +9,9 @@ set(TESTS_STORAGE
     xnote/storage/sealed/Allocator.cpp
     xnote/storage/sealed/SealedFile.cpp
     xnote/storage/sealed/SealedBase.cpp
+    # Blobs
+    xnote/storage/blobs/Digest.cpp
+    xnote/storage/blobs/Sniff.cpp
+    xnote/storage/blobs/BlobService.cpp
+    xnote/storage/blobs/BlobShred.cpp
 )

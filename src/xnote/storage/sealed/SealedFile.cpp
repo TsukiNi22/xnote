@@ -26,6 +26,7 @@ File Description:
 #include "xnote/crypto/EnvelopeReader.hpp"
 #include "xnote/crypto/EnvelopeWriter.hpp"
 #include "xnote/storage/sealed/File.hpp"
+#include "xnote/storage/blobs/BlobShred.hpp"
 #include "xnote/crypto/Envelope.hpp"
 #include "xnote/crypto/Random.hpp"
 #include "xnote/crypto/Aead.hpp"
@@ -267,6 +268,13 @@ void xnote::storage::sealed::SealedFile::close(void) noexcept
     this->_pending = false;
 }
 
+xnote::crypto::SecureBuffer xnote::storage::sealed::SealedFile::subKey(const std::string_view info) const
+{
+    if (this->_key.empty()) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed, "the base is not unsealed");
+    return xnote::crypto::kdf::hkdf(this->_key, {}, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(info.data()), info.size()));
+}
+
 xnote::storage::sealed::Header xnote::storage::sealed::SealedFile::probe(const std::filesystem::path& folder)
 {
     xnote::storage::sealed::File file(folder / FILE_BASE, xnote::storage::sealed::Access::Read);
@@ -437,6 +445,7 @@ xnote::storage::sealed::UnlockResult xnote::storage::sealed::SealedFile::unlock(
             (void)std::filesystem::remove(this->_folder / FILE_TMP, error); // a torn save: nothing to keep
         }
         this->_wiped = true;
+        xnote::storage::blobs::BlobShred::start(this->_folder); // the real region's blob files: renamed now (as fast as without any), overwritten and removed behind the answer
     }
     this->_key = std::move(key);
     this->_slot = *opened;

@@ -28,6 +28,7 @@ File Description:
     #include <utils/utils.hpp>                 // _hot, _cold, _nodiscard
     #include "../../crypto/EnvelopeWriter.hpp" // xnote::crypto::EnvelopeWriter
     #include "../../crypto/SecureBuffer.hpp"   // xnote::crypto::SecureBuffer
+    #include "../sealed/File.hpp"              // xnote::storage::sealed::File
     #include "BlobType.hpp"                    // xnote::storage::blobs::Draft
     #include "Digest.hpp"                      // xnote::storage::blobs::Digest
     #include <string_view>                     // std::string_view
@@ -55,16 +56,20 @@ class BlobUpload {
         std::uint64_t _expected = 0; // Content-Length
         std::uint64_t _written = 0;
         bool _sealed = false;
+        bool _padded = false; // Padme zeros after the data (level 3)
+        bool _started = false; // type known, part file open
         bool _done = false;
-        std::vector<std::uint8_t> _head; // first SNIFF_SIZE bytes until the type is known
+        xnote::crypto::SecureBuffer _head; // first SNIFF_SIZE bytes until the type is known
         std::string _mime; // the sniffed type, once known
         xnote::storage::blobs::BlobType _type = xnote::storage::blobs::BlobType::Image;
-        std::ofstream _out;
+        std::unique_ptr<xnote::storage::sealed::File> _file; // the part file
+        xnote::crypto::SecureBuffer _key; // blob key of a sealed base (the writer holds its own copy)
         std::unique_ptr<xnote::crypto::EnvelopeWriter> _writer; // sealed only
         xnote::storage::blobs::Digest _digest;
 
         // ---------- Pre-Function -------- //
         void start_(void); // sniff the head, open the part file and the writer, send the head on
+        void emit_(const std::span<const std::uint8_t> bytes); // digest, then the writer (sealed) or the file
 
     public:
         // ---------- Pre-Function -------- //
@@ -77,7 +82,7 @@ class BlobUpload {
         BlobUpload& operator=(BlobUpload&& other) = delete;
 
         // ---------- Constructor --------- //
-        BlobUpload(const std::filesystem::path& folder, const std::string_view id, const std::string_view declared, const std::uint64_t expected, const xnote::crypto::SecureBuffer* key, const xnote::crypto::SecureBuffer* dedup_key); // id = the new blob id (BlobFile::newId), key = blob key of that id of a sealed base (nullptr: Open), dedup_key = the HMAC key (nullptr: plain SHA-256); StorageBlobTooLarge when expected is over MAX_BLOB, StorageNoSpace when the free space is under it, StorageIo
+        BlobUpload(const std::filesystem::path& folder, const std::string_view id, const std::string_view declared, const std::uint64_t expected, const xnote::crypto::SecureBuffer* key, const xnote::crypto::SecureBuffer* dedup_key, const bool padded); // id = the new blob id (BlobFile::newId), key = blob key of that id of a sealed base (nullptr: Open), dedup_key = the HMAC key (nullptr: plain SHA-256); StorageBlobTooLarge when expected is over MAX_BLOB, StorageNoSpace when the free space is under it, StorageIo
         BlobUpload(const BlobUpload& other) = delete;
         BlobUpload(BlobUpload&& other) = delete;
 

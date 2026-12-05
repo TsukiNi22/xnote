@@ -31,6 +31,7 @@ File Description:
     #include <filesystem>                    // std::filesystem::path
     #include <cstdint>                       // std::uint8_t
     #include <cstddef>                       // std::size_t
+    #include <string_view>                   // std::string_view
     #include <string>                        // std::string
     #include <vector>                        // std::vector
     #include <span>                          // std::span
@@ -63,6 +64,7 @@ class SealedFile {
         _cold _nodiscard xnote::storage::sealed::UnlockResult unlock(const xnote::crypto::SecureBuffer& passphrase, xnote::crypto::SecureBuffer& image); // counter written before the KDF; Opened fills image (real or duress alike), a wipe slot destroys the other one first; Destroyed: the files are gone (StorageBaseInvalid, StorageSchemaTooNew, StorageIo)
         _hot void save(const std::span<const std::uint8_t> image); // new envelope of the open region, the other one copied (StorageBaseClosed, StorageTooLarge, StorageIo)
         _cold void close(void) noexcept; // wipe the key, keep the file
+        _cold _nodiscard xnote::crypto::SecureBuffer subKey(const std::string_view info) const; // hkdf(data key of the open region, {}, info), 32 bytes (blobs: ARCHITECTURE section 4 Blobs); StorageBaseClosed when the base is not unsealed
         _cold void setListing(const std::string& alias, const std::string& display_name, const int max_failures); // clear fields of the open base, written at the next save (StorageBaseClosed, StorageInvalidSpec)
         // ------------ Function ---------- //
         /* getter */
