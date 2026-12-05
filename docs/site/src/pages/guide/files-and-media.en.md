@@ -24,10 +24,10 @@ A file is read piece by piece, never whole into memory, and may be 4 GiB at most
 
 | Viewer | Notes |
 |---|---|
-| PDF | PDF.js 6.5.438, served from the app. Scripts inside a PDF never run |
+| PDF | PDF.js 6.5.438, served from the app, page by page with previous and next. Scripts inside a PDF never run; there are no CJK maps and no WebAssembly image decoders |
 | Images and GIF | the browser's own decoder |
 | Audio and video | native players that seek through `Range`, without downloading the whole file |
-| 3D | three.js 0.187.0 with the glTF, OBJ and STL loaders and orbit controls |
+| 3D | three.js 0.187.0 with the glTF, OBJ and STL loaders and orbit controls, auto-rotate and a download button; without WebGL it shows a download link |
 
 Viewers load from the app's own origin and never from the network. A viewer points at the file route; there is no `blob:` address. At lock and at wipe every viewer element is dropped and the page reloads.
 
@@ -46,4 +46,6 @@ The `wipe` answer is as fast as a real unlock whatever the files: the blob folde
 - The plain pieces of a file pass through the HTTP library's string buffers, and the webview's media pipeline and PDF.js keep decoded content out of reach of xnote's zeroing. The reload at lock is the mitigation.
 - The dates of the files are visible. On an encrypted (not restricted) base the file size shows too: the plain size plus 28 bytes per MiB.
 - Flash, copy-on-write file systems and snapshots keep old blocks after an overwrite.
+- Decoded pages and meshes stay in the page until the lock reloads it.
+- A file nobody refers to yet stays 24 hours before a purge removes it.
 - A file a live record uses cannot be deleted by itself (`storage.blob_in_use`).
