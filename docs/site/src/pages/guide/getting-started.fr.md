@@ -53,6 +53,7 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 | Commande | Effet |
 |---|---|
 | `xnote <dossier>` | l'application : ouvre un dossier de base ; un dossier absent ou vide devient une nouvelle base Notebook à son nom, un dossier contenant d'autres fichiers est refusé (`storage.base_not_found`) |
+| `xnote` | l'application sur le sélecteur des bases trouvées dans le [dossier d'installation](page:bases-and-levels#folder) |
 | `xnote --demo` | l'application sur une base Notebook temporaire de fausses données, supprimée à la sortie (pas avec un dossier) |
 | `xnote <dossier> --no-window` | affiche l'adresse de lancement au lieu d'ouvrir un navigateur |
 | `xnote serve <dossier>` | le serveur local seul, sans fenêtre |
@@ -63,6 +64,8 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 |---|---|
 | `-p`, `--port <port>` | port du serveur, `0` (défaut) en choisit un au hasard |
 | `--tty` | interface terminal (pas encore disponible) |
+| `--bases-dir <dossier>` | le dossier d'installation où le sélecteur cherche les bases et crée les nouvelles |
+| `--heartbeat-ttl <s>` | secondes sans battement de la page avant l'effacement d'une base sensible, 2 à 600, `20` par défaut |
 | `-v`, `--verbose <niveau>` | `none`, `basic` (défaut), `advanced` ou `debug` |
 | `-h`, `--help` | affiche l'aide et quitte |
 
@@ -70,7 +73,7 @@ xnote démarre son [serveur local](page:local-server#listen), ouvre l'adresse de
 > L'adresse de lancement contient un ticket qui ne marche qu'une fois, pendant 30 secondes. Ouvrez-la sur la même machine ; un second usage est refusé.
 
 > [!NOTE]
-> Sans dossier et sans `--demo`, xnote s'arrête sur une erreur `InvalidArgument` (code 255) : l'assistant d'installation et la découverte des bases arrivent avec M2. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
+> Sans dossier et sans `--demo`, xnote démarre sur le sélecteur de bases : créer une base, en déverrouiller ou en ouvrir une. `xnote <dossier scellé>` n'est pas encore géré (il échoue avec `storage.base_locked`) : lancez xnote sans dossier et déverrouillez la base depuis le sélecteur. `--tty` arrive avec M3. Ctrl+C et SIGTERM arrêtent xnote proprement (code 0).
 
 > [!NOTE]
 > Le Notebook fonctionne de bout en bout. Les écrans Profiler et Vault montrent des données de démonstration jusqu'à leurs jalons ([feuille de route](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ROADMAP.md)).

@@ -27,6 +27,7 @@ Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/do
 | `GET /api/v1/bases` | every base found, with its level and state (never opens one) |
 | `POST /api/v1/bases` | creates a base, already unlocked (201) |
 | `POST /api/v1/bases/{b}/unlock` | unlocks a sealed base (`passphrase` base64, optional `readOnly`) |
+| `POST /api/v1/bases/{b}/open` | opens an Open base (no passphrase), optional `readOnly` |
 | `POST /api/v1/bases/{b}/lock` | saves, zeroes and locks it |
 | `POST /api/v1/panic` | wipes everything sensitive, then 401 until the next launch |
 | `POST /api/v1/heartbeat` | the page heartbeat of a sensitive base (`{ttl: 20}`) |
@@ -48,7 +49,7 @@ The Notebook kinds are `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snipp
 | 409 | `storage.conflict` | `If-Match` older than the record (`info.rev` is the current one), or the proposed id is taken |
 | 400 | `install.invalid_level`, `install.invalid_alias`, `install.invalid_passphrase` | a create refused: level rule of the mode, alias, passphrase (base64, 1 to 1024 bytes, not equal to the duress one) |
 | 403 | `install.wrong_passphrase`, `install.level_refused` | wrong passphrase (`info.remaining` tries left, `null` without a limit); a non-Open base in the main app |
-| 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists` | lock or unlock of an Open base, base already unlocked, unlock running, folder taken |
+| 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists`, `install.sealed` | lock or unlock of an Open base, open of an encrypted one (use unlock), base already unlocked, unlock running, folder taken |
 | 410 | `install.base_destroyed` | the self-destruct ran: this answer and every later one |
 | 413 | `server.payload_too_large` | a passphrase body over 16 KiB |
 | 428 | `api.precondition_required` | write without `If-Match` |
