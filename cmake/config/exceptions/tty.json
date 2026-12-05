@@ -1,0 +1,22 @@
+{
+    "errors": [
+        {
+            "code": "TtyNoTerminal",
+            "message": "The terminal UI needs a terminal",
+            "info": "Standard input and output must be a terminal (a console on Windows)",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TtyTerminalFailed",
+            "message": "The terminal could not be set up",
+            "info": "The raw mode or the console modes were refused",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TtyEditorFailed",
+            "message": "The external editor could not be run",
+            "info": "Set EDITOR to a program that exists",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
