@@ -7,4 +7,6 @@ set(TESTS_CORE
     xnote/core/Signals.cpp
     xnote/core/BaseStore.cpp
     xnote/core/OpenBase.cpp
+    xnote/core/BaseOpener.cpp
+    xnote/core/Roots.cpp
 )

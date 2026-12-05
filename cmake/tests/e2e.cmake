@@ -4,5 +4,6 @@ set(TESTS_E2E "")
 if(NOT WIN32)
     set(TESTS_E2E
         e2e/Page.cpp
+        e2e/Bases.cpp
     )
 endif()

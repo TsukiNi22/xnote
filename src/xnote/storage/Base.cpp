@@ -180,7 +180,51 @@ bool xnote::storage::Base::isBase(const std::filesystem::path& folder)
     return magic == MAGIC_OPEN || magic.starts_with(MAGIC_SEALED);
 }
 
-void xnote::storage::Base::create(const std::filesystem::path& folder, const xnote::storage::Mode mode, const std::string& name, const int level)
+std::optional<xnote::storage::Peek> xnote::storage::Base::peek(const std::filesystem::path& folder)
+{
+    const std::filesystem::path file = folder / "base.xnote";
+    xnote::storage::Peek peek;
+    std::error_code error;
+    std::string magic;
+
+    if (!std::filesystem::is_regular_file(file, error)) return std::nullopt;
+    magic = magic_of(file);
+    if (magic.starts_with(MAGIC_SEALED)) {
+        const xnote::storage::sealed::Header header = xnote::storage::sealed::SealedFile::probe(folder);
+
+        peek.kind = xnote::storage::BaseKind::Sealed;
+        peek.mode = header.mode;
+        peek.level = header.level;
+        peek.alias = header.alias;
+        peek.displayName = header.displayName;
+        return peek;
+    }
+    if (magic != MAGIC_OPEN) return std::nullopt;
+    sqlite3* db = open_file(file, SQLITE_OPEN_READONLY);
+
+    try {
+        std::string level;
+
+        sqlite3_busy_timeout(db, XNOTE_BUSY_MS);
+        if (meta_of(db, "format") != XNOTE_FORMAT) {
+            sqlite3_close_v2(db);
+            return std::nullopt;
+        }
+        peek.mode = mode_of(meta_of(db, "mode"));
+        peek.name = meta_of(db, "name");
+        peek.owner = meta_of(db, "owner");
+        peek.created = meta_of(db, "created");
+        level = meta_of(db, "level");
+        peek.level = level.size() == 1 && level[0] >= '0' && level[0] <= '3' ? level[0] - '0' : 0;
+    } catch (...) {
+        sqlite3_close_v2(db);
+        throw;
+    }
+    sqlite3_close_v2(db);
+    return peek;
+}
+
+void xnote::storage::Base::create(const std::filesystem::path& folder, const xnote::storage::Mode mode, const std::string& name, const int level, const std::string& owner)
 {
     const std::filesystem::path file = folder / "base.xnote";
     std::error_code error;
@@ -198,12 +242,13 @@ void xnote::storage::Base::create(const std::filesystem::path& folder, const xno
 
         xnote::storage::Transaction transaction(db);
         xnote::storage::Statement statement(db, "INSERT INTO meta (key, value) VALUES (?1, ?2)");
-        const std::array<std::pair<std::string_view, std::string>, 5> meta = {{
+        const std::array<std::pair<std::string_view, std::string>, 6> meta = {{
             {"format", XNOTE_FORMAT},
             {"mode", xnote::storage::Base::modeName(mode)},
             {"name", name},
             {"created", std::to_string(xnote::storage::sql::now())},
             {"level", std::to_string(level)},
+            {"owner", owner},
         }};
 
         for (const auto &[key, value]: meta) {
@@ -306,6 +351,8 @@ void xnote::storage::Base::createSealed(const xnote::storage::sealed::CreateSpec
         other = nullptr;
         this->_mode = spec.mode;
         this->_name = spec.name;
+        this->_owner = spec.owner;
+        this->_created = created;
         this->_level = spec.level;
         this->_saved = xnote::storage::sealed::image::changes(this->_db);
     } catch (...) {
@@ -429,6 +476,8 @@ bool xnote::storage::Base::load_(void)
     }
     this->_mode = mode_of(meta_of(this->_db, "mode"));
     this->_name = meta_of(this->_db, "name");
+    this->_owner = meta_of(this->_db, "owner");
+    this->_created = meta_of(this->_db, "created");
     level = meta_of(this->_db, "level");
     this->_level = level.size() == 1 && level[0] >= '0' && level[0] <= '3' ? level[0] - '0' : 0; // M1 bases have none: Open
     return version < latest;

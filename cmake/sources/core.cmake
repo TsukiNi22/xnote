@@ -11,4 +11,6 @@ set(SRC_CORE
     src/xnote/core/Licenses.cpp
     src/xnote/core/BaseStore.cpp
     src/xnote/core/OpenBase.cpp
+    src/xnote/core/BaseOpener.cpp
+    src/xnote/core/Roots.cpp
 )

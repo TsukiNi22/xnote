@@ -52,12 +52,6 @@ enum class Action: std::uint8_t {
     Lock,
 };
 
-// What the duress passphrase does (chosen at creation, kept in the sealed header by task 2.B)
-enum class DuressAction: std::uint8_t {
-    Decoy, // the decoy slot opens a credible decoy base: nothing to destroy
-    Wipe,  // the real base is destroyed and a fresh empty base of the same mode opens in its place
-};
-
 //----------------------------------------------------------------//
 /* STRUCT */
 

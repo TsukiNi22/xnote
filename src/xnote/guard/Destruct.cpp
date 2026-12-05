@@ -25,7 +25,6 @@ File Description:
 #include "xnote/crypto/Random.hpp"
 #include <system_error>
 #include <filesystem>
-#include <functional>
 #include <algorithm>
 #include <cstdint>
 #include <cstddef>
@@ -92,12 +91,4 @@ std::uintmax_t xnote::guard::Destruct::shred(const std::filesystem::path& folder
     if (failed || std::filesystem::exists(folder, ec))
         throw utils::exception::ErrorException(utils::exception::ExternalCode::GuardDestroy, "some files of the base could not be destroyed");
     return written;
-}
-
-void xnote::guard::Destruct::duress(const xnote::guard::DuressAction action, const std::filesystem::path& folder, const std::function<void(void)>& recreate)
-{
-    if (action == xnote::guard::DuressAction::Decoy) return;
-    (void)xnote::guard::Destruct::shred(folder);
-    std::filesystem::create_directories(folder);
-    if (recreate) recreate();
 }

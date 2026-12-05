@@ -137,6 +137,34 @@ TEST_F(AppTest, WindowOptions) {
     EXPECT_TRUE(options.demo);
 }
 
+TEST_F(AppTest, InstallFolderAndHeartbeatTtl) {
+    initApp(this->_app, {"--no-window", "--bases-dir", "bases-example", "--heartbeat-ttl", "3"});
+    const xnote::core::Options& options = this->_app.getOptions();
+
+    ASSERT_TRUE(options.basesDir.has_value());
+    EXPECT_EQ(*options.basesDir, "bases-example");
+    ASSERT_TRUE(options.heartbeatTtl.has_value());
+    EXPECT_EQ(*options.heartbeatTtl, 3u);
+}
+
+TEST_F(AppTest, NoInstallFolderNorTtlByDefault) {
+    initApp(this->_app, {});
+    EXPECT_FALSE(this->_app.getOptions().basesDir.has_value());
+    EXPECT_FALSE(this->_app.getOptions().heartbeatTtl.has_value());
+}
+
+TEST_F(AppTest, InvalidHeartbeatTtl) {
+    EXPECT_EQ(initError({"--heartbeat-ttl", "1"}), utils::exception::InternalCode::FlagOption);
+    EXPECT_EQ(initError({"--heartbeat-ttl", "601"}), utils::exception::InternalCode::FlagOption);
+    EXPECT_EQ(initError({"--heartbeat-ttl", "ten"}), utils::exception::InternalCode::FlagOption);
+}
+
+TEST_F(AppTest, ServeTakesTheInstallFolder) {
+    initApp(this->_app, {"serve", "--bases-dir", "bases-example"});
+    EXPECT_EQ(this->_app.getOptions().role, xnote::core::Role::Serve);
+    ASSERT_TRUE(this->_app.getOptions().basesDir.has_value());
+}
+
 TEST_F(AppTest, PortShortFlag) {
     initApp(this->_app, {"-p", "0"});
 
@@ -247,17 +275,5 @@ TEST_F(AppTest, RunRefusesAWebDirWithoutIndex) {
         ADD_FAILURE() << "Expected an exception";
     } catch (const utils::exception::IException& e) {
         EXPECT_EQ(e.getCode(), static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::UiWebDirInvalid));
-    }
-}
-
-TEST_F(AppTest, RunRefusesWithoutBaseNorDemo) {
-    xnote::core::App app;
-
-    initApp(app, {"--no-window"});
-    try {
-        app.run();
-        ADD_FAILURE() << "Expected an exception";
-    } catch (const utils::exception::IException& e) {
-        EXPECT_EQ(e.getCode(), utils::exception::InternalCode::InvalidArgument);
     }
 }

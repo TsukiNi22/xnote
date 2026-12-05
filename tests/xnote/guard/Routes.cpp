@@ -112,13 +112,6 @@ class GuardRoutes: public ::testing::Test {
         }
 
         httplib::Headers authorized(void) const {return {{"Cookie", this->_cookie}, {"Origin", this->origin()}};}
-
-        static bool securePages(void) // the bodies of task 2.A: SecureBuffer holds bytes
-        {
-            xnote::crypto::SecureBuffer probe(4);
-
-            return probe.size() == 4;
-        }
 };
 
 } // namespace
@@ -245,7 +238,6 @@ TEST_F(GuardRoutes, NeutralStillAnswersAfterAPanicButNotToAnotherHost) {
 /* ------------------------------- secret body ------------------------------- */
 
 TEST_F(GuardRoutes, TheUnlockBodyGoesToTheSecureBufferOnly) {
-    if (!securePages()) GTEST_SKIP() << "SecureBuffer bodies of task 2.A not in this tree";
     httplib::Client http = this->client();
     const std::string body = "{\"passphrase\":\"ZmFrZS1wYXNz\"}";
     const httplib::Result result = http.Post("/api/v1/bases/b-1/unlock", this->authorized(), body, "application/json");

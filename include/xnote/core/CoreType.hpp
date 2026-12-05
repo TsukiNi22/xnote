@@ -28,7 +28,7 @@ File Description:
     #include <functional>  // std::function
     #include <filesystem>  // std::filesystem::path
     #include <optional>    // std::optional
-    #include <cstdint>     // std::uint8_t, std::uint16_t
+    #include <cstdint>     // std::uint8_t, std::uint16_t, std::uint32_t
     #include <string>      // std::string
 
 namespace xnote::core { // namespace start
@@ -48,6 +48,8 @@ struct Options {
     xnote::core::Role role = xnote::core::Role::App;
     std::optional<std::filesystem::path> base; // base folder given on the command line (none = the bases next to the binary)
     std::optional<std::filesystem::path> webDir; // serve the UI from this folder instead of the embedded pack
+    std::optional<std::filesystem::path> basesDir; // install folder: where the picker looks for bases and creates the new ones (none = see install_roots)
+    std::optional<std::uint32_t> heartbeatTtl; // seconds without a heartbeat of the page before a sensitive base is wiped (none = 20)
     std::uint16_t port = 0; // port of the local server, 0 = random free port
     bool noWindow = false; // print the address instead of opening a window
     bool demo = false; // open a generated base of fake data
