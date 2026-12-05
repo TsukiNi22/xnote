@@ -19,38 +19,34 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/install/BaseCatalog.hpp"
-#include "xnote/install/InstallType.hpp"
-#include "xnote/server/ServerType.hpp"
-#include "xnote/core/BaseOpener.hpp"
-#include "xnote/guard/GuardType.hpp"
-#include "xnote/install/wizard/Wizard.hpp"
-#include "xnote/install/wizard/Targets.hpp"
 #include "xnote/install/wizard/Roles.hpp"
-#include "xnote/install/Levels.hpp"
 #include "xnote/window/IWindow.hpp"
-#include "xnote/server/Server.hpp"
+#include "xnote/tty/ITerminal.hpp"
 #include "xnote/window/Window.hpp"
-#include "xnote/core/OpenBase.hpp"
-#include "xnote/storage/Base.hpp"
+#include "xnote/core/Handoff.hpp"
 #include "xnote/core/Signals.hpp"
+#include "xnote/core/Wiring.hpp"
+#include "xnote/core/Front.hpp"
 #include "xnote/core/Roots.hpp"
-#include "xnote/guard/Guard.hpp"
-#include "xnote/api/ApiType.hpp"
-#include "xnote/ui/Assets.hpp"
 #include "xnote/core/App.hpp"
-#include "xnote/api/Api.hpp"
+#ifdef _WIN32
+    #include "xnote/window/Win32.hpp"
+#endif
 #include <condition_variable>
-#include <cstdlib>
-#include <string>
-#include <optional>
 #include <string_view>
+#include <functional>
 #include <stop_token>
+#include <optional>
 #include <iostream>
+#include <utility>
 #include <chrono>
 #include <thread>
 #include <memory>
+#include <string>
 #include <mutex>
+
+// A second launch waits this long for a copy that is still starting (its record is written once its server listens)
+static constexpr std::chrono::milliseconds HANDOFF_WAIT = std::chrono::milliseconds(5000);
 
 // A signal sets a flag only: the loop looks at it at this rhythm (a wake-up costs nothing, there is no work between two)
 static constexpr std::chrono::milliseconds SIGNAL_POLL = std::chrono::milliseconds(200);
@@ -76,9 +72,10 @@ bool xnote::core::App::waitStop_(const std::stop_token token)
     return true;
 }
 
-void xnote::core::App::loop(const xnote::core::Service& service, xnote::window::IWindow* window, std::ostream& out)
+void xnote::core::App::loop(const xnote::core::Service& service, xnote::window::IWindow* window, std::ostream& out, const std::function<void(void)>& started)
 {
     service.start();
+    if (started) started();
     try {
         const std::string url = service.launchUrl();
 
@@ -106,125 +103,88 @@ void xnote::core::App::loop(const xnote::core::Service& service, xnote::window::
     service.stop();
 }
 
-void xnote::core::App::runLocal_(const bool window)
+void xnote::core::App::runLocal_(void)
 {
-    // Declaration order is the reverse of the end: the base stops first (its last changes still reach the server), then the routes, then the server
-    xnote::ui::Assets assets;
-
-    // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
-    if (this->_options.webDir.has_value()) assets.setWebDir(*this->_options.webDir);
-
-    xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
-    xnote::api::Api api;
-    xnote::core::BaseOpener opener; // the bases unlocked here stop with it, after the catalog and before the routes and the server
-    xnote::install::RoleFacts facts; // the role of the launch (ARCHITECTURE section 6, "Install, roles and settings"): the main app opens Open bases only and runs the wizard
-    const std::string home = std::getenv("HOME") != nullptr ? std::getenv("HOME") : (std::getenv("USERPROFILE") != nullptr ? std::getenv("USERPROFILE") : "");
-    const std::string user = std::getenv("USER") != nullptr ? std::getenv("USER") : (std::getenv("USERNAME") != nullptr ? std::getenv("USERNAME") : "");
-
-    facts.serve = this->_options.role == xnote::core::Role::Serve;
-    facts.baseGiven = this->_options.base.has_value();
-    facts.demo = this->_options.demo;
-    facts.basesDir = this->_options.basesDir;
-    facts.program = xnote::core::program_folder();
-    const xnote::install::AppRole appRole = xnote::install::Roles::detect(facts, opener);
-    xnote::install::BaseCatalog catalog(opener, xnote::core::install_roots(this->_options), appRole == xnote::install::AppRole::Main);
-    xnote::install::TargetsConfig targetsConfig;
-
-    targetsConfig.program = facts.program;
-    targetsConfig.home = home;
-    targetsConfig.data = xnote::core::install_roots(xnote::core::Options{}, {}).front().parent_path();
-    if (!user.empty()) targetsConfig.mediaRoots = {std::filesystem::path("/run/media") / user, std::filesystem::path("/media") / user};
-    xnote::install::Targets targets(opener, targetsConfig);
-    xnote::install::Wizard wizard(opener, targets); // after the opener (it ends first): a wizard job is joined by api.endJobs() before the end
-    std::optional<xnote::core::OpenBase> base; // the base of the command line or the demo; none: the picker only
+    const xnote::core::Options& options = this->_options;
+    const bool wantsWindow = options.role == xnote::core::Role::App && !options.noWindow && options.windowChoice != "none";
+    std::unique_ptr<xnote::tty::ITerminal> terminal;
     std::unique_ptr<xnote::window::IWindow> backend;
-    xnote::api::SessionInfo session;
-    xnote::guard::WipeSteps steps;
+    std::optional<xnote::core::Handoff> handoff;
 
-    // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
-    steps.announce = [&server]() {server.publish("wipe", "{}");};
-    steps.revoke = [&server]() {server.revoke();};
-    steps.close = [this]() {this->requestStop();};
-    // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
-    steps.zero = [&api]() {api.wipeAll();};
-    steps.lock = [&api](const std::string& id) {api.lockBase(id);};
-
-    xnote::guard::GuardConfig config;
-
-    if (this->_options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*this->_options.heartbeatTtl);
-
-    // The base of the command line. An encrypted one cannot be opened without its passphrase: it is listed with the others and
-    // the picker selects it. An Open one is held from the start under its own id, so the catalog must not list it a second time
-    bool sealedBase = false;
-
-    if (this->_options.base.has_value()) {
-        std::optional<xnote::storage::Peek> peek;
-
-        try {
-            peek = xnote::storage::Base::peek(*this->_options.base);
-        } catch (const utils::exception::IException&) { // damaged: OpenBase below says why
-            peek.reset();
-        }
-        if (peek.has_value() && peek->kind == xnote::storage::BaseKind::Sealed) {
-            catalog.addFolder(*this->_options.base);
-            session.launchBase = catalog.idOf(*this->_options.base);
-            sealedBase = true;
-        } else catalog.exclude(*this->_options.base);
+    // --tty: the terminal first, without one nothing is started. --window has no meaning there
+    if (options.role == xnote::core::Role::Tty) {
+        if (options.windowChoice != "auto") std::cerr << "--window is ignored with --tty" << std::endl;
+        terminal = xnote::tty::make_terminal();
     }
-    if ((this->_options.base.has_value() && !sealedBase) || this->_options.demo) base.emplace(this->_options);
-    xnote::guard::Guard guard(config, std::move(steps), {});
 
-    // The web UI answers every GET that is not an API route (one handler, not one route per file)
-    server.setFallback([&assets](const xnote::server::Request& request) {return assets.serve(request);});
-    guard.setOnSensitive([&assets]() {assets.setNoStore();});
-    server.setObserver([&guard](const xnote::server::Request& request) {guard.observe(request);});
+    // Second launch of the same install (a window or the terminal; never the demo, the address-only run or the server): the running copy
+    // raises its window and this one ends. The lock is held to the end of the run, so a copy that crashed leaves nothing behind
+    if ((wantsWindow || terminal != nullptr) && !options.demo) {
+        handoff.emplace(xnote::core::Handoff::runtimeFolder(), xnote::core::Handoff::keyOf(options.base.value_or(xnote::core::install_roots(options).front())));
 
-    // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
-    session.version = XNOTE_VERSION;
-    session.readOnly = base.has_value() && base->getInfo().readOnly;
-    session.appRole = std::string(xnote::install::Roles::name(appRole));
-    api.setSession(session);
-    api.setInstall({&wizard, &targets, appRole, xnote::core::install_roots(this->_options).front(), xnote::install::Roles::portableFolder(facts).has_value()});
-    api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
-    api.setCatalog(catalog);
-    api.setObserver([&guard, &catalog](const std::string& id, const bool opened) {
-        if (!opened) {
-            guard.closed(id);
+        const xnote::core::Claim claim = handoff->claim();
+
+        if (claim == xnote::core::Claim::Taken) {
+            const xnote::core::HandoffAnswer answer = handoff->contact(HANDOFF_WAIT);
+
+            if (answer.reached) {
+                std::cout << "xnote already runs on this install (pid " << answer.pid << "): " << (answer.focused ? "its window was raised." : "switch to it.") << std::endl;
+                return;
+            }
+            std::cerr << "xnote already runs on this install and does not answer: close it first." << std::endl;
+            this->_exitCode = KO;
             return;
         }
-        const xnote::install::BaseEntry entry = catalog.find(id);
-
-        if (entry.level != XNOTE_LEVEL_OPEN) guard.opened(id, entry.folder, xnote::install::Levels::sensitive(entry.level)); // an Open base asks nothing of the guard
-    });
-    if (base.has_value()) api.addBase(base->getInfo(), base->getStore());
-    api.install(server.getRouter());
-    guard.install(server.getRouter());
-    // The window of the chain; a sensitive base is or may be opened (the picker lists sealed bases) unless a plain base or the demo is the only one given.
-    // No usable backend (nullptr): the address is printed, as with --no-window
-    if (window) {
-        xnote::window::WindowOptions windowOptions;
-
-        windowOptions.sensitive = sealedBase || !(base.has_value() && base->getInfo().level == XNOTE_LEVEL_OPEN);
-        backend = xnote::window::make_window(xnote::window::parse_choice(this->_options.windowChoice), windowOptions);
+        if (claim == xnote::core::Claim::Unavailable) handoff.reset(); // no safe per-user folder: the app starts as before
     }
 
-    const xnote::core::Service service = {
-        [&server, &guard]() {server.start(); guard.start();},
-        [&server]() {return server.getLaunchUrl();},
-        [&server, &guard]() {guard.stop(); server.stop();},
-    };
+    xnote::core::Wiring wiring(options, [this]() {this->requestStop();});
+    xnote::window::WindowOptions windowOptions;
+
+    // The window of the chain; a sensitive base is or may be opened (the picker lists sealed bases) unless the role says otherwise
+    // (core/Front.hpp). No usable backend: the terminal when there is one (not asked to print the address), else the address
+    if (wantsWindow) {
+        windowOptions.sensitive = wiring.windowSensitive();
+        backend = xnote::window::make_window(xnote::window::parse_choice(options.windowChoice), windowOptions);
+    }
+    if (terminal == nullptr && xnote::core::pick_front(options.role, options.noWindow, options.windowChoice, backend != nullptr, xnote::tty::is_terminal()) == xnote::core::Front::Terminal)
+        terminal = xnote::tty::make_terminal();
+    if (backend == nullptr && terminal == nullptr) handoff.reset(); // the address is printed: nothing to raise, another copy may run
+    wiring.mount(terminal != nullptr ? "tty" : (backend != nullptr ? xnote::core::window_kind(backend->name()) : "none"), backend != nullptr ? backend->name() : "");
+
+    // The second launch asks this route to raise the window; the record is written once the server listens
+    if (handoff.has_value()) {
+        xnote::window::IWindow* window = backend.get();
+
+        wiring.server.setHandoff([&handoff, window](const std::string_view token) -> std::optional<std::pair<std::string, bool>> {
+            if (!handoff->accepts(token)) return std::nullopt;
+            return std::make_pair(xnote::core::Handoff::proof(token), window != nullptr && window->focus());
+        });
+    }
 
     // Ctrl+C or a termination signal ends the loop; the handlers are removed at the end (a second Ctrl+C kills at once)
     xnote::core::clear_stop_signal();
     xnote::core::install_stop_signals();
+    #ifdef _WIN32
+        (void)xnote::window::on_console_close([this]() {this->requestStop();}); // the console closes, the user logs off, the system shuts down
+    #endif
     try {
-        this->loop(service, backend.get(), std::cout);
+        const std::function<void(void)> published = [&wiring, &handoff]() {
+            if (handoff.has_value()) (void)handoff->publish(wiring.server.getPort());
+        };
+
+        if (terminal != nullptr) this->runTerminal_(wiring, *terminal, published);
+        else this->loop(wiring.service(), backend.get(), std::cout, published);
     } catch (...) {
+        #ifdef _WIN32
+            (void)xnote::window::on_console_close({});
+        #endif
         xnote::core::restore_stop_signals();
         throw;
     }
-    // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
-    if (xnote::core::stop_signalled() && guard.armed()) (void)guard.wipe(xnote::guard::Reason::Signal);
+    #ifdef _WIN32
+        (void)xnote::window::on_console_close({});
+    #endif
+    wiring.finish();
     xnote::core::restore_stop_signals();
-    api.endJobs(); // a wizard job still running uses the opener and the catalog: it ends before them
 }

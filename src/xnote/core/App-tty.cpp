@@ -37,6 +37,7 @@ File Description:
 #include "xnote/core/Roots.hpp"
 #include "xnote/tty/Editor.hpp"
 #include "xnote/ui/Assets.hpp"
+#include "xnote/core/Wiring.hpp"
 #include "xnote/core/App.hpp"
 #include "xnote/tty/Tty.hpp"
 #include "xnote/api/Api.hpp"
@@ -77,79 +78,26 @@ static xnote::tty::Lang environment_lang(void)
     return lang;
 }
 
-void xnote::core::App::runTty_(void)
+void xnote::core::App::runTerminal_(xnote::core::Wiring& wiring, xnote::tty::ITerminal& terminal, const std::function<void(void)>& started)
 {
-    // The terminal first: without one nothing is started
-    std::unique_ptr<xnote::tty::ITerminal> terminal = xnote::tty::make_terminal();
-
-    // Same wiring as the window run (runLocal_), the server and the guard included: the web UI can be opened beside the terminal with
-    // the address of the settings screen. Declaration order is the reverse of the end
-    xnote::ui::Assets assets;
-
-    if (this->_options.webDir.has_value()) assets.setWebDir(*this->_options.webDir);
-    xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
-    xnote::api::Api api;
-    xnote::core::BaseOpener opener;
-    xnote::install::BaseCatalog catalog(opener, xnote::core::install_roots(this->_options));
-    std::optional<xnote::core::OpenBase> base;
-    xnote::api::SessionInfo session;
-    xnote::guard::WipeSteps steps;
-
-    // The wipe: the same four steps. The terminal UI sees the wipe through Guard::wiped and erases its screen
-    steps.announce = [&server]() {server.publish("wipe", "{}");};
-    steps.revoke = [&server]() {server.revoke();};
-    steps.close = [this]() {this->requestStop();};
-    steps.zero = [&api]() {api.wipeAll();};
-    steps.lock = [&api](const std::string& id) {api.lockBase(id);};
-    xnote::guard::GuardConfig config;
-
-    if (this->_options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*this->_options.heartbeatTtl);
-    bool sealedBase = false;
-
-    if (this->_options.base.has_value()) {
-        std::optional<xnote::storage::Peek> peek;
-
-        try {
-            peek = xnote::storage::Base::peek(*this->_options.base);
-        } catch (const utils::exception::IException&) {
-            peek.reset();
-        }
-        if (peek.has_value() && peek->kind == xnote::storage::BaseKind::Sealed) {
-            catalog.addFolder(*this->_options.base);
-            session.launchBase = catalog.idOf(*this->_options.base);
-            sealedBase = true;
-        } else catalog.exclude(*this->_options.base);
-    }
-    if ((this->_options.base.has_value() && !sealedBase) || this->_options.demo) base.emplace(this->_options);
-    xnote::guard::Guard guard(config, std::move(steps), {});
-
-    server.setFallback([&assets](const xnote::server::Request& request) {return assets.serve(request);});
-    guard.setOnSensitive([&assets]() {assets.setNoStore();});
-    server.setObserver([&guard](const xnote::server::Request& request) {guard.observe(request);});
-    session.version = XNOTE_VERSION;
-    session.readOnly = base.has_value() && base->getInfo().readOnly;
-    api.setSession(session);
-    api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
-    api.setCatalog(catalog);
-    api.setObserver([&guard, &catalog](const std::string& id, const bool opened) {
-        if (!opened) {
-            guard.closed(id);
-            return;
-        }
-        const xnote::install::BaseEntry entry = catalog.find(id);
-
-        if (entry.level != XNOTE_LEVEL_OPEN) guard.opened(id, entry.folder, xnote::install::Levels::sensitive(entry.level));
-    });
-    if (base.has_value()) api.addBase(base->getInfo(), base->getStore());
-    api.install(server.getRouter());
-    guard.install(server.getRouter());
+    xnote::guard::Guard& guard = *wiring.guard;
+    xnote::api::Api& api = wiring.api;
 
     // What the screens call. A base opened here is registered in the API (the web UI beside sees it) and watched by the guard
     xnote::tty::Services services;
 
-    services.catalog = &catalog;
-    if (base.has_value()) services.held.push_back({base->getInfo(), &base->getStore()});
-    services.launchBase = session.launchBase;
+    services.catalog = &wiring.catalog;
+    services.wizard = &wiring.wizard;
+    services.targets = &wiring.targets;
+    services.mainRole = wiring.role == xnote::install::AppRole::Main;
+    services.shared = [&api](const std::string& id) -> std::optional<xnote::tty::Held> { // a base the web UI unlocked: one open base for both front-ends
+        xnote::tty::Held held;
+
+        if (!api.find(id, held.info, held.store)) return std::nullopt;
+        return held;
+    };
+    if (wiring.base.has_value()) services.held.push_back({wiring.base->getInfo(), &wiring.base->getStore()});
+    services.launchBase = wiring.session.launchBase;
     services.opened = [&api, &guard](const xnote::install::OpenedBase& opened) {
         if (opened.store != nullptr) api.addBase(info_of(opened.entry), *opened.store);
         if (opened.entry.level != XNOTE_LEVEL_OPEN) guard.opened(opened.entry.id, opened.entry.folder, xnote::install::Levels::sensitive(opened.entry.level));
@@ -166,24 +114,19 @@ void xnote::core::App::runTty_(void)
     xnote::tty::Config look;
 
     look.lang = environment_lang();
-    xnote::core::clear_stop_signal();
-    xnote::core::install_stop_signals();
     try {
-        server.start();
+        wiring.server.start();
         guard.start();
-        services.address = server.getLaunchUrl();
-        xnote::tty::Tty tty(*terminal, services, look);
+        if (started) started();
+        services.address = wiring.server.getLaunchUrl();
+        xnote::tty::Tty tty(terminal, services, look);
 
         tty.run();
     } catch (...) {
         guard.stop();
-        server.stop();
-        xnote::core::restore_stop_signals();
+        wiring.server.stop();
         throw;
     }
     guard.stop();
-    server.stop();
-    // A signal while a sensitive base is unlocked is a wipe, as in the window run
-    if (xnote::core::stop_signalled() && guard.armed()) (void)guard.wipe(xnote::guard::Reason::Signal);
-    xnote::core::restore_stop_signals();
+    wiring.server.stop();
 }

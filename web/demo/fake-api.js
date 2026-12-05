@@ -382,7 +382,7 @@
             const write = req.method !== "GET";
             if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(req.method) < 0) { return fail(405, "server.method_not_allowed", req.method + " is not allowed"); }
             if (server.revoked) { return fail(401, "server.unauthorized", "The session was revoked"); }
-            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null, appRole: server.appRole, window: server.windowKind || undefined }, rev: 0 }); }
+            if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null, appRole: server.appRole, window: server.windowKind ? { kind: server.windowKind, name: "demo-" + server.windowKind } : undefined }, rev: 0 }); }
             if (parts[0] === "install" || parts[0] === "jobs") { return installRoutes(req, parts); }
             if (parts[0] === "bases" || parts[0] === "heartbeat" || parts[0] === "panic") { return baseRoutes(req, parts); }
             if (parts[0] !== "b" || !parts[1] || !parts[2] || parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }

@@ -32,7 +32,8 @@ File Description:
     #include "Access.hpp"      // xnote::server::Access
     #include <string_view>     // std::string_view
     #include <functional>      // std::function
-    #include <utility>         // std::move
+    #include <optional>        // std::optional
+    #include <utility>         // std::move, std::pair
     #include <cstdint>         // std::uint16_t
     #include <memory>          // std::unique_ptr
     #include <string>          // std::string
@@ -56,6 +57,7 @@ class Server {
         mutable xnote::server::Access _access; // locked inside: a launch url can be asked from a const reference
         xnote::server::EventHub _hub;
         xnote::server::Handler _fallback; // GET outside /api: the assets (empty = 404)
+        std::function<std::optional<std::pair<std::string, bool>>(const std::string_view)> _handoff; // POST /handoff: the token in, the proof and "window raised" out (none: wrong token)
         std::function<void(const xnote::server::Request&)> _observer; // sees every routed request before its handler (the guard's idle deadline)
         std::unique_ptr<httplib::Server> _http; // cpp-httplib stays out of the headers
         std::uint16_t _port = 0; // bound port, 0 = not started
@@ -80,8 +82,9 @@ class Server {
         _cold _nodiscard inline std::uint16_t getPort(void) const      {return this->_port;};
 
         /* setter */
-        _cold inline void setFallback(xnote::server::Handler fallback)                             {this->_fallback = std::move(fallback);}; // before start: not thread safe
-        _cold inline void setObserver(std::function<void(const xnote::server::Request&)> observer) {this->_observer = std::move(observer);}; // before start: not thread safe; must not throw
+        _cold inline void setFallback(xnote::server::Handler fallback)                                                           {this->_fallback = std::move(fallback);}; // before start: not thread safe
+        _cold inline void setHandoff(std::function<std::optional<std::pair<std::string, bool>>(const std::string_view)> handoff) {this->_handoff = std::move(handoff);}; // before start: the second launch of the same install (core/Handoff); no cookie, its own token
+        _cold inline void setObserver(std::function<void(const xnote::server::Request&)> observer)                               {this->_observer = std::move(observer);}; // before start: not thread safe; must not throw
 
         // ------------ Operator ---------- //
         Server& operator=(const Server& other) = delete;

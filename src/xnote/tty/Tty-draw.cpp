@@ -26,6 +26,7 @@ File Description:
 
 using xnote::tty::Screen;
 using xnote::tty::Tone;
+using xnote::tty::WizardStep;
 
 static constexpr int MIN_COLS = 40;
 static constexpr int MIN_ROWS = 10;
@@ -55,6 +56,11 @@ std::vector<xnote::tty::Hint> xnote::tty::Tty::hints_(void) const
         case Screen::Editor:   return {{"Ctrl+S", k("k.save")}, {"Esc", k("k.cancel")}};
         case Screen::Settings: return {{"Enter", k("k.change")}, {"Up Down", k("k.move")}, {"Esc", k("k.back")}};
         case Screen::Help:     return {{"Esc", k("k.back")}};
+        case Screen::Prompt:   return {{"Enter", k("k.save")}, {"Esc", k("k.cancel")}};
+        case Screen::Wizard:
+            if (this->_wstep == WizardStep::Running) return {};
+            if (this->_wstep == WizardStep::Done) return {{"Enter", k("k.launch")}, {"Esc", k("k.back")}};
+            return {{"Enter", k("k.next")}, {"Up Down", k("k.move")}, {"Esc", k("k.back")}};
     }
     return {};
 }
@@ -82,6 +88,8 @@ void xnote::tty::Tty::draw(void)
         case Screen::Editor:   info = this->label_() + " · " + this->tr_("edit.title"); break;
         case Screen::Settings: info = this->tr_("settings.sub"); break;
         case Screen::Help:     info = this->tr_("help.sub"); break;
+        case Screen::Wizard:   info = this->tr_("wizard.title"); break;
+        case Screen::Prompt:   info = this->tr_("prompt.title"); break;
     }
     int y = 0;
 
@@ -108,6 +116,8 @@ void xnote::tty::Tty::body_(const xnote::tty::Painter& painter, const xnote::tty
         case Screen::Editor:   this->drawEditor_(painter, rect); break;
         case Screen::Settings: this->drawSettings_(painter, rect); break;
         case Screen::Help:     this->drawHelp_(painter, rect); break;
+        case Screen::Wizard:   this->drawWizard_(painter, rect); break;
+        case Screen::Prompt:   this->drawPrompt_(painter, rect); break;
     }
 }
 
@@ -250,6 +260,17 @@ void xnote::tty::Tty::drawSettings_(const xnote::tty::Painter& painter, const xn
 
     for (int i = 0; i < 3; i++) painter.row(this->_grid, inner.x, inner.y + i, inner.w, this->tr_(names[i]), "< " + values[i] + " >", this->_setting == static_cast<std::size_t>(i));
     int y = inner.y + 4;
+    if (this->sealedOnShow_()) { // the listing settings of the encrypted base on show (the same as PUT /bases/{b}/settings)
+        const xnote::install::BaseEntry entry = this->_services.catalog->find(this->_current);
+        const char* extra[3] = {"settings.alias", "settings.display", "settings.failures"};
+        const std::string current[3] = {entry.alias, entry.displayName.empty() ? this->tr_("settings.none") : entry.displayName, entry.maxFailures < 0 ? "?" : (entry.maxFailures == 0 ? this->tr_("settings.off") : std::to_string(entry.maxFailures))};
+
+        for (int i = 0; i < 3; i++) painter.row(this->_grid, inner.x, y + i, inner.w, this->tr_(extra[i]), current[i], this->_setting == static_cast<std::size_t>(3 + i));
+        y += 4;
+    } else if (this->_services.mainRole && this->session_() != nullptr) {
+        for (const std::string& line: xnote::tty::text::wrap(this->tr_("settings.locked"), inner.w)) painter.text(this->_grid, inner.x, y++, inner.w, line, Tone::Warn, true);
+        y++;
+    }
     const std::function<void(const std::string&, const std::string&)> line = [&](const std::string& name, const std::string& value) {
         if (y >= inner.y + inner.h) return;
         painter.text(this->_grid, inner.x, y, inner.w, xnote::tty::text::pad(name, 12) + value, Tone::Normal, true);

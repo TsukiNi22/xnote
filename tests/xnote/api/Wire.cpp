@@ -181,4 +181,8 @@ TEST(Wire, Session) {
     EXPECT_NE(json.find(R"("launchBase":null)"), std::string::npos);
     info.launchBase = "case-example";
     EXPECT_NE(xnote::api::Wire::session(info).find(R"("launchBase":"case-example")"), std::string::npos);
+    EXPECT_NE(json.find(R"("window":{"kind":"none","name":""})"), std::string::npos); // no front-end named: the address is printed
+    info.windowKind = "webview";
+    info.windowName = "webkitgtk-6.0";
+    EXPECT_NE(xnote::api::Wire::session(info).find(R"("window":{"kind":"webview","name":"webkitgtk-6.0"})"), std::string::npos);
 }

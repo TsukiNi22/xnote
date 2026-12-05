@@ -26,6 +26,8 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>                    // _cold, _hot, _nodiscard
+    #include "../install/wizard/Targets.hpp"      // xnote::install::Targets
+    #include "../install/wizard/Wizard.hpp"       // xnote::install::Wizard, WizardRequest
     #include "../install/BaseCatalog.hpp"         // xnote::install::BaseCatalog
     #include "../crypto/SecureBuffer.hpp"         // xnote::crypto::SecureBuffer
     #include "../api/IRecordStore.hpp"            // xnote::api::IRecordStore
@@ -41,8 +43,11 @@ File Description:
     #include <optional>                           // std::optional
     #include <cstddef>                            // std::size_t
     #include <chrono>                             // std::chrono::steady_clock
+    #include <memory>                             // std::shared_ptr
+    #include <thread>                             // std::jthread
     #include <string>                             // std::string
     #include <vector>                             // std::vector
+    #include <mutex>                              // std::mutex
     #include <map>                                // std::map
 
 namespace xnote::tty { // namespace start
@@ -57,6 +62,28 @@ enum class Screen: std::uint8_t {
     Editor,
     Settings,
     Help,
+    Wizard, // the install wizard of the main role
+    Prompt, // one line typed: the folder to scan, the alias, the display name, the failure limit
+};
+
+enum class WizardStep: std::uint8_t {
+    Target, // a folder or a removable drive
+    Os,     // Linux, Windows or both
+    Mode,   // Notebook, Profiler, Vault
+    Preset, // Open or Restricted
+    Name,   // the name of the base
+    Pass,   // passphrase (Restricted)
+    Confirm,// the same again
+    Summary,// the plan and its warnings
+    Running,
+    Done,
+};
+
+enum class PromptKind: std::uint8_t {
+    Scan,     // the folder of bases to add to the list
+    Alias,    // the listing name of an unlocked encrypted base
+    Display,  // its custom display name
+    Failures, // the failure limit before the self-destruct
 };
 
 //----------------------------------------------------------------//
@@ -83,6 +110,10 @@ struct Services {
     std::function<std::string(const std::string&)> external; // edit a text in $EDITOR (Open bases only); empty function: the in-terminal editor
     std::function<std::chrono::steady_clock::time_point(void)> now; // the clock of the panic key; empty: steady_clock
     std::string launchBase; // id of the encrypted base of the command line: its unlock opens at once
+    xnote::install::Wizard* wizard = nullptr; // the install wizard and its targets (main role only): the same services as POST /install
+    const xnote::install::Targets* targets = nullptr;
+    bool mainRole = false; // the main app: the wizard starts on an empty list, the settings of a base are locked
+    std::function<std::optional<xnote::tty::Held>(const std::string&)> shared; // an encrypted base unlocked by the web UI: the API registry holds it, the terminal joins it instead of asking again
     std::string address; // the address of the web UI, empty when no server runs
 };
 
@@ -158,6 +189,34 @@ class Tty {
         std::vector<std::string> _wrapped;
         int _wrappedWidth = 0;
 
+        /* wizard and prompt (Tty-install.cpp) */
+        struct Job { // the wizard run, on a thread of its own (the key derivation is slow)
+            std::mutex lock;
+            std::string stage;
+            int progress = 0;
+            bool done = false;
+            std::string error;
+            xnote::install::WizardResult result;
+        };
+        xnote::tty::WizardStep _wstep = xnote::tty::WizardStep::Target;
+        std::vector<std::pair<std::filesystem::path, std::string>> _wplaces; // target paths and their labels
+        std::vector<std::string> _wkinds; // folder or removable, in the same order
+        std::size_t _wpick = 0;
+        std::filesystem::path _wtarget;
+        std::string _wkind = "folder";
+        std::optional<xnote::install::TargetOs> _wos;
+        std::string _wmode = "notebook";
+        std::string _wpreset = "open";
+        std::string _wname;
+        std::string _wwarn; // the warnings of the plan, one line
+        xnote::crypto::SecureBuffer _pass2; // the confirmation: wiped as soon as it was compared
+        std::size_t _pass2Chars = 0;
+        std::shared_ptr<xnote::tty::Tty::Job> _job;
+        std::jthread _jobThread;
+        xnote::tty::PromptKind _promptKind = xnote::tty::PromptKind::Scan;
+        std::string _promptText;
+        xnote::tty::Screen _promptBack = xnote::tty::Screen::Picker;
+
         xnote::tty::TextEditor _editor;
         std::string _editId; // empty: a new page
         std::uint64_t _editRev = 0;
@@ -167,7 +226,7 @@ class Tty {
         xnote::crypto::SecureBuffer _pass; // the passphrase being typed: the only place it exists
         std::size_t _passChars = 0;
         bool _unlocking = false;
-        std::size_t _setting = 0;
+        std::size_t _setting = 0; // 0 to 2 the session, then the settings of the base
 
         // ---------- Pre-Function -------- //
         /* tools */
@@ -187,6 +246,21 @@ class Tty {
         _cold void submitUnlock_(void);
         _cold void adopt_(const xnote::install::OpenedBase& opened, const bool catalog);
         _cold void openSession_(const std::string& id);
+
+        /* wizard, discovery, settings of a base (Tty-install.cpp) */
+        _cold void startWizard_(void);
+        _cold void wizardKey_(const xnote::tty::Key& key);
+        _cold void wizardNext_(void); // the step is answered: the next one, the plan, the run
+        _cold void wizardRun_(void);
+        _cold void wizardPoll_(void); // the run ended: the result or its error
+        _cold void drawWizard_(const xnote::tty::Painter& painter, const xnote::tty::Rect& rect);
+        _cold void startPrompt_(const xnote::tty::PromptKind kind, const std::string& initial);
+        _cold void promptKey_(const xnote::tty::Key& key);
+        _cold void submitPrompt_(void);
+        _cold void drawPrompt_(const xnote::tty::Painter& painter, const xnote::tty::Rect& rect);
+        _cold void typeSecret_(const xnote::tty::Key& key, xnote::crypto::SecureBuffer& buffer, std::size_t& chars); // one character into the buffer, Backspace, Ctrl+U: never a string
+        _cold _nodiscard bool sealedOnShow_(void); // the base on show is an unlocked encrypted one whose settings this front-end may change
+        _cold void joinShared_(const std::string& id); // adopt a base the web UI unlocked
 
         /* pages */
         _cold void reload_(void);

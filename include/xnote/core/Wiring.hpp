@@ -1,0 +1,93 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 05/12/2026 by @author Tsukini
+
+File Name:
+##  @file Wiring.hpp
+
+File Description:
+##  Everything one run is made of, built once for the window, the terminal and the address: server, API, catalog, wizard, guard
+\**************************************************************/
+
+#ifndef WIRING_H
+    #define WIRING_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #define _Attribute
+    #include <utils/utils.hpp>                     // _cold, _nodiscard
+    #include "../install/wizard/Targets.hpp"       // xnote::install::Targets
+    #include "../install/wizard/Wizard.hpp"        // xnote::install::Wizard
+    #include "../install/wizard/Roles.hpp"         // xnote::install::Roles
+    #include "../install/BaseCatalog.hpp"          // xnote::install::BaseCatalog
+    #include "../server/Server.hpp"                // xnote::server::Server
+    #include "../guard/Guard.hpp"                  // xnote::guard::Guard
+    #include "../api/ApiType.hpp"                  // xnote::api::SessionInfo
+    #include "../ui/Assets.hpp"                    // xnote::ui::Assets
+    #include "../api/Api.hpp"                      // xnote::api::Api
+    #include "BaseOpener.hpp"                      // xnote::core::BaseOpener
+    #include "OpenBase.hpp"                        // xnote::core::OpenBase
+    #include "CoreType.hpp"                        // xnote::core::Options, Service
+    #include <functional>                          // std::function
+    #include <optional>                            // std::optional
+    #include <memory>                              // std::unique_ptr
+    #include <string>                              // std::string
+
+namespace xnote::core { // namespace start
+//----------------------------------------------------------------//
+/* CLASS */
+
+// Declaration order is the reverse of the end: the guard stops first, then the base (its last changes still reach the server), the
+// wizard and the catalog, the opener, the routes and the server. `stop` is called by the guard's wipe (the app ends)
+class Wiring {
+    private:
+        const xnote::core::Options& _options;
+        bool _sealedGiven = false; // the base of the command line is a sealed one
+
+    public:
+        xnote::ui::Assets assets;
+        xnote::server::Server server;
+        xnote::api::Api api;
+        xnote::core::BaseOpener opener;
+        xnote::install::RoleFacts facts;
+        xnote::install::AppRole role;
+        xnote::install::BaseCatalog catalog;
+        xnote::install::TargetsConfig targetsConfig;
+        xnote::install::Targets targets;
+        xnote::install::Wizard wizard;
+        std::optional<xnote::core::OpenBase> base; // the base of the command line or the demo; none: the picker only
+        xnote::api::SessionInfo session;
+        std::unique_ptr<xnote::guard::Guard> guard;
+
+        // ---------- Pre-Function -------- //
+        _cold _nodiscard bool windowSensitive(void); // the rule of core/Front.hpp on this install
+        _cold void mount(const std::string& windowKind, const std::string& windowName); // the session says which front-end runs, then the routes and the guard are installed
+        _cold _nodiscard xnote::core::Service service(void); // start / stop of the server and the guard, for App::loop
+        _cold void finish(void); // after the loop: a signal while a sensitive base is open is a wipe, then the wizard job ends
+
+        // ------------ Operator ---------- //
+        Wiring& operator=(const Wiring& other) = delete;
+        Wiring& operator=(Wiring&& other) = delete;
+
+        // ---------- Constructor --------- //
+        Wiring(const xnote::core::Options& options, std::function<void(void)> stop);
+        Wiring(const Wiring& other) = delete;
+        Wiring(Wiring&& other) = delete;
+
+        // ----------- Destructor --------- //
+        ~Wiring() = default;
+};
+
+} // namespace end
+
+#endif /* WIRING_H */

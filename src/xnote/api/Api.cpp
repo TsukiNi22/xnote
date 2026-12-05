@@ -128,6 +128,17 @@ void xnote::api::Api::removeBase(const std::string& id)
     this->_bases.erase(id);
 }
 
+bool xnote::api::Api::find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const
+{
+    std::shared_lock<std::shared_mutex> lock(this->_lock);
+    const auto it = this->_bases.find(id);
+
+    if (it == this->_bases.end() || it->second.store == nullptr || it->second.info.locked) return false;
+    info = it->second.info;
+    store = it->second.store;
+    return true;
+}
+
 /* ------------------------------- tools ------------------------------- */
 
 xnote::api::Api::Entry xnote::api::Api::resolve_(const xnote::server::Request& request, const bool write) const

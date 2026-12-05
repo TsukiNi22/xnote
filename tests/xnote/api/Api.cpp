@@ -144,6 +144,21 @@ TEST_F(ApiTest, ReadOnlyBaseReadsButRefusesWrites) {
     EXPECT_TRUE(has(response, "storage.read_only"));
 }
 
+TEST_F(ApiTest, FindGivesAnUnlockedBaseOfTheRegistryAndNothingElse) {
+    xnote::api::BaseInfo info;
+    xnote::api::BaseInfo found;
+    xnote::api::IRecordStore* store = nullptr;
+
+    EXPECT_TRUE(this->_api.find("main", found, store));
+    EXPECT_EQ(found.id, "main");
+    EXPECT_NE(store, nullptr);
+    EXPECT_FALSE(this->_api.find("nothing", found, store));
+    info.id = "vault";
+    info.locked = true;
+    this->_api.addBase(info, this->_store);
+    EXPECT_FALSE(this->_api.find("vault", found, store)); // locked: not shared
+}
+
 TEST_F(ApiTest, RemovedBaseIsGone) {
     this->_api.removeBase("main");
     EXPECT_EQ(this->call(Method::Get, "/api/v1/b/main/pages").status, 404);

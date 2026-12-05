@@ -15,6 +15,7 @@ set(SRC_TTY
     src/xnote/tty/TextEditor.cpp
     src/xnote/tty/Tty.cpp
     src/xnote/tty/Tty-draw.cpp
+    src/xnote/tty/Tty-install.cpp
 
     # Terminal and editor
     src/xnote/tty/Terminal.cpp

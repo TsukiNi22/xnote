@@ -79,6 +79,20 @@ TEST(Errors, TableOfStatuses) {
         {Code::ServerNotFound, 404, "server.not_found"},
         {Code::ServerMethodNotAllowed, 405, "server.method_not_allowed"},
         {Code::ServerTooManyStreams, 503, "server.too_many_streams"},
+        {Code::WindowInvalidUrl, 400, "window.invalid_url"},
+        {Code::WindowOpenFailed, 500, "window.open_failed"},
+        {Code::WindowInvalidChoice, 400, "window.invalid_choice"},
+        {Code::WindowNoBackend, 503, "window.no_backend"},
+        {Code::WindowSensitiveRefused, 403, "window.sensitive_refused"},
+        {Code::WindowProfileRefused, 403, "window.profile_refused"},
+        {Code::WindowProfileFailed, 500, "window.profile_failed"},
+        {Code::WindowSpawnFailed, 500, "window.spawn_failed"},
+        {Code::TtyNoTerminal, 503, "tty.no_terminal"},
+        {Code::TtyTerminalFailed, 500, "tty.terminal_failed"},
+        {Code::TtyEditorFailed, 500, "tty.editor_failed"},
+        {Code::InstallSettingsLocked, 403, "install.settings_locked"},
+        {Code::InstallLaunchRefused, 409, "install.launch_refused"},
+        {Code::InstallBinaryMissing, 409, "install.binary_missing"},
     };
 
     for (const Case& test: cases) {

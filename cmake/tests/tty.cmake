@@ -10,4 +10,5 @@ set(TESTS_TTY
     xnote/tty/Terminal.cpp
     xnote/tty/Editor.cpp
     xnote/tty/Tty.cpp
+    xnote/tty/Install.cpp
 )

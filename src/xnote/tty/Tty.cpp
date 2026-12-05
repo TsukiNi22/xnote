@@ -64,11 +64,13 @@ xnote::tty::Tty::Tty(xnote::tty::ITerminal& terminal, xnote::tty::Services servi
         this->_sessions[held.info.id] = session;
     }
     if (!this->_services.launchBase.empty()) this->startUnlock_(this->_services.launchBase);
+    else if (this->_services.mainRole && this->_services.wizard != nullptr && this->_rows.empty()) this->startWizard_(); // nothing to open: the wizard
 }
 
 xnote::tty::Tty::~Tty()
 {
     this->_editor.wipe();
+    this->_pass2.clear();
     this->_body.assign(this->_body.size(), '\0');
 }
 
@@ -201,14 +203,17 @@ void xnote::tty::Tty::enter_(const xnote::tty::Tty::Row& row)
         return;
     }
     if (row.state == 1) {this->startUnlock_(row.id); return;}
-    if (row.state == 2) {this->say_(this->tr_("picker.elsewhere"), Tone::Warn); return;}
+    if (row.state == 2) { // unlocked by the web UI: the API registry holds it, join it
+        this->joinShared_(row.id);
+        return;
+    }
     try { // an Open base from the catalog
         const xnote::install::OpenedBase opened = this->_services.catalog->open(row.id, false);
 
         this->adopt_(opened, true);
         this->openSession_(row.id);
     } catch (const utils::exception::IException& e) {
-        if (is_code(e, utils::exception::ExternalCode::InstallAlreadyUnlocked)) this->say_(this->tr_("picker.elsewhere"), Tone::Warn);
+        if (is_code(e, utils::exception::ExternalCode::InstallAlreadyUnlocked)) this->joinShared_(row.id);
         else this->say_(e.what(), Tone::Danger);
     }
 }
@@ -237,7 +242,7 @@ void xnote::tty::Tty::submitUnlock_(void)
     } catch (const utils::exception::IException& e) {
         failed = true;
         if (is_code(e, utils::exception::ExternalCode::InstallUnlockBusy)) this->say_(this->tr_("unlock.running"), Tone::Warn);
-        else if (is_code(e, utils::exception::ExternalCode::InstallAlreadyUnlocked)) this->say_(this->tr_("picker.elsewhere"), Tone::Warn);
+        else if (is_code(e, utils::exception::ExternalCode::InstallAlreadyUnlocked)) this->joinShared_(this->_target);
         else this->say_(this->tr_("unlock.failed", {{"why", e.what()}}), Tone::Danger);
     }
     this->_unlocking = false;
@@ -508,7 +513,7 @@ void xnote::tty::Tty::handle(const xnote::tty::Key& key)
 void xnote::tty::Tty::key_(const xnote::tty::Key& key)
 {
     if (key.code == KeyCode::Mouse) {this->mouse_(key); return;}
-    if (this->_message.has_value() && key.code != KeyCode::None && this->_screen != Screen::Unlock) this->_message.reset();
+    if (this->_message.has_value() && key.code != KeyCode::None && this->_screen != Screen::Unlock && this->_screen != Screen::Wizard) this->_message.reset();
     switch (this->_screen) {
         case Screen::Picker:   this->picker_(key); break;
         case Screen::Unlock:   this->unlock_(key); break;
@@ -516,6 +521,8 @@ void xnote::tty::Tty::key_(const xnote::tty::Key& key)
         case Screen::Reader:   this->reader_(key); break;
         case Screen::Editor:   this->editor_(key); break;
         case Screen::Settings: this->settings_(key); break;
+        case Screen::Wizard:   this->wizardKey_(key); break;
+        case Screen::Prompt:   this->promptKey_(key); break;
         case Screen::Help:
             if (key.code == KeyCode::Escape || key.code == KeyCode::Enter || key.code == KeyCode::Help || (key.code == KeyCode::Char && (key.ch == U'q' || key.ch == U'?')))
                 this->_screen = this->_before;
@@ -544,6 +551,8 @@ void xnote::tty::Tty::picker_(const xnote::tty::Key& key)
             else if (key.ch == U'?') this->go_(Screen::Help);
             else if (key.ch == U's') this->go_(Screen::Settings);
             else if (key.ch == U'r') this->refresh_();
+            else if (key.ch == U'w' && this->_services.wizard != nullptr && this->_services.mainRole) this->startWizard_();
+            else if (key.ch == U'd' && this->_services.catalog != nullptr) this->startPrompt_(xnote::tty::PromptKind::Scan, "");
             else if (key.ch == U'j') this->move_(1, this->_rows.size(), this->_pick);
             else if (key.ch == U'k') this->move_(-1, this->_rows.size(), this->_pick);
             else if (key.ch >= U'1' && key.ch <= U'9' && static_cast<std::size_t>(key.ch - U'1') < this->_rows.size()) this->_pick = static_cast<std::size_t>(key.ch - U'1');
@@ -567,35 +576,10 @@ void xnote::tty::Tty::unlock_(const xnote::tty::Key& key)
             this->_message.reset();
             this->submitUnlock_();
             break;
-        case KeyCode::Backspace: {
-            std::size_t size = this->_pass.size();
-
-            if (size == 0) break;
-            while (size > 1 && (this->_pass[size - 1] & 0xC0U) == 0x80U) size--; // back to the lead byte
-            this->_pass.resize(size - 1);
-            this->_passChars--;
+        case KeyCode::Backspace:
+        case KeyCode::Char:
+            this->typeSecret_(key, this->_pass, this->_passChars);
             break;
-        }
-        case KeyCode::Char: {
-            if (key.ctrl || key.alt) {
-                if (key.ctrl && key.ch == U'u') {this->_pass.resize(0); this->_passChars = 0;}
-                break;
-            }
-            std::uint8_t bytes[4] = {0, 0, 0, 0};
-            std::size_t n = 0;
-            const char32_t ch = key.ch;
-
-            if (ch < 0x80) {bytes[0] = static_cast<std::uint8_t>(ch); n = 1;}
-            else if (ch < 0x800) {bytes[0] = static_cast<std::uint8_t>(0xC0 | (ch >> 6)); bytes[1] = static_cast<std::uint8_t>(0x80 | (ch & 0x3F)); n = 2;}
-            else if (ch < 0x10000) {bytes[0] = static_cast<std::uint8_t>(0xE0 | (ch >> 12)); bytes[1] = static_cast<std::uint8_t>(0x80 | ((ch >> 6) & 0x3F)); bytes[2] = static_cast<std::uint8_t>(0x80 | (ch & 0x3F)); n = 3;}
-            else {bytes[0] = static_cast<std::uint8_t>(0xF0 | (ch >> 18)); bytes[1] = static_cast<std::uint8_t>(0x80 | ((ch >> 12) & 0x3F)); bytes[2] = static_cast<std::uint8_t>(0x80 | ((ch >> 6) & 0x3F)); bytes[3] = static_cast<std::uint8_t>(0x80 | (ch & 0x3F)); n = 4;}
-            if (this->_pass.size() + n <= PASSPHRASE_MAX) {
-                this->_pass.append(std::span<const std::uint8_t>(bytes, n));
-                this->_passChars++;
-            }
-            xnote::crypto::memory::wipe(bytes, sizeof(bytes));
-            break;
-        }
         default: break;
     }
 }
@@ -707,6 +691,7 @@ void xnote::tty::Tty::editor_(const xnote::tty::Key& key)
 
 void xnote::tty::Tty::settings_(const xnote::tty::Key& key)
 {
+    const std::size_t last = this->sealedOnShow_() ? 5 : 2; // 3 alias, 4 display name, 5 failure limit
     const std::function<void(int)> change = [this](const int step) {
         if (this->_setting == 0) this->_config.lang = this->_config.lang == xnote::tty::Lang::En ? xnote::tty::Lang::Fr : xnote::tty::Lang::En;
         else if (this->_setting == 1) {
@@ -714,13 +699,22 @@ void xnote::tty::Tty::settings_(const xnote::tty::Key& key)
 
             this->_config.style = static_cast<xnote::tty::Style>(next);
         } else if (this->_setting == 2) this->_config.dark = !this->_config.dark;
+        else {
+            const xnote::tty::Tty::Session* session = this->session_();
+            const xnote::install::BaseEntry entry = session != nullptr ? this->_services.catalog->find(session->info.id) : xnote::install::BaseEntry{};
+
+            if (this->_setting == 3) this->startPrompt_(xnote::tty::PromptKind::Alias, entry.alias);
+            else if (this->_setting == 4) this->startPrompt_(xnote::tty::PromptKind::Display, entry.displayName);
+            else this->startPrompt_(xnote::tty::PromptKind::Failures, entry.maxFailures >= 0 ? std::to_string(entry.maxFailures) : "");
+        }
         this->_shown.clear();
     };
 
+    this->_setting = std::min(this->_setting, last);
     switch (key.code) {
         case KeyCode::Up:    this->_setting = this->_setting > 0 ? this->_setting - 1 : 0; break;
-        case KeyCode::Down:  this->_setting = std::min<std::size_t>(this->_setting + 1, 2); break;
-        case KeyCode::Left:  change(-1); break;
+        case KeyCode::Down:  this->_setting = std::min<std::size_t>(this->_setting + 1, last); break;
+        case KeyCode::Left:  if (this->_setting < 3) change(-1); break;
         case KeyCode::Right:
         case KeyCode::Enter: change(1); break;
         case KeyCode::Help:  this->go_(Screen::Help); break;
@@ -729,7 +723,7 @@ void xnote::tty::Tty::settings_(const xnote::tty::Key& key)
             if (key.ctrl || key.alt) break;
             if (key.ch == U'q') this->_screen = this->_before;
             else if (key.ch == U'?') this->go_(Screen::Help);
-            else if (key.ch == U'j') this->_setting = std::min<std::size_t>(this->_setting + 1, 2);
+            else if (key.ch == U'j') this->_setting = std::min<std::size_t>(this->_setting + 1, last);
             else if (key.ch == U'k') this->_setting = this->_setting > 0 ? this->_setting - 1 : 0;
             break;
         default: break;
@@ -783,6 +777,7 @@ void xnote::tty::Tty::tick(void)
 {
     if (this->_quit) return;
     if (this->_services.beat) this->_services.beat();
+    this->wizardPoll_();
     if (this->_services.wiped && this->_services.wiped()) {this->wipeScreen_(); return;}
     if (this->_services.stopped && this->_services.stopped()) {this->_quit = true; return;}
     const xnote::tty::Size size = this->_terminal.size();

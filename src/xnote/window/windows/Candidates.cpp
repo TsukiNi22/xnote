@@ -35,9 +35,9 @@ std::vector<xnote::window::Candidate> xnote::window::platform_candidates(void)
     /* WebView2: the loader next to xnote.exe and the Evergreen runtime. Not there: the next one is tried */
     candidates.push_back({xnote::window::Kind::Webview, "webview2", []() {return xnote::window::webview2_available();}, [](const xnote::window::WindowOptions& options) -> std::unique_ptr<xnote::window::IWindow> {return std::make_unique<xnote::window::WebView2Window>(options);}});
 
-    /* Edge --app: a temp profile on disk, so never for a sensitive base (nullptr: skipped, the chain goes on) */
+    /* Edge --app: a temp profile on disk, so never for a sensitive base (the chain goes on; forced with --window app, the answer is WindowSensitiveRefused) */
     candidates.push_back({xnote::window::Kind::App, "edge", []() {return !xnote::window::edge_executable().empty();}, [](const xnote::window::WindowOptions& options) -> std::unique_ptr<xnote::window::IWindow> {
-        if (options.sensitive) return nullptr;
+        if (options.sensitive) throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowSensitiveRefused, "the Edge window keeps its profile on disk: not for a sensitive base");
         return std::make_unique<xnote::window::Chromium>(xnote::window::edge_executable(), options);
     }});
 

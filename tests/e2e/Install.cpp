@@ -78,6 +78,7 @@ class InstallE2e: public E2eTest {
 TEST_F(InstallE2e, TheMainAppWizardWritesARestrictedBaseThenTheCopyIsALauncherThatUnlocksIt) {
     ASSERT_NO_FATAL_FAILURE(this->startMain());
     EXPECT_TRUE(has(this->send("GET", "/api/v1/session"), "\"appRole\":\"main\""));
+    EXPECT_TRUE(has(this->send("GET", "/api/v1/session"), "\"window\":{\"kind\":\"none\"")); // --no-window: the address is printed
     EXPECT_TRUE(has(this->send("GET", "/api/v1/install"), "\"wizard\":true"));
     // the main app itself creates Open bases only
     const httplib::Result refused = this->send("POST", "/api/v1/bases", "{\"mode\":\"profiler\",\"preset\":\"restricted\",\"name\":\"x\",\"passphrase\":\"" + PASS + "\"}");
@@ -118,6 +119,12 @@ TEST_F(InstallE2e, TheMainAppWizardWritesARestrictedBaseThenTheCopyIsALauncherTh
     EXPECT_NE(settings->body.find("\"maxFailures\":4"), std::string::npos) << settings->body;
     EXPECT_NE(settings->body.find("\"editable\":true"), std::string::npos);
     EXPECT_TRUE(has(this->send("PUT", "/api/v1/bases/" + id + "/settings", "{\"alias\":\"Badger\",\"maxFailures\":7}"), "\"alias\":\"Badger\""));
+    EXPECT_TRUE(has(this->send("GET", "/api/v1/bases"), "\"alias\":\"Badger\""));
+    const httplib::Result locked = this->send("POST", "/api/v1/bases/" + id + "/lock");
+
+    ASSERT_TRUE(locked);
+    EXPECT_EQ(locked->status, 200) << locked->body;
+    EXPECT_TRUE(has(this->send("GET", "/api/v1/bases/" + id + "/settings"), "\"lockReason\":\"base_locked\"")); // locked again, the new name kept
     EXPECT_TRUE(has(this->send("GET", "/api/v1/bases"), "\"alias\":\"Badger\""));
 }
 
