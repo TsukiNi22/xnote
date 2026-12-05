@@ -7,7 +7,8 @@ license; `xnote --licenses` lists the ones linked into the binary.
 | --------- | ------- | ------- | -------------- |
 | [libutils](https://github.com/TsukiNi22/libutils) | >= 5.0.0 | MIT | static library |
 | c2dmp (`utils::algorithms::c2dmp`, in libutils) | with libutils | MIT **for xnote only** (see below) | fuzzy search, text tools |
-| [OpenSSL](https://www.openssl.org) | >= 3.0 (system) | Apache-2.0 | dynamically linked, not shipped on Linux |
+| [OpenSSL](https://www.openssl.org) | 3.5.10 | Apache-2.0 | statically linked in the release packages (system library in dev builds) |
+| [zlib](https://zlib.net) | 1.4 | Zlib | statically linked (superbuild) |
 | [SQLite](https://sqlite.org) | 3.54.1 | public domain | compiled in (`third_party/sqlite`) |
 | [yyjson](https://github.com/ibireme/yyjson) | 0.13.0 | MIT | compiled in (`third_party/yyjson`) |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | 0.69.0 | MIT | compiled in (`third_party/httplib`) |
@@ -27,9 +28,13 @@ Copyright (c) 2026 Tsukini. MIT license: <https://github.com/TsukiNi22/libutils/
 
 ## OpenSSL
 
-Copyright (c) 1998-2025 The OpenSSL Project Authors.
+Copyright (c) 1998-2026 The OpenSSL Project Authors.
 Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson.
 Apache License 2.0: <https://www.openssl.org/source/license.html>.
+
+## zlib
+
+Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler. zlib license: <https://zlib.net/zlib_license.html>.
 
 ## SQLite
 
