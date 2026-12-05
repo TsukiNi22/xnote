@@ -1,0 +1,405 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file BaseCatalog.cpp
+
+File Description:
+##  You know, I don t think there are good or bad descriptions,
+##  for me, life is all about functions...
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xnote/crypto/SecureBuffer.hpp"
+#include "xnote/install/BaseCatalog.hpp"
+#include "xnote/install/IBaseOpener.hpp"
+#include "xnote/install/InstallType.hpp"
+#include "xnote/install/Discovery.hpp"
+#include "xnote/install/Aliases.hpp"
+#include "xnote/install/Levels.hpp"
+#include <filesystem>
+#include <algorithm>
+#include <exception>
+#include <utility>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include <mutex>
+#include <set>
+
+#define XNOTE_ID_ATTEMPTS 64 // random ids tried before giving up
+#define XNOTE_NAME_MAX 128 // bytes of a name or an owner
+#define XNOTE_FAILURES_MAX 50 // self-destruct threshold at most
+#define XNOTE_FAILURES_DEFAULT 5 // self-destruct threshold by default
+
+namespace fs = std::filesystem;
+using utils::exception::ErrorException;
+using utils::exception::ExternalCode;
+
+/* ------------------------------- helpers ------------------------------- */
+
+namespace {
+
+[[noreturn]] void bad_request(const std::string& info)
+{
+    throw ErrorException(ExternalCode::ApiBadRequest, info);
+}
+
+void check_text(const std::string& text, const bool required, const std::string& what)
+{
+    bool valid = text.size() <= XNOTE_NAME_MAX && (!required || !text.empty());
+
+    for (const char c: text)
+        valid = valid && static_cast<unsigned char>(c) >= 0x20 && c != 0x7f;
+    if (!valid) bad_request(what);
+}
+
+// 12 random hex digits: the folder of a sealed base leaks nothing
+std::string random_id(const xnote::install::Dice& dice)
+{
+    static const char HEX[] = "0123456789abcdef";
+    std::string id = "b-";
+
+    for (std::size_t i = 0; i < 12; i++)
+        id += HEX[dice(16)];
+    return id;
+}
+
+// Removes a folder created here when the creation fails
+class FolderGuard {
+    private:
+        fs::path _folder;
+        bool _armed = true;
+
+    public:
+        explicit FolderGuard(fs::path folder): _folder{std::move(folder)} {}
+        void keep(void) {this->_armed = false;};
+        ~FolderGuard()
+        {
+            std::error_code error;
+
+            if (this->_armed) fs::remove_all(this->_folder, error);
+        }
+};
+
+} // namespace
+
+/* ------------------------------- setup ------------------------------- */
+
+xnote::install::BaseCatalog::BaseCatalog(xnote::install::IBaseOpener& opener, std::vector<std::filesystem::path> roots, const bool mainRole, xnote::install::Dice dice)
+: _opener{opener}, _discovery{opener, std::move(roots)}, _mainRole{mainRole}, _dice{dice ? std::move(dice) : xnote::install::Aliases::randomDice()}
+{
+}
+
+/* ------------------------------- tools ------------------------------- */
+
+void xnote::install::BaseCatalog::refresh_(void)
+{
+    std::vector<xnote::install::BaseEntry> found = this->_discovery.scan();
+    std::lock_guard<std::mutex> lock(this->_lock);
+    std::map<std::string, xnote::install::BaseEntry> known;
+    std::vector<xnote::install::BaseEntry> fresh;
+
+    for (const auto &[id, entry]: this->_known) { // a base opened here stays known even when its folder is not scanned
+        if (this->_open.find(id) != this->_open.end()) known[id] = entry;
+    }
+    for (xnote::install::BaseEntry& entry: found) { // first the folders that already have an id: ids stay stable
+        std::string id;
+
+        for (const auto &[oldId, oldEntry]: this->_known) {
+            if (oldEntry.folder == entry.folder) id = oldId;
+        }
+        if (id.empty()) {
+            fresh.push_back(std::move(entry));
+            continue;
+        }
+        if (this->_open.find(id) != this->_open.end()) continue; // its opened entry is kept
+        entry.id = id;
+        known[id] = std::move(entry);
+    }
+    for (xnote::install::BaseEntry& entry: fresh) {
+        const std::string base = xnote::install::Discovery::slug(entry.folder.filename().string());
+        std::string id = base;
+
+        for (std::size_t n = 2; known.find(id) != known.end() || this->_destroyed.find(id) != this->_destroyed.end(); n++)
+            id = base.substr(0, 60) + "-" + std::to_string(n);
+        entry.id = id;
+        known[id] = std::move(entry);
+    }
+    this->_known = std::move(known);
+}
+
+xnote::install::BaseEntry xnote::install::BaseCatalog::view_(const xnote::install::BaseEntry& found) const
+{
+    xnote::install::BaseEntry entry = found;
+    const auto open = this->_open.find(found.id);
+
+    if (open != this->_open.end()) {
+        entry = open->second;
+        entry.locked = false;
+    } else {
+        entry.locked = found.kind == "sealed";
+        if (entry.locked) { // encrypted: only the clear part is known
+            entry.name.clear();
+            entry.owner.clear();
+            entry.created.clear();
+        }
+        entry.readOnly = false;
+    }
+    entry.refused = this->_mainRole && entry.level != XNOTE_LEVEL_OPEN;
+    if (entry.refused) entry.locked = true;
+    return entry;
+}
+
+std::set<std::string> xnote::install::BaseCatalog::taken_(void) const
+{
+    std::set<std::string> names;
+
+    for (const auto &[id, entry]: this->_known) {
+        names.insert(entry.alias);
+        if (!entry.displayName.empty()) names.insert(entry.displayName);
+    }
+    return names;
+}
+
+/* ------------------------------- list, find ------------------------------- */
+
+std::vector<xnote::install::BaseEntry> xnote::install::BaseCatalog::list(void)
+{
+    std::vector<xnote::install::BaseEntry> entries;
+
+    this->refresh_();
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    for (const auto &[id, found]: this->_known)
+        entries.push_back(this->view_(found));
+    std::sort(entries.begin(), entries.end(), [](const xnote::install::BaseEntry& a, const xnote::install::BaseEntry& b) {
+        const std::string& left = a.displayName.empty() ? a.alias : a.displayName;
+        const std::string& right = b.displayName.empty() ? b.alias : b.displayName;
+
+        return left == right ? a.id < b.id : left < right;
+    });
+    return entries;
+}
+
+xnote::install::BaseEntry xnote::install::BaseCatalog::find(const std::string& id)
+{
+    for (int attempt = 0; attempt < 2; attempt++) {
+        {
+            std::lock_guard<std::mutex> lock(this->_lock);
+
+            if (this->_destroyed.find(id) != this->_destroyed.end()) throw ErrorException(ExternalCode::InstallBaseDestroyed);
+            const auto it = this->_known.find(id);
+
+            if (it != this->_known.end()) return this->view_(it->second);
+        }
+        if (attempt == 0) this->refresh_(); // a base added since the last listing
+    }
+    throw ErrorException(ExternalCode::ApiBaseNotFound);
+}
+
+bool xnote::install::BaseCatalog::isUnlocked(const std::string& id) const
+{
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    return this->_open.find(id) != this->_open.end();
+}
+
+/* ------------------------------- unlock, lock ------------------------------- */
+
+void xnote::install::BaseCatalog::checkUnlock(const xnote::install::BaseEntry& entry) const
+{
+    if (entry.refused) throw ErrorException(ExternalCode::InstallLevelRefused);
+    if (entry.kind != "sealed") throw ErrorException(ExternalCode::InstallNotSealed);
+}
+
+xnote::install::UnlockOutcome xnote::install::BaseCatalog::unlock(const std::string& id, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly)
+{
+    const xnote::install::BaseEntry entry = this->find(id);
+    xnote::install::UnlockOutcome outcome;
+
+    this->checkUnlock(entry);
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        if (this->_open.find(id) != this->_open.end()) throw ErrorException(ExternalCode::InstallAlreadyUnlocked);
+        if (!this->_busy.insert(id).second) throw ErrorException(ExternalCode::InstallUnlockBusy);
+    }
+    try {
+        outcome = this->_opener.unlock(entry, passphrase, readOnly);
+    } catch (...) {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        this->_busy.erase(id);
+        throw;
+    }
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_busy.erase(id);
+    if (outcome.status == xnote::install::UnlockStatus::Destroyed) {
+        this->_destroyed.insert(id);
+        this->_known.erase(id);
+        return outcome;
+    }
+    if (outcome.status == xnote::install::UnlockStatus::Opened) {
+        xnote::install::BaseEntry& opened = outcome.opened.entry;
+
+        opened.id = id;
+        opened.folder = entry.folder;
+        opened.kind = entry.kind;
+        opened.level = entry.level;
+        opened.mode = entry.mode;
+        opened.alias = entry.alias;
+        opened.displayName = entry.displayName;
+        opened.locked = false;
+        opened.refused = false;
+        opened.readOnly = readOnly;
+        this->_open[id] = opened;
+    }
+    return outcome;
+}
+
+xnote::install::BaseEntry xnote::install::BaseCatalog::lock(const std::string& id)
+{
+    xnote::install::BaseEntry entry = this->find(id);
+    bool wasOpen = false;
+
+    if (entry.kind != "sealed") throw ErrorException(ExternalCode::InstallNotSealed);
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        wasOpen = this->_open.erase(id) > 0; // locked from now on, whatever the save says
+    }
+    entry = this->find(id);
+    if (wasOpen) this->_opener.lock(entry);
+    return entry;
+}
+
+void xnote::install::BaseCatalog::wipeAll(void)
+{
+    std::vector<xnote::install::BaseEntry> opened;
+
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        for (const auto &[id, entry]: this->_open) {
+            if (entry.kind == "sealed" || xnote::install::Levels::sensitive(entry.level)) opened.push_back(entry);
+        }
+        for (const xnote::install::BaseEntry& entry: opened)
+            this->_open.erase(entry.id);
+    }
+    for (const xnote::install::BaseEntry& entry: opened) {
+        try {
+            this->_opener.wipe(entry);
+        } catch (...) { // a wipe never stops halfway: the next base is wiped anyway
+            continue;
+        }
+    }
+}
+
+/* ------------------------------- create ------------------------------- */
+
+xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress)
+{
+    const int level = xnote::install::Levels::resolve(request);
+    const bool sealed = xnote::install::Levels::encrypted(level);
+    xnote::install::CreateSpec spec;
+    std::lock_guard<std::mutex> creating(this->_createLock);
+
+    if (this->_mainRole && level != XNOTE_LEVEL_OPEN) throw ErrorException(ExternalCode::InstallLevelRefused);
+    check_text(request.name, true, "name");
+    check_text(request.owner, false, "owner");
+    if (!sealed && (request.alias || request.theme || request.displayName || request.duressAction || request.maxFailures || request.hasPassphrase || request.hasDuress))
+        bad_request("a field of the encrypted bases only");
+    if (request.alias && request.theme) bad_request("alias and theme");
+    if (request.hasDuress != request.duressAction.has_value()) bad_request("duress");
+    if (request.duressAction && *request.duressAction != "decoy" && *request.duressAction != "wipe") bad_request("duress action");
+    if (request.maxFailures && (*request.maxFailures < 0 || *request.maxFailures > XNOTE_FAILURES_MAX)) bad_request("maxFailures");
+    if (sealed) {
+        if (!request.hasPassphrase || passphrase == nullptr || passphrase->empty()) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "passphrase");
+        if (request.hasDuress && (duress == nullptr || duress->empty() || duress->equals(*passphrase))) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");
+        if (request.displayName) {
+            xnote::install::Aliases::checkDisplayName(*request.displayName);
+            if (!request.displayNameAck) throw ErrorException(ExternalCode::InstallInvalidAlias, "the display name is readable without the passphrase: acknowledge it");
+        }
+        if (request.theme && !request.theme->empty() && !xnote::install::Aliases::isTheme(*request.theme)) bad_request("theme");
+        if (request.alias) xnote::install::Aliases::checkAlias(*request.alias);
+    }
+    this->refresh_();
+
+    std::string id;
+    std::set<std::string> ids;
+    std::set<std::string> names;
+
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        for (const auto &[known, entry]: this->_known)
+            ids.insert(known);
+        ids.insert(this->_destroyed.begin(), this->_destroyed.end());
+        names = this->taken_();
+    }
+    const std::vector<fs::path>& roots = this->_discovery.roots();
+
+    if (roots.empty()) bad_request("no install folder");
+    spec.mode = request.mode;
+    spec.level = level;
+    spec.name = request.name;
+    spec.owner = request.owner;
+    if (sealed) {
+        spec.alias = request.alias ? xnote::install::Aliases::unique(*request.alias, names) : xnote::install::Aliases::generate(request.theme.value_or(""), names, this->_dice);
+        spec.displayName = request.displayName.value_or("");
+        spec.duressAction = request.duressAction.value_or("");
+        spec.maxFailures = request.maxFailures.value_or(XNOTE_FAILURES_DEFAULT);
+        for (std::size_t attempt = 0; attempt == 0 || ids.find(id) != ids.end() || fs::exists(roots.front() / id); attempt++) {
+            if (attempt >= XNOTE_ID_ATTEMPTS) throw ErrorException(ExternalCode::InstallBaseExists, "id");
+            id = random_id(this->_dice);
+        }
+    } else {
+        spec.alias = request.name;
+        const std::string base = xnote::install::Discovery::slug(request.name);
+
+        id = base;
+        for (std::size_t n = 2; ids.find(id) != ids.end() || fs::exists(roots.front() / id); n++)
+            id = base.substr(0, 60) + "-" + std::to_string(n);
+    }
+    const fs::path folder = roots.front() / id;
+    std::error_code error;
+
+    fs::create_directories(roots.front(), error);
+    if (!fs::create_directory(folder, error) || error) throw ErrorException(error ? ExternalCode::StorageIo : ExternalCode::InstallBaseExists);
+    FolderGuard guard(folder);
+    xnote::crypto::SecureBuffer none;
+    xnote::install::OpenedBase opened = this->_opener.create(folder, spec, passphrase != nullptr ? *passphrase : none, duress);
+
+    guard.keep();
+    opened.entry.id = id;
+    opened.entry.folder = folder;
+    opened.entry.mode = spec.mode;
+    opened.entry.level = level;
+    opened.entry.kind = sealed ? "sealed" : "open";
+    opened.entry.alias = spec.alias;
+    opened.entry.displayName = spec.displayName;
+    opened.entry.locked = false;
+    opened.entry.refused = false;
+    opened.entry.readOnly = false;
+    if (opened.entry.name.empty()) opened.entry.name = spec.name;
+    if (opened.entry.owner.empty()) opened.entry.owner = spec.owner;
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_known[id] = opened.entry;
+    this->_open[id] = opened.entry;
+    return opened;
+}

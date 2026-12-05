@@ -1,0 +1,93 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 04/12/2026 by @author Tsukini
+
+File Name:
+##  @file BaseCatalog.hpp
+
+File Description:
+##  The bases of the install: list, create, unlock and lock through an IBaseOpener, with the rules of the role and of the levels
+\**************************************************************/
+
+#ifndef BASECATALOG_H
+    #define BASECATALOG_H
+
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+
+    /* type */
+    #define _Attribute
+    #include <utils/utils.hpp>                  // _cold, _hot, _nodiscard
+    #include "../crypto/SecureBuffer.hpp"       // xnote::crypto::SecureBuffer
+    #include "IBaseOpener.hpp"                  // xnote::install::IBaseOpener
+    #include "InstallType.hpp"                  // BaseEntry, CreateRequest, OpenedBase, UnlockOutcome
+    #include "Discovery.hpp"                    // xnote::install::Discovery
+    #include "Aliases.hpp"                      // xnote::install::Dice
+    #include <filesystem>                       // std::filesystem::path
+    #include <string>                           // std::string
+    #include <vector>                           // std::vector
+    #include <mutex>                            // std::mutex
+    #include <map>                              // std::map
+    #include <set>                              // std::set
+
+namespace xnote::install { // namespace start
+//----------------------------------------------------------------//
+/* CLASS */
+
+// Thread safe. The main app role (mainRole) finds every base but opens Open ones only: the others are listed locked and
+// refused. The first root is the install folder where new bases are created
+class BaseCatalog {
+    private:
+        xnote::install::IBaseOpener& _opener;
+        xnote::install::Discovery _discovery;
+        bool _mainRole;
+        xnote::install::Dice _dice;
+        mutable std::mutex _lock; // the maps below
+        std::mutex _createLock; // one creation at a time (ids and folders)
+        std::map<std::string, xnote::install::BaseEntry> _known; // by id: found or created
+        std::map<std::string, xnote::install::BaseEntry> _open; // by id: unlocked sealed bases and the ones opened here
+        std::set<std::string> _busy; // unlocks running
+        std::set<std::string> _destroyed; // self-destructed: listed no more, every call is InstallBaseDestroyed
+
+        // ---------- Pre-Function -------- //
+        /* tools */
+        _cold void refresh_(void); // scan and give an id to each new folder (ids stay stable)
+        _cold _nodiscard xnote::install::BaseEntry view_(const xnote::install::BaseEntry& found) const; // the entry as the listing shows it (_lock held)
+        _cold _nodiscard std::set<std::string> taken_(void) const; // listing names in use (_lock held)
+
+    public:
+        // ---------- Pre-Function -------- //
+        _cold _nodiscard std::vector<xnote::install::BaseEntry> list(void); // every base, sorted by alias, none opened
+        _cold _nodiscard xnote::install::BaseEntry find(const std::string& id); // ApiBaseNotFound, InstallBaseDestroyed
+        _cold void checkUnlock(const xnote::install::BaseEntry& entry) const; // InstallLevelRefused (main role, level above 0), InstallNotSealed
+        _cold _nodiscard bool isUnlocked(const std::string& id) const;
+        _cold _nodiscard xnote::install::OpenedBase create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress); // the rules of the level, aliases and secrets; 201 of POST /bases
+        _cold _nodiscard xnote::install::UnlockOutcome unlock(const std::string& id, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly); // InstallAlreadyUnlocked, InstallUnlockBusy + checkUnlock; a wrong passphrase is an outcome
+        _cold _nodiscard xnote::install::BaseEntry lock(const std::string& id); // idempotent; the entry locked; the opener's exception (StorageIo) comes after the base is locked
+
+        _cold void wipeAll(void); // panic: every unlocked sealed or sensitive base zeroed without a final save (the opener's wipe), then locked; never throws
+
+        // ------------ Operator ---------- //
+        BaseCatalog& operator=(const BaseCatalog& other) = delete;
+        BaseCatalog& operator=(BaseCatalog&& other) = delete;
+
+        // ---------- Constructor --------- //
+        BaseCatalog(xnote::install::IBaseOpener& opener, std::vector<std::filesystem::path> roots, const bool mainRole = false, xnote::install::Dice dice = {});
+
+        BaseCatalog(const BaseCatalog& other) = delete;
+        BaseCatalog(BaseCatalog&& other) = delete;
+
+        // ----------- Destructor --------- //
+        ~BaseCatalog() = default;
+};
+
+} // namespace end
+#endif /* BASECATALOG_H */

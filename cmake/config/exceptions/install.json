@@ -1,0 +1,55 @@
+{
+    "errors": [
+        {
+            "code": "InstallInvalidLevel",
+            "message": "This level is not allowed for this mode",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallInvalidAlias",
+            "message": "Invalid alias or display name",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallInvalidPassphrase",
+            "message": "Invalid passphrase",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallWrongPassphrase",
+            "message": "Wrong passphrase",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallBaseDestroyed",
+            "message": "The base was destroyed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallNotSealed",
+            "message": "This base is not encrypted",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallAlreadyUnlocked",
+            "message": "This base is already unlocked",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallUnlockBusy",
+            "message": "An unlock of this base is already running",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallBaseExists",
+            "message": "A base already exists here",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallLevelRefused",
+            "message": "This application opens Open bases only",
+            "info": "Launch the base from its own folder to open an encrypted or sensitive base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
