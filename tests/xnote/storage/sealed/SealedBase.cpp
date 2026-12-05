@@ -309,25 +309,37 @@ TEST(SealedWorker, SetListingIsSaved) {
 TEST(SealedWorker, WipeCancelsAndNeverSaves) {
     tests::storage::TempBase temp(true);
     sealed::UnlockResult result;
+    std::promise<void> running;
     std::promise<void> gate;
     std::shared_future<void> opened = gate.get_future().share();
     std::vector<std::uint8_t> before;
+    bool closed = false;
 
     make(temp);
-    before = tests::sealed::load(temp.getFolder() / "base.xnote");
     std::unique_ptr<xnote::storage::BaseWorker> worker = xnote::storage::BaseWorker::unseal(temp.getFolder(), secret(tests::sealed::REAL), false, result);
     ASSERT_NE(worker, nullptr);
     before = tests::sealed::load(temp.getFolder() / "base.xnote");
-    std::future<void> first = worker->submit([opened](xnote::storage::Repository& repository) {
+    std::future<void> first = worker->submit([&running, opened](xnote::storage::Repository& repository) {
+        running.set_value();
         opened.wait();
         (void)repository.create("pages", "{}", {"Ada example", false}, "lost");
     });
+
+    running.get_future().wait(); // the first job holds the worker: no timing assumption
     std::future<void> second = worker->submit([](xnote::storage::Repository& repository) {(void)repository.create("pages", "{}", {"Ada example", false}, "never");});
     std::thread panic([&worker](void) {worker->wipe();});
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    for (int i = 0; i < 10000 && !closed; ++i) { // the wipe is under way once a new job is refused (10 s at most)
+        try {
+            (void)worker->submit([](xnote::storage::Repository& repository) {(void)repository;});
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        } catch (const utils::exception::IException& e) {
+            closed = e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageBaseClosed);
+        }
+    }
     gate.set_value();
     panic.join();
+    EXPECT_TRUE(closed);
     EXPECT_NO_THROW(wait(first)); // already running: it ends
     tests::storage::expectCode([&](void) {wait(second);}, utils::exception::ExternalCode::StorageBaseClosed);
     EXPECT_FALSE(worker->getBase().isOpen());
