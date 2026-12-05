@@ -39,6 +39,9 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"yyjson", "0.13.0", "MIT", "https://github.com/ibireme/yyjson"},
         {"cpp-httplib", "0.69.0", "MIT", "https://github.com/yhirose/cpp-httplib"},
         {"WebView2 SDK", "1.0.4314.35", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2"}, // the header, and WebView2Loader.dll shipped beside xnote.exe (Windows)
+        {"PDF.js", "6.5.438", "Apache-2.0", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs, in the embedded web pack
+        {"PDF.js standard fonts (Foxit, Liberation Sans)", "6.5.438", "Foxit license, Liberation license (GPLv2 with the font exception)", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs/standard_fonts
+        {"three.js", "0.187.0", "MIT", "https://threejs.org"}, // web/vendor/three, in the embedded web pack
     };
     return list;
 }
