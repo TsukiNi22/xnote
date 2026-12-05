@@ -25,10 +25,11 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp> // _hot, _cold, _nodiscard
-    #include <cstdint>         // std::uint8_t
-    #include <cstddef>         // std::size_t
-    #include <span>            // std::span
+    #include <utils/utils.hpp>  // _hot, _cold, _nodiscard
+    #include "SecureMemory.hpp" // xnote::crypto::memory::wipe
+    #include <cstdint>          // std::uint8_t
+    #include <cstddef>          // std::size_t
+    #include <span>             // std::span
 
 namespace xnote::crypto { // namespace start
 //----------------------------------------------------------------//
@@ -52,13 +53,14 @@ class SecureBuffer {
         _hot void resize(const std::size_t size); // new bytes zeroed; a move to bigger pages wipes the old ones, a shrink wipes the tail
         _hot void reserve(const std::size_t capacity); // room for appends without a move
         _hot void append(const std::span<const std::uint8_t> bytes); // grows by 1.5x (the old pages wiped)
-        _hot void wipe(void) noexcept; // zero every byte, the size stays
-        _hot void clear(void) noexcept; // wipe and free, size 0
-        _cold _nodiscard xnote::crypto::SecureBuffer clone(void) const; // explicit copy (no copy constructor)
         _hot _nodiscard bool equals(const xnote::crypto::SecureBuffer& other) const noexcept; // constant time on the bytes (sizes compared first)
         _cold _nodiscard static xnote::crypto::SecureBuffer from(const std::span<const std::uint8_t> bytes); // copy of bytes held elsewhere (the caller wipes the source)
 
         // ------------ Function ---------- //
+        _hot inline void wipe(void) noexcept                                  {xnote::crypto::memory::wipe(this->_data, this->_size);}; // zero every byte, the size stays
+        _hot inline void clear(void) noexcept                                 {this->release_();}; // wipe and free, size 0
+        _cold _nodiscard inline xnote::crypto::SecureBuffer clone(void) const {return xnote::crypto::SecureBuffer::from(this->span());}; // explicit copy (no copy constructor)
+
         /* getter */
         _hot _nodiscard inline std::uint8_t* data(void)                       {return this->_data;};
         _hot _nodiscard inline const std::uint8_t* data(void) const           {return this->_data;};
