@@ -15,4 +15,7 @@ set(SRC_NOTEBOOK
     src/xnote/notebook/Demo.cpp
     src/xnote/notebook/DemoData.cpp
     src/xnote/notebook/tables/Tables.cpp
+    src/xnote/notebook/tables/Cell.cpp
+    src/xnote/notebook/tables/TableCheck.cpp
+    src/xnote/notebook/tables/RowEngine.cpp
 )
