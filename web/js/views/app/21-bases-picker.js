@@ -129,8 +129,18 @@
                 }
                 holder.appendChild(h("ul.bases-list", { "aria-label": XN.t("bases.list") }, list.map(function (b) { return row(b, handlers); })));
             }
+            /* the locked base of the command line: selected in the list, its passphrase asked, once */
+            function focusLaunch(list) {
+                const id = bases.launchBase;
+                const base = id ? list.filter(function (b) { return b.id === id; })[0] : null;
+                if (!base) { return; }
+                bases.launchBase = null;
+                const row = holder.querySelector("[data-base=\"" + id + "\"]");
+                if (row) { row.classList.add("selected"); row.setAttribute("aria-current", "true"); if (row.scrollIntoView) { row.scrollIntoView({ block: "center" }); } }
+                if (base.locked && !base.refused) { handlers.unlock(base); }
+            }
             function load() {
-                bases.list().then(show, function (err) {
+                bases.list().then(function (list) { show(list); return bases.loadRole().then(function () { focusLaunch(list); }); }, function (err) {
                     XN.clear(holder);
                     holder.removeAttribute("aria-busy");
                     holder.appendChild(h("div.callout.warn", XN.icon("alert"), " ", XN.t("bases.failed"), " ",

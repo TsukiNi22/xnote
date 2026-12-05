@@ -773,4 +773,31 @@ check("no screen assigns .control on a field: HTMLLabelElement.control is read-o
     assert.deepStrictEqual(bad, []);
 });
 
+/* ---------- the base of the command line ---------- */
+check("a locked base given on the command line is selected in the picker and its passphrase is asked, once", function () {
+    const t = page();
+    t.server.launchBase = OTTER;
+    t.env.go("#/app/bases");
+    return settle().then(function () {
+        const row = t.env.all(".bases-row").filter(function (r) { return r.getAttribute("data-base") === OTTER; })[0];
+        assert.ok(/selected/.test(row.getAttribute("class")));
+        const input = t.env.one(".modal input[type=password]");
+        assert.ok(input, "the unlock dialog is open");
+        t.env.all(".modal-foot button")[0].click(); // cancel
+        t.env.go("#/app/bases"); // drawn again: not asked a second time
+        return settle();
+    }).then(function () {
+        assert.strictEqual(t.env.one(".modal input[type=password]"), null);
+    });
+});
+
+check("without a base on the command line the picker asks nothing by itself", function () {
+    const t = page();
+    t.env.go("#/app/bases");
+    return settle().then(function () {
+        assert.strictEqual(t.env.one(".modal input[type=password]"), null);
+        assert.strictEqual(t.env.all(".bases-row.selected").length, 0);
+    });
+});
+
 chain.then(function () { /* all done */ });
