@@ -3,12 +3,79 @@
         {
             "code": "WindowInvalidUrl",
             "message": "Only http and https addresses can be opened",
-            "restrictions": ["Fatal", "Error", "Warning"]
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
         },
         {
             "code": "WindowOpenFailed",
             "message": "The window or the browser could not be opened",
-            "restrictions": ["Fatal", "Error", "Warning"]
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowInvalidChoice",
+            "message": "Unknown window choice",
+            "info": "--window takes auto, webview, app, browser or none",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowNoBackend",
+            "message": "The window asked for is not available here",
+            "info": "The library or the browser it needs was not found",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowSensitiveRefused",
+            "message": "This window leaves traces and is refused for a sensitive base",
+            "info": "The default browser, or a profile kept on disk",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowProfileRefused",
+            "message": "No RAM profile folder is allowed for a sensitive base",
+            "info": "Windows has no RAM disk: the Chromium-like window is refused",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowProfileFailed",
+            "message": "The profile folder of the window could not be created",
+            "info": "No usable RAM folder, or its creation failed",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
+        },
+        {
+            "code": "WindowSpawnFailed",
+            "message": "The window process could not be started",
+            "restrictions": [
+                "Fatal",
+                "Error",
+                "Warning"
+            ]
         }
     ]
 }

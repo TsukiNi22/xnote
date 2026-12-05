@@ -45,9 +45,11 @@ class Browser final: public xnote::window::IWindow {
         // ------------ Function ---------- //
         _cold void wait(void) override           {}; // the browser is not followed
         _cold void close(void) noexcept override {}; // not ours to close
+        _cold bool focus(void) noexcept override {return false;}; // the browser is not ours
         /* getter */
-        _cold _nodiscard bool tracksClose(void) const noexcept override {return false;};
-        _cold _nodiscard std::string name(void) const override          {return "browser";};
+        _cold _nodiscard bool tracksClose(void) const noexcept override  {return false;};
+        _cold _nodiscard bool leavesTraces(void) const noexcept override {return true;};
+        _cold _nodiscard std::string name(void) const override           {return "browser";};
 
         // ------------ Operator ---------- //
         Browser& operator=(const Browser& other) = delete;
