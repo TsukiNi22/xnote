@@ -33,8 +33,7 @@ Versions are minimums. Each task that vendors one pins the exact release and its
 | [Monocypher](https://monocypher.org) | X25519 + Elligator 2 (CPace), XChaCha20-Poly1305 | BSD-2-Clause or CC0 | >= 4.0.2 | vendored |
 | [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) C | vault hash tab | CC0 or Apache-2.0 | >= 1.5 | vendored (portable C) |
 | `bcrypt_pbkdf.c`, `blowfish.c` (OpenSSH portable) | passphrase of OpenSSH private keys | ISC, BSD-3-Clause | OpenSSH >= 9.0 | vendored |
-| [webview](https://github.com/webview/webview) | WebView2 window on Windows | MIT | >= 0.12 | vendored header |
-| WebView2 SDK headers | `WebView2.h` for webview | BSD-3-Clause (check the NuGet `LICENSE.txt`) | >= 1.0.2210 | vendored header |
+| WebView2 SDK header (`third_party/webview2`) | WebView2 window on Windows, COM API called directly (no `webview` library: it fixes the data folder in `%APPDATA%`, has no InPrivate and no navigation hook) | BSD-3-Clause (Microsoft) | 1.0.4314.35 | vendored header |
 | [zlib](https://zlib.net) | gzip of assets, archives | Zlib | >= 1.3.1 (1.4) | superbuild |
 | [zstd](https://github.com/facebook/zstd) | `tar.zst` | BSD-3-Clause (dual GPL-2.0, BSD taken) | >= 1.5.6 | superbuild |
 | [xz / liblzma](https://tukaani.org/xz/) | 7z (LZMA2) | 0BSD (5.6+) | >= 5.6.3 | superbuild |
