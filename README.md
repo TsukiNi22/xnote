@@ -41,7 +41,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Static OpenSSL**: the release packages link OpenSSL 3.5 LTS and zlib statically (`-DXNOTE_STATIC_DEPS=ON`).
 
 > [!NOTE]
-> Not there yet: `xnote <sealed folder>` on the command line (use the picker), a route to rename a base or change its failure limit, the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: a route to rename a base or change its failure limit (M3, settings lock), the native window (the default browser opens the UI for now), the terminal UI (`--tty`, M3), search, import / export. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Known limits
 

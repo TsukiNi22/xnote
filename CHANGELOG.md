@@ -20,6 +20,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## [v1.2.0-pre] - 2026-12-05
+### Added
+- `crypto`: `SecureBuffer`, the only home of a secret: whole pages locked out of the swap (`mlock` / `VirtualLock`), out of the core dumps (`MADV_DONTDUMP`), zeroed by `OPENSSL_cleanse` on free, shrink and move, move only with an explicit `clone`, constant time `equals`
+- `crypto`: `memory::` wipe, constant time compare, page lock and a zeroing allocator (size kept before each block, wiped on free and realloc) for the SQLite allocator of the sealed bases
+- `crypto`: random bytes and unbiased numbers (`RAND_bytes`), AES-256-GCM with 96-bit random nonces (raw and sealed `nonce || cipher || tag` forms, a refused text wiped), Argon2id (RFC 9106, `EVP_KDF`, 64 MiB / t = 3 / p = 4 by default, one run at a time, limits on the parameters read from a file), HKDF-SHA-512 (and SHA-256)
+- `crypto`: chunked envelope: a random stream id, then 1 MiB records `nonce || cipher || tag` with the caller AAD, the stream id, the record index and the last flag in the AAD of each record; reorder, swap between streams and truncation (at a record or inside one) are refused; streaming `EnvelopeWriter` / `EnvelopeReader` (one chunk held at most, any piece size) and one shot `envelope::seal` / `open`
+- `crypto`: process hardening of a sensitive base (`hardening::hardenProcess`): core dumps off (`RLIMIT_CORE`, `PR_SET_DUMPABLE`), Windows error reporting dialogs and dumps off, lock limit raised to its maximum (soft `RLIMIT_MEMLOCK` to the hard one, Windows minimum working set)
+- `crypto`: error codes `CryptoAuthFailed`, `CryptoTruncated`, `CryptoInvalidKey`, `CryptoInvalidSize`, `CryptoInvalidParameters`, `CryptoInvalidState`, `CryptoRandom`, `CryptoOutOfMemory`, `CryptoBackend`
+- `build`: OpenSSL 3.2+ dependency (`cmake/deps/openssl.cmake`, `xnote::openssl`)
+- `test`: published vectors in `tests/fixtures/crypto` (NIST CAVP AES-256-GCM encrypt and decrypt, RFC 9106 Argon2id, RFC 5869 HKDF-SHA-256, Wycheproof HKDF-SHA-512), tampering, wrong key, truncation, reorder, cross-stream swap, sizes 0, 1, 1 MiB and 1 MiB + 1, a reader and a writer fed in odd pieces
+- `storage`: sealed bases (format version 1, `docs/dev/ARCHITECTURE.md` section 4): one file `base.xnote` with a clear listing (alias, display name, maxFailures), two key slots and two regions at a random position, Argon2id passphrase key, AES-256-GCM slots and envelope regions bound to the file (magic, version, file id, salt, Argon2id parameters, mode, level), a new region key per save, Padme padding (1 MiB at least), a keyless header check that catches damage without burning a try
+- `storage`: failure counter written and flushed before the KDF (two records, a torn write keeps the previous one), self-destruct at maxFailures (both slots of every copy overwritten, the files and the folder removed), a destroy cut short ends at the next try without a KDF; with maxFailures 0 the counter is best effort, so a base on a read-only medium still opens
+- `storage`: duress passphrase: `decoy` opens a base of the same mode that knows nothing of the real one, `wipe` destroys the real slot and re-seals its own as an ordinary one in the same write as a real unlock, then opens an empty base; without duress the second slot and region are random bytes of the same sizes
+- `storage`: the image in memory only (`sqlite3_deserialize`, no journal or WAL on disk), atomic save (`base.xnote.tmp`, `fsync`, rename / `MoveFileExW`, folder `fsync`), 250 ms after a write on the base worker (a failed save tried again with a backoff up to 30 s; on Windows the rename tried again for 1.1 s while a reader holds the file), now on lock, never on panic; SQLite allocations through the zeroing allocator, lookaside off
+- `storage`: `Base::createSealed`, `unseal`, `save`, `wipe`, `isDirty`, `setListing`, `getLevel`; `BaseWorker::createSealed`, `unseal`, `seal`, `wipe`, `setListing`; Open bases record their level in `meta`
+- `storage`: error codes `StorageNotSealed`, `StorageInvalidSpec`, `StorageTooLarge`, `StorageAllocator`
+- `test`: sealed round trip at sizes around the 1 MiB chunk, wrong passphrase and remaining tries, counter kept across a crash, self-destruct and a destroy cut short, decoy and wipe (flag cleared, `base.prev` patched), rename without a trace in the decoy, two valid counter records after a save, damaged header, body and truncated file, interrupted save, read-only file, worker save window, lock and panic
+- `install`: the bases next to the binary and in the install folder are discovered (one level, no symlink, a real path counted once, at most 256 by folder); a base found keeps the same id until the next launch
+- `install`: the levels of a base (`encrypted` 1 + `sensitive` 2: Open, Encrypted, Sensitive, Restricted) with the presets of the creation and the rule of each mode (Notebook is Open only, Vault is encrypted at least, Profiler is any level)
+- `install`: a sealed base gets an alias of a theme (animals, objects, plants, minerals), `Otter`, then `Otter (2)` for a duplicate, and a random id `b-` + 12 hex digits; its real name stays encrypted, a display name in clear needs an explicit acknowledgement
+- `install`: `IBaseOpener`, the interface of the sealed storage (probe, create, unlock, lock, wipe) and `BaseCatalog`, which lists, creates, unlocks and locks the bases through it; a wrong passphrase is an outcome with the attempts left, the self-destruct is a distinct outcome
+- `api`: `GET /bases` lists every base found (the clear fields only for a locked one; a non-Open base of the main app carries `refused: true`), `POST /bases` creates a base, `POST /bases/{b}/unlock` and `POST /bases/{b}/lock` unlock and lock a sealed one, with the `install.*` error codes
+- `api`: the passphrases of the unlock and create bodies are base64 values read straight from the `crypto::SecureBuffer` of the server into `crypto::SecureBuffer`s; the JSON parser only sees the body with them removed, and a repeated or escaped `passphrase` key is refused
+- `api`: `Api::lockBase` and `Api::wipeAll` for the guard; a base found but never unlocked answers 423 `base.locked` on its routes
+- `guard`: one wipe entry point (`guard::Wipe`), run once, thread safe, in a fixed order: SSE `wipe {}`, every unlocked sealed or sensitive base zeroed without a final save, the session cookies revoked, then the app closes 2 s later (the page loads `/neutral` first)
+- `guard`: triggers armed while a sensitive base is unlocked, each one a small class fed by a fake clock in the tests: page heartbeat watchdog (TTL 20 s, the unlock counts as a beat), idle (15 min, wipe or lock), sleep and hibernation (boot clock minus monotonic clock), screen lock (logind `LockedHint` through libsystemd loaded at run time, the input desktop on Windows), base medium unplugged (folder gone or on another device); panic and signals wipe always
+- `guard`: `guard::Destruct::shred` overwrites and removes what a self-destructed base left in its folder (the self-destruct itself and the duress `wipe` action run inside the sealed format)
+- `server`: `POST /api/v1/heartbeat` (`{ttl: 20}`), `POST /api/v1/panic` (`{wiped: n}`, then 401 until the next launch, a new ticket never redeems) and `GET /neutral`, a blank page served without cookie with `Clear-Site-Data: "cache", "storage"`
+- `server`: the bodies of `POST /bases` and `POST /bases/{b}/unlock` are streamed into a `crypto::SecureBuffer` (`Request::secret`, 16 KiB at most); `req.body` stays empty for them
+- `ui`: the embedded assets are served `no-store`, without `ETag` or 304, once a sensitive base is unlocked
+- `core`: the process is hardened at start (no core dump, no error report, a higher lock limit) in every role
+- `web`: the picker of the real bases (`#/app/bases`): `displayName ?? alias`, mode, level marks, locked / open / read-only state, and the warning of a base the main application refuses
+- `web`: the create form (`#/app/newbase`, `POST /bases`): mode, preset Open / Restricted / Custom with the rules of each mode, alias theme or display name with its clear-text warning and acknowledgement, passphrase and confirmation, optional duress passphrase and action, failures before self-destruct
+- `web`: the unlock dialog: the passphrase goes from the field to a `Uint8Array`, is sent as base64 and zeroed at once (also when the call fails); the remaining attempts, a destroyed base, a busy unlock and the read-only open are shown
+- `web`: Lock (button of the guard bar and the SSE `lock` event), panic (`Esc` three times within 1.2 s, and `POST /panic`) and the SSE `wipe`: the page zeroes its secrets, forgets the store and the data sets, clears its DOM, then reloads on the picker or goes to `/neutral`
+- `web`: the heartbeat of a sensitive base: `POST /heartbeat` every 5 s from a dedicated Web Worker (`heartbeat-worker.js`, a same-origin file, no inline script); the server is lost after 2 failed beats in a row or 35 s without an event on `/events`: the page wipes its state, shows the lost screen and never reconnects by itself
+- `web`: a sensitive base writes nothing to `localStorage`, `sessionStorage`, IndexedDB or the Cache API (`XN.noStorage` turns the writes of the core off)
+- `web`: `demo/fake-api.js` serves `GET` and `POST /bases`, unlock (wrong, duress, destroyed, read-only), lock, panic, heartbeat and the `lock` / `wipe` events, with fake sealed bases (fake passphrase `correct horse example`)
+- `test`: `web/tests/bases.test.js` covers the picker, unlock and zeroing, create, lock, panic, the heartbeat worker, the lost-server logic, the no-storage rule and the CSP rules of the new files
+- `build`: static deps superbuild (`cmake/deps/superbuild`): zlib 1.4 and OpenSSL 3.5.10 LTS, pinned by SHA-256, built static for Linux x86_64 and MinGW-w64 into `~/.cache/xnote-deps/<triplet>`
+- `build`: `scripts/deps.sh [linux|mingw|all]` drives it: idempotent (stamp of the superbuild files), one run at a time, prints the prefixes
+- `build`: `-DXNOTE_STATIC_DEPS=ON` links the static OpenSSL (libutils included) and zlib of the prefix; `OFF` (default) keeps the system packages
+- `build`: OpenSSL is built without programs, legacy provider, loadable modules or automatic `openssl.cnf`
+- `ci`: `static-deps.yml` builds and caches the prefix in the `ci-web` (Linux) and `mingw64-ci-web` (MinGW) images, the release packages restore it and build with `XNOTE_STATIC_DEPS=ON` (both gated by the `CI_WEB_READY` repository variable)
+- `core`: `core::BaseOpener` makes the pieces one app: Open and sealed bases are created, unlocked, locked and wiped over the storage workers, and the picker works on the real bases (`GET /bases`, `POST /bases`, `unlock`, `lock`)
+- `api`: `POST /bases/{b}/open` opens an Open base (level 0 or 2) from the picker, with an optional read-only flag; an encrypted base answers `install.sealed`
+- `core`: a launch without a base folder nor `--demo` serves the picker of the install; `--bases-dir <folder>` sets the install folder (default: the `bases` folder next to the binary when it exists, else the user data folder)
+- `core`: `xnote <folder>` on an encrypted base opens the picker with that base selected and asks its passphrase (`GET /session` carries `launchBase`); an Open base given on the command line is listed once even when it is inside the install folder
+- `core`: `--heartbeat-ttl <seconds>` (2 to 600, default 20) sets how long a sensitive base lives without a heartbeat of the page
+- `guard`: the guard watches every base the picker opens or creates above level 0 and forgets it when it is locked; the wipe zeroes the unlocked bases of the catalog and the idle lock locks one
+- `web`: an Open base of the picker opens through the server, with an "Open read-only" button; the window starts on the picker when no base is open
+- `test`: end to end tests on the real binary: a restricted base is created, written, locked, unlocked and read back; wrong passphrases and the self-destruct (410 on that attempt, folder gone); a duress decoy; panic (SSE wipe, 401 after, `/neutral` without cookie, the app ends); heartbeat timeout wipe; an Open base opened read-only
+### Changed
+- `storage`: `Base::open` on a sealed base answers `StorageBaseLocked` (unseal it instead)
+- `api`: a base of `GET /bases` has the shape `{id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}`; `name`, `owner` and `created` are `null` while a sealed base is locked
+- `api`: HTTP statuses for the storage and crypto codes of the sealed base: `storage.not_sealed` 409, `storage.invalid_spec` 400, `storage.too_large` 413, `storage.allocator` 500, `crypto.out_of_memory` 503, `crypto.*` and `guard.destroy` 500
+- `guard`: the self-destruct and the duress `wipe` action are the sealed format's alone; `guard::Destruct::shred` only removes what a destroyed base left in its folder, `Destruct::duress` and the guard `DuressAction` are gone
+- `crypto`: on Windows the minimum working set is raised to 64 MiB (was 512 MiB) and a refusal of the system is not fatal
+- `storage`: `Base::peek` reads what a folder shows without a lock (the meta of an Open base, the clear header of a sealed one); `Base::getOwner` and `getCreated`; `Base::create` keeps the owner
+### Fixed
+- `core`: `xnote <encrypted folder>` no longer stops with `storage.base_locked`; a `--base` folder inside the install folder is no longer listed twice
+- `web`: the window no longer starts on a Notebook screen without data when no base is open; the create form no longer throws in Firefox (`label.control` is read-only there)
+### Security
+- `server`: known limit: cpp-httplib still reads the first bytes of a request through its 4 KiB socket buffer (heap, freed with the connection without being zeroed); its 16 KiB stack buffer is overwritten right after the read
+### Known limits
+- `crypto`: a `SecureBuffer` stays out of the swap only within the lock limit of the process (`RLIMIT_MEMLOCK`, often 8 MiB on Linux desktops and 64 KiB in containers; the minimum working set on Windows): past it the pages are still zeroed and kept out of the core dumps, but they may be swapped out (`SecureBuffer::isLocked`, `hardening::lockLimit` tell it); raise the limit (`ulimit -l`, `LimitMEMLOCK=` of systemd, `/etc/security/limits.conf`) for a large sealed base
+- `storage`: on SSDs, copy-on-write file systems (btrfs, ZFS, APFS), snapshots and backups, overwritten slot bytes can survive; they still need the passphrase and the Argon2id cost
+- `storage`: the counter is not authenticated: whoever can write the file can reset it or change the clear fields; it stops guessing through xnote, not on an offline copy
+- `storage`: the SQLite heap of a sealed base is wiped on free but not locked against the swap (use zram or an encrypted swap)
+- `storage`: two copies of a file taken at different times show which region changed; the holder of a `wipe` passphrase can read its flag offline
+- `core`: `RLIMIT_MEMLOCK` (8 MiB on a desktop, 64 KiB in a container) caps the locked memory: past it the keys and the base image are still zeroed and out of core dumps but may be swapped (`hardening::lockLimit` and `SecureBuffer::isLocked` tell it); no `mlockall`
+- `core`: swap: a disk swap must be encrypted (zram on Fedora is RAM only); a sensitive base is not protected from a swap that is not
+- `core`: the cpp-httplib 4 KiB socket buffer may hold the first bytes of a passphrase body; it is freed with the connection without being zeroed (its 16 KiB stack buffer is zeroed after the read)
+- `core`: flash wear levelling, copy-on-write file systems (btrfs) and snapshots keep old blocks: the self-destruct overwrites the key slots in place but cannot reach a copy the file system kept; the Argon2id cost is what protects an offline copy
+- `core`: the failure counter is not authenticated: an attacker with a copy of the file can guess offline without a limit, only the cost of the key derivation slows them
+- `core`: two copies of a sealed base taken at different times show which region changed
+- `core`: a duress decoy is credible only when it is filled and used like a real base
+- `core`: an Open base of level 2 is not encrypted: only the memory hardening, `no-store` and the wipes apply
+- `core`: not there yet: renaming a base or changing its failure limit (`Base::setListing` is ready in storage) comes with the settings lock of task 3.C (M3)
+
 ## [v1.1.0-pre] - 2026-12-04
 ### Added
 - `core`: `App` and its command line (`[base]`, `serve`, `--tty`, `--no-window`, `--port`, `--web-dir`, `--demo`, `--licenses`, `--version`)
@@ -79,5 +159,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - First version of `xnote` (binary), set up from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template)
 
+[v1.2.0-pre]: https://github.com/TsukiNi22/xnote/releases/tag/v1.2.0-pre
 [v1.1.0-pre]: https://github.com/TsukiNi22/xnote/releases/tag/v1.1.0-pre
 [v1.0.0]: https://github.com/TsukiNi22/xnote/releases/tag/v1.0.0
