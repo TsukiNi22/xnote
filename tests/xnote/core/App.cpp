@@ -252,8 +252,8 @@ TEST_F(AppTest, RunLicenses) {
     EXPECT_NE(out.find("cpp-httplib"), std::string::npos);
 }
 
-TEST_F(AppTest, RunTtyNotBuiltYet) {
-    // The terminal interface lands with M3: a clear error, not a silent exit (the app and serve roles run the loop: see Loop.cpp)
+TEST_F(AppTest, RunTtyWithoutATerminal) {
+    // Without a terminal (a test run has none) --tty is a clear error, not a silent exit; the screens are tested in tests/xnote/tty
     xnote::core::App app;
 
     initApp(app, {"--tty"});
@@ -261,7 +261,7 @@ TEST_F(AppTest, RunTtyNotBuiltYet) {
         app.run();
         ADD_FAILURE() << "Expected an exception";
     } catch (const utils::exception::IException& e) {
-        EXPECT_EQ(e.getCode(), utils::exception::InternalCode::UndefinedCall);
+        EXPECT_EQ(e.getCode(), static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::TtyNoTerminal));
     }
 }
 
