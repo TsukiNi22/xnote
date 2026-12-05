@@ -409,7 +409,7 @@ TEST_F(WizardTest, LaunchRefusesAFileThatIsGone) {
     TEST_F(WizardTest, LaunchStartsTheBinaryDetachedInItsOwnFolder) {
         xnote::install::WizardResult result;
 
-        this->put(this->_root.sub("copy/xnote"), "#!/bin/sh\npwd > launched.txt\n");
+        this->put(this->_root.sub("copy/xnote"), "#!/bin/sh\npwd > launched.part && mv launched.part launched.txt\n");
         fs::permissions(this->_root.sub("copy/xnote"), fs::perms::owner_all);
         result.launch = this->_root.sub("copy/xnote");
         Wizard::launch(result);
