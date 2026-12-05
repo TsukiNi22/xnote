@@ -9,6 +9,7 @@ for (const [kind, key] of kinds) {
     const items = demo[key].map((item) => {
         const copy = Object.assign({}, item);
         if (kind === "journal") copy.id = copy.date; // the entry of a day is keyed by its date
+        if (kind === "snippets") { copy.syntax = copy.lang; delete copy.lang; } // `lang` is the content language everywhere else
         return copy;
     });
     const text = JSON.stringify(items);

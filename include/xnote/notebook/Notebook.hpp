@@ -46,6 +46,7 @@ class Notebook {
         xnote::notebook::IRecords& _records;
 
         // ----------- Function ----------- //
+        _hot _nodiscard std::string defaultLang(void) const; // the language of a record that has none: author.lang of the content settings, "en"
         _hot _nodiscard xnote::notebook::TitleIndex index(void) const; // title (source and translations) or id of every live page -> id
         _hot void indexLinks(const xnote::storage::Record& record, const xnote::notebook::TitleIndex& titles); // rewrites the "link" edges of a record
         _hot _nodiscard std::vector<xnote::storage::Ref> targets(const std::string& id, const std::vector<std::string>& titles) const; // refs a link to this page can have: its id, the slug of each title
@@ -61,6 +62,7 @@ class Notebook {
         _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // op Revert: a restore, the record may be deleted; StorageNotFound, StorageConflict (from storage)
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author);
         _hot _nodiscard std::vector<xnote::notebook::Backlink> backlinks(const std::string& id) const; // pages and journal entries that link to the page of this id, sorted by kind then id
+        _hot _nodiscard std::vector<xnote::notebook::Backlink> backlinks(const std::string& kind, const std::string& id) const; // every record with an edge to this one (link, mention, template), by kind, journal newest first
         _hot _nodiscard std::vector<std::string> outgoing(const std::string& kind, const std::string& id) const; // ids (or slugs of titles not resolved yet) a record links to
         _hot void reindex(void); // every edge again (after an import or a restore)
 

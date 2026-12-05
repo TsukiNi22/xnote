@@ -240,7 +240,7 @@ TEST(Check, Calendar) {
 }
 
 TEST(Check, OtherKindsNeedAnObjectWithinLimits) {
-    for (const char* kind: {"media", "bookmarks", "snippets", "tables", "templates"}) {
+    for (const char* kind: {"media", "tables"}) {
         EXPECT_NO_THROW((void)Check::normalize(kind, R"({"a":1})", writer)) << kind;
         tests::tools::expectCode([&] {(void)Check::normalize(kind, "[1]", writer);}, ExternalCode::NotebookInvalid);
         tests::tools::expectCode([&] {(void)Check::normalize(kind, "nope", writer);}, ExternalCode::NotebookInvalid);

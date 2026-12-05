@@ -20,8 +20,8 @@ File Description:
 #include "xnote/notebook/Links.hpp"
 #include "xnote/notebook/Page.hpp"
 #include <string_view>
-#include <algorithm>
 #include <functional>
+#include <algorithm>
 #include <yyjson.h>
 #include <string>
 #include <vector>
@@ -99,25 +99,80 @@ std::vector<std::string> xnote::notebook::Page::titles(const std::string_view js
     return out;
 }
 
-std::vector<std::string> xnote::notebook::Page::bodies(const std::string_view json)
+std::vector<std::string> xnote::notebook::Page::bodies(const std::string_view json, const std::string_view key)
 {
     const Doc doc(json);
+    const std::string name(key);
     std::vector<std::string> out;
 
-    out.push_back(member(doc.root, "body"));
-    each(doc.root, [&out](yyjson_val* entry) {out.push_back(member(entry, "body"));});
+    out.push_back(member(doc.root, name.c_str()));
+    each(doc.root, [&out, &name](yyjson_val* entry) {out.push_back(member(entry, name.c_str()));});
     return out;
 }
 
-std::vector<xnote::notebook::Link> xnote::notebook::Page::links(const std::string_view json)
+std::vector<xnote::notebook::Link> xnote::notebook::Page::links(const std::string_view json, const std::string_view key)
 {
     std::vector<xnote::notebook::Link> out;
 
-    for (const std::string& body: Page::bodies(json)) {
+    for (const std::string& body: Page::bodies(json, key)) {
         if (out.size() >= Limits::links) break;
         for (xnote::notebook::Link& link: Links::parse(body, Limits::links - out.size())) out.push_back(std::move(link));
     }
     return out;
+}
+
+std::int64_t xnote::notebook::Page::integer(const std::string_view json, const std::string_view key, const std::int64_t fallback)
+{
+    const Doc doc(json);
+    yyjson_val* value = doc.root == nullptr ? nullptr : yyjson_obj_getn(doc.root, key.data(), key.size());
+
+    return value != nullptr && yyjson_is_int(value) ? yyjson_get_sint(value) : fallback;
+}
+
+bool xnote::notebook::Page::boolean(const std::string_view json, const std::string_view key)
+{
+    const Doc doc(json);
+    yyjson_val* value = doc.root == nullptr ? nullptr : yyjson_obj_getn(doc.root, key.data(), key.size());
+
+    return value != nullptr && yyjson_is_true(value);
+}
+
+std::vector<std::string> xnote::notebook::Page::list(const std::string_view json, const std::string_view key)
+{
+    const Doc doc(json);
+    yyjson_val* value = doc.root == nullptr ? nullptr : yyjson_obj_getn(doc.root, key.data(), key.size());
+    std::vector<std::string> out;
+    std::size_t index = 0;
+    std::size_t max = 0;
+    yyjson_val* item = nullptr;
+
+    if (value == nullptr || !yyjson_is_arr(value)) return out;
+    yyjson_arr_foreach(value, index, max, item)
+        if (yyjson_is_str(item)) out.emplace_back(yyjson_get_str(item), yyjson_get_len(item));
+    return out;
+}
+
+std::string xnote::notebook::Page::localized(const std::string_view json, const std::string_view key, const std::string_view lang)
+{
+    const Doc doc(json);
+    yyjson_val* value = doc.root == nullptr ? nullptr : yyjson_obj_getn(doc.root, key.data(), key.size());
+
+    if (value == nullptr) return {};
+    if (yyjson_is_str(value)) return std::string(yyjson_get_str(value), yyjson_get_len(value));
+    if (!yyjson_is_obj(value)) return {};
+    for (const std::string_view wanted: {lang, std::string_view("en")}) {
+        yyjson_val* found = yyjson_obj_getn(value, wanted.data(), wanted.size());
+
+        if (found != nullptr && yyjson_is_str(found)) return std::string(yyjson_get_str(found), yyjson_get_len(found));
+    }
+    std::size_t index = 0;
+    std::size_t max = 0;
+    yyjson_val* name = nullptr;
+    yyjson_val* entry = nullptr;
+
+    yyjson_obj_foreach(value, index, max, name, entry)
+        if (yyjson_is_str(entry)) return std::string(yyjson_get_str(entry), yyjson_get_len(entry));
+    return {};
 }
 
 std::string xnote::notebook::Page::text(const std::string_view json, const std::string_view lang, const bool title)

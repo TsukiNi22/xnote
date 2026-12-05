@@ -233,12 +233,12 @@ TEST(Notebook, ReindexRebuildsEveryEdge) {
     EXPECT_EQ(back(notebook, "t"), std::vector<std::string>{"pages:s"});
 }
 
-TEST(Notebook, OtherKindsHaveNoEdges) {
+TEST(Notebook, KindsWithoutLinksHaveNoEdges) {
     tests::tools::FakeRecords records;
     Notebook notebook(records);
 
-    notebook.create("tasks", R"({"title":"x [[T]]","page":"T"})", me, "tk");
-    notebook.create("calendar", R"({"title":"[[T]]","date":"2026-12-02"})", me, "ev");
+    notebook.create("templates", R"({"name":"x","body":"[[T]]"})", me, "tpl");
+    notebook.create("tasks", R"({"title":"[[T]] in a title is no link"})", me, "tk");
     EXPECT_EQ(records.edgeCount(), 0u);
 }
 
