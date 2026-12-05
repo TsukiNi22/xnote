@@ -6,7 +6,7 @@ order = 2
 keywords = "api json rest records routes if-match revision patch cursor limit fields errors status codes events sse conflict 409"
 +++
 
-Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. This version serves the routes below; the install, jobs, scan and settings routes are in [Install API](page:install-api#routes).
+Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. This version serves the routes below; the install, jobs, scan and settings routes are in [Install API](page:install-api#routes); the calendar, tasks, templates, files, tables, graph, history and purge routes are in [Notebook API](page:notebook-api#routes).
 
 ## Conventions {#conventions}
 
