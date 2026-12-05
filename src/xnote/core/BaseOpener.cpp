@@ -134,6 +134,7 @@ std::optional<xnote::install::BaseEntry> xnote::core::BaseOpener::probe(const st
         entry.kind = "sealed";
         entry.alias = peek->alias;
         entry.displayName = peek->displayName;
+        entry.maxFailures = peek->maxFailures;
         entry.locked = true;
         return entry;
     }
@@ -219,6 +220,15 @@ void xnote::core::BaseOpener::lock(const xnote::install::BaseEntry& entry)
     }
     this->keep_(std::move(live));
     if (failure) std::rethrow_exception(failure);
+}
+
+void xnote::core::BaseOpener::setListing(const xnote::install::BaseEntry& entry, const std::string& alias, const std::string& displayName, const int maxFailures)
+{
+    std::lock_guard<std::mutex> lock(this->_lock); // the worker never takes this lock: waiting for its job under it is safe
+    const auto it = this->_live.find(entry.folder.generic_string());
+
+    if (it == this->_live.end()) throw ErrorException(ExternalCode::ApiBaseLocked);
+    it->second.worker->setListing(alias, displayName, maxFailures).get();
 }
 
 void xnote::core::BaseOpener::wipe(const xnote::install::BaseEntry& entry)

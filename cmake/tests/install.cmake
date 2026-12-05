@@ -4,4 +4,8 @@ set(TESTS_INSTALL
     xnote/install/Aliases.cpp
     xnote/install/Discovery.cpp
     xnote/install/BaseCatalog.cpp
+    xnote/install/wizard/Roles.cpp
+    xnote/install/wizard/Targets.cpp
+    xnote/install/wizard/Wizard.cpp
+    xnote/install/wizard/Listing.cpp
 )

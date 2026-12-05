@@ -5,4 +5,8 @@ set(SRC_INSTALL
     src/xnote/install/Aliases.cpp
     src/xnote/install/Discovery.cpp
     src/xnote/install/BaseCatalog.cpp
+    src/xnote/install/wizard/Roles.cpp
+    src/xnote/install/wizard/Targets.cpp
+    src/xnote/install/wizard/Wizard.cpp
+    src/xnote/install/wizard/Launch.cpp
 )

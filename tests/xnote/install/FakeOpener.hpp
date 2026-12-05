@@ -134,6 +134,7 @@ class FakeOpener final: public xnote::install::IBaseOpener {
         std::atomic<int> opens{0};
         std::atomic<int> locks{0};
         std::atomic<int> wipes{0};
+        std::atomic<int> listings{0};
         bool failCreate = false;
         bool failLock = false;
         bool failOpen = false;
@@ -156,6 +157,19 @@ class FakeOpener final: public xnote::install::IBaseOpener {
             return entry;
         }
 
+        void setListing(const xnote::install::BaseEntry& entry, const std::string& alias, const std::string& displayName, const int maxFailures) override
+        {
+            const auto it = this->bases.find(entry.folder);
+
+            if (it == this->bases.end()) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
+            if (maxFailures < 0 || maxFailures > 50) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageInvalidSpec);
+            it->second.entry.alias = alias;
+            it->second.entry.displayName = displayName;
+            it->second.maxFailures = maxFailures;
+            it->second.entry.maxFailures = maxFailures;
+            this->listings++;
+        }
+
         xnote::install::OpenedBase create(const std::filesystem::path& folder, const xnote::install::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress) override
         {
             if (this->failCreate) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo);
@@ -173,6 +187,7 @@ class FakeOpener final: public xnote::install::IBaseOpener {
             fake.duress = duress != nullptr ? tests::install::text(*duress) : "";
             fake.duressAction = spec.duressAction;
             fake.maxFailures = spec.maxFailures;
+            fake.entry.maxFailures = (spec.level & XNOTE_LEVEL_ENCRYPTED) != 0 ? spec.maxFailures : -1;
             return {fake.store.get(), fake.entry};
         }
 

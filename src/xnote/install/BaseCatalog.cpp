@@ -158,6 +158,7 @@ xnote::install::BaseEntry xnote::install::BaseCatalog::view_(const xnote::instal
         }
         entry.readOnly = false;
     }
+    if (entry.maxFailures < 0) entry.maxFailures = found.maxFailures;
     entry.refused = this->_mainRole && entry.level != XNOTE_LEVEL_OPEN;
     if (entry.refused) entry.locked = true;
     return entry;
@@ -373,6 +374,32 @@ void xnote::install::BaseCatalog::wipeAll(void)
 
 /* ------------------------------- create ------------------------------- */
 
+int xnote::install::BaseCatalog::validate(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress, const bool secrets)
+{
+    const int level = xnote::install::Levels::resolve(request);
+    const bool sealed = xnote::install::Levels::encrypted(level);
+
+    check_text(request.name, true, "name");
+    check_text(request.owner, false, "owner");
+    if (!sealed && (request.alias || request.theme || request.displayName || request.duressAction || request.maxFailures || request.hasPassphrase || request.hasDuress))
+        bad_request("a field of the encrypted bases only");
+    if (request.alias && request.theme) bad_request("alias and theme");
+    if (secrets && request.hasDuress != request.duressAction.has_value()) bad_request("duress");
+    if (request.duressAction && *request.duressAction != "decoy" && *request.duressAction != "wipe") bad_request("duress action");
+    if (request.maxFailures && (*request.maxFailures < 0 || *request.maxFailures > XNOTE_FAILURES_MAX)) bad_request("maxFailures");
+    if (sealed) {
+        if (secrets && (!request.hasPassphrase || passphrase == nullptr || passphrase->empty())) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "passphrase");
+        if (secrets && request.hasDuress && (duress == nullptr || duress->empty() || duress->equals(*passphrase))) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");
+        if (request.displayName) {
+            xnote::install::Aliases::checkDisplayName(*request.displayName);
+            if (!request.displayNameAck) throw ErrorException(ExternalCode::InstallInvalidAlias, "the display name is readable without the passphrase: acknowledge it");
+        }
+        if (request.theme && !request.theme->empty() && !xnote::install::Aliases::isTheme(*request.theme)) bad_request("theme");
+        if (request.alias) xnote::install::Aliases::checkAlias(*request.alias);
+    }
+    return level;
+}
+
 xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress)
 {
     const int level = xnote::install::Levels::resolve(request);
@@ -381,24 +408,7 @@ xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::inst
     std::lock_guard<std::mutex> creating(this->_createLock);
 
     if (this->_mainRole && level != XNOTE_LEVEL_OPEN) throw ErrorException(ExternalCode::InstallLevelRefused);
-    check_text(request.name, true, "name");
-    check_text(request.owner, false, "owner");
-    if (!sealed && (request.alias || request.theme || request.displayName || request.duressAction || request.maxFailures || request.hasPassphrase || request.hasDuress))
-        bad_request("a field of the encrypted bases only");
-    if (request.alias && request.theme) bad_request("alias and theme");
-    if (request.hasDuress != request.duressAction.has_value()) bad_request("duress");
-    if (request.duressAction && *request.duressAction != "decoy" && *request.duressAction != "wipe") bad_request("duress action");
-    if (request.maxFailures && (*request.maxFailures < 0 || *request.maxFailures > XNOTE_FAILURES_MAX)) bad_request("maxFailures");
-    if (sealed) {
-        if (!request.hasPassphrase || passphrase == nullptr || passphrase->empty()) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "passphrase");
-        if (request.hasDuress && (duress == nullptr || duress->empty() || duress->equals(*passphrase))) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");
-        if (request.displayName) {
-            xnote::install::Aliases::checkDisplayName(*request.displayName);
-            if (!request.displayNameAck) throw ErrorException(ExternalCode::InstallInvalidAlias, "the display name is readable without the passphrase: acknowledge it");
-        }
-        if (request.theme && !request.theme->empty() && !xnote::install::Aliases::isTheme(*request.theme)) bad_request("theme");
-        if (request.alias) xnote::install::Aliases::checkAlias(*request.alias);
-    }
+    (void)xnote::install::BaseCatalog::validate(request, passphrase, duress);
     this->refresh_();
 
     std::string id;
@@ -457,6 +467,7 @@ xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::inst
     opened.entry.locked = false;
     opened.entry.refused = false;
     opened.entry.readOnly = false;
+    opened.entry.maxFailures = sealed ? spec.maxFailures : -1;
     if (opened.entry.name.empty()) opened.entry.name = spec.name;
     if (opened.entry.owner.empty()) opened.entry.owner = spec.owner;
     std::lock_guard<std::mutex> lock(this->_lock);
@@ -464,4 +475,91 @@ xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::inst
     this->_known[id] = opened.entry;
     this->_open[id] = opened.entry;
     return opened;
+}
+
+/* ------------------------------- scan, settings ------------------------------- */
+
+std::vector<xnote::install::BaseEntry> xnote::install::BaseCatalog::scan(const std::vector<std::filesystem::path>& places)
+{
+    std::set<std::string> ids;
+    std::vector<xnote::install::BaseEntry> out;
+    std::vector<fs::path> folders;
+
+    for (const fs::path& place: places) {
+        std::error_code error;
+
+        if (!fs::is_directory(place, error)) continue;
+        try {
+            if (this->_opener.probe(place)) folders.push_back(place);
+        } catch (...) {
+            // a folder that cannot be probed is not a base
+        }
+        for (const xnote::install::BaseEntry& found: xnote::install::Discovery(this->_opener, {place}).scan())
+            folders.push_back(found.folder);
+    }
+    for (const fs::path& folder: folders)
+        this->_discovery.addFolder(folder);
+    this->refresh_();
+    for (const fs::path& folder: folders) {
+        const std::string id = this->idOf(folder);
+
+        if (id.empty() || !ids.insert(id).second) continue;
+        out.push_back(this->find(id));
+    }
+    std::sort(out.begin(), out.end(), [](const xnote::install::BaseEntry& a, const xnote::install::BaseEntry& b) {return a.alias < b.alias;});
+    return out;
+}
+
+xnote::install::BaseEntry xnote::install::BaseCatalog::setListing(const std::string& id, const xnote::install::ListingChange& change)
+{
+    const std::lock_guard<std::mutex> editing(this->_createLock); // names are unique: no creation or rename at the same time
+    xnote::install::BaseEntry entry = this->find(id);
+
+    if (this->_mainRole) throw ErrorException(ExternalCode::InstallSettingsLocked);
+    if (entry.kind != "sealed") throw ErrorException(ExternalCode::InstallNotSealed);
+    if (!this->isUnlocked(id)) throw ErrorException(ExternalCode::ApiBaseLocked);
+    if (entry.readOnly) throw ErrorException(ExternalCode::StorageReadOnly);
+    std::string alias = entry.alias;
+    std::string display = entry.displayName;
+    int failures = entry.maxFailures >= 0 ? entry.maxFailures : XNOTE_FAILURES_DEFAULT;
+
+    if (change.alias) {
+        xnote::install::Aliases::checkAlias(*change.alias);
+        alias = *change.alias;
+    }
+    if (change.displayName) {
+        if (!change.displayName->empty()) {
+            xnote::install::Aliases::checkDisplayName(*change.displayName);
+            if (!change.displayNameAck) throw ErrorException(ExternalCode::InstallInvalidAlias, "the display name is readable without the passphrase: acknowledge it");
+        }
+        display = *change.displayName;
+    }
+    if (change.maxFailures) {
+        if (*change.maxFailures < 0 || *change.maxFailures > XNOTE_FAILURES_MAX) throw ErrorException(ExternalCode::StorageInvalidSpec, "maxFailures");
+        failures = *change.maxFailures;
+    }
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        for (const auto &[other, known]: this->_known) {
+            if (other == id) continue;
+            if ((change.alias && (known.alias == alias || known.displayName == alias)) || (change.displayName && !display.empty() && (known.alias == display || known.displayName == display)))
+                throw ErrorException(ExternalCode::InstallAliasTaken);
+        }
+    }
+    this->_opener.setListing(entry, alias, display, failures);
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    for (std::map<std::string, xnote::install::BaseEntry>* group: {&this->_known, &this->_open}) {
+        const auto it = group->find(id);
+
+        if (it == group->end()) continue;
+        it->second.alias = alias;
+        it->second.displayName = display;
+        it->second.maxFailures = failures;
+    }
+    entry.alias = alias;
+    entry.displayName = display;
+    entry.maxFailures = failures;
+    return entry;
 }

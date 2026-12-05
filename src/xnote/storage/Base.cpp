@@ -197,6 +197,7 @@ std::optional<xnote::storage::Peek> xnote::storage::Base::peek(const std::filesy
         peek.level = header.level;
         peek.alias = header.alias;
         peek.displayName = header.displayName;
+        peek.maxFailures = header.maxFailures;
         return peek;
     }
     if (magic != MAGIC_OPEN) return std::nullopt;

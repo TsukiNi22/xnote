@@ -72,6 +72,7 @@ class BaseOpener final: public xnote::install::IBaseOpener {
         _cold xnote::install::UnlockOutcome unlock(const xnote::install::BaseEntry& entry, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly) override;
         _cold xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) override;
         _cold void lock(const xnote::install::BaseEntry& entry) override;
+        _cold void setListing(const xnote::install::BaseEntry& entry, const std::string& alias, const std::string& displayName, const int maxFailures) override;
         _cold void wipe(const xnote::install::BaseEntry& entry) override;
 
         // ------------ Operator ---------- //

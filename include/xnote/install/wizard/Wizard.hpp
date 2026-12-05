@@ -90,7 +90,7 @@ class Wizard {
         _cold _nodiscard std::filesystem::path copy_(const std::filesystem::path& from, const std::filesystem::path& to, const bool overwrite, bool& skipped) const; // <to>.part, fsync, rename, fsync of the folder; InstallIo
     public:
         // ---------- Pre-Function -------- //
-        _cold _nodiscard xnote::install::WizardPlan check(const xnote::install::WizardRequest& request) const; // no write, no secret: InstallInvalidTarget, InstallBinaryMissing, the level / alias rules of POST /bases
+        _cold _nodiscard xnote::install::WizardPlan check(const xnote::install::WizardRequest& request, const bool partial = false) const; // no write, no secret; partial: an empty target or an empty mode / preset is not checked; InstallInvalidTarget, InstallBinaryMissing, the level / alias rules of POST /bases
         _cold _nodiscard xnote::install::WizardResult run(const xnote::install::WizardRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress, const xnote::install::WizardProgress& progress); // check, then folder, binaries, base, lock, sync; InstallBusy, InstallIo + check's
         _cold static void launch(const xnote::install::WizardResult& result); // start result.launch detached (own session, own port); InstallLaunchRefused when the file is gone
         // ------------ Operator ---------- //
