@@ -15,6 +15,23 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
 Description: Project xnote (debug)
 
+Package: mingw64-xnote-db-pre
+Version: 1.2.0-3
+Architecture: all
+Maintainer: TsukiNi22
+Installed-Size: 140542
+Conflicts: mingw64-xnote-db, mingw64-xnote-as, mingw64-xnote-as-pre, mingw64-xnote-op, mingw64-xnote-op-pre
+Breaks: mingw64-xnote-db, mingw64-xnote-as, mingw64-xnote-as-pre, mingw64-xnote-op, mingw64-xnote-op-pre
+Filename: pool/main/mingw64-xnote-db-pre-1.2.0-win64-bin.deb
+Size: 27564880
+MD5sum: f5111f731cc632be45f64701c5d15617
+SHA1: 07c7198dda660adacab4a9e2ccb4cccf00c13341
+SHA256: c521a6ef94c0b370e75138b0de6c35e04fec1935bda59099dc73637704a26cf1
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (debug)
+
 Package: mingw64-xnote-op-pre
 Version: 1.1.0-2
 Architecture: all
@@ -27,6 +44,23 @@ Size: 8801698
 MD5sum: ad0e3295e65e2590b1a4c8d84c45b75a
 SHA1: 00e3098fee638647fb826faa9d7c6d240582d454
 SHA256: 5e459ad965030de1fa9f2bbdc665856d06b2ad86519c90e58b0278af1ad92dc0
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (optimized)
+
+Package: mingw64-xnote-op-pre
+Version: 1.2.0-3
+Architecture: all
+Maintainer: TsukiNi22
+Installed-Size: 25782
+Conflicts: mingw64-xnote-db, mingw64-xnote-db-pre, mingw64-xnote-as, mingw64-xnote-as-pre, mingw64-xnote-op
+Breaks: mingw64-xnote-db, mingw64-xnote-db-pre, mingw64-xnote-as, mingw64-xnote-as-pre, mingw64-xnote-op
+Filename: pool/main/mingw64-xnote-op-pre-1.2.0-win64-bin.deb
+Size: 9118000
+MD5sum: 681ee34405f809e8ef97a3c7af245092
+SHA1: 8f15e95351a4d6925eb181a08903f007caddf34a
+SHA256: 9009abc22868fea8fd10889847e53f1992ac1a837af67bc08546fcff6eb0799c
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
@@ -50,6 +84,24 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
 Description: Project xnote (global)
 
+Package: mingw64-xnote-pre
+Version: 1.2.0-3
+Architecture: all
+Maintainer: TsukiNi22
+Installed-Size: 8
+Depends: mingw64-xnote-op-pre (= 1.2.0-3)
+Conflicts: mingw64-xnote
+Breaks: mingw64-xnote
+Filename: pool/main/mingw64-xnote-pre-1.2.0-win64.deb
+Size: 642
+MD5sum: ac349433c8e73ec7525b55d526c9fdac
+SHA1: 2bf4d793d24f15c4ef8d8cbc82fadb570fcfcf02
+SHA256: 9e43a5cd2cd563db6248439a562ee3a5a06f87c9d4b2f9c1804173bc6b2287ac
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (global)
+
 Package: xnote-as-pre
 Version: 1.1.0-2
 Maintainer: TsukiNi22
@@ -62,6 +114,23 @@ Size: 7148180
 MD5sum: 348fbd5e83e3693997738ca6e6b07909
 SHA1: caffaa7022dde58ac557eb7db9cf1afde5b411bb
 SHA256: d117ed44bf99a71c648515a7a455e6df3e9b40dc6719f41c31b2ee3bcc5808e3
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (asan)
+
+Package: xnote-as-pre
+Version: 1.2.0-3
+Maintainer: TsukiNi22
+Installed-Size: 29512
+Depends: libc6, libgcc-s1, libstdc++6, libssl3
+Conflicts: xnote-db, xnote-db-pre, xnote-as, xnote-op, xnote-op-pre
+Breaks: xnote-db, xnote-db-pre, xnote-as, xnote-op, xnote-op-pre
+Filename: pool/main/xnote-as-pre-1.2.0-Linux-bin.deb
+Size: 10050482
+MD5sum: 2862a051f9a8760acb4f2d8aeb7e32bb
+SHA1: e4864e8043325748f800887329b095c1ad3bb246
+SHA256: 552ef5d560089e5c13051db87e00eb3af48a48c0eec7a8ce01a2fdcda5877c32
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
@@ -85,6 +154,24 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
 Description: Project xnote (debug)
 
+Package: xnote-db-pre
+Version: 1.2.0-3
+Maintainer: TsukiNi22
+Installed-Size: 23128
+Depends: libc6, libgcc-s1, libstdc++6, libssl3
+Suggests: gdb
+Conflicts: xnote-db, xnote-as, xnote-as-pre, xnote-op, xnote-op-pre
+Breaks: xnote-db, xnote-as, xnote-as-pre, xnote-op, xnote-op-pre
+Filename: pool/main/xnote-db-pre-1.2.0-Linux-bin.deb
+Size: 8336564
+MD5sum: 75e915448f2caedf509e90a64f612fd1
+SHA1: b2101d67894a434a30f311fffe3eeafbd939534e
+SHA256: 3af50eb8d34afb97fa3c958052f7a12deb47943384f43d2b52e526d4aba0c4e0
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (debug)
+
 Package: xnote-op-pre
 Version: 1.1.0-2
 Maintainer: TsukiNi22
@@ -102,6 +189,23 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
 Description: Project xnote (optimized)
 
+Package: xnote-op-pre
+Version: 1.2.0-3
+Maintainer: TsukiNi22
+Installed-Size: 5226
+Depends: libc6, libgcc-s1, libstdc++6, libssl3
+Conflicts: xnote-db, xnote-db-pre, xnote-as, xnote-as-pre, xnote-op
+Breaks: xnote-db, xnote-db-pre, xnote-as, xnote-as-pre, xnote-op
+Filename: pool/main/xnote-op-pre-1.2.0-Linux-bin.deb
+Size: 2561982
+MD5sum: ee32b3741829b049d75ae950b3ff36d0
+SHA1: 218b056c2623e2ecccc4c528abba5381ed95a874
+SHA256: ee7559ad10c0c2e265bbe4cbf465976a5df6d3c8827b183ff22d32d0b91de7bb
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (optimized)
+
 Package: xnote-pre
 Version: 1.1.0-2
 Maintainer: TsukiNi22
@@ -114,6 +218,23 @@ Size: 598
 MD5sum: 9e4ab1156de3e9ec9f2fc73137231968
 SHA1: 88abe0ce8719b3a991c1db7e0e59eac451ff5f4a
 SHA256: b654dec5ee431457150a87138216f0cd53896f40436eebe250e7cbd5c0a77adf
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xnote
+Description: Project xnote (global)
+
+Package: xnote-pre
+Version: 1.2.0-3
+Maintainer: TsukiNi22
+Installed-Size: 4
+Depends: xnote-op-pre (= 1.2.0-3)
+Conflicts: xnote
+Breaks: xnote
+Filename: pool/main/xnote-pre-1.2.0-Linux.deb
+Size: 596
+MD5sum: 2fc80b8e827b997035e8dadba25d5866
+SHA1: 172f788497c29379b3dc6511f42947c06cc133fd
+SHA256: 179859e11b69b40b6ed4a2a7e84fd4420ba98a2b47fc2308d13794731332c330
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xnote
