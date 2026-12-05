@@ -108,6 +108,7 @@ struct Query {
     std::string cursor; // Page::next of the previous page (empty = from the start)
     std::size_t limit = 0; // 0 = no limit
     bool withDeleted = false;
+    std::string prefix; // only the ids that start with it (ASCII ids): a table's rows are `<table>.<row>`; empty = every id
 };
 
 struct Page {

@@ -28,7 +28,8 @@ File Description:
     #define _Exception
     #include <utils/utils.hpp>               // ErrorException, ExternalCode
     #include "xnote/notebook/IRecords.hpp"   // xnote::notebook::IRecords
-    #include <algorithm>                     // std::find_if, std::remove_if
+    #include <algorithm>                     // std::find_if, std::remove_if, std::count_if
+    #include <functional>                    // std::function
     #include <optional>                      // std::optional
     #include <cstdint>                       // std::uint64_t
     #include <string>                        // std::string, std::to_string
@@ -44,6 +45,7 @@ class FakeRecords final: public xnote::notebook::IRecords {
         std::vector<xnote::storage::Record> _records;
         std::vector<xnote::storage::Edge> _edges;
         std::size_t _next = 1;
+        std::int64_t _clock = 0; // created and updated: one tick per write
 
         xnote::storage::Record* find(const std::string& kind, const std::string& id)
         {
@@ -64,6 +66,7 @@ class FakeRecords final: public xnote::notebook::IRecords {
             if (this->find(kind, record.id) != nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict, record.id);
             record.data = data;
             record.rev = 1;
+            record.created = record.updated = ++this->_clock;
             this->_records.push_back(record);
             this->writes++;
             return record;
@@ -82,7 +85,7 @@ class FakeRecords final: public xnote::notebook::IRecords {
             std::size_t start = query.cursor.empty() ? 0 : std::stoul(query.cursor);
 
             for (std::size_t i = start; i < this->_records.size(); i++) {
-                if (this->_records[i].kind != query.kind || (this->_records[i].deleted && !query.withDeleted)) continue;
+                if (this->_records[i].kind != query.kind || (this->_records[i].deleted && !query.withDeleted) || this->_records[i].id.rfind(query.prefix, 0) != 0) continue;
                 if (query.limit != 0 && page.records.size() >= query.limit) {
                     page.next = std::to_string(i);
                     break;
@@ -90,6 +93,27 @@ class FakeRecords final: public xnote::notebook::IRecords {
                 page.records.push_back(this->_records[i]);
             }
             return page;
+        }
+
+        std::size_t count(const xnote::storage::Query& query) const override
+        {
+            return static_cast<std::size_t>(std::count_if(this->_records.begin(), this->_records.end(), [&](const xnote::storage::Record& record) {
+                return record.kind == query.kind && (!record.deleted || query.withDeleted) && record.id.rfind(query.prefix, 0) == 0;
+            }));
+        }
+
+        void batch(const std::function<void(void)>& writes, const std::string&) override
+        {
+            const std::vector<xnote::storage::Record> records = this->_records;
+            const std::vector<xnote::storage::Edge> edges = this->_edges;
+
+            try {
+                writes();
+            } catch (...) { // all or nothing
+                this->_records = records;
+                this->_edges = edges;
+                throw;
+            }
         }
 
         xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author&, const xnote::storage::Op op = xnote::storage::Op::Update) override
@@ -101,6 +125,7 @@ class FakeRecords final: public xnote::notebook::IRecords {
             if (op == xnote::storage::Op::Revert) record->deleted = false;
             record->data = data;
             record->rev++;
+            record->updated = ++this->_clock;
             this->writes++;
             return *record;
         }
@@ -113,6 +138,7 @@ class FakeRecords final: public xnote::notebook::IRecords {
             if (record->rev != rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict, id);
             record->deleted = true;
             record->rev++;
+            record->updated = ++this->_clock;
             this->writes++;
             return *record;
         }

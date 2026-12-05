@@ -88,6 +88,7 @@ class Transaction {
     private:
         sqlite3* _db = nullptr;
         bool _done = false;
+        bool _nested = false; // opened inside another transaction (a batch): nothing to begin, commit or roll back here
 
     public:
         // ---------- Pre-Function -------- //
