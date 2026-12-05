@@ -299,8 +299,7 @@ file id is internal, never shown, and only binds the parts of one file together.
 - **Later milestones.** A passphrase change seals slot `r` again with the same salt and parameters, and must overwrite
   slot `r` of `base.prev` too. An Argon2id parameter upgrade needs both passphrases, since the slots share the salt and
   the parameters.
-- **Blobs (M4).** The same envelope with a per-blob key, `hkdf(data key of the region, {}, "blob:" + id)`. File names,
-  count, sizes and the blobs of the decoy region are decided in M4.
+- **Blobs (M4).** The same envelope under a per-blob key: see "Blobs" below.
 
 #### Code (`storage/sealed/`) and the storage hook
 | File | Holds |
@@ -330,6 +329,91 @@ Hook (additive, the M1 API unchanged; `unseal` / `seal` because `Base::unlock_` 
 - The 250 ms save timer of the worker loop.
 - New codes: `StorageNotSealed`, `StorageInvalidSpec`, `StorageTooLarge`, `StorageAllocator`. Wrong passphrase and
   self-destruct are outcomes (`UnlockResult`), not exceptions.
+
+### Blobs
+Task 4.B, code in `storage/blobs/`, API in [api/M4-4B.md](api/M4-4B.md). Media and documents too big for a record
+(images, video, audio, GIF, PDF, 3D models): a record of kind `media` holds the metadata and the id of the blob.
+
+**Files.** `<base folder>/blobs/<id>`, one file per blob, `id` = 16 random bytes in lower case hex (32 characters), drawn
+at upload: never derived from the content, the name or the base. An upload writes `<id>.part` (`0600`; Windows: no
+sharing), then `fsync`, then renames it to `<id>` (`MOVEFILE_WRITE_THROUGH`), then `fsync` of the folder. Limits: 4 GiB per
+blob, 2 uploads at once per base, and the free space of the folder must cover `Content-Length`. Types accepted: png, jpeg,
+webp, avif, gif, mp4, webm, ogg, quicktime, mp3, flac, wav, m4a, opus, pdf, glTF (json, glb), OBJ, STL. Never accepted:
+svg, html, xml, javascript, archives, executables (active content in a file the app serves from its own origin).
+
+**Open base.** The plain bytes of the file, nothing else.
+
+**Sealed base.** The file is a `crypto::envelope` of the plain bytes (stream id 16 bytes, then records of 1 MiB, the last
+one 0 to 1 MiB; an empty blob is one empty record), written by `EnvelopeWriter` while the body arrives: the plain text
+exists only in one `SecureBuffer` chunk, no plain temporary file, never the whole file in RAM.
+- **Keys.** The base keeps two keys derived from the data key of the open region, in `BlobStore` (the data key itself
+  stays in `SealedFile`):
+  `blobRoot = hkdf(data key, {}, "xnote/blob")` and `dedupKey = hkdf(data key, {}, "xnote/blob/dedup")`, then
+  `blobKey(id) = hkdf(blobRoot, {}, "xnote/blob/" + id)`. HKDF-SHA-512, 32 bytes. The per-blob key is derived when a read
+  window or an upload starts and dies with it. The decoy region has another data key, hence other keys: its blobs and
+  the real ones never open under each other's key. (Two levels instead of the single `hkdf(data key, "xnote blob" + id)`
+  of the brief: the data key is not shared with the request threads, and `close()` wipes what they hold.)
+- **AAD.** The AAD of the caller is `"xnote/blob/v1" || id`; the envelope adds `stream id || index (u64 BE) || last`. The
+  key already binds the id; the AAD binds it twice, so a file renamed to another id fails its first tag.
+- **Random access.** Record `i` sits at `16 + i * RECORD_SIZE` (`RECORD_SIZE` = 12 + 1 MiB + 16); the number of records is
+  `max(1, ceil(size / 1 MiB))` and the last one carries `last = 1`. A `Range` opens only the records it covers
+  (`crypto::aead::decrypt` with the AAD above, the layout of `Envelope.hpp`; a test checks it against `EnvelopeWriter`).
+  The file size must equal `envelope::sealedSize(size)` of the row, else `StorageBlobDamaged`. A tampered, reordered,
+  swapped or truncated record fails its tag and the answer is cut (nothing unauthenticated is ever sent).
+- **Read window.** The download decrypts at most 8 records (8 MiB) under one shared lock of `BlobStore`, then lets go.
+  `lock` and panic call `BlobStore::close()`, which waits for that window only, wipes both keys and makes every
+  later or running read end with `StorageBaseClosed`: a download stops at the next record boundary.
+- **Padding.** None. The file size is the plain size plus 28 bytes per MiB (no Padme: a blob would pay up to 12 %).
+
+**Table `blobs`** (migration 2, the next of `Schema::getMigrations`):
+```sql
+CREATE TABLE blobs (
+    id TEXT PRIMARY KEY NOT NULL,   -- 32 hex
+    size INTEGER NOT NULL,          -- plain bytes
+    mime TEXT NOT NULL,             -- the sniffed type
+    type TEXT NOT NULL,             -- image, gif, video, audio, pdf, model
+    hash BLOB NOT NULL UNIQUE,      -- 32 bytes, dedup
+    created INTEGER NOT NULL        -- unix ms
+) WITHOUT ROWID;
+```
+- **Dedup hash.** Open base: SHA-256 of the plain bytes. Sealed base: HMAC-SHA-256 under `dedupKey`, so the hash
+  alone says nothing, and a copy of two bases' tables cannot tell that they hold the same file (the table is inside
+  the encrypted region anyway). Computed while the body streams. A second upload of the same content in the same base
+  deletes its own file and answers the first id (`reused: true`). No cross-base dedup.
+- **Type.** The first 4096 bytes are sniffed (magic numbers) and checked against the declared `Content-Type`: the sniffed
+  type wins inside a family, another family is `415 storage.blob_mime`. The stored `mime` is the sniffed one and the
+  only one ever sent back.
+
+**References.** Not counted: a blob is used when a `media` record holds its id in `blob` or `poster`
+(`BlobTable::liveUser`). `DELETE /blobs/{id}` is refused (409 `storage.blob_in_use`) while a record that is not deleted
+uses it; otherwise row and file go at once. A record that was deleted (revertible) or an old revision keeps a blob
+alive for the automatic sweep, never for `DELETE`: reverting to such a version then shows a blob that answers 404.
+
+**Orphan sweep** (`BlobService::sweep`, at open and after a history purge, on the worker and the store):
+- rows no record and no revision snapshot mentions are removed (row, then file);
+- `<id>.part` files and files without a row, older than 24 h (mtime), are removed. On a sealed base a file without a
+  row is removed only when its first record opens under our key for that id: a duress base keeps the blobs of both
+  regions in one folder, and the real base must not delete the decoy's (nor the reverse), which fail this test and stay.
+
+**Delete.** Level 0 (Open, not sensitive): unlink. Level above 0 (encrypted or sensitive): one pass of random bytes over the
+file, `fsync`, then unlink, so the plain file system does not keep the old (encrypted, but decryptable with the data key)
+blocks in an undeletable state. Limit as in "Failure counter and self-destruct": on SSD, flash, btrfs / ZFS / APFS and in
+snapshots the old blocks can survive; they are ciphertext and still need the passphrase.
+
+**Wipes.**
+- Self-destruct (`SealedFile::destroy_`) already removes `blobs/` (`remove_all`), then `guard::Destruct::shred` overwrites
+  and removes whatever is left of the folder, `blobs/` included (it walks the folder recursively).
+- The `wipe` duress (`SealedFile::unlock`, wipe branch) did not touch `blobs/`: its files are now unreadable (the key is
+  gone) but still listed. Phase 2 adds the removal of `blobs/` there (random overwrite, then unlink), since the base that
+  opens afterwards is empty.
+- Panic and lock close the `BlobStore` (keys wiped, uploads aborted: a `.part` of a sealed base is ciphertext).
+- An Open sensitive base (level 2) has plain blobs on disk, like its plain `base.xnote`: panic zeroes memory only.
+
+**What a copy of the folder tells** (sealed base, no passphrase): that `blobs/` exists, how many files, their sizes (the
+plain size within 28 bytes per MiB) and their dates; not the type, the name, the content or which blob a record uses. A
+duress base lists the blobs of both regions together, so the holder of the duress passphrase sees that other files
+exist and their sizes, like the other region of `base.xnote`. Dates and sizes are the limit of the design (no padding, no
+decoy blobs); a plausible decoy needs media of a size that fits the files it sits beside.
 
 ## 5. Crypto and memory
 | Need | Primitive | From |
