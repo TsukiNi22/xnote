@@ -26,7 +26,7 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>              // _cold, _nodiscard
-    #include <filesystem>                   // std::filesystem::path
+    #include <atomic>                       // std::atomic
     #include <string>                       // std::string
     #include <vector>                       // std::vector
 
@@ -38,7 +38,7 @@ namespace xnote::window { // namespace start
 // with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE. The arguments are an array, never a shell line.
 class ChildProcess final {
     private:
-        long _pid = -1; // Linux pid, -1 when not running
+        std::atomic<long> _pid = -1; // Linux pid, -1 when not running (wait and terminate may run on two threads)
         void* _handle = nullptr; // Windows: process handle (the Job handle follows it)
         void* _job = nullptr; // Windows: Job object
 
