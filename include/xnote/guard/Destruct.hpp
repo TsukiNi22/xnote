@@ -26,24 +26,22 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp> // _cold, _nodiscard
-    #include "GuardType.hpp"   // xnote::guard::DuressAction
     #include <filesystem>      // std::filesystem::path
-    #include <functional>      // std::function
     #include <cstdint>         // std::uintmax_t
 
 namespace xnote::guard { // namespace start
 //----------------------------------------------------------------//
 /* CLASS */
 
-// Called by the opener of the sealed bases (task 2.B, through the catalog of task 2.C): the failure counter and the slots
-// are theirs, the destruction is this one. Every file is overwritten with random bytes and flushed before it is removed, so
-// the header (salt, key slots) is gone first. Known limit: a flash medium (wear levelling) or a copy-on-write file system may
-// keep the old blocks; the Argon2id cost is what protects an offline copy.
+// What the sealed format does not do: its self-destruct overwrites the key slots of base.xnote, base.prev and the temporary
+// file in place (storage/sealed, task 2.B) and the duress `wipe` action runs inside its unlock. The opener calls shred() on
+// what a destroyed base left in its folder (a file the format does not know), so the folder goes too. Every file is overwritten
+// with random bytes and flushed before it is removed. Known limit: a flash medium (wear levelling) or a copy-on-write file
+// system may keep the old blocks; the Argon2id cost is what protects an offline copy.
 class Destruct {
     public:
         // ---------- Pre-Function -------- //
         _cold static std::uintmax_t shred(const std::filesystem::path& folder); // every file overwritten, flushed, removed, then the folder; the bytes overwritten; GuardDestroy when something stays
-        _cold static void duress(const xnote::guard::DuressAction action, const std::filesystem::path& folder, const std::function<void(void)>& recreate); // Decoy: nothing; Wipe: shred, then recreate (a fresh empty base in the same folder)
 
         // ------------ Operator ---------- //
         Destruct& operator=(const Destruct& other) = delete;

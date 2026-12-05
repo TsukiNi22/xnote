@@ -50,6 +50,25 @@ _nodiscard static std::optional<std::string> portParsingHook(const std::string& 
     return std::nullopt;
 }
 
+// Seconds of --heartbeat-ttl: 2 to 600, digits only
+_nodiscard static std::optional<std::string> heartbeatParsingHook(const std::string& option)
+{
+    const char* end = option.data() + option.size();
+    std::uint32_t seconds = 0;
+    std::from_chars_result res = std::from_chars(option.data(), end, seconds);
+
+    if (option.empty() || res.ec != std::errc() || res.ptr != end || seconds < 2 || seconds > 600)
+        return "Invalid heartbeat TTL, should be 2 to 600 seconds, but got: " + option;
+    return std::nullopt;
+}
+
+// Install folder of --bases-dir: any word that is not a flag (created when the first base is made in it)
+_nodiscard static std::optional<std::string> basesDirParsingHook(const std::string& option)
+{
+    if (option.empty() || option.starts_with('-')) return "Invalid install folder: " + option;
+    return std::nullopt;
+}
+
 // Base folder: any word that is not a flag nor the serve command, resolved when the base opens
 _nodiscard static std::optional<std::string> baseParsingHook(const std::string& option)
 {
@@ -71,6 +90,8 @@ void xnote::core::App::init(const int argc, const char* const argv[])
     parser.setFlag("no-window", {"", "", "no-window", ""}, {}, "Print the address instead of opening a window");
     parser.setFlag("port", {"p", "", "port", ""}, {{"port", true, portParsingHook}}, "Port of the local server (default: 0 = random)");
     parser.setFlag("web-dir", {"", "", "web-dir", ""}, {{"folder", true, utils::arguments::defaultDirectoryParsingHook}}, "Serve the UI from this folder instead of the embedded one");
+    parser.setFlag("bases-dir", {"", "", "bases-dir", ""}, {{"folder", true, basesDirParsingHook}}, "Install folder of the picker (default: bases next to the binary, else the user data folder)");
+    parser.setFlag("heartbeat-ttl", {"", "", "heartbeat-ttl", ""}, {{"seconds", true, heartbeatParsingHook}}, "Seconds without a page heartbeat before a sensitive base is wiped (default: 20)");
     parser.setFlag("demo", {"", "", "demo", ""}, {}, "Open a generated base of fake data");
     parser.setFlag("licenses", {"", "", "licenses", ""}, {}, "Print the third-party code and its licenses");
     parser.setFlag("version", {"", "", "version", ""}, {}, "Print the version");
@@ -86,6 +107,8 @@ void xnote::core::App::init(const int argc, const char* const argv[])
             {"no-window", false},
             {"port", false},
             {"web-dir", false},
+            {"bases-dir", false},
+            {"heartbeat-ttl", false},
             {"demo", false},
             {"licenses", false},
             {"version", false},
@@ -101,6 +124,8 @@ void xnote::core::App::init(const int argc, const char* const argv[])
             {"base", false},
             {"port", false},
             {"web-dir", false},
+            {"bases-dir", false},
+            {"heartbeat-ttl", false},
             {"demo", false},
             {"verbose", false},
         },
@@ -121,6 +146,8 @@ void xnote::core::App::init(const int argc, const char* const argv[])
         else if (id == "no-window") this->_options.noWindow = true;
         else if (id == "port")      this->_options.port = static_cast<std::uint16_t>(std::stoul(value));
         else if (id == "web-dir")   this->_options.webDir = std::filesystem::path(value);
+        else if (id == "bases-dir") this->_options.basesDir = std::filesystem::path(value);
+        else if (id == "heartbeat-ttl") this->_options.heartbeatTtl = static_cast<std::uint32_t>(std::stoul(value));
         else if (id == "demo")      this->_options.demo = true;
         else if (id == "licenses")  this->_options.licenses = true;
         else if (id == "version")   this->_options.version = true;

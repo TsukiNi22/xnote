@@ -54,6 +54,18 @@ enum class Op: std::uint8_t {
 //----------------------------------------------------------------//
 /* STRUCT */
 
+// What a base folder shows without opening it for work: the clear part of a sealed base, the meta of an Open one
+struct Peek {
+    xnote::storage::BaseKind kind = xnote::storage::BaseKind::Open;
+    xnote::storage::Mode mode = xnote::storage::Mode::Notebook;
+    int level = 0; // encrypted (1) + sensitive (2)
+    std::string alias; // sealed only (clear)
+    std::string displayName; // sealed only (clear), empty = none
+    std::string name; // Open only, empty for a sealed base
+    std::string owner; // Open only
+    std::string created; // Open only: unix time (ms) as text
+};
+
 struct Author {
     std::string name = "user"; // the UI user, or the name given by an MCP client
     bool ai = false; // written by an AI (MCP): tagged in the history

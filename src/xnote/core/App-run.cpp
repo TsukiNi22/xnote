@@ -19,19 +19,25 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/install/BaseCatalog.hpp"
+#include "xnote/install/InstallType.hpp"
 #include "xnote/server/ServerType.hpp"
+#include "xnote/core/BaseOpener.hpp"
 #include "xnote/guard/GuardType.hpp"
+#include "xnote/install/Levels.hpp"
 #include "xnote/window/IWindow.hpp"
 #include "xnote/server/Server.hpp"
 #include "xnote/window/Window.hpp"
 #include "xnote/core/OpenBase.hpp"
 #include "xnote/core/Signals.hpp"
+#include "xnote/core/Roots.hpp"
 #include "xnote/guard/Guard.hpp"
 #include "xnote/api/ApiType.hpp"
 #include "xnote/ui/Assets.hpp"
 #include "xnote/core/App.hpp"
 #include "xnote/api/Api.hpp"
 #include <condition_variable>
+#include <optional>
 #include <string_view>
 #include <stop_token>
 #include <iostream>
@@ -104,7 +110,9 @@ void xnote::core::App::runLocal_(const bool window)
 
     xnote::server::Server server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = this->_options.port});
     xnote::api::Api api;
-    xnote::core::OpenBase base(this->_options);
+    xnote::core::BaseOpener opener; // the bases unlocked here stop with it, after the catalog and before the routes and the server
+    xnote::install::BaseCatalog catalog(opener, xnote::core::install_roots(this->_options));
+    std::optional<xnote::core::OpenBase> base; // the base of the command line or the demo; none: the picker only
     std::unique_ptr<xnote::window::IWindow> backend;
     xnote::api::SessionInfo session;
     xnote::guard::WipeSteps steps;
@@ -113,9 +121,15 @@ void xnote::core::App::runLocal_(const bool window)
     steps.announce = [&server]() {server.publish("wipe", "{}");};
     steps.revoke = [&server]() {server.revoke();};
     steps.close = [this]() {this->requestStop();};
-    // zero and lock: the unlocked sealed bases of the catalog (task 2.C) once it is wired here; the M1 base is an Open one
+    // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
+    steps.zero = [&api]() {api.wipeAll();};
+    steps.lock = [&api](const std::string& id) {api.lockBase(id);};
 
-    xnote::guard::Guard guard(xnote::guard::GuardConfig{}, std::move(steps), {});
+    xnote::guard::GuardConfig config;
+
+    if (this->_options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*this->_options.heartbeatTtl);
+    if (this->_options.base.has_value() || this->_options.demo) base.emplace(this->_options);
+    xnote::guard::Guard guard(config, std::move(steps), {});
 
     // The web UI answers every GET that is not an API route (one handler, not one route per file)
     server.setFallback([&assets](const xnote::server::Request& request) {return assets.serve(request);});
@@ -124,10 +138,20 @@ void xnote::core::App::runLocal_(const bool window)
 
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
     session.version = XNOTE_VERSION;
-    session.readOnly = base.getInfo().readOnly;
+    session.readOnly = base.has_value() && base->getInfo().readOnly;
     api.setSession(session);
     api.setPublisher([&server](const std::string_view type, const std::string_view json) {server.publish(type, json);});
-    api.addBase(base.getInfo(), base.getStore());
+    api.setCatalog(catalog);
+    api.setObserver([&guard, &catalog](const std::string& id, const bool opened) {
+        if (!opened) {
+            guard.closed(id);
+            return;
+        }
+        const xnote::install::BaseEntry entry = catalog.find(id);
+
+        if (entry.level != XNOTE_LEVEL_OPEN) guard.opened(id, entry.folder, xnote::install::Levels::sensitive(entry.level)); // an Open base asks nothing of the guard
+    });
+    if (base.has_value()) api.addBase(base->getInfo(), base->getStore());
     api.install(server.getRouter());
     guard.install(server.getRouter());
     if (window) backend = xnote::window::make_window();

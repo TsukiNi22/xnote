@@ -90,21 +90,3 @@ TEST_F(DestructTest, ShredOfAFileIsRefused) {
         EXPECT_FALSE(std::filesystem::exists(this->_root / "base"));
     }
 #endif
-
-TEST_F(DestructTest, DuressDecoyTouchesNothing) {
-    bool recreated = false;
-
-    xnote::guard::Destruct::duress(xnote::guard::DuressAction::Decoy, this->_root / "base", [&recreated]() {recreated = true;});
-    EXPECT_FALSE(recreated);
-    EXPECT_EQ(std::filesystem::file_size(this->_root / "base" / "base.xnote"), 100000u);
-}
-
-TEST_F(DestructTest, DuressWipeShredsThenRecreatesInTheSameFolder) {
-    bool emptyWhenRecreated = false;
-
-    xnote::guard::Destruct::duress(xnote::guard::DuressAction::Wipe, this->_root / "base", [&]() {
-        emptyWhenRecreated = std::filesystem::is_empty(this->_root / "base");
-    });
-    EXPECT_TRUE(emptyWhenRecreated);
-    EXPECT_FALSE(std::filesystem::exists(this->_root / "base" / "base.xnote"));
-}
