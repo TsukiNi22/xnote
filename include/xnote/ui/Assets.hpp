@@ -30,6 +30,7 @@ File Description:
     #include <string_view>                  // std::string_view
     #include <filesystem>                   // std::filesystem::path
     #include <optional>                     // std::optional
+    #include <atomic>                       // std::atomic
     #include <string>                       // std::string
     #include <vector>                       // std::vector
 
@@ -57,6 +58,7 @@ struct Asset {
 class Assets {
     private:
         std::optional<std::filesystem::path> _webDir; // none = the embedded pack
+        std::atomic<bool> _noStore = false; // a sensitive base was unlocked: never kept by the browser, until the app ends
 
     public:
         // ---------- Pre-Function -------- //
@@ -69,6 +71,10 @@ class Assets {
         // ------------ Function ---------- //
         /* getter */
         _cold _nodiscard inline bool fromFolder(void) const {return this->_webDir.has_value();};
+        _hot _nodiscard inline bool noStore(void) const     {return this->_noStore.load();};
+
+        /* setter */
+        _cold inline void setNoStore(void) noexcept {this->_noStore.store(true);}; // once a sensitive base is unlocked (or the app was launched for one): no-store, no ETag, no 304 from now on; never undone
 
         // ------------ Operator ---------- //
         Assets& operator=(const Assets& other) = delete;

@@ -372,3 +372,26 @@ TEST(Assets, PathsOfAFolderSkipUnsafeNames) {
 
     EXPECT_EQ(std::find(paths.begin(), paths.end(), "/{id}.js"), paths.end());
 }
+
+/* ------------------------------- sensitive session (M2) ------------------------------- */
+
+TEST(Assets, NoStoreIsOffByDefault) {
+    xnote::ui::Assets assets;
+
+    EXPECT_FALSE(assets.noStore());
+}
+
+TEST(Assets, NoStoreDropsTheEtagAndThe304) {
+    xnote::ui::Assets assets;
+    const std::string etag = assets.serve(get("/index.html")).headers["ETag"];
+
+    assets.setNoStore();
+    assets.setNoStore(); // a latch: twice is once
+    xnote::server::Response response = assets.serve(get("/index.html", etag));
+
+    EXPECT_TRUE(assets.noStore());
+    EXPECT_EQ(response.status, 200);
+    EXPECT_FALSE(response.body.empty());
+    EXPECT_EQ(response.headers["Cache-Control"], "no-store");
+    EXPECT_EQ(response.headers.count("ETag"), 0u);
+}

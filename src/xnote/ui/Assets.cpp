@@ -158,18 +158,21 @@ xnote::server::Response xnote::ui::Assets::serve(const xnote::server::Request& r
         return response;
     }
 
-    // Names are not hashed: the browser asks again at each load (no-cache), the ETag makes the answer a 304
+    // Names are not hashed: the browser asks again at each load (no-cache), the ETag makes the answer a 304.
+    // A sensitive session keeps nothing in the browser cache (ARCHITECTURE section 6, "no-store"): no ETag, no 304
+    const bool keep = !asset->etag.empty() && !this->noStore();
+
     response.contentType = asset->mime;
     response.headers["X-Content-Type-Options"] = "nosniff";
-    response.headers["Cache-Control"] = (asset->etag.empty() ? "no-store" : "no-cache"); // a folder is for development: never kept
+    response.headers["Cache-Control"] = (keep ? "no-cache" : "no-store"); // a folder is for development: never kept
     if (asset->gzip) {
         response.headers["Content-Encoding"] = "gzip";
         response.headers["Vary"] = "Accept-Encoding";
     }
-    if (!asset->etag.empty()) response.headers["ETag"] = "\"" + asset->etag + "\"";
+    if (keep) response.headers["ETag"] = "\"" + asset->etag + "\"";
 
     auto none_match = request.headers.find("if-none-match");
-    if (!asset->etag.empty() && none_match != request.headers.end() && etag_matches(none_match->second, asset->etag)) {
+    if (keep && none_match != request.headers.end() && etag_matches(none_match->second, asset->etag)) {
         response.status = 304;
         response.headers.erase("Content-Encoding"); // no body to describe
         return response;
