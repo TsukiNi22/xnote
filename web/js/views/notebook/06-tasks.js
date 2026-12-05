@@ -31,7 +31,7 @@
         const table = ui.table({
             cols: [
                 { key: "done", label: t("nb.task.col_done"), width: "40px", render: function (tk) {
-                    return h("input", { type: "checkbox", checked: tk.done, "aria-label": tk.title, onchange: function (ev) { tk.done = ev.target.checked; nb.touch(); ctx.refresh(); } });
+                    return h("input", { type: "checkbox", checked: tk.done, "aria-label": tk.title, onchange: function (ev) { tk.done = ev.target.checked; if (tk.done) { tk.doneAt = XN.util.today(); } else { delete tk.doneAt; } nb.touch(); ctx.refresh(); } });
                 } },
                 { key: "title", label: t("nb.task.col_title"), render: function (tk) {
                     return h("span", h("span.title" + (tk.done ? ".done" : ""), nb.kit.mark(tk.title, query)),

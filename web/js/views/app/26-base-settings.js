@@ -123,6 +123,10 @@
             if (note) { holder.appendChild(note); }
             holder.appendChild(form(ctx, base, values, function () { load(); }));
             holder.appendChild(fixedPanel(base));
+            if (!base.locked && base.open !== false && XN.ui.trashPanel) { // the revisions of a base: the trash and the purge (docs/dev/api/M4-4D.md)
+                holder.appendChild(XN.ui.trashPanel({ base: base.id }));
+                holder.appendChild(XN.ui.purgePanel({ base: base.id, readOnly: !!base.readOnly || values.lockReason === "read_only" }));
+            }
         }
         function load() {
             bases.list().then(function (list) {

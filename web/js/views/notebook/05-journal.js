@@ -231,6 +231,7 @@
                 linker(ctx, draft, "tasks", draft.tasks, redraw),
                 linker(ctx, draft, "events", draft.events, redraw)),
             h("div.nb-day-actions",
+                entry ? ui.action({ label: t("hist.button"), icon: "clock", ghost: true, sm: true, onClick: function () { nb.openHistory("journal", date, XN.i18n.date(date, "long"), ctx); } }) : null,
                 entry ? ui.action({ label: t("nb.journal.delete"), icon: "trash", ghost: true, sm: true, onClick: remove }) : null,
                 ui.action({ label: t("nb.journal.save"), icon: "check", primary: true, onClick: save })));
         root.addEventListener("keydown", function (ev) { if ((ev.ctrlKey || ev.metaKey) && (ev.key === "Enter" || ev.key.toLowerCase() === "s")) { ev.preventDefault(); save(); } });
