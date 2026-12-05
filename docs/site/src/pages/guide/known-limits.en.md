@@ -2,7 +2,7 @@
 title = "Known limits"
 summary = "What a sealed or sensitive base does not protect against: locked memory, swap, flash and snapshots, offline copies, decoys."
 section = "guide"
-order = 9
+order = 15
 keywords = "limits known swap mlock memlock rlimit ssd flash wear btrfs snapshot copy-on-write offline counter decoy socket buffer threat model"
 +++
 
@@ -29,6 +29,9 @@ A sealed base protects the content against anyone holding the file without the p
 | Second launch | only a webview or an `--app` window can be raised; with the browser or the terminal the second launch says to switch to the running copy; an empty `.lock` file stays after exit | switch to the running copy |
 | Terminal UI gaps | no search beyond the title filter, no delete, history or links of a page, no stored style or language, and the terminal wizard has no duress passphrase, failure limit or alias at creation | use the web UI for those; the failure limit changes later in the settings |
 | Install job | only the last install job is kept until the app ends | read its result before starting another |
+| Files in memory | the plain pieces of a file pass through the HTTP library's string buffers (freed without zeroing), and the webview's media pipeline and PDF.js keep decoded content out of reach of xnote's zeroing | lock reloads the page; lock the base when done |
+| File traces | the dates of the files are visible; on an encrypted (not restricted) base the exact size shows (plain size plus 28 bytes per MiB); flash, copy-on-write file systems and snapshots keep old blocks after an overwrite or a purge | use a restricted base (padding) and a full-disk encryption |
+| Duress and files | the files of the real and the decoy regions sit in one folder, so sizes and dates are visible to someone who knows both passphrases | read the one-time notice before the first upload |
 
 > [!NOTE]
 > The page, the browser and the window are outside xnote's reach: a sensitive base writes nothing to the browser storage, but a screenshot, a clipboard manager or the browser itself can still keep what you see.
