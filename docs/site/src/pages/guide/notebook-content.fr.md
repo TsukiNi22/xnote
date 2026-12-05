@@ -4,7 +4,7 @@ summary = "Le contenu du Notebook : le calendrier, les tâches et leurs filtres,
 keywords = "notebook calendrier événements tâches échéance priorité fait journal jour humeur modèles variables titre date semaine auteur rétroliens signets extraits langues du contenu auteur"
 +++
 
-Une base Notebook contient des pages, un journal, des tâches, des événements de calendrier, des signets, des extraits, des modèles et des fichiers. Chaque enregistrement est vérifié à l'écriture, sur une base Open comme sur une base scellée. Une ouverture en lecture seule refuse toute écriture.
+Une base Notebook contient des pages, un journal, des tâches, des événements de calendrier, des signets, des extraits, des modèles et des fichiers. Chaque enregistrement est vérifié à l'écriture. Une base Notebook est toujours Open : elle n'est jamais scellée. Une ouverture en lecture seule refuse toute écriture.
 
 ## Journal {#journal}
 

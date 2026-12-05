@@ -23,7 +23,7 @@ Le schéma est une liste de migrations numérotées (`PRAGMA user_version`, une 
 
 - Un enregistrement est un document JSON identifié par kind et id (un id client est gardé, sinon un ULID), listé par ordre de création avec des pages à curseur.
 - Une écriture nomme la révision lue : une révision périmée échoue avec `storage.conflict`. Une suppression est logique ; le même id peut être recréé avec son historique.
-- Chaque écriture garde une révision complète avec son auteur et le tag IA. Un revert écrit une nouvelle révision (un enregistrement supprimé peut aussi être restauré) ; les anciennes révisions peuvent être purgées.
+- Chaque écriture garde une révision complète avec son auteur et le tag IA. Un revert écrit une nouvelle révision (un enregistrement supprimé peut aussi être restauré) ; les anciennes révisions peuvent être purgées (voir [Historique](page:history-and-trash#purge)). Les fichiers sont rangés à part des enregistrements, voir [Format des fichiers](page:blob-format#layout).
 
 ## Arêtes et écrivain {#edges}
 

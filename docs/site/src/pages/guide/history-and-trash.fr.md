@@ -16,7 +16,7 @@ Revenir en arrière écrit une nouvelle révision avec les données d'une plus a
 
 ## Corbeille {#trash}
 
-Un enregistrement supprimé va dans la corbeille, listée du plus récent au plus ancien, par genre si vous voulez. Le restaurer le ramène avec ses dernières données. Une table supprimée ramène ses lignes avec elle.
+Un enregistrement supprimé va dans la corbeille, listée du plus récent au plus ancien, par genre si vous voulez. Le restaurer le ramène avec ses dernières données. Une table supprimée ramène ses lignes avec elle (une ligne supprimée dans la même milliseconde que sa table revient aussi).
 
 ## Purge {#purge}
 
@@ -26,7 +26,7 @@ Les vieilles révisions peuvent être retirées pour de bon, depuis les réglage
 2. Confirmez. La purge tourne comme une tâche avec progression, dans les étapes révisions, corbeille, fichiers, compactage et sauvegarde.
 3. La base est compactée (`VACUUM`) ; sur une base Open le journal d'écriture est aussi tronqué, et sur une base scellée le fichier est de nouveau sauvegardé.
 
-Une purge demande l'accès en écriture, et une seule tourne par base. Les fichiers qu'aucun enregistrement ni révision gardée n'utilise sont retirés. Un fichier scellé ne descend jamais sous 2 Mio environ. Verrouiller pendant une purge garde les lots faits et termine la tâche en échec ; un effacement panique ne sauvegarde rien. Le fichier est toujours une version ancienne entière ou une nouvelle entière.
+Une purge demande l'accès en écriture, et une seule tourne par base. Les fichiers qu'aucun enregistrement ni révision gardée n'utilise sont retirés (le résultat dit combien ; un fichier envoyé depuis moins de 24 heures est gardé). Un fichier scellé ne descend jamais sous 2 Mio environ. Verrouiller pendant une purge garde les lots faits et termine la tâche en échec ; un effacement panique ne sauvegarde rien. Le fichier est toujours une version ancienne entière ou une nouvelle entière.
 
 > [!NOTE]
 > Une purge est définitive. Les mémoires flash, les systèmes de fichiers à copie sur écriture et les instantanés peuvent garder d'anciens blocs, voir [Limites connues](page:known-limits#limits).

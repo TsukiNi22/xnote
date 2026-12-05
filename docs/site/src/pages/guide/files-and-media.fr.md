@@ -22,10 +22,10 @@ Un fichier est lu morceau par morceau, jamais entier en mémoire, et pèse 4 Gio
 
 | Visionneuse | Notes |
 |---|---|
-| PDF | PDF.js 6.5.438, servi par l'application. Les scripts d'un PDF ne s'exécutent jamais |
+| PDF | PDF.js 6.5.438, servi par l'application, page par page avec précédent et suivant. Les scripts d'un PDF ne s'exécutent jamais ; pas de tables CJK ni de décodeurs d'image WebAssembly |
 | Images et GIF | le décodeur du navigateur |
 | Audio et vidéo | lecteurs natifs qui se déplacent par `Range`, sans télécharger tout le fichier |
-| 3D | three.js 0.187.0 avec les chargeurs glTF, OBJ et STL et les contrôles d'orbite |
+| 3D | three.js 0.187.0 avec les chargeurs glTF, OBJ et STL et les contrôles d'orbite, la rotation automatique et un bouton de téléchargement ; sans WebGL il montre un lien de téléchargement |
 
 Les visionneuses se chargent depuis l'origine de l'application, jamais depuis le réseau. Une visionneuse pointe vers la route du fichier ; il n'y a pas d'adresse `blob:`. Au verrouillage et à l'effacement, chaque élément de visionneuse est retiré et la page se recharge.
 
@@ -44,4 +44,6 @@ La réponse `wipe` est aussi rapide qu'un vrai déverrouillage quels que soient 
 - Les morceaux en clair d'un fichier passent par les tampons de chaînes de la bibliothèque HTTP, et le pipeline média de la vue web et PDF.js gardent du contenu décodé hors de portée de l'effacement de xnote. Le rechargement au verrouillage est l'atténuation.
 - Les dates des fichiers sont visibles. Sur une base chiffrée (pas restreinte), la taille d'un fichier se voit aussi : la taille en clair plus 28 octets par Mio.
 - Les mémoires flash, les systèmes de fichiers à copie sur écriture et les instantanés gardent d'anciens blocs après un écrasement.
+- Les pages et maillages décodés restent dans la page jusqu'à ce que le verrouillage la recharge.
+- Un fichier que personne ne référence encore reste 24 heures avant qu'une purge le retire.
 - Un fichier qu'un enregistrement vivant utilise ne peut pas être supprimé seul (`storage.blob_in_use`).
