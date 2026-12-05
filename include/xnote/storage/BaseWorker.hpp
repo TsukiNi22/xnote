@@ -114,6 +114,30 @@ class BaseWorker {
             return result;
         };
 
+        // Run fn(base) on the worker thread (the blobs table, the key of a sealed base); same rules as submit()
+        template<typename Fn, typename R = std::invoke_result_t<Fn, xnote::storage::Base&>>
+        _hot std::future<R> submitBase(Fn fn)
+        {
+            std::shared_ptr<std::promise<R>> promise = std::make_shared<std::promise<R>>();
+            std::future<R> result = promise->get_future();
+
+            this->push_([this, promise, fn](const bool cancel) mutable {
+                if (cancel) {
+                    promise->set_exception(xnote::storage::BaseWorker::closed_());
+                    return;
+                }
+                try {
+                    if constexpr (std::is_void_v<R>) {
+                        fn(this->_base);
+                        promise->set_value();
+                    } else promise->set_value(fn(this->_base));
+                } catch (...) {
+                    promise->set_exception(std::current_exception());
+                }
+            });
+            return result;
+        };
+
         // ------------ Operator ---------- //
         BaseWorker& operator=(const BaseWorker& other) = delete;
         BaseWorker& operator=(BaseWorker&& other) = delete;

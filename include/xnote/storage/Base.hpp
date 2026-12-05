@@ -34,6 +34,7 @@ File Description:
     #include <optional>                   // std::optional
     #include <cstdint>                    // std::int64_t
     #include <memory>                     // std::unique_ptr
+    #include <string_view>                // std::string_view
     #include <string>                     // std::string
 
 //----------------------------------------------------------------//
@@ -81,6 +82,7 @@ class Base {
         /* sealed base */
         _cold void createSealed(const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress); // lock the folder, write a new sealed base (duress: its empty base or nothing), leave it open (StorageBaseExists, StorageInvalidSpec, StorageIo)
         _cold _nodiscard xnote::storage::sealed::UnlockResult unseal(const xnote::crypto::SecureBuffer& passphrase, const bool read_only = false); // lock the folder, counter, KDF, slots; Opened: the image in memory, migrated; else the folder released (StorageNotSealed, StorageBaseLocked, StorageBaseInvalid, StorageIo)
+        _cold _nodiscard xnote::crypto::SecureBuffer subKey(const std::string_view info) const; // hkdf of the data key of the open region (the blobs keys); StorageNotSealed on an Open base, StorageBaseClosed when not open
         _hot void save(void); // a sealed base whose connection changed since the last save: atomic save; else nothing (StorageIo)
         _hot _nodiscard bool isDirty(void) const; // a sealed base changed since its last save
         _cold void setListing(const std::string& alias, const std::string& display_name, const int max_failures); // clear fields of an unsealed base, written at the next save (StorageNotSealed, StorageReadOnly, StorageInvalidSpec)

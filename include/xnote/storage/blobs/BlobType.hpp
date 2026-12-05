@@ -88,6 +88,19 @@ struct Draft {
     std::string hash; // HASH_SIZE raw bytes: SHA-256 (Open base) or HMAC-SHA-256 under the dedup key (sealed)
 };
 
+// What a sweep removed: rows of the base only, never a number taken from the folder (decoy rule, ARCHITECTURE "Blobs")
+struct SweepResult {
+    std::size_t blobs = 0; // rows removed
+    std::uint64_t bytes = 0; // their plain sizes
+};
+
+// GET /b/{b}/blobs/usage: the rows of the open region only
+struct Usage {
+    std::size_t count = 0;
+    std::uint64_t bytes = 0; // sum of the sizes of the rows
+    bool duress = false; // the real region of a base with a duress passphrase (meta `duress` is decoy or wipe); always false for the decoy
+};
+
 //----------------------------------------------------------------//
 /* TYPEDEF */
 
