@@ -103,6 +103,8 @@
         XN.data.register(mode, set);
         return st;
     };
+    /* the id of the base a mode is read from (the demo base is named after its mode) */
+    store.baseId = function (mode) { return states[mode] ? states[mode].base : ""; };
     store.modes = function () { return Object.keys(KINDS); };
     store.ready = function (mode) {
         if (mode === "app") { return store.modes().every(function (m) { return !!states[m] || tried[m]; }); }

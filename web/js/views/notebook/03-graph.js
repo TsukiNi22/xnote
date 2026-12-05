@@ -54,7 +54,7 @@
     /* ---------- The graph of the server (docs/dev/api/M4-4D.md section 1): GET /b/{b}/graph, asked again after a change ---------- */
     nb.graphData = null;
     nb.graphLoad = function () {
-        const base = (XN.store.data("notebook").base || {}).id || "notebook";
+        const base = nb.baseId();
         return XN.api.get("/b/" + encodeURIComponent(base) + "/graph", { limit: 2000 }).then(function (res) { nb.graphData = res.data; return res.data; });
     };
     XN.bus.on("data", function () { nb.graphData = null; });

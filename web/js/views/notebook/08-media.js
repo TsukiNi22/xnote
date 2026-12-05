@@ -19,8 +19,9 @@
     /* a base with a duress decoy: said once, before the first file goes into the real region */
     function decoyNotice(next) {
         const base = (XN.store.data("notebook").base || {});
-        if (!base.duress || base.duress === "none" || decoyShown[base.id]) { next(); return; }
-        decoyShown[base.id] = true;
+        const id = XN.store.baseId("notebook");
+        if (!base.duress || base.duress === "none" || decoyShown[id]) { next(); return; }
+        decoyShown[id] = true;
         ui.modal({ title: t("nb.media.decoy_title"), width: 480, body: h("p", t("nb.media.decoy_text")), actions: [{ label: t("ui.cancel") }, { label: t("nb.media.decoy_ok"), primary: true, onClick: function () { next(); } }] });
     }
     function importFiles(files, ctx) {

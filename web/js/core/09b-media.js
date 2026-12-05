@@ -25,7 +25,7 @@
     const EXT = { image: /\.(png|jpe?g|webp|avif|bmp|tiff?)$/i, gif: /\.gif$/i, video: /\.(mp4|m4v|webm|mov|ogv|mkv)$/i, audio: /\.(mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i, pdf: /\.pdf$/i, model: /\.(glb|gltf|obj|stl)$/i };
     media.renderers = { pdf: null, model: null }; // set by the vendored viewers (web/vendor/): function (record, url) -> Node
 
-    function baseId() { const d = XN.store.data("notebook"); return d && d.base ? d.base.id : ""; }
+    function baseId() { return XN.store.baseId("notebook"); }
     media.live = function (m) {
         const t = XN.api.transport();
         return !!(m && m.blob && t && t.name === "http");

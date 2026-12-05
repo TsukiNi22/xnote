@@ -8,7 +8,7 @@
     const XN = window.XN;
     const nb = XN.notebook;
 
-    nb.baseId = function () { return (XN.store.data("notebook").base || {}).id || "notebook"; };
+    nb.baseId = function () { return XN.store.baseId("notebook") || "notebook"; };
     /* the history of a record (docs/dev/api/M4-4D.md): the drawer of the versions, with the revert; ctx.refresh when a version came back */
     nb.openHistory = function (kind, id, title, ctx) {
         XN.ui.historyDrawer({ base: nb.baseId(), kind: kind, id: id, title: title, onChanged: function () { if (ctx && ctx.refresh) { ctx.refresh(); } } });
@@ -19,7 +19,7 @@
 
     nb.useTemplate = function (id, opts) {
         opts = opts || {};
-        const base = (XN.store.data("notebook").base || {}).id || "notebook";
+        const base = nb.baseId();
         const body = { author: XN.author.get(), lang: opts.lang || XN.content.defaultLang(), date: opts.date || XN.util.today() };
         ["into", "title", "time", "id", "data"].forEach(function (k) { if (opts[k] !== undefined) { body[k] = opts[k]; } });
         if (opts.dryRun) { body.dryRun = true; }
