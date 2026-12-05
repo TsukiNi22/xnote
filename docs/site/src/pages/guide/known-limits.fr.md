@@ -17,6 +17,8 @@ Une base scellée protège le contenu contre qui détient le fichier sans la phr
 | Systèmes de fichiers à copie sur écriture, instantanés | btrfs, ZFS, APFS, instantanés et sauvegardes gardent le fichier précédent après une destruction ou un effacement sous contrainte | idem, et garder les bases hors des volumes à instantanés |
 | Copie hors ligne | le compteur d'échecs n'est pas authentifié et une copie n'en a pas : il n'arrête que les essais via xnote | une longue phrase ; le coût d'Argon2id fait le reste |
 | Deux copies | deux copies du fichier prises à des moments différents montrent quelle région a changé | garder les copies hors de portée |
+| Base Ouverte sensible | une base Ouverte de niveau 2 est sensible (mémoire durcie, effacements) mais **pas chiffrée** : son dossier est lisible par tous | utiliser le niveau 3 (Restreint) quand le fichier lui-même doit être protégé |
+| Verrou d'une base Ouverte | une base Ouverte reste ouverte jusqu'à la fin de l'application et son Verrouiller répond 409 ; seule la panique ou la sortie la ferme | quitter l'application |
 | Leurre | crédible seulement rempli et utilisé comme une vraie base | le remplir et l'ouvrir de temps en temps |
 
 > [!NOTE]

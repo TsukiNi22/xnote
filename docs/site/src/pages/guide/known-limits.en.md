@@ -19,6 +19,8 @@ A sealed base protects the content against anyone holding the file without the p
 | Copy-on-write file systems, snapshots | btrfs, ZFS, APFS, snapshots and backups keep the earlier file after a destroy or a duress wipe | same, and keep bases off snapshotted volumes |
 | Offline copy | the failure counter is not authenticated and a copy has none: it stops guessing through xnote only | a long passphrase; the Argon2id cost does the rest |
 | Two copies | two copies of the file taken at different times show which region changed | keep copies out of reach |
+| Sensitive Open base | an Open base of level 2 is sensitive (hardened memory, wipes) but **not encrypted**: its folder is readable by anyone | use level 3 (Restricted) when the file itself must be protected |
+| Open base lock | an Open base stays open until the app ends and its Lock answers 409; only panic or exit closes it | quit the app |
 | Decoy | credible only when filled and used like a real base | fill it and open it from time to time |
 
 > [!NOTE]
