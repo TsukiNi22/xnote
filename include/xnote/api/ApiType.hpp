@@ -54,6 +54,8 @@ struct SessionInfo {
     std::string version; // the xnote version
     std::string lang = "en"; // UI language
     std::string route = "direct"; // network route: direct, tor
+    std::string windowKind = "none"; // the front-end the core chose: webview, app, browser, none (the address is printed) or tty (ARCHITECTURE section 6)
+    std::string windowName; // the backend, ex: webkitgtk-6.0, chromium, browser; empty when none
     bool readOnly = false;
     std::string launchBase; // id of the locked base given on the command line: the picker selects it and asks its passphrase (empty = none)
 };

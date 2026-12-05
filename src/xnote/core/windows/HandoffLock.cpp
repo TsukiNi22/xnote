@@ -1,0 +1,74 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 05/12/2026 by @author Tsukini
+
+File Name:
+##  @file HandoffLock.cpp
+
+File Description:
+##  Handoff of the second launch on Windows: the private folder, the lock, the file
+\**************************************************************/
+
+#define _Attribute
+#include <utils/utils.hpp>
+#include "xnote/core/Handoff.hpp"
+#include <system_error>
+#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+#include <string>
+
+bool xnote::core::private_folder(const std::filesystem::path& folder)
+{
+    std::error_code error;
+
+    // %LOCALAPPDATA% is private to the user by its ACL: the folder only has to be a real one
+    std::filesystem::create_directories(folder, error);
+    if (error) return false;
+    return std::filesystem::is_directory(folder, error) && !std::filesystem::is_symlink(folder, error);
+}
+
+int xnote::core::lock_file(const std::filesystem::path& path, std::intptr_t& handle)
+{
+    // No sharing: a second open fails while the first process lives; the system closes the handle when it dies
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+    if (file != INVALID_HANDLE_VALUE) {
+        handle = reinterpret_cast<std::intptr_t>(file);
+        return 0;
+    }
+    return GetLastError() == ERROR_SHARING_VIOLATION || GetLastError() == ERROR_ACCESS_DENIED ? 1 : -1;
+}
+
+void xnote::core::unlock_file(const std::intptr_t handle) noexcept
+{
+    if (handle != -1) CloseHandle(reinterpret_cast<HANDLE>(handle));
+}
+
+bool xnote::core::private_file(const std::filesystem::path& path)
+{
+    std::error_code error;
+
+    return std::filesystem::is_regular_file(path, error) && !std::filesystem::is_symlink(path, error);
+}
+
+void xnote::core::restrict_file(const std::filesystem::path& path)
+{
+    (void)path; // the ACL of the folder is the user's
+}
+
+long xnote::core::current_pid(void)
+{
+    return static_cast<long>(GetCurrentProcessId());
+}
+
+std::string xnote::core::user_tag(void)
+{
+    return {};
+}

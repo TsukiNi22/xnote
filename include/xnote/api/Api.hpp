@@ -25,24 +25,24 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>             // _cold, _hot, _nodiscard
-    #include "../install/BaseCatalog.hpp"  // xnote::install::BaseCatalog, BaseEntry
-    #include "../server/ServerType.hpp"    // xnote::server::Request, Response, Handler
-    #include "../server/Router.hpp"        // xnote::server::Router
-    #include "IRecordStore.hpp"            // xnote::api::IRecordStore
-    #include "ApiType.hpp"                 // xnote::api::BaseInfo, SessionInfo
+    #include <utils/utils.hpp>               // _cold, _hot, _nodiscard
     #include "../install/wizard/Wizard.hpp"  // xnote::install::Wizard, WizardResult
     #include "../install/wizard/Roles.hpp"   // xnote::install::AppRole
-    #include <filesystem>                  // std::filesystem::path
-    #include <thread>                      // std::jthread
-    #include <memory>                      // std::shared_ptr
-    #include <vector>                      // std::vector
-    #include <mutex>                       // std::mutex
-    #include <shared_mutex>                // std::shared_mutex
-    #include <string_view>                 // std::string_view
-    #include <functional>                  // std::function
-    #include <string>                      // std::string
-    #include <map>                         // std::map
+    #include "../install/BaseCatalog.hpp"    // xnote::install::BaseCatalog, BaseEntry
+    #include "../server/ServerType.hpp"      // xnote::server::Request, Response, Handler
+    #include "../server/Router.hpp"          // xnote::server::Router
+    #include "IRecordStore.hpp"              // xnote::api::IRecordStore
+    #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
+    #include <shared_mutex>                  // std::shared_mutex
+    #include <string_view>                   // std::string_view
+    #include <filesystem>                    // std::filesystem::path
+    #include <functional>                    // std::function
+    #include <thread>                        // std::jthread
+    #include <memory>                        // std::shared_ptr
+    #include <vector>                        // std::vector
+    #include <string>                        // std::string
+    #include <mutex>                         // std::mutex
+    #include <map>                           // std::map
 
 namespace xnote::api { // namespace start
 //----------------------------------------------------------------//
@@ -129,6 +129,7 @@ class Api {
         _cold void install(xnote::server::Router& router); // adds the routes; the api must outlive the router
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
+        _cold _nodiscard bool find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const; // an unlocked base of the registry (the terminal UI joins one the web UI unlocked); false when it is not there
         _cold void endJobs(void); // joins the wizard job when one is running (the core calls it before the opener ends)
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
         _cold void setObserver(xnote::api::BaseObserver observer); // call before install: the bases of the catalog that open (create, unlock, open) and lock; not the ones of addBase
@@ -138,8 +139,8 @@ class Api {
         // ------------ Function ---------- //
         /* setter */
         _cold inline void setInstall(const xnote::api::InstallContext& install) {this->_install = install;}; // before install
-        _cold inline void setSession(const xnote::api::SessionInfo& session) {this->_session = session;}; // before install
-        _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)   {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
+        _cold inline void setSession(const xnote::api::SessionInfo& session)    {this->_session = session;}; // before install
+        _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)      {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
 
         // ------------ Operator ---------- //
         Api& operator=(const Api& other) = delete;

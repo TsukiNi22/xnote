@@ -1,0 +1,173 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 05/12/2026 by @author Tsukini
+
+File Name:
+##  @file Wiring.cpp
+
+File Description:
+##  Everything one run is made of, built once for the window, the terminal and the address
+\**************************************************************/
+
+#define _Exception
+#include <utils/utils.hpp>
+#include "xnote/install/Levels.hpp"
+#include "xnote/storage/Base.hpp"
+#include "xnote/core/Signals.hpp"
+#include "xnote/core/Wiring.hpp"
+#include "xnote/core/Front.hpp"
+#include "xnote/core/Roots.hpp"
+#include <filesystem>
+#include <cstdlib>
+#include <string>
+
+/* ------------------------------- helpers ------------------------------- */
+
+namespace {
+
+std::string variable(const char* name)
+{
+    return std::getenv(name) != nullptr ? std::getenv(name) : "";
+}
+
+xnote::install::RoleFacts facts_of(const xnote::core::Options& options)
+{
+    xnote::install::RoleFacts facts;
+
+    facts.serve = options.role == xnote::core::Role::Serve;
+    facts.baseGiven = options.base.has_value();
+    facts.demo = options.demo;
+    facts.basesDir = options.basesDir;
+    facts.program = xnote::core::program_folder();
+    return facts;
+}
+
+xnote::install::TargetsConfig targets_of(const xnote::install::RoleFacts& facts)
+{
+    xnote::install::TargetsConfig config;
+    const std::string home = !variable("HOME").empty() ? variable("HOME") : variable("USERPROFILE");
+    const std::string user = !variable("USER").empty() ? variable("USER") : variable("USERNAME");
+
+    config.program = facts.program;
+    config.home = home;
+    config.data = xnote::core::install_roots(xnote::core::Options{}, {}).front().parent_path();
+    if (!user.empty()) config.mediaRoots = {std::filesystem::path("/run/media") / user, std::filesystem::path("/media") / user};
+    return config;
+}
+
+} // namespace
+
+/* ------------------------------- Wiring ------------------------------- */
+
+xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<void(void)> stop):
+    _options(options),
+    server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = options.port}),
+    facts(facts_of(options)),
+    role(xnote::install::Roles::detect(this->facts, this->opener)),
+    catalog(this->opener, xnote::core::install_roots(options), this->role == xnote::install::AppRole::Main),
+    targetsConfig(targets_of(this->facts)),
+    targets(this->opener, this->targetsConfig),
+    wizard(this->opener, this->targets) // after the opener (it ends first): a wizard job is joined by finish() before the end
+{
+    xnote::guard::WipeSteps steps;
+    xnote::guard::GuardConfig config;
+
+    // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
+    if (options.webDir.has_value()) this->assets.setWebDir(*options.webDir);
+
+    // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
+    steps.announce = [this]() {this->server.publish("wipe", "{}");};
+    steps.revoke = [this]() {this->server.revoke();};
+    steps.close = std::move(stop);
+    // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
+    steps.zero = [this]() {this->api.wipeAll();};
+    steps.lock = [this](const std::string& id) {this->api.lockBase(id);};
+    if (options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*options.heartbeatTtl);
+
+    // The base of the command line. An encrypted one cannot be opened without its passphrase: it is listed with the others and
+    // the picker selects it. An Open one is held from the start under its own id, so the catalog must not list it a second time
+    if (options.base.has_value()) {
+        std::optional<xnote::storage::Peek> peek;
+
+        try {
+            peek = xnote::storage::Base::peek(*options.base);
+        } catch (const utils::exception::IException&) { // damaged: OpenBase below says why
+            peek.reset();
+        }
+        if (peek.has_value() && peek->kind == xnote::storage::BaseKind::Sealed) {
+            this->catalog.addFolder(*options.base);
+            this->session.launchBase = this->catalog.idOf(*options.base);
+            this->_sealedGiven = true;
+        } else this->catalog.exclude(*options.base);
+    }
+    if ((options.base.has_value() && !this->_sealedGiven) || options.demo) this->base.emplace(options);
+    this->guard = std::make_unique<xnote::guard::Guard>(config, std::move(steps), xnote::guard::Sources{});
+
+    // The web UI answers every GET that is not an API route (one handler, not one route per file)
+    this->server.setFallback([this](const xnote::server::Request& request) {return this->assets.serve(request);});
+    this->guard->setOnSensitive([this]() {this->assets.setNoStore();});
+    this->server.setObserver([this](const xnote::server::Request& request) {this->guard->observe(request);});
+
+    // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
+    this->session.version = XNOTE_VERSION;
+    this->session.readOnly = this->base.has_value() && this->base->getInfo().readOnly;
+    this->session.appRole = std::string(xnote::install::Roles::name(this->role));
+    this->api.setInstall({&this->wizard, &this->targets, this->role, xnote::core::install_roots(options).front(), xnote::install::Roles::portableFolder(this->facts).has_value()});
+    this->api.setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
+    this->api.setCatalog(this->catalog);
+    this->api.setObserver([this](const std::string& id, const bool opened) {
+        if (!opened) {
+            this->guard->closed(id);
+            return;
+        }
+        const xnote::install::BaseEntry entry = this->catalog.find(id);
+
+        if (entry.level != XNOTE_LEVEL_OPEN) this->guard->opened(id, entry.folder, xnote::install::Levels::sensitive(entry.level)); // an Open base asks nothing of the guard
+    });
+    if (this->base.has_value()) this->api.addBase(this->base->getInfo(), this->base->getStore());
+}
+
+bool xnote::core::Wiring::windowSensitive(void)
+{
+    std::vector<xnote::install::BaseEntry> entries;
+
+    try {
+        entries = this->catalog.list();
+    } catch (const utils::exception::IException&) { // not readable: the strict answer
+        return this->role != xnote::install::AppRole::Main;
+    }
+    return xnote::core::window_sensitive(this->role, entries, this->_sealedGiven, this->base.has_value() && this->base->getInfo().level == XNOTE_LEVEL_OPEN);
+}
+
+void xnote::core::Wiring::mount(const std::string& windowKind, const std::string& windowName)
+{
+    this->session.windowKind = windowKind;
+    this->session.windowName = windowName;
+    this->api.setSession(this->session);
+    this->api.install(this->server.getRouter());
+    this->guard->install(this->server.getRouter());
+}
+
+xnote::core::Service xnote::core::Wiring::service(void)
+{
+    return {
+        [this]() {this->server.start(); this->guard->start();},
+        [this]() {return this->server.getLaunchUrl();},
+        [this]() {this->guard->stop(); this->server.stop();},
+    };
+}
+
+void xnote::core::Wiring::finish(void)
+{
+    // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
+    if (xnote::core::stop_signalled() && this->guard->armed()) (void)this->guard->wipe(xnote::guard::Reason::Signal);
+    this->api.endJobs(); // a wizard job still running uses the opener and the catalog: it ends before them
+}

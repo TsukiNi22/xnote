@@ -29,6 +29,7 @@ File Description:
     #include <utils/utils.hpp>    // _cold, _nodiscard, OK, utils::exception::* (ErrorException)
     #include "CoreType.hpp"       // xnote::core::Options, Service
     #include <condition_variable> // std::condition_variable_any
+    #include <functional>         // std::function
     #include <stop_token>         // std::stop_token
     #include <iostream>           // std::ostream
     #include <mutex>              // std::mutex
@@ -40,7 +41,13 @@ namespace xnote::window { // namespace start
 class IWindow;
 } // namespace end
 
+namespace xnote::tty { // namespace start
+class ITerminal;
+} // namespace end
+
 namespace xnote::core { // namespace start
+class Wiring;
+
 //----------------------------------------------------------------//
 /* CLASS */
 
@@ -55,17 +62,15 @@ class App {
 
         // ---------- Pre-Function -------- //
         _cold bool waitStop_(const std::stop_token token = {}); // block until a stop is asked (true) or the token is (false)
-        /* roles (the terminal UI comes with M3) */
-        _cold void runLocal_(const bool window); // local server (the web UI mounted on it), then the window or the browser when asked; App and Serve roles
-
-        // ------------ Function ---------- //
-        _cold void runTty_(void); // terminal UI on the same services (App-tty.cpp); the server runs beside it, the web UI can be opened from the address in the settings
+        /* roles */
+        _cold void runLocal_(void); // every role: the second launch, the wiring, then the window, the terminal or the address (core/Front.hpp)
+        _cold void runTerminal_(xnote::core::Wiring& wiring, xnote::tty::ITerminal& terminal, const std::function<void(void)>& started); // terminal UI on the same services (App-tty.cpp); the server runs beside it, the web UI can be opened from the address in the settings
 
     public:
         // ---------- Pre-Function -------- //
         void init(const int argc, const char* const argv[]); // parse the command line (None + Exit after --help)
         void run(void); // run the role picked by init
-        _cold void loop(const xnote::core::Service& service, xnote::window::IWindow* window, std::ostream& out); // the run loop: start, open the window (none: print the address), wait for the stop, stop
+        _cold void loop(const xnote::core::Service& service, xnote::window::IWindow* window, std::ostream& out, const std::function<void(void)>& started = {}); // the run loop: start, `started` (the server listens), open the window (none: print the address), wait for the stop, stop
         _cold void requestStop(void) noexcept; // from a signal watcher, the window, a wipe: ends the loop (thread safe)
 
         // ------------ Function ---------- //

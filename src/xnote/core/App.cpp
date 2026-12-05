@@ -37,10 +37,6 @@ void xnote::core::App::run(void)
     // base is chosen: the picker can open one at any time, and a dump during its unlock would already be too late
     (void)xnote::crypto::hardening::hardenProcess();
 
-    // Role picked by init
-    switch (this->_options.role) {
-        case xnote::core::Role::App:   this->runLocal_(!this->_options.noWindow); break;
-        case xnote::core::Role::Serve: this->runLocal_(false); break;
-        case xnote::core::Role::Tty:   this->runTty_();   break;
-    }
+    // Role picked by init: runLocal_ decides the window, the terminal or the address from it
+    this->runLocal_();
 }

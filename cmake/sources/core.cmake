@@ -14,4 +14,16 @@ set(SRC_CORE
     src/xnote/core/OpenBase.cpp
     src/xnote/core/BaseOpener.cpp
     src/xnote/core/Roots.cpp
+
+    # Second launch, front-end, one wiring for the window, the terminal and the address
+    src/xnote/core/Handoff.cpp
+    src/xnote/core/Front.cpp
+    src/xnote/core/Wiring.cpp
 )
+
+# Platform files: one per system, same functions
+if(WIN32)
+    list(APPEND SRC_CORE src/xnote/core/windows/HandoffLock.cpp)
+else()
+    list(APPEND SRC_CORE src/xnote/core/linux/HandoffLock.cpp)
+endif()

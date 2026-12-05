@@ -9,4 +9,6 @@ set(TESTS_CORE
     xnote/core/OpenBase.cpp
     xnote/core/BaseOpener.cpp
     xnote/core/Roots.cpp
+    xnote/core/Front.cpp
+    xnote/core/Handoff.cpp
 )

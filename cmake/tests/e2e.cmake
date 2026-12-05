@@ -6,5 +6,6 @@ if(NOT WIN32)
         e2e/Page.cpp
         e2e/Bases.cpp
         e2e/Install.cpp
+        e2e/Wire.cpp
     )
 endif()

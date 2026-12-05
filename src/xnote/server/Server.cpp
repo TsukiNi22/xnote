@@ -26,6 +26,8 @@ File Description:
 #include "xnote/api/Errors.hpp"
 #include <string_view>
 #include <functional>
+#include <optional>
+#include <utility>
 #include <httplib.h>
 #include <exception>
 #include <algorithm>
@@ -110,8 +112,20 @@ bool refuse(httplib::Response& res, const int status, const std::string_view cod
     return false;
 }
 
+// POST /handoff of a second launch (core/Handoff): its own token instead of the cookie, one effect (raise the window), no data back
+bool handoff(const std::function<std::optional<std::pair<std::string, bool>>(const std::string_view)>& handler, const httplib::Request& req, httplib::Response& res)
+{
+    const std::optional<std::pair<std::string, bool>> answer = handler(req.get_header_value("X-Xnote-Handoff"));
+
+    if (!answer.has_value()) return refuse(res, 403, "server.unauthorized", "the handoff token is not valid");
+    res.status = 204;
+    res.set_header("X-Xnote-Proof", answer->first);
+    res.set_header("X-Xnote-Focused", answer->second ? "1" : "0");
+    return false;
+}
+
 // every check before the routing: Host, method, ticket, session, Origin, body limits. true = go on
-bool check(xnote::server::Access& access, const xnote::server::ServerConfig& config, const httplib::Request& req, httplib::Response& res)
+bool check(xnote::server::Access& access, const xnote::server::ServerConfig& config, const std::function<std::optional<std::pair<std::string, bool>>(const std::string_view)>& handoffHandler, const httplib::Request& req, httplib::Response& res)
 {
     const bool mutating = req.method == "POST" || req.method == "PUT" || req.method == "PATCH" || req.method == "DELETE";
     const bool known = mutating || req.method == "GET";
@@ -128,6 +142,7 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
         res.set_header("Allow", ALLOWED_METHODS);
         return refuse(res, 405, "server.method_not_allowed", "method not allowed");
     }
+    if (handoffHandler && req.method == "POST" && req.path == "/handoff") return handoff(handoffHandler, req, res);
     if (req.method == "GET" && req.path == "/" && req.has_param("ticket")) { // the launch url: a cookie and back to /
         const std::optional<std::string> session = access.redeem(req.get_param_value("ticket"));
 
@@ -252,7 +267,7 @@ void xnote::server::Server::start(void)
         #endif
     });
     http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
-        return check(this->_access, this->_config, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
+        return check(this->_access, this->_config, this->_handoff, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
     });
     http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
         (void)req;
