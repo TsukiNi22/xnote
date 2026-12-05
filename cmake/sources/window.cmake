@@ -15,6 +15,8 @@ if(WIN32)
         src/xnote/window/windows/ChildProcess.cpp
         src/xnote/window/windows/ProfileRoot.cpp
         src/xnote/window/windows/Candidates.cpp
+        src/xnote/window/windows/Win32.cpp
+        src/xnote/window/windows/WebView2.cpp
     )
 else()
     list(APPEND SRC_WINDOW
