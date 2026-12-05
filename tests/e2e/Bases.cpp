@@ -232,10 +232,18 @@ TEST_F(BasesE2e, NoHeartbeatWipesASensitiveBaseAfterTheTtl) {
     ASSERT_TRUE(events.waitFor(": ready"));
     ASSERT_EQ(this->createRestricted().size(), 14u); // the unlock counts as a beat, then nothing comes
     EXPECT_TRUE(events.waitFor("event: wipe", std::chrono::seconds(12)));
-    const httplib::Result after = this->send("GET", "/api/v1/bases");
 
-    ASSERT_TRUE(after);
-    EXPECT_EQ(after->status, 401);
+    // The event goes out first, the cookies are revoked by the next step of the wipe: the 401 follows within a moment
+    int status = 0;
+
+    for (int i = 0; i < 50 && status != 401; ++i) {
+        const httplib::Result after = this->send("GET", "/api/v1/bases");
+
+        ASSERT_TRUE(after);
+        status = after->status;
+        if (status != 401) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    EXPECT_EQ(status, 401);
 }
 
 TEST_F(BasesE2e, BeatsKeepASensitiveBaseAlive) {

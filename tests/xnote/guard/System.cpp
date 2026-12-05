@@ -63,5 +63,8 @@ TEST(GuardSystem, SourcesAreComplete) {
     const xnote::guard::Sources sources = xnote::guard::system::sources();
 
     ASSERT_TRUE(sources.now && sources.suspended && sources.screenLocked && sources.device);
-    EXPECT_LE(sources.now(), std::chrono::steady_clock::now());
+    const std::chrono::steady_clock::time_point read = sources.now();
+    const std::chrono::steady_clock::time_point clock = std::chrono::steady_clock::now();
+
+    EXPECT_LT(read > clock ? read - clock : clock - read, std::chrono::seconds(1)); // the same clock (wine may step it back by a microsecond between two calls)
 }
