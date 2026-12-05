@@ -28,25 +28,45 @@ File Description:
 #include <filesystem>
 #include <stop_token>
 #include <exception>
+#include <optional>
 #include <utility>
+#include <chrono>
+#include <string>
 #include <future>
 #include <memory>
 #include <thread>
 #include <vector>
+#include <deque>
 #include <mutex>
 
 xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, const bool read_only)
+: BaseWorker(folder, [read_only](xnote::storage::Base& base) {base.open(read_only);})
+{
+    /* Nothing */
+}
+
+xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, std::function<void(xnote::storage::Base&)> opener)
 : _base{folder}
 {
     std::promise<void> opened;
     std::future<void> result = opened.get_future();
 
-    this->_thread = std::jthread([this, read_only, &opened](std::stop_token stoken) {
+    this->_thread = std::jthread([this, &opener, &opened](std::stop_token stoken) {
         try {
-            this->_base.open(read_only);
-            this->_repository = std::make_unique<xnote::storage::Repository>(this->_base);
+            opener(this->_base);
+            if (this->_base.isOpen())
+                this->_repository = std::make_unique<xnote::storage::Repository>(this->_base);
         } catch (...) {
             opened.set_exception(std::current_exception());
+            return;
+        }
+        if (!this->_repository) { // a sealed base that did not open (wrong passphrase, destroyed)
+            {
+                std::lock_guard lock(this->_lock);
+
+                this->_stopped = true;
+            }
+            opened.set_value();
             return;
         }
         opened.set_value();
@@ -62,12 +82,6 @@ xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, cons
     }
 }
 
-xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, std::function<void(xnote::storage::Base&)> opener)
-: _base{folder}
-{
-    /* Nothing */
-}
-
 xnote::storage::BaseWorker::~BaseWorker() noexcept
 {
     this->stop();
@@ -75,24 +89,56 @@ xnote::storage::BaseWorker::~BaseWorker() noexcept
 
 void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
 {
+    std::optional<std::chrono::steady_clock::time_point> due; // armed save of a sealed base
+    std::deque<std::function<void(const bool)>> cancelled;
+
     while (true) {
-        std::function<void(void)> job;
+        std::function<void(const bool)> job;
 
         {
             std::unique_lock<std::mutex> lock(this->_lock);
+            const std::function<bool(void)> ready = [this](void) {return !this->_jobs.empty() || this->_wipeNow.load();};
 
-            this->_wake.wait(lock, stoken, [this](void) {return !this->_jobs.empty();});
+            if (due) (void)this->_wake.wait_until(lock, stoken, *due, ready);
+            else (void)this->_wake.wait(lock, stoken, ready);
+            if (this->_wipeNow.load()) break;
+            if (due && std::chrono::steady_clock::now() >= *due) { // the window is over, before any later job
+                lock.unlock();
+                try {
+                    this->_base.save();
+                } catch (...) {} // still dirty: tried again at the next trigger, seal() reports it
+                due.reset();
+                continue;
+            }
             if (this->_jobs.empty()) break; // stop requested and nothing left
             job = std::move(this->_jobs.front());
             this->_jobs.pop_front();
         }
-        job();
+        job(false);
         this->publish_();
+        if (!due && this->_base.isDirty())
+            due = std::chrono::steady_clock::now() + std::chrono::milliseconds(xnote::storage::sealed::SAVE_DELAY_MS);
+    }
+    if (this->_wipeNow.load()) {
+        {
+            std::lock_guard lock(this->_lock);
+
+            cancelled.swap(this->_jobs);
+        }
+        for (std::function<void(const bool)>& left: cancelled)
+            left(true);
+        this->_repository.reset();
+        this->_base.wipe();
+        return;
+    }
+    try {
+        this->_base.save();
+    } catch (...) {
+        this->_sealError = std::current_exception();
     }
     this->_repository.reset();
     this->_base.close();
 }
-
 void xnote::storage::BaseWorker::publish_(void) noexcept
 {
     std::function<void(const xnote::storage::Change&)> listener;
@@ -112,7 +158,7 @@ void xnote::storage::BaseWorker::publish_(void) noexcept
     }
 }
 
-void xnote::storage::BaseWorker::push_(std::function<void(void)> job)
+void xnote::storage::BaseWorker::push_(std::function<void(const bool)> job)
 {
     {
         std::lock_guard lock(this->_lock);
@@ -141,6 +187,15 @@ void xnote::storage::BaseWorker::stop(void) noexcept
         this->_thread.join();
 }
 
+std::exception_ptr xnote::storage::BaseWorker::closed_(void)
+{
+    try {
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed, "the base was wiped");
+    } catch (...) {
+        return std::current_exception(); // libutils exceptions cannot be copied (no make_exception_ptr)
+    }
+}
+
 void xnote::storage::BaseWorker::setListener(std::function<void(const xnote::storage::Change&)> listener)
 {
     std::lock_guard lock(this->_lock);
@@ -152,22 +207,53 @@ void xnote::storage::BaseWorker::setListener(std::function<void(const xnote::sto
 
 void xnote::storage::BaseWorker::seal(void)
 {
-    /* Nothing */
+    std::exception_ptr error;
+
+    this->stop();
+    error = std::exchange(this->_sealError, nullptr);
+    if (error) _unlikely
+        std::rethrow_exception(error);
 }
 
 void xnote::storage::BaseWorker::wipe(void) noexcept
 {
-    /* Nothing */
+    this->_wipeNow.store(true);
+    this->stop();
+}
+
+std::future<void> xnote::storage::BaseWorker::setListing(const std::string& alias, const std::string& display_name, const int max_failures)
+{
+    std::shared_ptr<std::promise<void>> promise = std::make_shared<std::promise<void>>();
+    std::future<void> result = promise->get_future();
+
+    this->push_([this, promise, alias, display_name, max_failures](const bool cancel) {
+        if (cancel) {
+            promise->set_exception(xnote::storage::BaseWorker::closed_());
+            return;
+        }
+        try {
+            this->_base.setListing(alias, display_name, max_failures);
+            promise->set_value();
+        } catch (...) {
+            promise->set_exception(std::current_exception());
+        }
+    });
+    return result;
 }
 
 std::unique_ptr<xnote::storage::BaseWorker> xnote::storage::BaseWorker::unseal(const std::filesystem::path& folder, const xnote::crypto::SecureBuffer& passphrase, const bool read_only, xnote::storage::sealed::UnlockResult& result)
 {
-    /* Nothing */
-    return {};
+    std::unique_ptr<xnote::storage::BaseWorker> worker(new xnote::storage::BaseWorker(folder, [&passphrase, read_only, &result](xnote::storage::Base& base) {
+        result = base.unseal(passphrase, read_only);
+    }));
+
+    if (result.status != xnote::storage::sealed::UnlockStatus::Opened) return nullptr;
+    return worker;
 }
 
 std::unique_ptr<xnote::storage::BaseWorker> xnote::storage::BaseWorker::createSealed(const std::filesystem::path& folder, const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress)
 {
-    /* Nothing */
-    return {};
+    return std::unique_ptr<xnote::storage::BaseWorker>(new xnote::storage::BaseWorker(folder, [&spec, &passphrase, duress](xnote::storage::Base& base) {
+        base.createSealed(spec, passphrase, duress);
+    }));
 }

@@ -49,6 +49,7 @@ inline constexpr std::size_t HEADER_MAX = 65536; // limit of H
 inline constexpr std::size_t FILE_ID_SIZE = 16;
 inline constexpr std::size_t CHECK_SIZE = 16; // header check
 inline constexpr std::size_t COUNTER_CHECK_SIZE = 8;
+inline constexpr std::size_t SAVE_SALT_SIZE = 16; // before the envelope of a region: its key is hkdf(data key, save salt)
 /* slots */
 inline constexpr std::size_t SLOT_COUNT = 2; // the real one and the duress one (or random bytes), at a random position
 inline constexpr std::size_t SLOT_PLAIN_SIZE = 48; // data key (32), flags (1), zeros (15)
@@ -91,12 +92,13 @@ struct Counter {
 // Everything of a sealed file but its regions: public bytes only, never a key
 struct Header {
     xnote::storage::sealed::Counter counter;
+    bool counterValid = true; // false: both records damaged, the count started again at 0
     std::array<std::uint8_t, xnote::storage::sealed::FILE_ID_SIZE> fileId{};
     std::array<std::uint8_t, xnote::crypto::SALT_SIZE> salt{};
     xnote::crypto::Argon2Params params;
     xnote::storage::Mode mode = xnote::storage::Mode::Profiler;
     int level = 3; // 1 encrypted, 3 restricted (encrypted + sensitive)
-    int maxFailures = 5; // 0 = off
+    int maxFailures = 5; // 0 = off (clear part from here)
     std::string alias;
     std::string displayName; // empty = none
     std::array<std::array<std::uint8_t, xnote::storage::sealed::SLOT_SIZE>, xnote::storage::sealed::SLOT_COUNT> slots{};
@@ -114,11 +116,13 @@ struct CreateSpec {
     std::string displayName; // clear, empty = none
     int maxFailures = 5; // 0 to 50
     xnote::storage::sealed::DuressAction duress = xnote::storage::sealed::DuressAction::None;
+    xnote::crypto::Argon2Params params; // the defaults of crypto (64 MiB, t = 3, p = 4); lower only in the tests
 };
 
 struct UnlockResult {
     xnote::storage::sealed::UnlockStatus status = xnote::storage::sealed::UnlockStatus::WrongPassphrase;
     std::optional<int> remaining; // WrongPassphrase: tries left before the self-destruct, none when it is off
+    bool counterReset = false; // both counter records were damaged: the count started again at 0 (a warning to log)
 };
 
 } // namespace end

@@ -35,8 +35,10 @@ File Description:
     #include <functional>            // std::function
     #include <filesystem>            // std::filesystem::path
     #include <stop_token>            // std::stop_source, std::stop_token
-    #include <exception>             // std::current_exception
+    #include <exception>             // std::current_exception, std::exception_ptr
     #include <utility>               // std::move
+    #include <atomic>                // std::atomic
+    #include <string>                // std::string
     #include <future>                // std::future, std::promise
     #include <memory>                // std::unique_ptr, std::shared_ptr
     #include <thread>                // std::jthread, std::thread::id
@@ -53,7 +55,9 @@ class BaseWorker {
         xnote::storage::Base _base;
         std::unique_ptr<xnote::storage::Repository> _repository;
         std::function<void(const xnote::storage::Change&)> _listener;
-        std::deque<std::function<void(void)>> _jobs;
+        std::deque<std::function<void(const bool)>> _jobs; // true: cancelled by a wipe (the caller gets StorageBaseClosed)
+        std::atomic<bool> _wipeNow = false; // wipe(): the loop ends without a save
+        std::exception_ptr _sealError; // error of the last save of a sealed base (seal() throws it)
         mutable std::mutex _lock;
         std::mutex _stopLock; // one stop() joins, the others wait for it
         bool _stopped = false; // no job accepted anymore (under _lock)
@@ -63,8 +67,9 @@ class BaseWorker {
         std::jthread _thread;
 
         // ---------- Pre-Function -------- //
-        void loop_(std::stop_token stoken); // run the jobs in order, then publish the changes of each one; the queue is emptied before the end
-        void push_(std::function<void(void)> job); // StorageBaseClosed once stopped
+        void loop_(std::stop_token stoken); // run the jobs in order, then publish the changes of each one; a sealed base saves SAVE_DELAY_MS after a write; the queue is emptied before the end
+        void push_(std::function<void(const bool)> job); // StorageBaseClosed once stopped
+        _nodiscard static std::exception_ptr closed_(void); // StorageBaseClosed, for a cancelled job
         void publish_(void) noexcept; // the changes of the last job to the listener
 
         // ---------- Constructor --------- //
@@ -77,6 +82,7 @@ class BaseWorker {
         _cold void wipe(void) noexcept; // panic: the queued jobs get StorageBaseClosed, no save, wipe, close
         _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> unseal(const std::filesystem::path& folder, const xnote::crypto::SecureBuffer& passphrase, const bool read_only, xnote::storage::sealed::UnlockResult& result); // Base::unseal on the new thread; nullptr unless result.status is Opened
         _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> createSealed(const std::filesystem::path& folder, const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress); // Base::createSealed on the new thread, the new base open
+        _cold _nodiscard std::future<void> setListing(const std::string& alias, const std::string& display_name, const int max_failures); // Base::setListing as a job (saved with the next save)
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener); // called on the worker thread after each committed write
 
         // ------------ Function ---------- //
@@ -91,7 +97,11 @@ class BaseWorker {
             std::shared_ptr<std::promise<R>> promise = std::make_shared<std::promise<R>>();
             std::future<R> result = promise->get_future();
 
-            this->push_([this, promise, fn](void) mutable {
+            this->push_([this, promise, fn](const bool cancel) mutable {
+                if (cancel) {
+                    promise->set_exception(xnote::storage::BaseWorker::closed_());
+                    return;
+                }
                 try {
                     if constexpr (std::is_void_v<R>) {
                         fn(*this->_repository);
