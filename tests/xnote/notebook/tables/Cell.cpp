@@ -22,6 +22,7 @@ File Description:
 #include "xnote/notebook/tables/Cell.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
+#include <memory>
 #include <yyjson.h>
 #include <optional>
 #include <string>
@@ -93,11 +94,9 @@ Value lang(const std::map<std::string, std::string>& texts)
 // A value read from JSON text
 Value read(const std::string& json)
 {
-    yyjson_doc* doc = yyjson_read(json.data(), json.size(), YYJSON_READ_NOFLAG);
-    const Value value = Cell::read(yyjson_doc_get_root(doc), "c");
+    std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> doc(yyjson_read(json.data(), json.size(), YYJSON_READ_NOFLAG), yyjson_doc_free); // freed when the read throws too
 
-    yyjson_doc_free(doc);
-    return value;
+    return Cell::read(yyjson_doc_get_root(doc.get()), "c");
 }
 
 Value check(const ColumnType type, const Value& value, const bool title = false)
