@@ -171,7 +171,7 @@ TEST(Base, InvalidFiles) {
     write_file(temp.getFolder() / "base.xnote", "garbage, not an xnote base");
     tests::storage::expectCode([&](void) {base.open();}, utils::exception::ExternalCode::StorageBaseInvalid);
     write_file(temp.getFolder() / "base.xnote", std::string("XNOTE\0\1sealed", 13));
-    tests::storage::expectCode([&](void) {base.open();}, utils::exception::ExternalCode::StorageBaseInvalid);
+    tests::storage::expectCode([&](void) {base.open();}, utils::exception::ExternalCode::StorageBaseLocked); // a sealed base: unseal()
     EXPECT_EQ(base.getKind(), xnote::storage::BaseKind::Sealed);
     EXPECT_FALSE(base.isOpen());
     EXPECT_FALSE(std::filesystem::exists(temp.getFolder() / ".lock"));
