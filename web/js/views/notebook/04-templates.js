@@ -11,15 +11,37 @@
 
     function preview(tpl) {
         const box = h("div.nb-article.nb-tpl-preview");
-        XN.md.mount(box, tpl.body.replace(/\{\{title\}\}/g, t("nb.tpl.sample_title")).replace(/\{\{date\}\}/g, XN.util.today()), {});
+        XN.md.mount(box, nb.templateBody(tpl).replace(/\{\{\s*title\s*\}\}/g, t("nb.tpl.sample_title")).replace(/\{\{\s*date\s*\}\}/g, XN.util.today()).replace(/\{\{\s*week\s*\}\}/g, "").replace(/\{\{\s*(time|author)\s*\}\}/g, ""), {});
         return box;
     }
+    /* the server makes the record: a page, or the journal entry of a day (appended to when it exists) */
     function useTemplate(tpl) {
+        const kinds = nb.templateKinds(tpl);
+        const into = h("select", { "aria-label": t("nb.tpl.into") }, kinds.map(function (k) { return h("option", { value: k }, t("nb.tpl.into." + k)); }));
         const input = h("input", { type: "text", placeholder: t("nb.tpl.page_title"), "aria-label": t("nb.tpl.page_title") });
-        ui.modal({ title: t("nb.tpl.use", { name: XN.i18n.pick(tpl.name) }), width: 460, body: ui.field(t("nb.tpl.page_title"), input, { help: t("nb.tpl.help"), required: true }),
+        const day = h("input", { type: "date", value: XN.util.today(), "aria-label": t("nb.tpl.date") });
+        const titleField = ui.field(t("nb.tpl.page_title"), input, { help: t("nb.tpl.help"), required: true });
+        const dayField = ui.field(t("nb.tpl.date"), day);
+        const intoField = kinds.length > 1 ? ui.field(t("nb.tpl.into"), into) : null;
+        const sync = function () { titleField.hidden = into.value === "journal"; dayField.hidden = into.value !== "journal"; };
+        into.addEventListener("change", sync);
+        sync();
+        const done = function (made) {
+            if (made.kind === "journal") { XN.router.go(XN.router.href("notebook.journal", made.record.id)); } else { XN.router.go(XN.router.href("notebook.wiki", made.record.id, "edit")); }
+        };
+        const run = function (opts) {
+            return nb.useTemplate(tpl.id, opts).then(done, function (err) {
+                if (err.code === "storage.conflict" && opts.into === "journal" && err.info && err.info.rev !== undefined) {
+                    ui.confirm(t("nb.tpl.append_title"), t("nb.tpl.append_text", { date: opts.date }), function () { run(Object.assign({}, opts, { append: err.info.rev })); });
+                    return;
+                }
+                ui.toast(t("nb.tpl.err", { message: err.message }));
+            });
+        };
+        ui.modal({ title: t("nb.tpl.use", { name: XN.i18n.pick(tpl.name) }), width: 460, body: h("div.stack", intoField, titleField, dayField),
             actions: [{ label: t("ui.cancel") }, { label: t("ui.create"), primary: true, onClick: function () {
-                const page = nb.createPage(input.value.trim() || t("nb.tpl.untitled"), tpl.id);
-                XN.router.go(XN.router.href("notebook.wiki", page.id, "edit"));
+                if (into.value === "journal") { run({ into: "journal", date: day.value || XN.util.today() }); return; }
+                run({ into: "pages", title: input.value.trim() || t("nb.tpl.untitled") });
             } }] });
     }
 

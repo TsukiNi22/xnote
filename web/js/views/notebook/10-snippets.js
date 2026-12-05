@@ -59,7 +59,7 @@
             pre.firstChild.innerHTML = XN.hl.highlight(sel.code, sel.syntax);
             const lines = sel.code.split("\n").length;
             const main = ui.panel({ title: sel.title, icon: "code", actions: [{ label: t("ui.copy"), icon: "copy", primary: true, onClick: function () { XN.util.copyText(sel.code); ui.toast(t("ui.copied")); } }],
-                footer: [h("span.grow", t("nb.snip.delete_hint")), ui.action({ label: t("ui.delete"), icon: "trash", danger: true, sm: true, onClick: function () { askDelete(ctx, sel); } })] },
+                footer: [h("span.grow", t("nb.snip.delete_hint")), ui.action({ label: t("hist.button"), icon: "clock", ghost: true, sm: true, onClick: function () { nb.openHistory("snippets", sel.id, sel.title, ctx); } }), ui.action({ label: t("ui.delete"), icon: "trash", danger: true, sm: true, onClick: function () { askDelete(ctx, sel); } })] },
                 ui.props([{ k: t("nb.snip.lang"), v: ui.tag(sel.syntax, "accent") }, { k: t("nb.snip.lines_k"), v: t("nb.snip.lines", { n: lines }) }, { k: t("nb.wiki.tags"), v: sel.tags.length ? sel.tags.map(function (x) { return "#" + x; }).join(" ") : "-" }, { k: t("nb.wiki.id"), v: sel.id, mono: true, copy: true }]),
                 sel.desc ? h("p", sel.desc) : null, pre);
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.snippets"), lead: t("nb.snip.lead"), wide: true, primary: addBtn }, ui.split({ sideWidth: "320px", side: side, main: main }));

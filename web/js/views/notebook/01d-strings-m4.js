@@ -14,6 +14,9 @@
             "nb.table.loading": "Loading the rows...", "nb.table.load_more": "Load more ({n} left)", "nb.table.err": "The table refused the change: {message}", "nb.table.err_title": "The rows cannot be read",
             "nb.table.retyped": "Column converted ({n} rows rewritten)", "nb.table.retype_title": "Change the type of \"{name}\"?",
             "nb.table.retype_text": "{n} of {rows} values do not fit the new type and will be emptied (for example: {sample}). The change is one write for the whole column.",
+            "nb.tpl.into": "Create", "nb.tpl.into.pages": "A page", "nb.tpl.into.journal": "A journal entry", "nb.tpl.date": "Day", "nb.tpl.append_title": "This day already has an entry",
+            "nb.tpl.append_text": "Add the template to the entry of {date}, after what is written?", "nb.tpl.err": "The template could not be used: {message}",
+            "nb.graph.legend.journal": "Journal entry", "nb.graph.truncated": "The graph is cut at {n} nodes: filter the kinds or open a node to see its neighbours.",
         },
         fr: {
             "nb.media.storage": "Espace utilisé par les fichiers de cette base : {size}.", "nb.media.uploaded": "Enregistré", "nb.media.delete": "Supprimer", "nb.media.deleted": "Fichier supprimé",
@@ -25,6 +28,9 @@
             "nb.table.loading": "Chargement des lignes...", "nb.table.load_more": "Charger la suite ({n} restantes)", "nb.table.err": "Le tableau a refusé la modification : {message}", "nb.table.err_title": "Les lignes sont illisibles",
             "nb.table.retyped": "Colonne convertie ({n} lignes réécrites)", "nb.table.retype_title": "Changer le type de « {name} » ?",
             "nb.table.retype_text": "{n} valeurs sur {rows} ne rentrent pas dans le nouveau type et seront vidées (par exemple : {sample}). Le changement est une seule écriture pour toute la colonne.",
+            "nb.tpl.into": "Créer", "nb.tpl.into.pages": "Une page", "nb.tpl.into.journal": "Une entrée de journal", "nb.tpl.date": "Jour", "nb.tpl.append_title": "Ce jour a déjà une entrée",
+            "nb.tpl.append_text": "Ajouter le modèle à l'entrée du {date}, après ce qui est écrit ?", "nb.tpl.err": "Le modèle n'a pas pu être utilisé : {message}",
+            "nb.graph.legend.journal": "Entrée de journal", "nb.graph.truncated": "Le graphe est coupé à {n} nœuds : filtrez les types ou ouvrez un nœud pour voir ses voisins.",
         },
     });
 })();

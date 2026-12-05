@@ -126,6 +126,10 @@
         if (st && st.close) { st.close(); }
         delete states[mode];
         delete tried[mode];
+        if (mode === "notebook") { // nothing of the base stays in the page: the content settings, the media elements and their sizes
+            if (XN.contentSync) { XN.contentSync.forget(); }
+            if (XN.media) { XN.media.release(); }
+        }
         if (KINDS[mode]) { XN.data.register(mode, null); }
     };
     /* resolves when every change sent so far is answered */
@@ -163,6 +167,7 @@
                     set[setKey(kind)] = lists[i].map(function (item) { revs[kind][item.id] = item.rev; return fromItem(kind, item); });
                 });
                 const st = store.attach(mode, set, { base: base.id, revs: revs });
+                if (mode === "notebook" && XN.contentSync) { return XN.contentSync.load(base.id).then(function () { return set; }); } // the content languages and the author live in the base
                 return set;
             });
         }).then(function (set) { delete loading[mode]; return set; }, function (err) { delete loading[mode]; throw err; });
@@ -342,6 +347,7 @@
             st.chain = st.chain.then(function () { return applyChange(st, { kind: "tables", id: ev.data.table, op: "update", rev: ev.data.rev, base: ev.data.base }); });
             return;
         }
+        if (ev.type === "change" && ev.data && ev.data.kind === "settings" && ev.data.id === "content" && XN.contentSync && XN.contentSync.active()) { XN.contentSync.load(st.base); return; }
         if (ev.type !== "change") { XN.bus.emit("api-event", ev); return; }
         if (ev.data) { st.chain = st.chain.then(function () { return applyChange(st, ev.data); }); }
     }

@@ -17,7 +17,7 @@
     const CAMERA = { mode: "layers", yaw: 10, tilt: 56, zoom: 1, panX: 0, panY: 0, fitted: false };
     const LABELS = 10; // labels of the fitted view, besides the selection and its neighbours
     /* node kinds, each one a legend filter: [kind, shape, icon] */
-    const KINDS = [["page", "circle", "wiki"], ["orphan", "circle", "wiki"], ["missing", "circle", "plus"],
+    const KINDS = [["page", "circle", "wiki"], ["orphan", "circle", "wiki"], ["missing", "circle", "plus"], ["journal", "circle", "journal"],
         ["section", "hex", "folder"], ["tag", "diamond", "tag"], ["media", "square", "image"]];
     const SHAPE = {};
     const ICON = {};
@@ -51,8 +51,71 @@
         return page.folder === "People" ? function () { return initials(page.title); } : null;
     }
 
+    /* ---------- The graph of the server (docs/dev/api/M4-4D.md section 1): GET /b/{b}/graph, asked again after a change ---------- */
+    nb.graphData = null;
+    nb.graphLoad = function () {
+        const base = (XN.store.data("notebook").base || {}).id || "notebook";
+        return XN.api.get("/b/" + encodeURIComponent(base) + "/graph", { limit: 2000 }).then(function (res) { nb.graphData = res.data; return res.data; });
+    };
+    XN.bus.on("data", function () { nb.graphData = null; });
+    XN.bus.on("api-event", function (ev) { if (ev && (ev.type === "lock" || ev.type === "wipe")) { nb.graphData = null; } });
+    /* a node label: a universal string, or the text of the shown language */
+    function labelOf(label, fallback) {
+        if (label === null || label === undefined) { return fallback; }
+        if (typeof label === "string") { return label; }
+        return label[XN.i18n.lang] || label[Object.keys(label)[0]] || fallback;
+    }
+    /* the ids of the page: a page keeps its id, the other kinds the prefix this view always used */
+    function viewId(n) {
+        const at = n.id.indexOf(":");
+        const rest = n.id.slice(at + 1);
+        return n.kind === "pages" ? rest : n.kind === "section" ? "s:" + rest : n.kind === "tag" ? "t:" + rest : n.kind === "media" ? "m:" + rest : n.kind === "journal" ? "j:" + rest : n.id;
+    }
+    function mediaImage(m) {
+        if (XN.media && XN.media.live(m)) { const url = XN.media.url(m); return function () { return s("image", { href: url, width: 40, height: 40, preserveAspectRatio: "xMidYMid slice" }); }; }
+        return PICTURES.indexOf(m.type) >= 0 ? function () { return art(m.seed || m.id); } : null;
+    }
+    nb.graphFromServer = function (graph, hidden) {
+        const off = hidden || {};
+        const nodes = [];
+        const edges = [];
+        const byId = {};
+        const map = {};
+        graph.nodes.forEach(function (n) {
+            const id = viewId(n);
+            map[n.id] = id;
+            if (off[n.category] || byId[id]) { return; }
+            const node = { id: id, layer: n.layer, kind: n.category, shape: SHAPE[n.category] || "circle", icon: ICON[n.category] || "wiki", label: labelOf(n.label, n.ref ? n.ref.id : n.id.slice(n.id.indexOf(":") + 1)), weight: n.weight, count: n.count };
+            if (n.kind === "pages") {
+                node.page = n.category === "missing" ? null : nb.page(n.ref.id);
+                const cover = n.info && n.info.cover && String(n.info.cover).indexOf("media:") === 0 ? nb.media(String(n.info.cover).slice(6)) : null;
+                node.image = cover ? mediaImage(cover) : (node.page && node.page.folder === "People" ? function () { return initials(node.page.title); } : null);
+            } else if (n.kind === "journal") { node.date = n.ref.id; node.icon = "journal"; }
+            else if (n.kind === "section") { node.folder = node.label; }
+            else if (n.kind === "tag") { node.tag = node.label; node.label = "#" + node.label; }
+            else if (n.kind === "media") {
+                node.media = nb.media(n.ref.id);
+                if (node.media) { node.icon = XN.viewers.icon(node.media.type); node.badge = node.media.type === "model" || node.media.type === "3d" ? "3D" : ""; node.image = mediaImage(node.media); }
+            }
+            node.title = node.label + " - " + t("nb.graph.legend." + node.kind);
+            byId[id] = node;
+            nodes.push(node);
+        });
+        const seen = {};
+        graph.edges.forEach(function (e) {
+            const from = map[e.from];
+            const to = map[e.to];
+            const key = from + " " + to;
+            if (!byId[from] || !byId[to] || seen[key]) { return; }
+            seen[key] = true;
+            edges.push({ from: from, to: to, weak: e.weak });
+        });
+        return { nodes: nodes, edges: edges, byId: byId, truncated: !!graph.truncated, total: graph.total };
+    };
+
     /* ---------- Model: {nodes, edges, byId}; `hidden` is {kind: true} ---------- */
     nb.graphModel = function (hidden) {
+        if (nb.graphData) { return nb.graphFromServer(nb.graphData, hidden); }
         const off = hidden || {};
         const base = nb.graph();
         const orphans = {};
@@ -115,6 +178,7 @@
     function target(node) {
         if (node.page) { return { href: XN.router.href("notebook.wiki", node.page.id) }; }
         if (node.media) { return { href: XN.router.href("notebook.media", node.media.id) }; }
+        if (node.date) { return { href: XN.router.href("notebook.journal", node.date) }; }
         if (node.folder) { return { href: XN.router.href("notebook.wiki"), state: { nbWikiSection: node.folder } }; }
         if (node.tag) { return { href: XN.router.href("notebook.wiki"), state: { nbWikiTag: node.tag } }; }
         return { href: XN.router.href("notebook.wiki", "new", node.label), create: true };
@@ -133,6 +197,11 @@
             /* the nodes moved by hand and the places of the forces, kept per shown graph (whole or around a node) until "re-arrange" */
             st.pins = st.pins || {};
             st.places = st.places || {};
+            /* the server builds the graph; until it answers (or on a server without the route) the page draws its own */
+            if (!nb.graphData && !st.asking) {
+                st.asking = true;
+                nb.graphLoad().then(function () { st.asking = false; ctx.refresh(); }, function () { st.asking = false; nb.graphData = null; });
+            }
             const full = nb.graphModel(st.hidden);
             if (ctx.params[0] !== st.appliedParam) {
                 const asked = ctx.params[0];

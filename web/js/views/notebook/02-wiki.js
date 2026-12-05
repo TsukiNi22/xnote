@@ -130,6 +130,7 @@
                     { label: t("nb.wiki.copy_ref"), icon: "copy", onClick: copy },
                     { label: t("nb.wiki.duplicate"), icon: "plus", onClick: duplicate },
                     { label: t("nb.wiki.in_graph"), icon: "graph", onClick: function () { ctx.go(XN.router.href("notebook.graph", page.id)); } },
+                    { label: t("hist.button"), icon: "clock", onClick: function () { nb.openHistory("pages", page.id, page.title, ctx); } },
                     "-",
                     { label: t("nb.wiki.delete"), icon: "trash", onClick: remove },
                 ]);
