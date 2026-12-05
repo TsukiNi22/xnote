@@ -132,7 +132,10 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
 
         if (entry.level != XNOTE_LEVEL_OPEN) this->guard->opened(id, entry.folder, xnote::install::Levels::sensitive(entry.level)); // an Open base asks nothing of the guard
     });
-    if (this->base.has_value()) this->api.addBase(this->base->getInfo(), this->base->getStore());
+    if (this->base.has_value()) {
+        this->api.addBase(this->base->getInfo(), this->base->getStore());
+        this->api.addBlobs(this->base->getInfo().id, this->base->getBlobs()); // the blob routes of the base of the command line and of the demo
+    }
 }
 
 bool xnote::core::Wiring::windowSensitive(void)
@@ -156,6 +159,12 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->tablesRoutes = std::make_unique<xnote::api::TablesRoutes>(this->api);
     this->tablesRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
     this->tablesRoutes->install(this->server.getRouter());
+    this->graphRoutes = std::make_unique<xnote::api::GraphRoutes>(this->api);
+    this->graphRoutes->install(this->server.getRouter());
+    this->historyRoutes = std::make_unique<xnote::api::HistoryRoutes>(this->api);
+    this->historyRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
+    this->historyRoutes->setSweep([this](const std::string& id) {return this->api.sweepBlobs(id);}); // the purge's blob stage
+    this->historyRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 
@@ -172,5 +181,6 @@ void xnote::core::Wiring::finish(void)
 {
     // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
     if (xnote::core::stop_signalled() && this->guard->armed()) (void)this->guard->wipe(xnote::guard::Reason::Signal);
+    if (this->historyRoutes) this->historyRoutes->end(); // a purge job uses the bases: it ends before them
     this->api.endJobs(); // a wizard job still running uses the opener and the catalog: it ends before them
 }

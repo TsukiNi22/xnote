@@ -36,6 +36,8 @@ File Description:
     #include "../ui/Assets.hpp"                    // xnote::ui::Assets
     #include "../api/Api.hpp"                      // xnote::api::Api
     #include "../api/TablesRoutes.hpp"              // xnote::api::TablesRoutes
+    #include "../api/HistoryRoutes.hpp"             // xnote::api::HistoryRoutes
+    #include "../api/GraphRoutes.hpp"               // xnote::api::GraphRoutes
     #include "BaseOpener.hpp"                      // xnote::core::BaseOpener
     #include "OpenBase.hpp"                        // xnote::core::OpenBase
     #include "CoreType.hpp"                        // xnote::core::Options, Service
@@ -70,6 +72,8 @@ class Wiring {
         xnote::api::SessionInfo session;
         std::unique_ptr<xnote::guard::Guard> guard;
         std::unique_ptr<xnote::api::TablesRoutes> tablesRoutes; // the query of the rows and the column routes
+        std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
+        std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
 
         // ---------- Pre-Function -------- //
         _cold _nodiscard bool windowSensitive(void); // the rule of core/Front.hpp on this install

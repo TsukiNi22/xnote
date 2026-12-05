@@ -240,9 +240,13 @@ TEST(Check, Calendar) {
 }
 
 TEST(Check, OtherKindsNeedAnObjectWithinLimits) {
-    for (const char* kind: {"media", "tables"}) {
-        EXPECT_NO_THROW((void)Check::normalize(kind, R"({"a":1})", writer)) << kind;
-        tests::tools::expectCode([&] {(void)Check::normalize(kind, "[1]", writer);}, ExternalCode::NotebookInvalid);
-        tests::tools::expectCode([&] {(void)Check::normalize(kind, "nope", writer);}, ExternalCode::NotebookInvalid);
-    }
+    EXPECT_NO_THROW((void)Check::normalize("tables", R"({"a":1})", writer));
+    tests::tools::expectCode([&] {(void)Check::normalize("tables", "[1]", writer);}, ExternalCode::NotebookInvalid);
+    tests::tools::expectCode([&] {(void)Check::normalize("tables", "nope", writer);}, ExternalCode::NotebookInvalid);
+}
+
+TEST(Check, MediaGoesThroughItsOwnValidator) {
+    EXPECT_NO_THROW((void)Check::normalize("media", R"({"blob":"00000000000000000000000000000001","type":"image","title":"A photo"})", writer));
+    tests::tools::expectCode([&] {(void)Check::normalize("media", R"({"a":1})", writer);}, ExternalCode::NotebookInvalid);
+    tests::tools::expectCode([&] {(void)Check::normalize("media", "[1]", writer);}, ExternalCode::NotebookInvalid);
 }
