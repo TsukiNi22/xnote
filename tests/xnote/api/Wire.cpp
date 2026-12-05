@@ -178,4 +178,7 @@ TEST(Wire, Session) {
     EXPECT_NE(json.find(R"("version":"1.1.0")"), std::string::npos);
     EXPECT_NE(json.find(R"("route":"direct")"), std::string::npos);
     EXPECT_NE(json.find(R"("readOnly":false)"), std::string::npos);
+    EXPECT_NE(json.find(R"("launchBase":null)"), std::string::npos);
+    info.launchBase = "case-example";
+    EXPECT_NE(xnote::api::Wire::session(info).find(R"("launchBase":"case-example")"), std::string::npos);
 }

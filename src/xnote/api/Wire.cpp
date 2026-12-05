@@ -131,6 +131,7 @@ std::string xnote::api::Wire::session(const xnote::api::SessionInfo& info)
     out += ",\"lang\":" + xnote::api::Json::escape(info.lang);
     out += ",\"route\":" + xnote::api::Json::escape(info.route);
     out += std::string(",\"readOnly\":") + (info.readOnly ? "true" : "false");
+    out += ",\"launchBase\":" + (info.launchBase.empty() ? std::string("null") : xnote::api::Json::escape(info.launchBase));
     out += "}";
     return out;
 }

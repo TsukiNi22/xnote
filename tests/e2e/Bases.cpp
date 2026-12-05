@@ -291,3 +291,50 @@ TEST_F(BasesE2e, AnOpenBaseOpensFromThePickerAndReadOnlyRefusesTheWrites) {
     EXPECT_EQ(write->status, 403);
     EXPECT_TRUE(has(write, "storage.read_only"));
 }
+
+/* ------------------------------- the base of the command line ------------------------------- */
+
+TEST_F(BasesE2e, AnEncryptedBaseOnTheCommandLineOpensThePickerWithItsIdForTheSelection) {
+    ASSERT_NO_FATAL_FAILURE(this->start());
+    const std::string id = this->createRestricted();
+
+    ASSERT_EQ(id.size(), 14u);
+    (void)this->_process.stop();
+
+    // The same base, now given by its folder (elsewhere than the install folder, so it is not found by the scan)
+    const std::filesystem::path folder = this->_dir / "elsewhere" / "case";
+
+    std::filesystem::create_directories(folder.parent_path());
+    std::filesystem::rename(this->_bases / id, folder);
+    ASSERT_NO_FATAL_FAILURE(this->start({folder.string()}));
+
+    const httplib::Result session = this->send("GET", "/api/v1/session");
+
+    ASSERT_TRUE(session);
+    EXPECT_TRUE(has(session, "\"launchBase\":\"case\"")) << session->body;
+    const httplib::Result listing = this->send("GET", "/api/v1/bases");
+
+    ASSERT_TRUE(listing);
+    EXPECT_TRUE(has(listing, "\"id\":\"case\""));
+    EXPECT_TRUE(has(listing, "\"locked\":true"));
+    EXPECT_EQ(this->unlock("case", PASS)->status, 200);
+}
+
+TEST_F(BasesE2e, ABaseOnTheCommandLineInsideTheInstallFolderIsListedOnceAndOpen) {
+    std::filesystem::create_directories(this->_dir / "bases");
+    ASSERT_NO_FATAL_FAILURE(this->start({(this->_dir / "bases" / "notes").string()})); // a new base in the install folder
+
+    const httplib::Result listing = this->send("GET", "/api/v1/bases");
+
+    ASSERT_TRUE(listing);
+    std::size_t count = 0;
+
+    for (std::size_t at = listing->body.find("\"mode\":"); at != std::string::npos; at = listing->body.find("\"mode\":", at + 1)) ++count;
+    EXPECT_EQ(count, 1u) << listing->body;
+    EXPECT_TRUE(has(listing, "\"open\":true"));
+    const httplib::Result session = this->send("GET", "/api/v1/session");
+
+    ASSERT_TRUE(session);
+    EXPECT_TRUE(has(session, "\"launchBase\":null"));
+    EXPECT_EQ(this->send("GET", "/api/v1/b/notebook/pages")->status, 200); // it works
+}

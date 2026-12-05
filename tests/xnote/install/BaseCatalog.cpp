@@ -685,3 +685,30 @@ TEST_F(CatalogTest, WipeAllWipesASensitiveOpenBaseButNotAPlainOne) {
     EXPECT_TRUE(catalog.isUnlocked("notes"));
     EXPECT_FALSE(catalog.isUnlocked("sensitive"));
 }
+
+/* ------------------------------- the base of the command line ------------------------------- */
+
+TEST_F(CatalogTest, AFolderAddedByHandGetsAnIdAndUnlocksLikeTheOthers) {
+    tests::install::TempDir elsewhere;
+
+    this->_opener.add(elsewhere, "Field Case", "vault", 3, "Basalt", "fake passphrase one");
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    catalog.addFolder(elsewhere.sub("Field Case"));
+    const std::string id = catalog.idOf(elsewhere.sub("Field Case"));
+
+    EXPECT_EQ(id, "field-case");
+    EXPECT_EQ(catalog.idOf(elsewhere.sub("Field Case") / ".." / "Field Case"), id); // the real path counts
+    EXPECT_EQ(catalog.idOf(elsewhere.sub("nothing")), "");
+    EXPECT_TRUE(catalog.find(id).locked);
+    EXPECT_EQ(catalog.unlock(id, this->_pass, false).status, UnlockStatus::Opened);
+}
+
+TEST_F(CatalogTest, AnExcludedFolderIsListedNoMore) {
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    catalog.exclude(this->_root.sub("notes"));
+    for (const xnote::install::BaseEntry& entry: catalog.list())
+        EXPECT_NE(entry.folder, this->_root.sub("notes"));
+    EXPECT_EQ(catalog.idOf(this->_root.sub("notes")), "");
+}

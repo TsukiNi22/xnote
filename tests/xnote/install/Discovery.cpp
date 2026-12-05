@@ -140,3 +140,39 @@ TEST(Discovery, Slug) {
     EXPECT_EQ(Discovery::slug(std::string(100, 'a')).size(), 64U);
     EXPECT_EQ(Discovery::slug(std::string(63, 'a') + " b"), std::string(63, 'a'));
 }
+
+TEST(Discovery, AFolderAddedByHandIsListedWhereverItIsAndOnce) {
+    tests::install::TempDir root;
+    tests::install::TempDir elsewhere;
+    tests::install::FakeOpener opener;
+
+    opener.add(root, "notes", "notebook", 0, "Notes");
+    opener.add(elsewhere, "far", "vault", 3, "Otter", "fake passphrase one");
+    Discovery discovery(opener, {root.path()});
+
+    discovery.addFolder(elsewhere.sub("far"));
+    discovery.addFolder(elsewhere.sub("far")); // twice: once
+    discovery.addFolder(root.sub("notes")); // already under a root: once
+    discovery.addFolder(root.sub("not-a-base")); // nothing there: skipped
+    const std::vector<xnote::install::BaseEntry> found = discovery.scan();
+
+    ASSERT_EQ(found.size(), 2U);
+    EXPECT_EQ(found[0].folder, root.sub("notes"));
+    EXPECT_EQ(found[1].folder, elsewhere.sub("far"));
+    EXPECT_EQ(found[1].alias, "Otter");
+}
+
+TEST(Discovery, AnExcludedFolderIsNeverListedEvenThroughAnotherPath) {
+    tests::install::TempDir root;
+    tests::install::FakeOpener opener;
+
+    opener.add(root, "notes", "notebook", 0, "Notes");
+    opener.add(root, "trip", "notebook", 0, "Trip");
+    Discovery discovery(opener, {root.path()});
+
+    discovery.exclude(root.sub("notes") / ".." / "notes"); // the real path counts
+    const std::vector<xnote::install::BaseEntry> found = discovery.scan();
+
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].folder, root.sub("trip"));
+}

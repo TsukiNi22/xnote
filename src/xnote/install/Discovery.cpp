@@ -26,6 +26,8 @@ File Description:
 #include "xnote/install/Discovery.hpp"
 #include <string_view>
 #include <filesystem>
+#include <optional>
+#include <mutex>
 #include <algorithm>
 #include <exception>
 #include <utility>
@@ -45,10 +47,34 @@ xnote::install::Discovery::Discovery(const xnote::install::IBaseOpener& opener, 
 {
 }
 
+void xnote::install::Discovery::addFolder(const std::filesystem::path& folder)
+{
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_folders.push_back(folder);
+}
+
+void xnote::install::Discovery::exclude(const std::filesystem::path& folder)
+{
+    std::error_code error;
+    const fs::path real = fs::weakly_canonical(folder, error);
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_excluded.push_back(error ? folder : real);
+}
+
 std::vector<xnote::install::BaseEntry> xnote::install::Discovery::scan(void) const
 {
     std::vector<xnote::install::BaseEntry> found;
     std::set<fs::path> seen; // the same real folder reached through two roots
+    std::vector<fs::path> added;
+
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        seen.insert(this->_excluded.begin(), this->_excluded.end()); // already seen: never listed
+        added = this->_folders;
+    }
 
     for (const fs::path& root: this->_roots) {
         std::vector<fs::path> folders;
@@ -77,6 +103,23 @@ std::vector<xnote::install::BaseEntry> xnote::install::Discovery::scan(void) con
             } catch (const utils::exception::IException&) {
                 continue;
             }
+        }
+    }
+    for (const fs::path& folder: added) { // the bases added by hand, once each
+        std::error_code error;
+        const fs::path real = fs::weakly_canonical(folder, error);
+
+        if (!seen.insert(error ? folder : real).second) continue;
+        try {
+            std::optional<xnote::install::BaseEntry> entry = this->_opener.probe(folder);
+
+            if (!entry) continue;
+            entry->folder = folder;
+            found.push_back(std::move(*entry));
+        } catch (const std::exception&) {
+            continue;
+        } catch (const utils::exception::IException&) {
+            continue;
         }
     }
     return found;
