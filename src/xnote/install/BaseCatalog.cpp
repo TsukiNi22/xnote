@@ -271,6 +271,47 @@ xnote::install::UnlockOutcome xnote::install::BaseCatalog::unlock(const std::str
     return outcome;
 }
 
+xnote::install::OpenedBase xnote::install::BaseCatalog::open(const std::string& id, const bool readOnly)
+{
+    const xnote::install::BaseEntry entry = this->find(id);
+    xnote::install::OpenedBase opened;
+
+    if (entry.refused) throw ErrorException(ExternalCode::InstallLevelRefused);
+    if (entry.kind == "sealed") throw ErrorException(ExternalCode::InstallSealed);
+    {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        if (this->_open.find(id) != this->_open.end()) throw ErrorException(ExternalCode::InstallAlreadyUnlocked);
+        if (!this->_busy.insert(id).second) throw ErrorException(ExternalCode::InstallUnlockBusy);
+    }
+    try {
+        opened = this->_opener.open(entry, readOnly);
+    } catch (...) {
+        std::lock_guard<std::mutex> lock(this->_lock);
+
+        this->_busy.erase(id);
+        throw;
+    }
+    std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_busy.erase(id);
+    opened.entry.id = id;
+    opened.entry.folder = entry.folder;
+    opened.entry.kind = entry.kind;
+    opened.entry.level = entry.level;
+    opened.entry.mode = entry.mode;
+    opened.entry.alias = entry.alias;
+    opened.entry.displayName = entry.displayName;
+    opened.entry.locked = false;
+    opened.entry.refused = false;
+    opened.entry.readOnly = readOnly;
+    if (opened.entry.name.empty()) opened.entry.name = entry.name;
+    if (opened.entry.owner.empty()) opened.entry.owner = entry.owner;
+    if (opened.entry.created.empty()) opened.entry.created = entry.created;
+    this->_open[id] = opened.entry;
+    return opened;
+}
+
 xnote::install::BaseEntry xnote::install::BaseCatalog::lock(const std::string& id)
 {
     xnote::install::BaseEntry entry = this->find(id);

@@ -623,3 +623,65 @@ TEST_F(CatalogTest, TheBaseCreatedHereIsListedUnlocked) {
         }
     }
 }
+
+/* ------------------------------- open (an Open base from the picker) ------------------------------- */
+
+TEST_F(CatalogTest, OpenOpensAnOpenBaseAndKeepsItOpen) {
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+    const xnote::install::OpenedBase opened = catalog.open("notes", false);
+
+    EXPECT_NE(opened.store, nullptr);
+    EXPECT_EQ(opened.entry.id, "notes");
+    EXPECT_EQ(opened.entry.kind, "open");
+    EXPECT_FALSE(opened.entry.locked);
+    EXPECT_FALSE(opened.entry.readOnly);
+    EXPECT_EQ(opened.entry.name, "Notes (real)");
+    EXPECT_TRUE(catalog.isUnlocked("notes"));
+    EXPECT_EQ(this->_opener.opens, 1);
+    expectCode([&]() {(void)catalog.open("notes", false);}, ExternalCode::InstallAlreadyUnlocked);
+}
+
+TEST_F(CatalogTest, OpenReadOnlyIsKeptInTheEntry) {
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    EXPECT_TRUE(catalog.open("notes", true).entry.readOnly);
+    EXPECT_TRUE(catalog.find("notes").readOnly);
+}
+
+TEST_F(CatalogTest, OpenRefusesASealedBaseAndAnUnknownOne) {
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    expectCode([&]() {(void)catalog.open("b-aaaaaaaaaaaa", false);}, ExternalCode::InstallSealed);
+    expectCode([&]() {(void)catalog.open("nothing", false);}, ExternalCode::ApiBaseNotFound);
+    EXPECT_EQ(this->_opener.opens, 0);
+}
+
+TEST_F(CatalogTest, OpenIsRefusedForAnOpenBaseOfALevelTheMainRoleDoesNotOpen) {
+    this->_opener.add(this->_root, "sensitive", "profiler", XNOTE_LEVEL_SENSITIVE, "Case");
+    BaseCatalog catalog(this->_opener, {this->_root.path()}, true);
+
+    expectCode([&]() {(void)catalog.open("sensitive", false);}, ExternalCode::InstallLevelRefused);
+    EXPECT_TRUE(catalog.open("notes", false).store != nullptr);
+}
+
+TEST_F(CatalogTest, AFailedOpenFreesTheBaseForANewTry) {
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    this->_opener.failOpen = true;
+    expectCode([&]() {(void)catalog.open("notes", false);}, ExternalCode::StorageBaseLocked);
+    EXPECT_FALSE(catalog.isUnlocked("notes"));
+    this->_opener.failOpen = false;
+    EXPECT_NE(catalog.open("notes", false).store, nullptr);
+}
+
+TEST_F(CatalogTest, WipeAllWipesASensitiveOpenBaseButNotAPlainOne) {
+    this->_opener.add(this->_root, "sensitive", "profiler", XNOTE_LEVEL_SENSITIVE, "Case");
+    BaseCatalog catalog(this->_opener, {this->_root.path()});
+
+    (void)catalog.open("notes", false);
+    (void)catalog.open("sensitive", false);
+    catalog.wipeAll();
+    EXPECT_EQ(this->_opener.wipes, 1);
+    EXPECT_TRUE(catalog.isUnlocked("notes"));
+    EXPECT_FALSE(catalog.isUnlocked("sensitive"));
+}

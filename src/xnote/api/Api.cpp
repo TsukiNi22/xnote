@@ -45,6 +45,7 @@ void xnote::api::Api::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Get, base + "/bases", this->guard_(&xnote::api::Api::getBases_));
     router.add(xnote::server::Method::Post, base + "/bases", this->guard_(&xnote::api::Api::createBase_));
     router.add(xnote::server::Method::Post, base + "/bases/{b}/unlock", this->guard_(&xnote::api::Api::unlockBase_));
+    router.add(xnote::server::Method::Post, base + "/bases/{b}/open", this->guard_(&xnote::api::Api::openBase_));
     router.add(xnote::server::Method::Post, base + "/bases/{b}/lock", this->guard_(&xnote::api::Api::lockBase_));
     router.add(xnote::server::Method::Get, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::listRecords_));
     router.add(xnote::server::Method::Post, base + "/b/{b}/{kind}", this->guard_(&xnote::api::Api::createRecord_));
@@ -59,6 +60,30 @@ void xnote::api::Api::setPublisher(xnote::api::Publisher publisher)
     std::unique_lock<std::shared_mutex> lock(this->_lock);
 
     this->_publisher = std::move(publisher);
+}
+
+void xnote::api::Api::setObserver(xnote::api::BaseObserver observer)
+{
+    std::unique_lock<std::shared_mutex> lock(this->_lock);
+
+    this->_observer = std::move(observer);
+}
+
+void xnote::api::Api::notify_(const std::string& id, const bool opened) const
+{
+    xnote::api::BaseObserver observer;
+
+    {
+        std::shared_lock<std::shared_mutex> lock(this->_lock);
+
+        observer = this->_observer;
+    }
+    if (!observer) return;
+    try {
+        observer(id, opened);
+    } catch (...) { // the guard never stops a request
+        return;
+    }
 }
 
 void xnote::api::Api::addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store)

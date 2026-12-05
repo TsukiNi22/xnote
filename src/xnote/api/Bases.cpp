@@ -160,6 +160,7 @@ void xnote::api::Api::lockBase(const std::string& id) const
         if (e.getCode() == static_cast<utils::exception::InternalCode>(ExternalCode::InstallNotSealed) || e.getCode() == static_cast<utils::exception::InternalCode>(ExternalCode::ApiBaseNotFound) || e.getCode() == static_cast<utils::exception::InternalCode>(ExternalCode::InstallBaseDestroyed)) throw;
         failure = std::current_exception(); // the last save failed: the base is locked anyway
     }
+    if (wasOpen) this->notify_(id, false);
     if (wasOpen) this->publish_("lock", "{\"base\":" + xnote::api::Json::escape(id) + "}");
     if (failure) std::rethrow_exception(failure);
 }
@@ -251,6 +252,7 @@ xnote::server::Response xnote::api::Api::createBase_(const xnote::server::Reques
 
     info.open = true;
     if (opened.store != nullptr) this->register_(info, *opened.store);
+    this->notify_(info.id, true);
     return base_response(info, 201);
 }
 
@@ -286,6 +288,29 @@ xnote::server::Response xnote::api::Api::unlockBase_(const xnote::server::Reques
 
     info.open = true;
     if (outcome.opened.store != nullptr) this->register_(info, *outcome.opened.store);
+    this->notify_(info.id, true);
+    return base_response(info, 200);
+}
+
+xnote::server::Response xnote::api::Api::openBase_(const xnote::server::Request& request) const
+{
+    if (this->_catalog == nullptr) throw ErrorException(ExternalCode::ServerNotFound);
+    const std::string id = request.params.at("b");
+    bool readOnly = false;
+    xnote::install::OpenedBase opened;
+
+    if (!request.body.empty()) { // optional: {"readOnly": bool}; an Open base has no passphrase, the body is no secret
+        const xnote::api::Json json = xnote::api::Json::parse(request.body, XNOTE_BODY_MAX);
+
+        if (!json.isObject() || json.has("passphrase")) bad_request("body");
+        readOnly = opt_bool(json, "readOnly").value_or(false);
+    }
+    opened = this->_catalog->open(id, readOnly);
+    xnote::api::BaseInfo info = to_info(opened.entry);
+
+    info.open = true;
+    if (opened.store != nullptr) this->register_(info, *opened.store);
+    this->notify_(info.id, true);
     return base_response(info, 200);
 }
 

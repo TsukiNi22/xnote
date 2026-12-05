@@ -17,6 +17,8 @@ File Description:
 ##  Unit tests of the bases routes: list, create, unlock, lock, wipe, locked answers (fake opener, no socket)
 \**************************************************************/
 
+#define _Exception
+#include <utils/utils.hpp>
 #include "xnote/install/BaseCatalog.hpp"
 #include "xnote/install/FakeOpener.hpp"
 #include "xnote/server/ServerType.hpp"
@@ -490,4 +492,58 @@ TEST_F(BasesTest, WipeAllLeavesTheOpenBasesServed) {
     this->_api.addBase(info, store);
     this->_api.wipeAll();
     EXPECT_EQ(this->call(Method::Get, "/api/v1/b/main/pages").status, 200);
+}
+
+/* ------------------------------- open, observer ------------------------------- */
+
+TEST_F(BasesTest, OpenOpensAnOpenBaseWithoutABody) {
+    const xnote::server::Response response = this->call(Method::Post, "/api/v1/bases/notes/open");
+
+    EXPECT_EQ(response.status, 200) << response.body;
+    EXPECT_TRUE(has(response, R"("id":"notes")"));
+    EXPECT_TRUE(has(response, R"("open":true)"));
+    EXPECT_TRUE(has(response, R"("readOnly":false)"));
+    EXPECT_EQ(this->call(Method::Get, "/api/v1/b/notes/pages").status, 200);
+}
+
+TEST_F(BasesTest, OpenReadOnlyRefusesTheWrites) {
+    const xnote::server::Response response = this->call(Method::Post, "/api/v1/bases/notes/open", R"({"readOnly":true})");
+
+    EXPECT_EQ(response.status, 200) << response.body;
+    EXPECT_TRUE(has(response, R"("readOnly":true)"));
+    const xnote::server::Response write = this->call(Method::Post, "/api/v1/b/notes/pages", R"({"author":"Ana Example","data":{"title":"x"}})");
+
+    EXPECT_EQ(write.status, 403);
+    EXPECT_TRUE(has(write, "storage.read_only"));
+}
+
+TEST_F(BasesTest, OpenAnswersTheErrorsOfTheCatalog) {
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/b-aaaaaaaaaaaa/open").status, 409); // install.sealed
+    EXPECT_TRUE(has(this->call(Method::Post, "/api/v1/bases/b-aaaaaaaaaaaa/open"), "install.sealed"));
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/nothing/open").status, 404);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open", R"({"passphrase":"ZmFrZQ=="})").status, 400);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open", "[1]").status, 400);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open").status, 200);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open").status, 409); // already open
+}
+
+TEST_F(BasesTest, TheObserverHearsTheOpenedAndTheLockedBases) {
+    std::vector<std::pair<std::string, bool>> heard;
+
+    this->_api.setObserver([&heard](const std::string& id, const bool opened) {heard.emplace_back(id, opened);});
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open").status, 200);
+    EXPECT_EQ(this->unlock(WRONG).status, 403); // nothing opened: nothing heard
+    EXPECT_EQ(this->unlock(PASS).status, 200);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases/b-aaaaaaaaaaaa/lock", "{}").status, 200);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/bases", CREATE_VAULT).status, 201);
+    ASSERT_EQ(heard.size(), 4u);
+    EXPECT_EQ(heard[0], std::make_pair(std::string("notes"), true));
+    EXPECT_EQ(heard[1], std::make_pair(std::string("b-aaaaaaaaaaaa"), true));
+    EXPECT_EQ(heard[2], std::make_pair(std::string("b-aaaaaaaaaaaa"), false));
+    EXPECT_TRUE(heard[3].second);
+}
+
+TEST_F(BasesTest, AnObserverThatThrowsDoesNotStopTheRequest) {
+    this->_api.setObserver([](const std::string&, const bool) {throw utils::exception::ErrorException(utils::exception::InternalCode::Undefined, "guard failure");});
+    EXPECT_EQ(this->unlock(PASS).status, 200);
 }

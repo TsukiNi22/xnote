@@ -71,6 +71,7 @@ class BaseCatalog {
         _cold _nodiscard bool isUnlocked(const std::string& id) const;
         _cold _nodiscard xnote::install::OpenedBase create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress); // the rules of the level, aliases and secrets; 201 of POST /bases
         _cold _nodiscard xnote::install::UnlockOutcome unlock(const std::string& id, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly); // InstallAlreadyUnlocked, InstallUnlockBusy + checkUnlock; a wrong passphrase is an outcome
+        _cold _nodiscard xnote::install::OpenedBase open(const std::string& id, const bool readOnly); // an Open base (level 0 or 2) from the picker: InstallLevelRefused, InstallAlreadyUnlocked, InstallUnlockBusy, InstallSealed (use unlock)
         _cold _nodiscard xnote::install::BaseEntry lock(const std::string& id); // idempotent; the entry locked; the opener's exception (StorageIo) comes after the base is locked
 
         _cold void wipeAll(void); // panic: every unlocked sealed or sensitive base zeroed without a final save (the opener's wipe), then locked; never throws
