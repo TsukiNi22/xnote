@@ -4,7 +4,7 @@ summary = "Résumé des conventions de /api/v1, des routes d'enregistrements, de
 keywords = "api json rest enregistrements routes if-match révision patch curseur limit fields erreurs statuts codes événements sse conflit 409"
 +++
 
-Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. Cette version sert les routes ci-dessous ; les routes d'installation, de tâches, de recherche et de réglages sont dans l'[API d'installation](page:install-api#routes).
+Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/docs/dev/ARCHITECTURE.md) section 6. Cette version sert les routes ci-dessous ; les routes d'installation, de tâches, de recherche et de réglages sont dans l'[API d'installation](page:install-api#routes) ; les routes du calendrier, des tâches, des modèles, des fichiers, des tables, du graphe, de l'historique et de la purge sont dans l'[API Notebook](page:notebook-api#routes).
 
 ## Conventions {#conventions}
 

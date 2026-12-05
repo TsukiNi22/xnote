@@ -25,7 +25,7 @@ The schema is a list of numbered migrations (`PRAGMA user_version`, one transact
 
 - A record is a JSON document keyed by kind and id (a client id is kept, else a ULID), listed in creation order with cursor pages.
 - A write names the revision it read: a stale one fails with `storage.conflict`. A delete is soft; the same id can be created again with its history.
-- Every write stores a full revision with its author and the AI tag. Reverting writes a new revision (a deleted record can be reverted too); old revisions can be purged.
+- Every write stores a full revision with its author and the AI tag. Reverting writes a new revision (a deleted record can be reverted too); old revisions can be purged (see [History](page:history-and-trash#purge)). Files are stored apart from the records, see [Blob format](page:blob-format#layout).
 
 ## Edges and the writer {#edges}
 
