@@ -6,7 +6,7 @@ order = 10
 keywords = "notebook calendar events tasks due priority done journal day mood templates variables title date week author backlinks bookmarks snippets content languages author"
 +++
 
-A Notebook base holds pages, a journal, tasks, calendar events, bookmarks, snippets, templates and files. Every record is checked when it is written, on an Open base and on a sealed one alike. A read-only open refuses every write.
+A Notebook base holds pages, a journal, tasks, calendar events, bookmarks, snippets, templates and files. Every record is checked when it is written. A Notebook base is always Open: it is never sealed. A read-only open refuses every write.
 
 ## Journal {#journal}
 
