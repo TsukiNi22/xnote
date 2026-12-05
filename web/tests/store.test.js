@@ -226,7 +226,7 @@ check("XN.store.load: the first load fetches every kind, the records come back a
         assert.deepStrictEqual(plain(set.pages[0]), plain(expected.pages[0]));
         assert.deepStrictEqual(plain(set.journal[0]), plain(expected.journal[0]));
         assert.ok(set.events.length > 0, "the calendar events come from the calendar kind");
-        assert.deepStrictEqual(plain(set.events[0]), plain(expected.events[0]));
+        assert.deepStrictEqual(plain(set.events[0]), Object.assign({ tags: [] }, plain(expected.events[0])), "an event stored without tags loads with an empty list");
         assert.ok(set.sections.indexOf("Projects") >= 0, "the sections come from the folders of the pages");
         assert.ok(set.people.length > 0, "the people come from the authors of the pages");
         return t.XN.store.load("notebook");
