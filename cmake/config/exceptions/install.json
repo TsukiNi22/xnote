@@ -55,6 +55,46 @@
             "message": "This application opens Open bases only",
             "info": "Launch the base from its own folder to open an encrypted or sensitive base",
             "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallInvalidTarget",
+            "message": "This install folder cannot be used",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallRoleRefused",
+            "message": "This is not available in this role of the application",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallSettingsLocked",
+            "message": "The settings of this base can be changed from its own place only",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallBusy",
+            "message": "An installation is already running",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallBinaryMissing",
+            "message": "The binary of this system is not in this package",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallLaunchRefused",
+            "message": "This installation cannot be launched",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallAliasTaken",
+            "message": "This alias is used by another base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "InstallIo",
+            "message": "The installation could not write its files",
+            "restrictions": ["Fatal", "Error", "Warning"]
         }
     ]
 }
