@@ -28,10 +28,9 @@ File Description:
     #include "xnote/crypto/SecureBuffer.hpp"       // xnote::crypto::SecureBuffer
     #include "xnote/crypto/CryptoType.hpp"         // xnote::crypto::Argon2Params
     #include <filesystem>                          // std::filesystem::path
-    #include <iterator>                            // std::istreambuf_iterator
     #include <cstdint>                             // std::uint8_t
     #include <cstddef>                             // std::size_t
-    #include <fstream>                             // std::ifstream, std::ofstream
+    #include <fstream>                             // std::ifstream, std::ofstream, std::streamsize
     #include <string>                              // std::string
     #include <vector>                              // std::vector
     #include <span>                                // std::span
@@ -83,9 +82,14 @@ inline std::vector<std::uint8_t> pattern(const std::size_t size, const std::uint
 
 inline std::vector<std::uint8_t> load(const std::filesystem::path& file)
 {
-    std::ifstream stream(file, std::ios::binary);
+    std::ifstream stream(file, std::ios::binary | std::ios::ate);
+    std::vector<std::uint8_t> bytes;
 
-    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+    if (!stream) return bytes;
+    bytes.resize(static_cast<std::size_t>(stream.tellg()));
+    (void)stream.seekg(0);
+    (void)stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())); // one call: the file is held for a moment only (a save renames over it)
+    return bytes;
 }
 
 inline void store(const std::filesystem::path& file, const std::vector<std::uint8_t>& bytes)

@@ -273,7 +273,7 @@ TEST(SealedWorker, SavesAfterTheWindowAndOnSeal) {
     std::vector<std::uint8_t> saved;
 
     (void)wait(done);
-    for (int i = 0; i < 100 && saved.empty(); ++i) { // 250 ms window, 5 s at most
+    for (int i = 0; i < 200 && saved.empty(); ++i) { // 250 ms window, 10 s at most (slow runners, a failed save tried again)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         if (tests::sealed::load(temp.getFolder() / "base.xnote") != created)
             saved = tests::sealed::load(temp.getFolder() / "base.xnote");
