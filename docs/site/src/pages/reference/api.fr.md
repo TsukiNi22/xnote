@@ -23,7 +23,14 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 | `GET /api/v1/bases` | les bases de l'installation |
 | `GET`, `POST /api/v1/b/{b}/{kind}` | liste avec curseur, création avec un id client optionnel |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/b/{b}/{kind}/{id}` | lire, remplacer, merge patch, supprimer |
-| `GET /api/v1/events` | événements serveur : `change`, `heartbeat` |
+| `GET /api/v1/bases` | toutes les bases trouvées, avec niveau et état (n'en ouvre aucune) |
+| `POST /api/v1/bases` | crée une base, déjà déverrouillée (201) |
+| `POST /api/v1/bases/{b}/unlock` | déverrouille une base scellée (`passphrase` en base64, `readOnly` facultatif) |
+| `POST /api/v1/bases/{b}/lock` | l'enregistre, met à zéro et la verrouille |
+| `POST /api/v1/panic` | efface tout le sensible, puis 401 jusqu'au prochain lancement |
+| `POST /api/v1/heartbeat` | battement de la page d'une base sensible (`{ttl: 20}`) |
+| `GET /neutral` | page blanche sans cookie, `Clear-Site-Data` |
+| `GET /api/v1/events` | événements serveur : `change`, `heartbeat`, `lock`, `wipe` |
 
 Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` et `calendar`. Un `kind` est `[a-z0-9_]{1,32}` ; un `id` est `[A-Za-z0-9._-]{1,128}` et ne commence pas par `.`.
 
@@ -38,6 +45,11 @@ Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `s
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket`, `storage.read_only` | requête refusée |
 | 404 | `server.not_found`, `api.base_not_found`, `storage.not_found` | route, base ou enregistrement inconnu |
 | 409 | `storage.conflict` | `If-Match` plus ancien que l'enregistrement (`info.rev` est l'actuel), ou l'id proposé est pris |
+| 400 | `install.invalid_level`, `install.invalid_alias`, `install.invalid_passphrase` | création refusée : règle de niveau du mode, alias, phrase de passe (base64, 1 à 1024 octets, différente de celle de contrainte) |
+| 403 | `install.wrong_passphrase`, `install.level_refused` | mauvaise phrase (`info.remaining` essais restants, `null` sans limite) ; base non Ouverte dans l'application principale |
+| 409 | `install.not_sealed`, `install.already_unlocked`, `install.unlock_busy`, `install.base_exists` | verrou ou déverrouillage d'une base Ouverte, base déjà déverrouillée, déverrouillage en cours, dossier pris |
+| 410 | `install.base_destroyed` | l'autodestruction a eu lieu : cette réponse et toutes les suivantes |
+| 413 | `server.payload_too_large` | corps de phrase de passe de plus de 16 Kio |
 | 428 | `api.precondition_required` | écriture sans `If-Match` |
 | 500 | `storage.io`, `server.internal` | échec interne, aucun détail envoyé |
 | 503 | `server.too_many_streams` | un quatrième flux d'événements |
@@ -47,3 +59,5 @@ Le client web ne s'appuie que sur le statut HTTP et sur `storage.conflict` (409)
 ## Événements {#events}
 
 `GET /api/v1/events` diffuse `change` (`{base, kind, id, op, rev, author}` après chaque écriture validée, `op` vaut `create`, `update`, `delete` ou `revert`) et `heartbeat` toutes les 15 secondes.
+
+`lock {base}` : une base a été verrouillée (par la route, l'inactivité ou la garde) ; la page qui l'affiche revient au sélecteur. `wipe {}` : tout le sensible a disparu (aucune raison n'est envoyée) ; la page devient blanche et va sur `/neutral`. Les routes scellées répondent `Cache-Control: no-store` ; un verrou envoie aussi `Clear-Site-Data: "cache", "storage"`. La phrase de passe d'une base sensible n'est jamais dans une chaîne : le serveur lit le corps du déverrouillage et de la création dans un tampon verrouillé (`req.body` reste vide).
