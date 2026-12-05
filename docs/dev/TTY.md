@@ -71,7 +71,21 @@ The mouse (SGR): wheel scrolls lists and the pager, a click selects a row, a sec
 - Only the rows that changed are written; the alternate screen keeps the scrollback clean.
 - The powerline style needs a powerline font (the arrow U+E0B0).
 
+## Install, discovery, settings, shared base (3.Z)
+Over the same services as the web routes (`install::Wizard::check` / `run` / `launch`, `Targets`, `BaseCatalog::scan` / `setListing`):
+- **Wizard** (main app role): starts on an empty list, `w` from the picker. Steps: folder or removable drive, system (when both
+  binaries are in the package), mode, protection (only a Profiler chooses: a Notebook is always Open, a Vault is encrypted at least),
+  name, passphrase twice (dots only, at least 8 characters, wiped as soon as the run ends), summary with the warnings of
+  `Wizard::check`, the run on a thread with its stage, then Enter starts the copy (`Wizard::launch`). Esc steps back. Not in the
+  terminal: the duress passphrase, the failure limit and the alias at creation (the web wizard has them; the settings below change the
+  last two later).
+- **Discovery**: `d` on the picker asks a folder and adds its bases to the list (`BaseCatalog::scan`).
+- **Settings of a base** (an unlocked encrypted base, not the main app): listing name, display name and failure limit
+  (`BaseCatalog::setListing`, the rules of `PUT /bases/{b}/settings`); the main app shows where they are changed.
+- **Shared base**: a base the web UI unlocked is listed UNLOCKED and Enter joins it (`Api::find`: one open base, one registry); locking
+  from the terminal locks it for both. Without a registry (the tests) the screen says it is unlocked elsewhere.
+- **Start**: `--tty`, or the window chain found nothing and stdin / stdout are a terminal. `--tty` ignores `--window`.
+
 ## Not there yet
-- The install wizard, discovery and roles screens (3.C: `install::Wizard`, `Roles`, `Targets`): listed open until they are on `main`.
-- Searching beyond the title filter (M5), the other modes (Profiler, Vault), page delete / history / links, settings of a base.
-- Stored settings (language, style, theme) and the automatic start when no window backend exists.
+- Searching beyond the title filter (M5), the other modes (Profiler, Vault) as screens, page delete / history / links.
+- Stored settings (language, style, theme).

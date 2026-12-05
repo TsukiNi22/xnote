@@ -14,8 +14,9 @@ The core shows the web UI in a window of the first usable backend. `--window aut
 
 - A candidate that is not `available()` or whose `make()` throws (no display, no library) is skipped.
 - `WindowOptions::sensitive` (a sealed base, a base above level 0, or the picker that may open one): backends with
-  `leavesTraces()` are skipped. The core sets it unless a plain base or the demo is the only base given.
-- `Auto` with nothing usable gives `nullptr`: the core prints the address (serve or `--tty`). A forced choice that is
+  `leavesTraces()` are skipped. The core sets it from the role (`core/Front.hpp`, ARCHITECTURE section 1): false for the main app,
+  true for a launcher with any base that is not Open or unreadable (or an empty install), false for a launcher of Open bases only.
+- `Auto` with nothing usable gives `nullptr`: the core starts the terminal UI when stdin and stdout are a terminal, else it prints the address. A forced choice that is
   unavailable throws `WindowNoBackend` (or the reason of the failed candidate); a forced browser for a sensitive base
   throws `WindowSensitiveRefused`.
 
@@ -38,3 +39,10 @@ The core shows the web UI in a window of the first usable backend. `--window aut
 zeros then removes the tree), `chromium_arguments` (an array, no shell: `--app=<url> --user-data-dir=<profile>
 --no-first-run --disable-extensions --incognito ...`), `ChildProcess` (Linux: `fork` + `PR_SET_PDEATHSIG` + own process
 group; Windows: Job object). The profile is wiped when the browser ends and by `close()`.
+
+## Second launch and console close
+`focus()` is what a second launch calls (ARCHITECTURE section 1, "Second launch"): the browser and Chromium-like backends return `false`
+(the answer says so). On Windows `on_console_close` is wired to the core stop: the console close, the logoff and the shutdown end the run
+like Ctrl+C (the wipe of a sensitive base included). `WebView2Loader.dll` must be in the folder of `xnote.exe` (shipped by the packages and
+copied by the wizard); without it, or without the Evergreen runtime, the chain goes on to Edge `--app` (never for a sensitive base:
+`WindowSensitiveRefused` when forced) and then the browser.
