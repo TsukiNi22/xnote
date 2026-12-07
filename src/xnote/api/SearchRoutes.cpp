@@ -251,6 +251,24 @@ bool damaged(const std::exception_ptr& error)
 
 }
 
+/* ------------------------------- wire ------------------------------- */
+
+std::string xnote::api::SearchRoutes::resultJson(const xnote::search::Result& result)
+{
+    return result_json(result);
+}
+
+std::string xnote::api::SearchRoutes::queryJson(const xnote::search::Results& results)
+{
+    return "{\"words\":" + strings_json(results.words) + ",\"tags\":" + strings_json(results.tags) + ",\"kinds\":" + strings_json(results.kinds) + ",\"lang\":" + Json::escape(results.lang)
+        + ",\"partial\":" + (results.partial ? "true" : "false") + "}";
+}
+
+std::string xnote::api::SearchRoutes::baseLang(xnote::storage::Repository& repository)
+{
+    return base_lang(repository);
+}
+
 /* ------------------------------- setup ------------------------------- */
 
 namespace {

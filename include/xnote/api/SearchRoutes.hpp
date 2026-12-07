@@ -27,6 +27,7 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>          // _cold, _hot, _nodiscard
     #include "../server/ServerType.hpp" // xnote::server::Request, Response
+    #include "../search/SearchType.hpp" // xnote::search::Result, Results
     #include "../server/Router.hpp"     // xnote::server::Router
     #include "Api.hpp"                  // xnote::api::Api, Publisher
     #include <cstdint>                  // std::uint64_t
@@ -37,6 +38,7 @@ File Description:
 
 namespace xnote::storage { // namespace start
 class BaseWorker;
+class Repository;
 } // namespace end
 
 namespace xnote::api { // namespace start
@@ -66,6 +68,10 @@ class SearchRoutes {
 
     public:
         // ---------- Pre-Function -------- //
+        _hot _nodiscard static std::string resultJson(const xnote::search::Result& result); // a result of section 5.1 of M5-5A.md
+        _hot _nodiscard static std::string queryJson(const xnote::search::Results& results); // {words, tags, kinds, lang, partial}
+        _hot _nodiscard static std::string baseLang(xnote::storage::Repository& repository); // the search language of a base: author.lang of its content settings, else en
+
         _cold void install(xnote::server::Router& router); // adds the routes; the object must outlive the router
         _cold void end(void); // joins the rebuild jobs (the core calls it before the opener ends)
 
