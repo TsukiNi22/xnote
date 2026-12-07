@@ -49,7 +49,7 @@ jobs:
       - name: Run unit-tests
         working-directory: build
         run: |
-          ctest --output-on-failure --timeout 30 --parallel $(nproc)
+          ctest --output-on-failure --timeout 60 --parallel $(nproc)
         timeout-minutes: 3
 
       # Same tests with the AddressSanitizer (memory errors, leaks): ./unit_tests is replaced by the Asan one

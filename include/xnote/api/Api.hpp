@@ -76,6 +76,10 @@ class Api {
         struct Job; // a wizard run: its state, its result, its thread (defined in Install.cpp)
 
     private:
+        struct Alive { // shared with the change listeners: the Api ends only once no listener runs
+            std::shared_mutex lock;
+            bool alive = true; // false: the Api is gone, a listener returns at once
+        };
         struct Entry {
             xnote::api::BaseInfo info;
             xnote::api::IRecordStore* store = nullptr;
@@ -88,6 +92,7 @@ class Api {
         xnote::install::BaseCatalog* _catalog = nullptr; // discovery, create, unlock, lock (none: only the bases added by addBase)
         mutable std::map<std::string, xnote::api::Api::Entry> _bases; // by id; changed by the unlock and lock routes
         mutable std::shared_mutex _lock;
+        std::shared_ptr<xnote::api::Api::Alive> _alive = std::make_shared<xnote::api::Api::Alive>();
         xnote::api::InstallContext _install;
         std::unique_ptr<xnote::api::Blobs> _blobs; // handlers of the blob routes, built by install()
         mutable std::mutex _jobLock;

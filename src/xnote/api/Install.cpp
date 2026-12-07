@@ -343,4 +343,9 @@ void xnote::api::Api::endJobs(void)
 xnote::api::Api::~Api()
 {
     this->endJobs();
+    {
+        std::unique_lock<std::shared_mutex> lock(this->_alive->lock); // waits for a listener call in progress
+
+        this->_alive->alive = false; // a store may outlive the Api: its listener does nothing anymore
+    }
 }
