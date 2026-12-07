@@ -59,7 +59,7 @@ void check_kind(const std::string& kind)
 
     for (const char c: kind)
         valid = valid && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_');
-    if (!valid || kind == "graph" || kind == "trash" || kind == "purge" || kind == "settings") throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageInvalidKind); // the last four are routes of /b/{b}/ (graph, trash, purge, content settings)
+    if (!valid || kind == "graph" || kind == "trash" || kind == "purge" || kind == "settings" || kind == "search" || kind == "complete" || kind == "palette") throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageInvalidKind); // routes of /b/{b}/ (graph, trash, purge, content settings, search, completion, palette)
 }
 
 // id: a ULID, or the natural key of a kind (ex: the date of a journal entry, 2026-12-04): 1 to 128 of A-Z a-z 0-9 . _ -, not starting with a dot
