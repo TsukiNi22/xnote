@@ -49,8 +49,10 @@ jobs:
       - name: Run unit-tests
         working-directory: build
         run: |
-          ctest --output-on-failure --timeout 60 --parallel $(nproc)
-        timeout-minutes: 3
+          # the 10 000 record tests run alone after the others: under --parallel they share the CPU with the whole suite
+          ctest --output-on-failure --timeout 60 --parallel $(nproc) -E 'TenThousand'
+          ctest --output-on-failure --timeout 300 -R 'TenThousand'
+        timeout-minutes: 8
 
       # Same tests with the AddressSanitizer (memory errors, leaks): ./unit_tests is replaced by the Asan one
       - name: Build unit-tests (Asan)
@@ -63,8 +65,10 @@ jobs:
       - name: Run unit-tests (Asan)
         working-directory: build-asan
         run: |
-          ctest --output-on-failure --timeout 60 --parallel $(nproc)
-        timeout-minutes: 3
+          # the 10 000 record tests run alone after the others: under --parallel they share the CPU with the whole suite
+          ctest --output-on-failure --timeout 60 --parallel $(nproc) -E 'TenThousand'
+          ctest --output-on-failure --timeout 300 -R 'TenThousand'
+        timeout-minutes: 8
 
   build-unit-tests-windows:
     runs-on: ${{ vars.RUNNER }}
