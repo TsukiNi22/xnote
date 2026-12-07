@@ -120,11 +120,10 @@ DELETE FROM search_terms WHERE df <= 0 AND term IN (SELECT term FROM search_delt
 DELETE FROM search_delta;
 )sql";
 
-// Only inserts are queued after a fill of an empty index: moved at once (the migration runs at the top level, not in a trigger)
-constexpr std::string_view MIGRATION_3_FLUSH = R"sql(
-INSERT INTO search (rowid, title, alias, tags, heading, meta, body) SELECT row, title, alias, tags, heading, meta, body FROM search_queue WHERE target = 0 AND op = 1 ORDER BY id;
-INSERT INTO search_grams (rowid, term) SELECT row, title FROM search_queue WHERE target = 1 AND op = 1 ORDER BY id;
-DELETE FROM search_queue;
+// The index starts empty: a base with records is marked as building, and its worker fills it in steps between the requests
+// (Index::rebuild, resumed from meta.search_rebuild after a crash or a restart): the migration itself stays short at any size
+constexpr std::string_view MIGRATION_3_BUILD = R"sql(
+INSERT INTO meta (key, value) SELECT 'search_rebuild', -1 WHERE EXISTS (SELECT 1 FROM records);
 )sql";
 
 // $ = old, new or r: the table of a row (its columns), else NULL
@@ -165,7 +164,7 @@ const std::string NONE = "NULL, NULL, NULL, 1, NULL"; // no old (or no new) side
 const std::string& migration_3(void)
 {
     static const std::string text = std::string(MIGRATION_3_TABLES)
-        + xnote::storage::Schema::searchFill(-1, INT64_MAX) + std::string(MIGRATION_3_FLUSH)
+        + std::string(MIGRATION_3_BUILD)
         + "CREATE TRIGGER IF NOT EXISTS search_insert AFTER INSERT ON records BEGIN\n" + delta(NONE, doc_args("new", false)) + add_rows("new", "", "") + std::string(MIGRATION_3_APPLY) + "END;\n"
         + "CREATE TRIGGER IF NOT EXISTS search_update AFTER UPDATE OF kind, id, data, deleted ON records BEGIN\n" + delta(doc_args("old", true), doc_args("new", false)) + remove_rows() + add_rows("new", "", "") + std::string(MIGRATION_3_APPLY) + "END;\n"
         + "CREATE TRIGGER IF NOT EXISTS search_delete AFTER DELETE ON records BEGIN\n" + delta(doc_args("old", true), NONE) + remove_rows() + std::string(MIGRATION_3_APPLY) + "END;\n";

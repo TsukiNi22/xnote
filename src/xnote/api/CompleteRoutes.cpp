@@ -399,7 +399,7 @@ xnote::server::Response xnote::api::CompleteRoutes::searchAll_(const xnote::serv
                 answer.index = results.index;
                 total += results.total;
                 bases += (bases.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(answer.base) + ",\"total\":" + std::to_string(answer.total) + ",\"approx\":" + (answer.approx ? "true" : "false")
-                    + ",\"index\":{\"state\":" + Json::escape(answer.index.state) + ",\"pending\":" + std::to_string(answer.index.pending) + "}}";
+                    + ",\"index\":{\"state\":" + Json::escape(answer.index.state) + ",\"pending\":" + std::to_string(answer.index.pending) + ",\"progress\":" + std::to_string(answer.index.progress) + "}}";
                 answers.push_back(std::move(answer));
             } catch (...) {
                 reason = failure_reason(std::current_exception());

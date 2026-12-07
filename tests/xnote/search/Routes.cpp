@@ -26,8 +26,10 @@ File Description:
 #include "xnote/api/SearchRoutes.hpp"
 #include "xnote/storage/TempBase.hpp"
 #include "xnote/core/BaseStore.hpp"
+#include "xnote/storage/Schema.hpp"
 #include "xnote/server/Router.hpp"
 #include "xnote/storage/Base.hpp"
+#include "xnote/storage/Sql.hpp"
 #include "xnote/api/ApiType.hpp"
 #include "xnote/api/Api.hpp"
 #include <gtest/gtest.h>
@@ -165,9 +167,35 @@ TEST_P(SearchRoutesTest, TheSearchAnswers) {
     EXPECT_TRUE(has(response.body, "\"tier\":\"prefix\""));
     EXPECT_TRUE(has(response.body, "\"title\":{\"field\":\"title\",\"text\":\"Sensor calibration\",\"ranges\":[[0,6]],\"cut\":[false,false]}"));
     EXPECT_TRUE(has(response.body, "\"total\":1"));
-    EXPECT_TRUE(has(response.body, "\"index\":{\"state\":\"ready\",\"pending\":0}"));
+    EXPECT_TRUE(has(response.body, "\"index\":{\"state\":\"ready\",\"pending\":0,\"progress\":100}"));
     EXPECT_TRUE(has(response.body, "\"next\":null"));
     EXPECT_FALSE(has(response.body, "\"id\":\"p2\""));
+}
+
+// 5.Z: the state after migration 3 on a base with records: the worker fills the index between the requests, then saves a sealed base
+TEST_P(SearchRoutesTest, TheIndexFillsInTheBackground) {
+    this->open();
+    for (int i = 0; i < 450; ++i)
+        this->page("k" + std::to_string(i), "Kestrel " + std::to_string(i));
+    xnote::storage::BaseWorker* worker = this->_worker.get();
+    const std::chrono::steady_clock::time_point limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    std::string body;
+
+    worker->submitBase([](xnote::storage::Base& base) {xnote::storage::sql::exec(base.getHandle(), std::string(xnote::storage::Schema::getMigrations()[2]));}).get();
+    do {
+        const xnote::server::Response status = this->call(Method::Get, "/b/main/search/status");
+
+        ASSERT_EQ(status.status, 200) << status.body;
+        body = status.body;
+        EXPECT_TRUE(has(body, "\"progress\":")) << body;
+        if (has(body, "\"state\":\"building\"")) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    } while (has(body, "\"state\":\"building\"") && std::chrono::steady_clock::now() < limit);
+    EXPECT_TRUE(has(body, "\"state\":\"ready\"")) << body;
+    const xnote::server::Response found = this->call(Method::Get, "/b/main/search?q=kestrel&limit=1");
+
+    EXPECT_TRUE(has(found.body, "\"total\":450")) << found.body;
+    EXPECT_TRUE(has(found.body, "\"index\":{\"state\":\"ready\",\"pending\":0,\"progress\":100}"));
+    this->settle(); // a sealed base saved the filled index
 }
 
 TEST_P(SearchRoutesTest, TheCursorPages) {
