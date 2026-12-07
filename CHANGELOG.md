@@ -20,6 +20,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## [v1.5.0-pre] - 2026-12-08
+### Added
+- `search`: full-text search of a base in the base's own SQLite (FTS5): pages, journal, tasks, calendar, bookmarks, snippets, templates, media, tables and rows, one index row per content language, deleted records left out
+- `search`: typo-tolerant query in passes (title start, word and prefix, substrings and glued words, typos by c2dmp and the French phonetic key), all expansions taken from the vocabulary of the base, never from the records
+- `search`: five tiers (exact, prefix, word, substring, fuzzy) ported from the web matcher, then BM25 with a bonus for the asked language; highlights in UTF-16 with snippets, facets by kind and tag, OR fallback, "did you mean" and the completion of the last word
+- `storage`: migration 3 adds the index (built in the background on an existing base, see Changed); the triggers keep it in step with every write path (create, update, delete, revert, restore, batch, purge)
+- `api`: `GET /b/{b}/search` (cursor pages, `group=kind`, `kinds`, `lang`), `GET /b/{b}/search/status`, `POST /b/{b}/search/rebuild` (a job with `job` events); codes `search.invalid_query`, `search.invalid_cursor` (400), `search.rebuild_busy` (409), `search.index_damaged` (503)
+- `search`: completion of a word, a title, a tag, a person (human authors only), a section or a property value (`GET /b/{b}/complete`), each item with its count, its highlight ranges and its tier
+- `search`: related items of a record (`GET /b/{b}/search/related`): its most telling terms against the vocabulary of the base, one FTS5 query, then a bonus for the shared tags
+- `search`: section and tag proposals for a text being written (`POST /b/{b}/search/classify`), by the votes of its nearest records
+- `api`: recents of the command palette (`GET` / `PUT /b/{b}/palette/recents`): 8 at most, in memory only, forgotten when the base is locked and at a panic
+- `api`: search across the unlocked bases (`GET /search?from=`): the sensitivity rule of the bases (an Open base sees only the Open bases), one deadline of 15 s for the whole search, the results merged by tier then score, the skipped bases with their reason (`locked`, `timeout`, `damaged`, `closed`); a locked base is named by its alias only
+- `tests`: benchmark of the search on 100 000 records (`-DBUILD_BENCH=ON`, `xnote_bench`)
+- `web`: the command palette (`Ctrl+K`, `/`) searches the records of the base on the server while typing (`GET /b/{b}/search?group=kind`): one group per kind with its count, the facets as tabs (`Tab`), the highlights of the server, the "did you mean", the ghost completion (`Right`) and the "results with some of the words" note
+- `web`: the palette also searches the other unlocked bases the window may see (`GET /search`), one group per base; choosing such a row says which base to open
+- `web`: the recents of the palette are kept by the server for the session (`/b/{b}/palette/recents`), no longer in the browser storage of a base served by the API
+- `web`: the preview of the palette shows the related records of the server (`GET /b/{b}/search/related`)
+- `web`: the search fields of the wiki, journal, bookmarks, snippets and tables propose the words of the base from the server (`GET /b/{b}/complete`), with the same keys (`Up` / `Down`, `Ctrl+N` / `Ctrl+P`, `Tab` / `Enter`, `Esc`)
+- `web`: `XN.searchApi`, the client of the search routes (search, cross-base, complete, related, classify, recents)
+- `demo`: the fake backend serves the M5 search routes with the same shapes, limits and errors (`demo/fake-api-m5.js`), ranked by the client matcher
+- `tests`: `web/tests/searchapi.test.js` (routes, palette, list filters on the API) and the palette, completion and cross-base flows of `web/tests/firefox-real.mjs` on the real binary
+### Changed
+- `storage`: the compaction of the purge merges the index segments before its VACUUM
+- `api`: `palette`, `search` and `complete` are reserved names, refused as a kind on every record route
+- `web`: the list filters of the wiki, journal, bookmarks and snippets are ranked by the server on a base served by the API; the client matcher only fills the list while the answer comes
+- `web`: the client search engine (`10-search.js`, `09a-c2dmp.js`) is kept for the views, commands and settings of the palette and for the modes without an API yet (Vault, Profiler demo data)
+- `storage`: migration 3 creates the search index empty and marks it to build (`meta.search_rebuild`) instead of filling it in its transaction: 2 ms at 100 000 records, where the fill took 85 s
+- `storage`: the worker of a base opened for writing fills a marked index in batches of 200 records whenever no request waits; each batch is committed with its cursor, so a crash, a lock or a restart resumes where it stopped; a sealed base saves once the fill ends
+- `search`: `index` of the search, completion and status answers carries `progress` (percent of the live records indexed); `state: building` means the results are partial
+- `web`: the palette says when the index of the base is still being built, with its progress
+- `build`: the nested builds of the `release`, `install_release` and `package_release` targets use one job per core; a bare `--parallel` was an unbounded `make -j` that ran out of memory on the CI runner (Windows MinGW build killed with 137)
+### Fixed
+- `api`: a change listener could still run during the end of the Api (a use after free under load); the Api now waits for it and the listener does nothing once the Api is gone
+### Benchmark (Optimized build, 100 000 records, 30 runs, shared dev PC under load, `nice -n 19`)
+| What | p50 ms | p95 ms |
+|---|---|---|
+| search: frequent word / rare word / prefix | 21.0 / 27.6 / 33.2 | 29.3 / 35.3 / 47.2 |
+| search: substring / typo / tag | 73.9 / 27.1 / 33.0 | 75.3 / 31.2 / 37.6 |
+| search: `group=kind` | 71.7 | 80.4 |
+| complete: word / title / tag | 0.1 / 4.6 / 6.5 | 0.1 / 5.1 / 9.5 |
+| complete: tag (empty), person, section, value | 165 / 56 / 56 / 61 | 241 / 68 / 62 / 77 |
+| related / classify | 30.5 / 18.8 | 32.0 / 33.2 |
+| write a 10 KiB page, index included / edit one word | 13.3 / 2.5 | 22.1 / 3.3 |
+
+- Write of the 100 000 records with the index: 195 s (about 2 ms a record, batches of 1 000); whole file 339 MiB; memory peak 30 MiB.
+### Known limits
+- The empty tag completion, people, sections and values read the 5 000 most recent records or scan the revisions: 55 to 165 ms at 100 000 records.
+- A list filter shows at most the 500 best rows of the server for a query
+- A row of another base in the palette is not opened in place: the base has to be opened first
+- The demo ranks with the client matcher: the order can differ from the server on big bases, the shapes and rules are the same
+- While the index of a big base is being built after the upgrade, a search can miss records that are not indexed yet (the answer says so)
+
 ## [v1.4.0-pre] - 2026-12-05
 ### Added
 - `notebook`: validators for the journal (one entry per day, the id is the date), tasks (done date, priority, page, note), calendar events (start and end day and time, kind), bookmarks (http and https only, site, `preview: null`), snippets (`syntax`) and templates (texts or language objects, `kinds`), each with content-language translations

@@ -32,6 +32,11 @@ Full contract: [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main/do
 | `POST /api/v1/panic` | wipes everything sensitive, then 401 until the next launch |
 | `POST /api/v1/heartbeat` | the page heartbeat of a sensitive base (`{ttl: 20}`) |
 | `GET /neutral` | a blank page without cookie, `Clear-Site-Data` |
+| `GET /api/v1/b/{b}/search` | full-text search: `q`, `kinds`, `lang`, `limit`, `group=kind`, cursor pages; `index: {state, pending, progress}` ([Search](page:search)) |
+| `GET /api/v1/b/{b}/search/status`, `POST .../search/rebuild` | state of the index (`building` while it fills), rebuild as a job |
+| `GET /api/v1/b/{b}/complete`, `GET .../search/related`, `POST .../search/classify` | completion of words, titles, tags, people, sections, values; related records; section and tag proposals |
+| `GET`, `PUT /api/v1/b/{b}/palette/recents` | the palette recents, in memory only |
+| `GET /api/v1/search?from=` | search across the unlocked bases the window may see |
 | `GET /api/v1/events` | server-sent events: `change`, `heartbeat`, `lock`, `wipe`, `job` |
 
 The Notebook kinds are `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` and `calendar`. A `kind` is `[a-z0-9_]{1,32}`; an `id` is `[A-Za-z0-9._-]{1,128}` and does not start with `.`.
@@ -43,6 +48,9 @@ The Notebook kinds are `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snipp
 | 400 | `api.bad_request`, `storage.invalid_kind`, `storage.invalid_id` | bad body, id, kind, `If-Match`, `limit` or cursor |
 | 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | a Notebook record refused (fields, limits, kind) |
 | 400 | `storage.invalid_cursor` | cursor not issued by the server |
+| 400 | `search.invalid_query`, `search.invalid_cursor` | a query that breaks a rule (length, words, tags, control character); a cursor of another query |
+| 409 | `search.rebuild_busy` | a rebuild of the index already runs |
+| 503 | `search.index_damaged` | the index is damaged; a writable base starts a rebuild |
 | 401 | `server.unauthorized` | no valid session cookie |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket`, `storage.read_only` | request refused |
 | 404 | `server.not_found`, `api.base_not_found`, `storage.not_found` | unknown route, base or record |

@@ -24,12 +24,13 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 ## Features
 - **Local server**: HTTP on `127.0.0.1` only (random or chosen port), a single-use launch ticket turned into a `HttpOnly` / `SameSite=Strict` cookie, strict `Host` / `Origin` checks, CSP and no CORS.
 - **JSON API** (`/api/v1`): records by kind with revisions (`If-Match`), merge patch, cursor lists, server-sent events; contract in [ARCHITECTURE](docs/dev/ARCHITECTURE.md) section 6.
-- **Storage**: a base is a folder (`base.xnote`, SQLite in WAL mode, plus `blobs/` and a `.lock`), numbered migrations (2: the `blobs` table), full revision history with revert, edges and backlinks, one writer thread.
+- **Storage**: a base is a folder (`base.xnote`, SQLite in WAL mode, plus `blobs/` and a `.lock`), numbered migrations (2: the `blobs` table, 3: the search index), full revision history with revert, edges and backlinks, one writer thread.
 - **Notebook**: validated pages, journal (one entry per day), tasks (done date, priority, filters), calendar (events, tasks due and journal days of a range), bookmarks, snippets and templates (`{{title}}`, `{{date}}`, `{{time}}`, `{{week}}`, `{{author}}`), `[[links]]` turned into edges, backlinks; the content languages and the default author are kept per base.
 - **Files and media**: a base stores files up to 4 GiB (png, jpeg, webp, avif, gif, mp4, webm, ogg, mov, mp3, flac, wav, m4a, opus, pdf, glTF, OBJ, STL), streamed in and out with `Range`; svg, html and scripts are refused. A sealed base encrypts every file under its own key, a restricted one also pads it (Padme). The viewers (PDF.js, three.js) are vendored and run from the app's own origin, with no script in a PDF: the PDF viewer shows page by page (previous / next), the 3D viewer takes glTF / GLB, OBJ and STL with auto-rotate and a download button (a download link when there is no WebGL). The blob routes also work on a base opened from the command line or with `--demo`; `xnote --licenses` lists PDF.js, its fonts and three.js.
 - **Tables**: typed columns (11 types), table / cards / kanban / calendar views, one record per row (20 000 rows per table), typed filters, stable sorts, groups and sums computed by the server, bulk column changes with a dry run.
 - **Graph**: one graph of the base on the shared renderer (pages, orphans, missing pages, journal, sections, tags, media, tasks, calendar, templates, bookmarks, snippets, table rows), filters, around a node, categories only.
 - **History, trash and purge**: every record keeps its revisions; a version is read, diffed and reverted (a revert is a new revision), a deleted record is restored from the trash, and old revisions and the trash can be purged (a plan first, then a job with progress and a `VACUUM`; it also removes the files no record refers to and says how many).
+- **Search**: full-text search of a base in its own SQLite (FTS5), kept by triggers on every write; typo tolerant (prefix, substring, glued words, typos by c2dmp, French phonetic key), five tiers then BM25, highlights, facets by kind and tag, "did you mean" and completion of words, titles, tags, people, sections and values; related records and section / tag proposals; search across the unlocked bases a window may see (an Open base never sees a sensitive one). The command palette (`Ctrl+K`, `/`) and the search fields of the views ask the server. An upgraded base gets its index in the background: search works at once and says how far the index is.
 - **Web UI** embedded in the binary (or served from a folder with `--web-dir`), English and French, Graphite themes.
 - **Demo**: `--demo` opens a temporary base of fake data, deleted at exit.
 - **Bases picker**: the bases next to the binary and in the install folder are listed without being opened (alias or display name, mode, level, locked / open / read-only); a base the main application refuses is flagged.
@@ -54,7 +55,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Both binaries in every package**: the Linux and the Windows packages carry `xnote` and `xnote.exe` (and `WebView2Loader.dll` beside `xnote.exe`) so the wizard can copy either one (see [Packages](#packages)).
 
 > [!NOTE]
-> Not there yet: search (the row search of tables included), import / export, the Profiler and Vault screens, a stored terminal UI style and language. See the [roadmap](docs/dev/ROADMAP.md).
+> Not there yet: import / export, the Profiler and Vault screens, a stored terminal UI style and language. See the [roadmap](docs/dev/ROADMAP.md).
 
 ## Known limits
 
@@ -72,7 +73,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Windows**: only a real Windows run can confirm the WebView2 window, Edge `--app`, the job-object kill at exit, `on_console_close` (console close, logoff, shutdown) and the breakaway of the wizard launch; until then they are checked under wine only.
 - **WebView2 loader**: `WebView2Loader.dll` is a file next to `xnote.exe`; without it or without the Evergreen runtime the Windows app uses Edge `--app`, then the browser (a built-in loader was not vendored).
 - **No webview, no Chromium / Edge**: for a sensitive base xnote opens the terminal UI when on a terminal, else prints the address; it never uses the default browser (it keeps traces). A browser opened on an install of only Open bases stays open if a sealed base is then created from the picker.
-- **Terminal UI gaps**: no search beyond the title filter, no page delete, history or links, no stored settings, and the terminal wizard has no duress passphrase, failure limit or alias at creation (the failure limit changes later in settings) ([TTY.md](docs/dev/TTY.md)).
+- **Terminal UI gaps**: no full-text search (the title filter only), no page delete, history or links, no stored settings, and the terminal wizard has no duress passphrase, failure limit or alias at creation (the failure limit changes later in settings) ([TTY.md](docs/dev/TTY.md)).
 - **Install job**: only the last install job is kept until the app ends.
 - **Files in memory**: the plain chunks of a file pass through the HTTP library's string buffers (freed without zeroing), and the webview's media pipeline and PDF.js keep decoded content out of reach of xnote's zeroing; the reload on lock is the mitigation.
 - **File traces**: the dates of the files in `blobs/` are visible; on an encrypted (not restricted) base the exact size of a file shows (plain size plus 28 bytes per MiB); flash, copy-on-write file systems and snapshots keep old blocks after an overwrite.
@@ -81,7 +82,8 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Fresh files**: a file nobody refers to yet stays 24 hours before a purge removes it.
 - **PDF.js**: runs without the CJK maps and the WebAssembly image decoders; decoded pages and 3D meshes stay in the page until the lock reloads it.
 - **Restore of a table**: a row deleted in the same millisecond as its table comes back when the table is restored.
-- **Tables**: 20 000 rows per table; the row search and the table export wait for M5 and M8.
+- **Tables**: 20 000 rows per table; the table export waits for M8.
+- **Search**: after the upgrade of a big base, the index is built in the background (about 1 ms a record): until then a search can miss records, and its answer says so with the progress. A list filter shows at most the 500 best rows; a row of another base in the palette needs that base opened first.
 
 ## Dependencies
 
