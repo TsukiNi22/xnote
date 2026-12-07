@@ -49,6 +49,7 @@ option(XNOTE_DEV_PACKAGE "Build development package only" OFF)
 option(XNOTE_PACKAGE "Build global package" OFF)
 option(XNOTE_STABLE_RELEASE "Channel as stable release" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
+option(BUILD_BENCH "Build the search benchmark (xnote_bench, never run by ctest)" OFF)
 
 if(NOT XNOTE_PACKAGE_BIN AND NOT XNOTE_PACKAGE_LIB AND NOT XNOTE_PACKAGE_DEV)
     message(FATAL_ERROR "Nothing to build: enable XNOTE_PACKAGE_BIN, XNOTE_PACKAGE_LIB or XNOTE_PACKAGE_DEV")
@@ -199,6 +200,9 @@ set(GENERATED_EXCEPTION_DIR "${CMAKE_SOURCE_DIR}/include/${TARGET}/exception")
 if(BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+if(BUILD_BENCH)
+    add_subdirectory(tests/bench)
 endif()
 
 file(GLOB_RECURSE EXCEPTION_CONFIG_FILES
