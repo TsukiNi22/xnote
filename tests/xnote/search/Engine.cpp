@@ -276,20 +276,45 @@ TEST_F(EngineTest, RebuildGivesTheSameIndex) {
     EXPECT_EQ(xnote::search::Index::status(this->_base.getHandle(), false).state, "ready");
 }
 
-TEST(SearchMigration, IndexesAnOldBaseAndRunsTwice) {
+namespace {
+
+// A base at version 2 (before the search index) in memory, with the records of `insert`
+sqlite3* old_base(const std::string& insert)
+{
     sqlite3* db = nullptr;
     const std::vector<std::string_view>& migrations = xnote::storage::Schema::getMigrations();
 
-    ASSERT_EQ(sqlite3_open(":memory:", &db), SQLITE_OK);
-    ASSERT_GE(migrations.size(), 3u);
+    if (sqlite3_open(":memory:", &db) != SQLITE_OK) return nullptr;
     xnote::storage::sql::exec(db, std::string(migrations[0]));
     xnote::storage::sql::exec(db, std::string(migrations[1]));
     xnote::storage::sql::exec(db, "PRAGMA user_version = 2");
-    xnote::storage::sql::exec(db, R"(INSERT INTO records (kind, id, data, rev, created, updated) VALUES ('pages', 'p1', '{"title":"Kestrel notes"}', 1, 1, 1), ('pages', 'p2', '{"title":"Gone kestrel"}', 1, 1, 1))");
+    xnote::storage::sql::exec(db, insert);
+    return db;
+}
+
+int fill(sqlite3* db)
+{
+    int progress = 0;
+
+    for (int step = 0; step < 10000 && progress < 100; ++step)
+        progress = xnote::search::Index::rebuild(db, std::chrono::milliseconds(200));
+    return progress;
+}
+
+}
+
+TEST(SearchMigration, IndexesAnOldBaseAndRunsTwice) {
+    sqlite3* db = old_base(R"(INSERT INTO records (kind, id, data, rev, created, updated) VALUES ('pages', 'p1', '{"title":"Kestrel notes"}', 1, 1, 1), ('pages', 'p2', '{"title":"Gone kestrel"}', 1, 1, 1))");
+    const std::vector<std::string_view>& migrations = xnote::storage::Schema::getMigrations();
+
+    ASSERT_NE(db, nullptr);
+    ASSERT_GE(migrations.size(), 3u);
     xnote::storage::sql::exec(db, "UPDATE records SET deleted = 1 WHERE id = 'p2'");
     EXPECT_EQ(xnote::storage::Schema::migrate(db), migrations.size() - 2);
     for (int run = 0; run < 2; ++run) {
         if (run == 1) xnote::storage::sql::exec(db, std::string(migrations[2])); // run twice: the same index
+        EXPECT_TRUE(xnote::search::Index::building(db)); // the migration leaves an empty index, filled in steps
+        EXPECT_EQ(fill(db), 100);
         (void)xnote::search::Index::flush(db);
         xnote::storage::Statement df(db, "SELECT df FROM search_terms WHERE term = 'kestrel'");
         xnote::storage::Statement found(db, "SELECT count(*) FROM search WHERE search MATCH 'kestrel'");
@@ -299,8 +324,74 @@ TEST(SearchMigration, IndexesAnOldBaseAndRunsTwice) {
         ASSERT_TRUE(found.step());
         EXPECT_EQ(found.integer(0), 1);
     }
+    EXPECT_FALSE(xnote::search::Index::building(db));
     EXPECT_TRUE(xnote::search::Index::check(db));
     sqlite3_close_v2(db);
+}
+
+TEST(SearchMigration, ANewBaseIsNotBuilding) {
+    sqlite3* db = old_base("SELECT 1");
+
+    ASSERT_NE(db, nullptr);
+    (void)xnote::storage::Schema::migrate(db);
+    EXPECT_FALSE(xnote::search::Index::building(db));
+    EXPECT_EQ(xnote::search::Index::status(db, false).state, "ready");
+    sqlite3_close_v2(db);
+}
+
+// 5.Z: the fill in the migration took 85 s at 100 000 records; the migration now only marks the index to build
+TEST(SearchMigration, HundredThousandRecordsUnderFiveSeconds) {
+    sqlite3* db = old_base("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) "
+        "INSERT INTO records (kind, id, data, rev, created, updated) SELECT 'pages', 'p' || i, json_object('title', 'Note ' || i || ' heron', 'body', 'kestrel seen at the coast example ' || (i % 97)), 1, 1, 1 FROM n");
+    ASSERT_NE(db, nullptr);
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+
+    (void)xnote::storage::Schema::migrate(db);
+    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    const xnote::search::Status status = xnote::search::Index::status(db, false);
+
+    std::cout << "[ timing ] migration 3 at 100 000 records: " << ms << " ms" << std::endl;
+    EXPECT_LT(ms, 5000);
+    EXPECT_EQ(xnote::storage::Schema::getVersion(db), xnote::storage::Schema::getLatest());
+    EXPECT_EQ(status.state, "building");
+    EXPECT_EQ(status.pending, 100000u);
+    EXPECT_EQ(status.progress, 0);
+    sqlite3_close_v2(db);
+}
+
+// The state just after migration 3 on a base with records: the index emptied and marked to build
+TEST_F(EngineTest, PartialResultsWhileBuildingThenResumeAfterAClose) {
+    for (int i = 0; i < 1000; ++i)
+        this->_repository.create("pages", "{\"title\":\"Heron " + std::to_string(i) + "\",\"body\":\"tide log\"}", this->_me, "h" + std::to_string(i));
+    EXPECT_EQ(this->search("heron").total, 1000u);
+    const std::int64_t terms = this->count("SELECT count(*) FROM search_terms");
+    const std::int64_t rows = this->count("SELECT count(*) FROM search_rows");
+
+    xnote::storage::sql::exec(this->_base.getHandle(), std::string(xnote::storage::Schema::getMigrations()[2]));
+    EXPECT_TRUE(xnote::search::Index::building(this->_base.getHandle()));
+    EXPECT_EQ(this->search("heron").total, 0u);
+    EXPECT_LT(xnote::search::Index::rebuild(this->_base.getHandle(), std::chrono::milliseconds(0)), 100); // one batch
+    {
+        const xnote::search::Results partial = this->search("heron");
+
+        EXPECT_GT(partial.total, 0u);
+        EXPECT_LT(partial.total, 1000u);
+        EXPECT_EQ(partial.index.state, "building");
+        EXPECT_EQ(partial.index.pending, 1000u - partial.total);
+        EXPECT_GT(partial.index.progress, 0);
+        EXPECT_LT(partial.index.progress, 100);
+    }
+    this->_repository.create("pages", R"({"title":"Heron written meanwhile"})", this->_me, "late"); // the triggers index it, the fill skips it
+    this->_base.close(); // a crash or a restart between two steps
+    this->_base.open();
+    EXPECT_TRUE(xnote::search::Index::building(this->_base.getHandle()));
+    EXPECT_EQ(fill(this->_base.getHandle()), 100);
+    EXPECT_EQ(this->search("heron").total, 1001u);
+    EXPECT_EQ(this->search("heron").index.state, "ready");
+    EXPECT_EQ(this->search("heron").index.progress, 100);
+    EXPECT_EQ(this->count("SELECT count(*) FROM search_rows"), rows + 1);
+    EXPECT_GE(this->count("SELECT count(*) FROM search_terms"), terms);
+    EXPECT_TRUE(xnote::search::Index::check(this->_base.getHandle()));
 }
 
 /* ------------------------------- timing ------------------------------- */

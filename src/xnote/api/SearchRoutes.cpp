@@ -224,7 +224,7 @@ std::string results_json(const xnote::search::Results& results)
         out += std::string(i == 0 ? "" : ",") + "{\"tag\":" + Json::escape(results.facets.tags[i].tag) + ",\"count\":" + std::to_string(results.facets.tags[i].count) + "}";
     return out + "]},\"total\":" + std::to_string(results.total) + ",\"approx\":" + (results.approx ? "true" : "false") + ",\"orFallback\":" + (results.orFallback ? "true" : "false")
         + ",\"suggestion\":" + (results.hasSuggestion ? Json::escape(results.suggestion) : std::string("null")) + ",\"completion\":" + Json::escape(results.completion)
-        + ",\"index\":{\"state\":" + Json::escape(results.index.state) + ",\"pending\":" + std::to_string(results.index.pending) + "}}";
+        + ",\"index\":{\"state\":" + Json::escape(results.index.state) + ",\"pending\":" + std::to_string(results.index.pending) + ",\"progress\":" + std::to_string(results.index.progress) + "}}";
 }
 
 // The search language of a base without `lang`: author.lang of its content settings, else en
@@ -368,7 +368,7 @@ xnote::server::Response xnote::api::SearchRoutes::status_(const xnote::server::R
         if (last != this->_jobs.end()) job = job_json(*last->second);
     }
     return HistoryTools::ok(200, Json::data("{\"state\":" + Json::escape(status.state) + ",\"version\":" + std::to_string(status.version) + ",\"records\":" + std::to_string(status.records) + ",\"rows\":" + std::to_string(status.rows)
-        + ",\"terms\":" + std::to_string(status.terms) + ",\"pending\":" + std::to_string(status.pending) + ",\"job\":" + job + "}", std::get<1>(read)));
+        + ",\"terms\":" + std::to_string(status.terms) + ",\"pending\":" + std::to_string(status.pending) + ",\"progress\":" + std::to_string(status.progress) + ",\"job\":" + job + "}", std::get<1>(read)));
 }
 
 xnote::server::Response xnote::api::SearchRoutes::rebuild_(const xnote::server::Request& request) const

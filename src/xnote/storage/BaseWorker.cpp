@@ -24,6 +24,7 @@ File Description:
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
+#include "xnote/search/Index.hpp"
 #include <functional>
 #include <filesystem>
 #include <stop_token>
@@ -43,6 +44,7 @@ File Description:
 namespace {
 
 constexpr std::chrono::milliseconds SAVE_RETRY_MAX(30000); // longest wait between two tries of a failed save
+constexpr std::chrono::milliseconds INDEX_STEP(50); // budget of one step of the search index fill (one batch at least): the requests run between two
 
 }
 
@@ -61,8 +63,10 @@ xnote::storage::BaseWorker::BaseWorker(const std::filesystem::path& folder, std:
     this->_thread = std::jthread([this, &opener, &opened](std::stop_token stoken) {
         try {
             opener(this->_base);
-            if (this->_base.isOpen())
+            if (this->_base.isOpen()) {
                 this->_repository = std::make_unique<xnote::storage::Repository>(this->_base);
+                this->_indexing = !this->_base.isReadOnly() && xnote::search::Index::building(this->_base.getHandle());
+            }
         } catch (...) {
             opened.set_exception(std::current_exception());
             return;
@@ -107,7 +111,14 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
         {
             std::unique_lock<std::mutex> lock(this->_lock);
             const std::function<bool(void)> ready = [this](void) {return !this->_jobs.empty() || this->_wipeNow.load();};
+            const bool saveDue = due && std::chrono::steady_clock::now() >= *due;
 
+            if (this->_indexing && !saveDue && !ready() && !stoken.stop_requested()) { // idle: the index fill goes on
+                lock.unlock();
+                this->index_();
+                if (!this->_indexing && !due && this->_base.isDirty()) due = std::chrono::steady_clock::now() + window;
+                continue;
+            }
             if (due) (void)this->_wake.wait_until(lock, stoken, *due, ready);
             else (void)this->_wake.wait(lock, stoken, ready);
             if (this->_wipeNow.load()) break;
@@ -129,6 +140,11 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
         }
         job(false);
         this->publish_();
+        if (!this->_indexing && !this->_base.isReadOnly()) { // a job marked the index to build (a rebuild route, a damaged index)
+            try {
+                this->_indexing = xnote::search::Index::building(this->_base.getHandle());
+            } catch (...) { /* the next job looks again */ }
+        }
         if (!due && this->_base.isDirty())
             due = std::chrono::steady_clock::now() + window;
     }
@@ -152,6 +168,16 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
     this->_repository.reset();
     this->_base.close();
 }
+void xnote::storage::BaseWorker::index_(void) noexcept
+{
+    try {
+        if (!xnote::search::Index::building(this->_base.getHandle())) this->_indexing = false; // a rebuild job ended it first
+        else if (xnote::search::Index::rebuild(this->_base.getHandle(), INDEX_STEP) >= 100) this->_indexing = false;
+    } catch (...) { // a full disk, a damaged index: the fill stops, the next open resumes it (search says building, a rebuild job can retry)
+        this->_indexing = false;
+    }
+}
+
 void xnote::storage::BaseWorker::publish_(void) noexcept
 {
     std::function<void(const xnote::storage::Change&)> listener;

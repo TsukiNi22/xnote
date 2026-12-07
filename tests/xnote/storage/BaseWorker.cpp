@@ -22,6 +22,10 @@ File Description:
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
 #include "xnote/storage/TempBase.hpp"
+#include "xnote/storage/Schema.hpp"
+#include "xnote/search/Index.hpp"
+#include "xnote/storage/Base.hpp"
+#include "xnote/storage/Sql.hpp"
 #include <gtest/gtest.h>
 #include <optional>
 #include <future>
@@ -199,4 +203,40 @@ TEST(BaseWorker, ReadOnly) {
 
     EXPECT_TRUE(worker.getBase().isReadOnly());
     tests::storage::expectCode([&](void) {(void)wait(created);}, utils::exception::ExternalCode::StorageReadOnly);
+}
+
+// 5.Z: a base left with its search index to build (migration 3, a crash in a rebuild) is filled by its worker between the jobs
+TEST(BaseWorker, FillsTheSearchIndexWhenIdle) {
+    tests::storage::TempBase temp;
+    const xnote::storage::Author me{"Ada example", false};
+
+    {
+        xnote::storage::Base base(temp.getFolder());
+
+        base.open();
+        xnote::storage::Repository repository(base);
+
+        repository.batch([&]() {
+            for (int i = 0; i < 1500; ++i)
+                repository.create("pages", "{\"title\":\"Plover " + std::to_string(i) + "\"}", me, "p" + std::to_string(i));
+        });
+        xnote::storage::sql::exec(base.getHandle(), std::string(xnote::storage::Schema::getMigrations()[2])); // the state after the migration
+        base.close();
+    }
+    xnote::storage::BaseWorker worker(temp.getFolder());
+    std::future<bool> answered = worker.submitBase([](xnote::storage::Base&) {return true;}); // a request is answered while the fill runs
+    const std::chrono::steady_clock::time_point limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    std::string state = "building";
+
+    EXPECT_TRUE(wait(answered));
+    while (state == "building" && std::chrono::steady_clock::now() < limit) {
+        std::future<std::string> read = worker.submitBase([](xnote::storage::Base& base) {return xnote::search::Index::status(base.getHandle(), false).state;});
+
+        state = wait(read);
+        if (state == "building") std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    std::future<std::size_t> records = worker.submitBase([](xnote::storage::Base& base) {return xnote::search::Index::status(base.getHandle(), false).records;});
+
+    EXPECT_EQ(state, "ready");
+    EXPECT_EQ(wait(records), 1500u);
 }

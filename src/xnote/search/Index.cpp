@@ -155,9 +155,11 @@ xnote::search::Status xnote::search::Index::status(sqlite3* db, const bool is_re
     out.terms = static_cast<std::size_t>(integer(db, "SELECT count(*) FROM search_terms"));
     if (xnote::search::Index::building(db)) {
         xnote::storage::Statement left(db, "SELECT count(*) FROM records WHERE seq > (SELECT value FROM meta WHERE key = 'search_rebuild') AND deleted = 0");
+        const std::int64_t total = integer(db, "SELECT count(*) FROM records WHERE deleted = 0");
 
         out.state = "building";
         out.pending = left.step() ? static_cast<std::size_t>(left.integer(0)) : 0;
+        out.progress = total > 0 ? static_cast<int>(std::min<std::int64_t>(99, (total - static_cast<std::int64_t>(out.pending)) * 100 / total)) : 0;
     } else if (out.version < XNOTE_SEARCH_RULES) out.state = "stale";
     else if (is_read_only && xnote::search::Index::queued(db) > 0) {
         out.state = "stale";

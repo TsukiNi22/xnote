@@ -61,6 +61,7 @@ class BaseWorker {
         mutable std::mutex _lock;
         std::mutex _stopLock; // one stop() joins, the others wait for it
         bool _stopped = false; // no job accepted anymore (under _lock)
+        bool _indexing = false; // the search index is building (migration 3, a crash in a rebuild, a job that marked it; read at open and after each job): a step of it whenever no job waits (worker thread only)
         std::condition_variable_any _wake; // a job or the stop request
         std::stop_source _stop; // of the thread, usable beside a join
         std::thread::id _threadId; // of the thread, fixed once started
@@ -71,6 +72,7 @@ class BaseWorker {
         void push_(std::function<void(const bool)> job); // StorageBaseClosed once stopped
         _nodiscard static std::exception_ptr closed_(void); // StorageBaseClosed, for a cancelled job
         void publish_(void) noexcept; // the changes of the last job to the listener
+        void index_(void) noexcept; // one step of the search index fill; at its end a sealed base saves (its steps alone never arm a save)
 
         // ---------- Constructor --------- //
         BaseWorker(const std::filesystem::path& folder, std::function<void(xnote::storage::Base&)> opener); // opener(base) on the new thread (its error is thrown here): the sealed factories

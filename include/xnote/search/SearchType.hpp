@@ -125,6 +125,7 @@ struct Status {
     std::size_t rows = 0;
     std::size_t terms = 0;
     std::size_t pending = 0; // records left by a rebuild
+    int progress = 100; // percent of the records already indexed (below 100 only while building: the results are partial)
 };
 
 struct Results {
