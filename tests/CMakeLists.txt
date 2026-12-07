@@ -59,6 +59,7 @@ add_dependencies(${TARGET} generated_external_exception_header ${APP_TARGET}) # 
 target_compile_definitions(${TARGET} PRIVATE
     XNOTE_VERSION="${PROJECT_VERSION}"
     XNOTE_E2E_BIN="$<TARGET_FILE:${APP_TARGET}>"
+    XNOTE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 foreach(dep ${XNOTE_DEPS})
     target_link_libraries(${TARGET} PRIVATE xnote::${dep})

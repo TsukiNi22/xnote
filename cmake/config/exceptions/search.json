@@ -1,0 +1,28 @@
+{
+    "errors": [
+        {
+            "code": "SearchInvalidQuery",
+            "message": "The search query is not valid",
+            "info": "The detail names the rule (length, words, tags, control character), never the text",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "SearchInvalidCursor",
+            "message": "The cursor was not given by this query",
+            "info": "Ask the first page again",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "SearchIndexDamaged",
+            "message": "The search index of this base is damaged",
+            "info": "A rebuild starts on a writable base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "SearchRebuildBusy",
+            "message": "A rebuild of the search index of this base is already running",
+            "info": "Wait for its job to end",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}
