@@ -7,7 +7,11 @@
      XN.palette.addSource(() => [{id, section, title, meta, icon, route | run, tags, keywords}])  more searchable items ("settings")
      XN.palette.addPrefix(["?", "web:"], (mode) => bool)  a scope: the query and the providers get it WITHOUT the prefix
      XN.palette.claimSlash(viewId, () => bool)  "/" is handled by that view (return false to open the palette anyway)
-   Vault entries: only their names and tags outside the Vault, never a secret. Nothing is sent anywhere while typing. */
+   Vault entries: only their names and tags outside the Vault, never a secret.
+   A mode whose records come from the API (XN.searchApi.base): its records are searched by the server while typing (debounced):
+   GET /b/{b}/search?group=kind (the groups, facets, suggestion, completion), GET /search (the other unlocked bases the window may
+   see, one group per base), the recents and the related items of the preview from the server too (RAM of the server, nothing in the
+   browser). The views, commands, settings and the scopes ("?", "web:") stay in the page; the "web:" scope sends nothing while typing. */
 (function () {
     "use strict";
 
@@ -24,6 +28,7 @@
     const FIELDS = [["title", 1], ["alias", 0.92], ["keywords", 0.85], ["tags", 0.85], ["subtitle", 0.75], ["heading", 0.72], ["meta", 0.66], ["body", 0.62]];
     let overlay = null;
     let recents = [];
+    const served = {}; // base -> recents last read from the server (page memory only, shown while GET answers)
     try { recents = JSON.parse(window.sessionStorage.getItem(RECENT_KEY) || "[]"); } catch (e) { /* no storage: recents in memory */ }
 
     const palette = (XN.palette = {
@@ -55,7 +60,8 @@
         if (mode === "vault" && doc.section === "entries") { return "vault"; }
         return doc.section || "other";
     }
-    function groupLabel(id) {
+    function groupLabel(id, names) {
+        if (String(id).indexOf("base:") === 0) { return XN.t("search.group.base", { name: (names && names[id.slice(5)]) || id.slice(5) }); }
         if (XN.i18n.has("search.group." + id)) { return XN.t("search.group." + id); }
         return XN.i18n.has("search.section." + id) ? XN.t("search.section." + id) : id;
     }
@@ -139,8 +145,18 @@
         palette.returnFocus = before || palette.returnFocus;
         const mode = XN.state.get("mode");
         const engine = XN.search.engine(mode);
-        const entries = collect(mode);
-        const st = { q: initial || "", sel: 0, group: null, items: [], counts: {}, completion: "", suggestion: "" };
+        const base = XN.searchApi.base(mode);
+        const every = collect(mode);
+        const byKey = {};
+        every.forEach(function (e) { byKey[e.key] = e; });
+        /* the records of an API mode come from the server: only its views stay in the page list */
+        const entries = every.filter(function (e) { return e.doc.section === "actions" || !XN.searchApi.base(e.mode); });
+        const st = { q: initial || "", sel: 0, group: null, items: [], counts: {}, completion: "", suggestion: "", orFallback: false,
+            seq: 0, timer: null, remote: null, names: {}, related: {}, recents: base ? served[base] || [] : recents };
+        if (base) {
+            XN.searchApi.recents(base).then(function (keys) { st.recents = served[base] = keys; if (overlay && !input.value.trim()) { run(); } }, function () { /* no recents */ });
+            XN.api.get("/bases").then(function (res) { (res.data || []).forEach(function (b) { st.names[b.id] = b.displayName || b.name || b.alias; }); }, function () { /* names stay ids */ });
+        }
 
         const input = h("input", { type: "text", role: "combobox", "aria-expanded": "true", "aria-controls": "pal-results", spellcheck: "false", autocomplete: "off", "aria-label": XN.t("search.title"), placeholder: XN.t("search.placeholder_all"), value: st.q });
         const ghost = h("div.pal-ghost", { "aria-hidden": "true" });
@@ -155,7 +171,7 @@
             h("span", h("kbd", "Tab"), " ", XN.t("search.hint.facet")),
             h("span", h("kbd", "→"), " ", XN.t("search.hint.complete")),
             h("span", h("kbd", "Esc"), " ", XN.t("search.hint.close")),
-            h("span.grow"), h("span", XN.t("search.items", { n: entries.length })));
+            h("span.grow"), h("span", XN.t("search.items", { n: every.length })));
         const box = h("div.pal", { role: "dialog", "aria-modal": "true", "aria-label": XN.t("search.title") },
             h("div.pal-input", XN.icon("search"), ghost, input, scopeTag), facets, note, h("div.pal-body", results, preview), foot);
         overlay = h("div.pal-back", box);
@@ -171,9 +187,7 @@
         function plain(e) { return Object.assign({ ranges: {} }, e); }
         /* the field is empty: what was opened lately, then the views and commands of the current base */
         function home() {
-            const byKey = {};
-            entries.forEach(function (e) { byKey[e.key] = e; });
-            const recent = recents.map(function (k) { return byKey[k]; }).filter(Boolean).map(function (e) { return Object.assign(plain(e), { group: "recent" }); });
+            const recent = st.recents.map(function (k) { return byKey[k]; }).filter(Boolean).map(function (e) { return Object.assign(plain(e), { group: "recent" }); });
             const here = entries.filter(function (e) { return (e.mode === mode || e.mode === "app") && (e.group === "views" || e.group === "commands"); }).map(plain);
             return recent.concat(byGroup(here).reduce(function (all, g) { return all.concat(g.items.slice(0, 12)); }, []));
         }
@@ -189,20 +203,65 @@
                 st.group = null;
                 st.items = home();
             } else {
-                const found = find(entries, q, mode);
+                const local = find(entries, q, mode);
+                const remote = !scope && st.remote && st.remote.q === q ? st.remote : null;
+                const found = remote ? local.concat(remote.items).sort(function (a, b) { return b.score - a.score; }) : local;
                 /* the provider of the mode, plus the "app" provider (settings, switch base, lock, migration) in every mode */
                 const extra = actionsFor(mode, q, scope).map(actionEntry);
                 const all = found.concat(extra);
-                all.forEach(function (e) { st.counts[e.group] = (st.counts[e.group] || 0) + 1; });
+                all.forEach(function (e) { if (!e.remote || e.remote.base !== base) { st.counts[e.group] = (st.counts[e.group] || 0) + 1; } });
+                if (remote) { Object.keys(remote.counts).forEach(function (k) { st.counts[k] = remote.counts[k]; }); }
+                st.orFallback = !!(remote && remote.orFallback);
                 if (st.group && !st.counts[st.group]) { st.group = null; }
                 st.items = byGroup(all).filter(function (g) { return !st.group || g.id === st.group; })
                     .reduce(function (out, g) { return out.concat(st.group ? g.items.slice(0, 50) : g.items.filter(function (e, i) { return e.action || i < PER_GROUP; })); }, []);
-                const first = found[0] && found[0].doc.title;
-                if (first && !scope && first.toLowerCase().indexOf(st.q.toLowerCase()) === 0) { st.completion = first.slice(st.q.length); }
-                if (!found.length && !scope) { st.suggestion = engine.query(st.q).suggestion || ""; }
+                const first = found[0] && (found[0].title || found[0].doc.title);
+                if (remote && remote.completion && /\S$/.test(st.q)) { st.completion = remote.completion; }
+                else if (first && !scope && first.toLowerCase().indexOf(st.q.toLowerCase()) === 0) { st.completion = first.slice(st.q.length); }
+                if (!found.length && !scope) { st.suggestion = base ? (remote && remote.suggestion) || "" : engine.query(st.q).suggestion || ""; }
+                if (base && !scope && (!st.remote || st.remote.q !== q || st.remote.group !== st.group)) { ask(q); }
             }
             if (st.sel >= st.items.length) { st.sel = Math.max(0, st.items.length - 1); }
             draw();
+        }
+
+        /* ---------- The server (API mode) ---------- */
+        function remoteEntry(r, other) {
+            const ref = XN.searchApi.keyOf(r.kind, r.id);
+            const known = !other && byKey[mode + ":" + ref];
+            const name = other ? st.names[r.base] || r.base : "";
+            const doc = known ? known.doc : { id: ref, section: r.kind, title: r.title.text, icon: XN.searchApi.icon(r.kind), meta: name, tags: r.tags,
+                route: other ? null : XN.searchApi.route(r.kind, r.id), run: other ? function () { XN.ui.toast(XN.t("search.other_base", { name: name }), "info"); } : null };
+            return { key: other ? "x:" + r.base + ":" + ref : mode + ":" + ref, group: other ? "base:" + r.base : r.kind, mode: mode, doc: doc, title: r.title.text, score: r.score,
+                ranges: { title: r.title.ranges }, hits: r.highlights, remote: { base: r.base || base, kind: r.kind, id: r.id }, other: !!other };
+        }
+        /* one request per pause in the typing; an answer to an older query is dropped */
+        function ask(q) {
+            if (st.timer) { clearTimeout(st.timer); }
+            st.seq += 1;
+            const seq = st.seq;
+            const group = st.group;
+            st.timer = setTimeout(function () {
+                st.timer = null;
+                const kind = group && st.remote && st.remote.kinds[group] ? group : null; // a facet of the records of this base
+                const here = XN.searchApi.search(base, q, kind ? { kinds: kind, limit: 50 } : { group: "kind", limit: PER_GROUP });
+                const across = XN.searchApi.cross(base, q, { limit: 20 }).catch(function () { return null; });
+                Promise.all([here, across]).then(function (res) {
+                    if (seq !== st.seq || !overlay) { return; }
+                    const data = res[0].data;
+                    const own = kind ? data.results : data.groups.reduce(function (all, g) { return all.concat(g.results); }, []);
+                    const others = res[1] ? res[1].data.results.filter(function (r) { return r.base !== base; }) : [];
+                    const counts = Object.assign({}, data.facets.kinds);
+                    others.forEach(function (r) { counts["base:" + r.base] = (counts["base:" + r.base] || 0) + 1; });
+                    st.remote = { q: q, group: group, items: own.map(function (r) { return remoteEntry(r, false); }).concat(others.map(function (r) { return remoteEntry(r, true); })),
+                        counts: counts, kinds: data.facets.kinds, suggestion: data.suggestion, completion: data.completion, orFallback: data.orFallback };
+                    run();
+                }, function () {
+                    if (seq !== st.seq || !overlay) { return; }
+                    st.remote = { q: q, group: group, items: [], counts: {}, kinds: {}, suggestion: null, completion: "", orFallback: false };
+                    run();
+                });
+            }, 90);
         }
 
         function draw() {
@@ -223,13 +282,14 @@
                 const total = groups.reduce(function (a, k) { return a + st.counts[k]; }, 0);
                 facets.appendChild(h("button.chip" + (!st.group ? ".on" : ""), { type: "button", tabindex: "-1", onclick: function () { st.group = null; run(); input.focus(); } }, XN.t("search.facet.all") + " " + total));
                 groups.forEach(function (k) {
-                    facets.appendChild(h("button.chip" + (st.group === k ? ".on" : ""), { type: "button", tabindex: "-1", onclick: function () { st.group = st.group === k ? null : k; run(); input.focus(); } }, groupLabel(k) + " " + st.counts[k]));
+                    facets.appendChild(h("button.chip" + (st.group === k ? ".on" : ""), { type: "button", tabindex: "-1", onclick: function () { st.group = st.group === k ? null : k; run(); input.focus(); } }, groupLabel(k, st.names) + " " + st.counts[k]));
                 });
             }
             facets.hidden = empty;
             /* note: spelling suggestion / tips */
             XN.clear(note);
-            note.hidden = !st.suggestion && !empty;
+            note.hidden = !st.suggestion && !empty && !st.orFallback;
+            if (st.orFallback && !empty) { note.appendChild(h("span.pal-tip", XN.t("search.partial"))); }
             if (st.suggestion) {
                 note.appendChild(document.createTextNode(XN.t("search.did_you_mean") + " "));
                 note.appendChild(h("button", { type: "button", onclick: function () { input.value = st.suggestion; st.group = null; run(); input.focus(); } }, st.suggestion));
@@ -244,14 +304,14 @@
             st.items.forEach(function (it, i) {
                 if (it.group !== lastGroup) {
                     lastGroup = it.group;
-                    results.appendChild(h("div.pal-group", { role: "presentation" }, h("span", it.group === "recent" ? XN.t("search.recent_group") : groupLabel(it.group)), !empty && st.counts[it.group] ? h("span", st.counts[it.group]) : null));
+                    results.appendChild(h("div.pal-group", { role: "presentation" }, h("span", it.group === "recent" ? XN.t("search.recent_group") : groupLabel(it.group, st.names)), !empty && st.counts[it.group] ? h("span", st.counts[it.group]) : null));
                 }
                 const doc = it.doc;
                 const where = it.mode !== mode && it.mode !== "app" ? XN.t("mode." + it.mode) : "";
                 const row = h("button.pal-item" + (i === st.sel ? ".sel.kb-active" : ""), { type: "button", id: "pal-row-" + i, tabindex: "-1", role: "option", "aria-selected": i === st.sel ? "true" : "false", "data-i": i,
                     onclick: function () { choose(i); }, onmousemove: function () { if (st.sel !== i) { st.sel = i; markSel(false); } } },
                     XN.icon(doc.icon || "text"), h("div.text", h("div.t", { html: null }), h("div.s", [where, doc.meta].filter(Boolean).join(" · "))), h("kbd.go", { "aria-hidden": "true" }, "↵"));
-                row.querySelector(".t").innerHTML = XN.search.markHtml(doc.title, it.ranges.title);
+                row.querySelector(".t").innerHTML = XN.search.markHtml(it.title || doc.title, it.ranges.title);
                 results.appendChild(row);
             });
             input.setAttribute("aria-activedescendant", st.items.length ? "pal-row-" + st.sel : "");
@@ -276,9 +336,15 @@
             const it = st.items[st.sel];
             if (!it) { return; }
             const doc = it.doc;
-            preview.appendChild(h("h3", doc.title));
-            preview.appendChild(h("div.cluster", XN.ui.tag(groupLabel(it.group === "recent" ? groupOf(doc, it.mode) : it.group), "accent"), doc.meta ? h("span.muted.xs", doc.meta) : null));
-            const hidden = it.mode === "vault" && mode !== "vault";
+            preview.appendChild(h("h3", it.title || doc.title));
+            preview.appendChild(h("div.cluster", XN.ui.tag(groupLabel(it.group === "recent" ? groupOf(doc, it.mode) : it.group, st.names), "accent"), doc.meta ? h("span.muted.xs", doc.meta) : null));
+            (it.hits || []).forEach(function (hit) {
+                const text = (hit.cut && hit.cut[0] ? "… " : "") + hit.text + (hit.cut && hit.cut[1] ? " …" : "");
+                const shift = hit.cut && hit.cut[0] ? 2 : 0;
+                preview.appendChild(h("div.f", h("b", XN.i18n.has("search.field." + hit.field) ? XN.t("search.field." + hit.field) : hit.field),
+                    h("div", XN.search.markNodes(text, hit.ranges.map(function (r) { return [r[0] + shift, r[1] + shift]; })))));
+            });
+            const hidden = (it.mode === "vault" && mode !== "vault") || !!it.hits;
             const fields = hidden ? {} : doc._fields || {};
             Object.keys(fields).filter(function (f) { return f !== "title" && f !== "tags" && f !== "keywords" && fields[f]; }).slice(0, 3).forEach(function (f) {
                 const text = (Array.isArray(fields[f]) ? fields[f].join(", ") : String(fields[f])).replace(/\s+/g, " ").slice(0, 220);
@@ -286,7 +352,23 @@
             });
             if (doc.tags && doc.tags.length) { preview.appendChild(h("div.cluster", { style: { marginTop: "10px" } }, doc.tags.map(function (t) { return XN.ui.chip("#" + t); }))); }
             preview.appendChild(h("div.pal-open", h("kbd", "↵"), " ", XN.t("search.hint.open")));
-            if (!it.action && it.mode === mode && engine.related) {
+            const ref = base && !it.action && !it.other ? (it.remote || XN.searchApi.parseKey(doc.id)) : null;
+            if (ref) {
+                const key = ref.kind + "/" + ref.id;
+                const box = h("div.f", { hidden: true }, h("b", XN.t("search.related")));
+                preview.appendChild(box);
+                const fill = function (list) {
+                    list.forEach(function (r) { box.appendChild(h("div.small", r.title)); });
+                    box.hidden = !list.length;
+                };
+                if (st.related[key]) { fill(st.related[key]); }
+                else {
+                    XN.searchApi.related(base, ref.kind, ref.id, 3).then(function (list) {
+                        st.related[key] = list;
+                        if (overlay && st.items[st.sel] === it) { fill(list); }
+                    }, function () { st.related[key] = []; });
+                }
+            } else if (!base && !it.action && it.mode === mode && engine.related) {
                 const rel = engine.related(doc.id, 3);
                 if (rel.length) {
                     preview.appendChild(h("div.f", h("b", XN.t("search.related")), rel.map(function (r) { return h("div.small", r.doc.title); })));
@@ -298,7 +380,13 @@
             const it = st.items[i];
             if (!it) { return; }
             close(!it.doc.run); // a route changes the screen: the focus goes with it
-            if (!it.action) { remember(it.key); }
+            if (!it.action && !it.other) {
+                if (!base) { remember(it.key); }
+                else {
+                    st.recents = served[base] = [it.key].concat(st.recents.filter(function (k) { return k !== it.key; })).slice(0, MAX_RECENT);
+                    XN.searchApi.saveRecents(base, st.recents).catch(function () { /* the recents are a comfort */ });
+                }
+            }
             if (it.doc.run) { it.doc.run(); return; }
             if (it.doc.route) { XN.router.go(it.doc.route); }
         }
@@ -335,6 +423,9 @@
             return { id: "set:" + s, section: "settings", title: XN.t("app.set.tab." + s), icon: "settings", meta: XN.t(XN.views.get("app.settings").titleKey), route: XN.router.href("app.settings", s), tags: [] };
         });
     });
+
+    /* a lock or a wipe drops the recents of the bases (the server drops its own) */
+    XN.bus.on("api-event", function (ev) { if (ev && (ev.type === "lock" || ev.type === "wipe")) { Object.keys(served).forEach(function (k) { delete served[k]; }); if (overlay) { close(); } } });
 
     /* global shortcuts */
     function typingIn(el) {

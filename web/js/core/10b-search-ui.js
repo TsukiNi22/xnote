@@ -4,6 +4,8 @@
      ui.searchField({... , items: [string | {label, value, sub, icon, source, keywords}] | () => items, source, onPick(item), complete: false})
      Without items the candidates are the rows of the list / table the field filters.
      ui.completion(input, opts) puts the same popup on any other text input.
+     opts.server: {field, kinds, prop, table, mode}: on a base served by the API (XN.searchApi.base(mode)), the words, titles, tags or
+     filter values of GET /b/{b}/complete join the candidates (debounced; the last word of the field is completed).
    list / table: {filter: "text"} filters and ranks with XN.search (a sorted table keeps its order) and highlights; {query: "text"}
    (rows already filtered by the view) only highlights. */
 (function () {
@@ -71,11 +73,35 @@
         let total = 0;
         let sel = 0;
         let silent = false; // the value was just accepted: do not open again for it
+        let served = []; // candidates of the server for the current value
+        let timer = null;
 
-        function candidates() {
+        function own() {
             if (opts.items) { return (typeof opts.items === "function" ? opts.items(input.value) : opts.items).map(asItem); }
             rowsAround(input).forEach(function (it) { const key = it.label + "\n" + (it.sub || ""); if (!seen.has(key)) { seen.set(key, it); } });
             return Array.from(seen.values());
+        }
+        function candidates() {
+            const list = own();
+            const labels = new Set(list.map(function (it) { return XN.search.normalize(it.label); }));
+            return list.concat(served.filter(function (it) { return !labels.has(XN.search.normalize(it.label)); }));
+        }
+        /* GET /b/{b}/complete for the value; the popup opens again with them when the value did not change meanwhile */
+        function ask() {
+            const base = opts.server ? XN.searchApi.base(opts.server.mode || XN.state.get("mode")) : "";
+            const value = input.value;
+            if (!base || !value.trim()) { served = []; return; }
+            if (timer) { clearTimeout(timer); }
+            timer = setTimeout(function () {
+                timer = null;
+                const field = opts.server.field || "word";
+                XN.searchApi.complete(base, value, { field: field, kinds: opts.server.kinds, prop: opts.server.prop, table: opts.server.table, limit: 10 }).then(function (items) {
+                    if (input.value !== value) { return; }
+                    const head = field === "word" ? value.replace(/\S*$/, "") : "";
+                    served = items.map(function (it) { return { label: head + it.text, icon: field === "title" ? XN.searchApi.icon(it.kind) : field === "tag" ? "tag" : "search", source: it.count !== null && it.count !== undefined ? String(it.count) : "" }; });
+                    if (document.activeElement === input) { open(); }
+                }, function () { served = []; });
+            }, 100);
         }
         function close() {
             if (!pop) { return; }
@@ -150,7 +176,7 @@
         input.setAttribute("aria-expanded", "false");
         input.setAttribute("autocomplete", "off");
         input.addEventListener("focus", function () { if (!opts.items) { candidates(); } });
-        input.addEventListener("input", function () { if (silent) { return; } sel = 0; open(); });
+        input.addEventListener("input", function () { if (silent) { return; } sel = 0; open(); ask(); });
         input.addEventListener("blur", close);
         input.addEventListener("keydown", function (ev) {
             const ctrl = ev.ctrlKey && !ev.altKey && !ev.metaKey;
