@@ -418,6 +418,7 @@
             if (parts[0] === "session" && parts.length === 1) { return reply(200, { data: { role: server.role, version: "demo", lang: XN.state.get("lang"), route: "", readOnly: server.readOnly, launchBase: server.launchBase || null, appRole: server.appRole, window: server.windowKind ? { kind: server.windowKind, name: "demo-" + server.windowKind } : undefined }, rev: 0 }); }
             if (parts[0] === "install" || parts[0] === "jobs") { return installRoutes(req, parts); }
             if (parts[0] === "bases" || parts[0] === "heartbeat" || parts[0] === "panic") { return baseRoutes(req, parts); }
+            if (parts[0] === "search" && server.m5) { return server.m5.global(req, parts, query); }
             if (parts[0] !== "b" || !parts[1] || !parts[2]) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
             const base = parts[1];
             const kind = parts[2];
@@ -425,6 +426,7 @@
             if (bases[base].info.locked) { return fail(423, "api.base_locked", "The base is locked"); }
             if (!/^[a-z0-9_]{1,32}$/.test(kind)) { return fail(400, "storage.invalid_kind", "Invalid kind", { detail: kind }); }
             if (kind === "events") { return fail(404, "server.not_found", "/b/{b}/events is the change stream, not a record list"); }
+            if (server.m5) { const found = server.m5.base(req, parts, query); if (found) { return found; } }
             if (server.m4) { const out = server.m4(req, parts, query); if (out) { return out; } }
             if (parts.length > 4) { return fail(404, "server.not_found", "Unknown route " + req.method + " " + url); }
             if (kind === "settings" || kind === "blobs" || kind === "trash" || kind === "purge" || kind === "graph") { return fail(400, "storage.invalid_kind", "Reserved kind", { detail: kind }); }
@@ -543,6 +545,7 @@
             list[i].rev += 1;
             emit(base, kind, String(id), "update", list[i].rev, author);
         };
+        if (typeof fakeApi.m5 === "function") { server.m5 = fakeApi.m5({ bases: bases, reply: reply, fail: fail, bad: bad }); }
         if (typeof fakeApi.m4 === "function") {
             server.m4 = fakeApi.m4({ server: server, bases: bases, find: find, emit: emit, item: item, now: now, clone: clone, reply: reply, fail: fail, bad: bad, mergePatch: mergePatch, histOf: histOf, seedHist: seedHist, record: record,
                 nextId: function () { clock += 1; return "r" + clock; }, readOnly: function () { return server.readOnly; }, send: send });
