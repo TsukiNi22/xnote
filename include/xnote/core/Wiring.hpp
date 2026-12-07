@@ -30,15 +30,16 @@ File Description:
     #include "../install/wizard/Wizard.hpp"        // xnote::install::Wizard
     #include "../install/wizard/Roles.hpp"         // xnote::install::Roles
     #include "../install/BaseCatalog.hpp"          // xnote::install::BaseCatalog
+    #include "../api/CompleteRoutes.hpp"           // xnote::api::CompleteRoutes
+    #include "../api/HistoryRoutes.hpp"            // xnote::api::HistoryRoutes
+    #include "../api/TablesRoutes.hpp"             // xnote::api::TablesRoutes
+    #include "../api/SearchRoutes.hpp"             // xnote::api::SearchRoutes
+    #include "../api/GraphRoutes.hpp"              // xnote::api::GraphRoutes
     #include "../server/Server.hpp"                // xnote::server::Server
     #include "../guard/Guard.hpp"                  // xnote::guard::Guard
     #include "../api/ApiType.hpp"                  // xnote::api::SessionInfo
     #include "../ui/Assets.hpp"                    // xnote::ui::Assets
     #include "../api/Api.hpp"                      // xnote::api::Api
-    #include "../api/TablesRoutes.hpp"              // xnote::api::TablesRoutes
-    #include "../api/HistoryRoutes.hpp"             // xnote::api::HistoryRoutes
-    #include "../api/GraphRoutes.hpp"               // xnote::api::GraphRoutes
-    #include "../api/SearchRoutes.hpp"              // xnote::api::SearchRoutes
     #include "BaseOpener.hpp"                      // xnote::core::BaseOpener
     #include "OpenBase.hpp"                        // xnote::core::OpenBase
     #include "CoreType.hpp"                        // xnote::core::Options, Service
@@ -76,6 +77,7 @@ class Wiring {
         std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job
+        std::unique_ptr<xnote::api::CompleteRoutes> completeRoutes; // completion, related, classify, palette recents, cross-base search
 
         // ---------- Pre-Function -------- //
         _cold _nodiscard bool windowSensitive(void); // the rule of core/Front.hpp on this install
