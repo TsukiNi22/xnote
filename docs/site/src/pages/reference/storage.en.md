@@ -19,7 +19,7 @@ One core per base folder: a second open fails with `storage.base_locked`. A base
 
 ## Schema and migrations {#schema}
 
-The schema is a list of numbered migrations (`PRAGMA user_version`, one transaction each). Migration 1 creates `meta`, `records`, `revisions` and `edges`. A base written by a newer xnote is refused with `storage.schema_too_new`.
+The schema is a list of numbered migrations (`PRAGMA user_version`, one transaction each). Migration 1 creates `meta`, `records`, `revisions` and `edges`; migration 2 the `blobs` table; migration 3 the search index (FTS5 tables and their triggers), left empty and filled in the background by the worker of a writable base, resumable after a stop ([Search](page:search#building)). A base written by a newer xnote is refused with `storage.schema_too_new`.
 
 ## Records and history {#records}
 

@@ -563,7 +563,10 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 | `GET`, `PUT`, `PATCH`, `DELETE /b/{b}/{kind}/{id}` | read, replace, merge patch, delete |
 | `GET /b/{b}/{kind}/{id}/history`, `POST .../revert` | versions, revert |
 | `POST /b/{b}/{kind}/{id}/reveal` | one secret field (sensitive bases), base64, `no-store` |
-| `GET /b/{b}/search`, `GET /b/{b}/complete` | search tiers and c2dmp; completion |
+| `GET /b/{b}/search`, `GET /b/{b}/complete` | search tiers and c2dmp; completion (M5, see "Search") |
+| `GET /b/{b}/search/status`, `POST /b/{b}/search/rebuild` | index state (`building` with its progress), rebuild job (M5) |
+| `GET /b/{b}/search/related`, `POST /b/{b}/search/classify`, `GET`, `PUT /b/{b}/palette/recents` | related records, section and tag proposals, palette recents (M5) |
+| `GET /search?from=` | search across the unlocked bases the window may see (M5) |
 | `GET /b/{b}/graph` | nodes, edges, categories, counts |
 | `POST /b/{b}/blobs`, `GET /b/{b}/blobs/{id}` | upload (streamed); download with `Range` |
 | `POST /b/{b}/export`, `GET /jobs/{j}`, `GET /jobs/{j}/file` | export job, progress, result |
@@ -901,6 +904,19 @@ holds it (`Api::find`), the terminal joins it. `core::Handoff`, `core::Wiring`, 
 **Interface changes of phase 2** (additive): `SessionInfo::appRole`, `Wire::session`; `IBaseOpener::setListing(entry, alias,
 displayName, maxFailures)` implemented in `core::BaseOpener` (a call of `BaseWorker::setListing`: one small change in
 `core/`, to be agreed with its owner); `BaseCatalog::scan`, `BaseCatalog::setListing`.
+
+### Search (M5 contract)
+The full contracts are [api/M5-5A.md](api/M5-5A.md) (index, query, ranking, `GET /b/{b}/search`, status, rebuild) and
+[api/M5-5B.md](api/M5-5B.md) (completion, related, classify, palette recents, cross-base search, benchmark). In short:
+- One FTS5 index per base, in the base's own SQLite (migration 3), kept by `AFTER INSERT / UPDATE / DELETE` triggers on
+  `records`; the FTS5 writes go through `search_queue`, flushed by the change listener of the worker after each write.
+- Query in passes (title start, word, prefix, substring, glued words, typos by c2dmp and the French phonetic key), five
+  tiers then BM25; highlights in UTF-16; facets by kind and tag; OR fallback flagged `orFallback`.
+- Index state in every answer: `index: {state, pending, progress}`. `building` (migration 3 on a base with records, a
+  rebuild) means the results come from what is indexed so far. The migration leaves the index empty and marks it; the
+  worker of a writable base fills it in batches between the requests, resumable from `meta.search_rebuild` (5.Z).
+- Cross-base search (`GET /search`): an Open base sees only the Open bases, a sensitive one every unlocked base; never a
+  locked base; one deadline of 15 s; skipped bases with their reason.
 
 ### MCP
 A second listener, off at every launch, port automatic or chosen, JSON-RPC 2.0 over streamable HTTP with a bearer
