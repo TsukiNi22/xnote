@@ -31,6 +31,11 @@ Contrat complet : [ARCHITECTURE.md](https://github.com/TsukiNi22/xnote/blob/main
 | `POST /api/v1/panic` | efface tout le sensible, puis 401 jusqu'au prochain lancement |
 | `POST /api/v1/heartbeat` | battement de la page d'une base sensible (`{ttl: 20}`) |
 | `GET /neutral` | page blanche sans cookie, `Clear-Site-Data` |
+| `GET /api/v1/b/{b}/search` | recherche plein texte : `q`, `kinds`, `lang`, `limit`, `group=kind`, pages à curseur ; `index: {state, pending, progress}` ([Recherche](page:search)) |
+| `GET /api/v1/b/{b}/search/status`, `POST .../search/rebuild` | état de l'index (`building` pendant le remplissage), reconstruction en tâche |
+| `GET /api/v1/b/{b}/complete`, `GET .../search/related`, `POST .../search/classify` | complétion des mots, titres, tags, personnes, sections, valeurs ; enregistrements liés ; propositions de section et de tags |
+| `GET`, `PUT /api/v1/b/{b}/palette/recents` | les récents de la palette, en mémoire seulement |
+| `GET /api/v1/search?from=` | recherche dans les bases déverrouillées que la fenêtre peut voir |
 | `GET /api/v1/events` | événements serveur : `change`, `heartbeat`, `lock`, `wipe`, `job` |
 
 Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `snippets`, `tables`, `templates` et `calendar`. Un `kind` est `[a-z0-9_]{1,32}` ; un `id` est `[A-Za-z0-9._-]{1,128}` et ne commence pas par `.`.
@@ -42,6 +47,9 @@ Les kinds du Notebook sont `pages`, `journal`, `tasks`, `media`, `bookmarks`, `s
 | 400 | `api.bad_request`, `storage.invalid_kind`, `storage.invalid_id` | corps, id, kind, `If-Match`, `limit` ou curseur invalide |
 | 400 | `notebook.invalid`, `notebook.limit`, `notebook.unknown_kind` | enregistrement Notebook refusé (champs, limites, kind) |
 | 400 | `storage.invalid_cursor` | curseur non émis par le serveur |
+| 400 | `search.invalid_query`, `search.invalid_cursor` | une requête hors des règles (longueur, mots, tags, caractère de contrôle) ; un curseur d'une autre requête |
+| 409 | `search.rebuild_busy` | une reconstruction de l'index tourne déjà |
+| 503 | `search.index_damaged` | l'index est abîmé ; une base en écriture lance une reconstruction |
 | 401 | `server.unauthorized` | pas de cookie de session valide |
 | 403 | `server.bad_host`, `server.bad_origin`, `server.bad_ticket`, `storage.read_only` | requête refusée |
 | 404 | `server.not_found`, `api.base_not_found`, `storage.not_found` | route, base ou enregistrement inconnu |

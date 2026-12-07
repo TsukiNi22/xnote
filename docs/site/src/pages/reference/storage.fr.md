@@ -17,7 +17,7 @@ Un seul cœur par dossier de base : une seconde ouverture échoue avec `storage.
 
 ## Schéma et migrations {#schema}
 
-Le schéma est une liste de migrations numérotées (`PRAGMA user_version`, une transaction chacune). La migration 1 crée `meta`, `records`, `revisions` et `edges`. Une base écrite par un xnote plus récent est refusée avec `storage.schema_too_new`.
+Le schéma est une liste de migrations numérotées (`PRAGMA user_version`, une transaction chacune). La migration 1 crée `meta`, `records`, `revisions` et `edges` ; la migration 2 la table `blobs` ; la migration 3 l'index de recherche (tables FTS5 et leurs déclencheurs), laissé vide puis rempli en arrière-plan par le worker d'une base en écriture, et repris après un arrêt ([Recherche](page:search#building)). Une base écrite par un xnote plus récent est refusée avec `storage.schema_too_new`.
 
 ## Enregistrements et historique {#records}
 
