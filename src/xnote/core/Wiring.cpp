@@ -165,6 +165,9 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->historyRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
     this->historyRoutes->setSweep([this](const std::string& id) {return this->api.sweepBlobs(id);}); // the purge's blob stage
     this->historyRoutes->install(this->server.getRouter());
+    this->searchRoutes = std::make_unique<xnote::api::SearchRoutes>(this->api);
+    this->searchRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
+    this->searchRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 
@@ -182,5 +185,6 @@ void xnote::core::Wiring::finish(void)
     // A signal while a sensitive base is unlocked is a wipe (no final save), before the bases are closed by their destructors
     if (xnote::core::stop_signalled() && this->guard->armed()) (void)this->guard->wipe(xnote::guard::Reason::Signal);
     if (this->historyRoutes) this->historyRoutes->end(); // a purge job uses the bases: it ends before them
+    if (this->searchRoutes) this->searchRoutes->end(); // so does a rebuild job
     this->api.endJobs(); // a wizard job still running uses the opener and the catalog: it ends before them
 }

@@ -21,9 +21,12 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/storage/BaseWorker.hpp"
 #include "xnote/server/ServerType.hpp"
+#include "xnote/api/IWorkerAccess.hpp"
 #include "xnote/api/IRecordStore.hpp"
 #include "xnote/server/Router.hpp"
+#include "xnote/search/Index.hpp"
 #include "xnote/api/Errors.hpp"
 #include "xnote/api/Json.hpp"
 #include "xnote/api/Wire.hpp"
@@ -151,8 +154,16 @@ void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IR
 
         this->_bases[id] = {info, &store, blobs};
     }
-    store.setListener([this, id](const xnote::storage::Change& change) { // the worker thread of the base
+    const xnote::api::IWorkerAccess* access = dynamic_cast<const xnote::api::IWorkerAccess*>(&store);
+
+    store.setListener([this, id, access](const xnote::storage::Change& change) { // the worker thread of the base
         xnote::api::Publisher publisher;
+
+        if (access != nullptr) { // the search index: its queue goes into FTS5 after each write (the triggers cannot write FTS5)
+            try {
+                (void)xnote::search::Index::flush(access->getWorker().getBase().getHandle());
+            } catch (...) { /* the next search flushes it again */ }
+        }
 
         {
             std::shared_lock<std::shared_mutex> lock(this->_lock);

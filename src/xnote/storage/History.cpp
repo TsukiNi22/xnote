@@ -252,6 +252,8 @@ void xnote::storage::History::compact(void)
 {
     sqlite3* db = writable(this->_base);
 
+    // The FTS5 tables of the search index (migration 3) merge their segments first, so the VACUUM gives their space back
+    xnote::storage::sql::exec(db, "INSERT INTO search (search) VALUES ('optimize'); INSERT INTO search_grams (search_grams) VALUES ('optimize')");
     xnote::storage::sql::exec(db, "VACUUM");
     if (this->_base.getKind() == xnote::storage::BaseKind::Open) xnote::storage::sql::exec(db, "PRAGMA wal_checkpoint(TRUNCATE)");
 }

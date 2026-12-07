@@ -38,6 +38,7 @@ File Description:
     #include "../api/TablesRoutes.hpp"              // xnote::api::TablesRoutes
     #include "../api/HistoryRoutes.hpp"             // xnote::api::HistoryRoutes
     #include "../api/GraphRoutes.hpp"               // xnote::api::GraphRoutes
+    #include "../api/SearchRoutes.hpp"              // xnote::api::SearchRoutes
     #include "BaseOpener.hpp"                      // xnote::core::BaseOpener
     #include "OpenBase.hpp"                        // xnote::core::OpenBase
     #include "CoreType.hpp"                        // xnote::core::Options, Service
@@ -74,6 +75,7 @@ class Wiring {
         std::unique_ptr<xnote::api::TablesRoutes> tablesRoutes; // the query of the rows and the column routes
         std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
+        std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job
 
         // ---------- Pre-Function -------- //
         _cold _nodiscard bool windowSensitive(void); // the rule of core/Front.hpp on this install
