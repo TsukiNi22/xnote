@@ -46,6 +46,7 @@
         const fail = env.fail;
         const bad = env.bad;
         const recents = {}; // base -> [key]: RAM of the "server" only
+        const indexes = {}; // base -> {state, pending, progress}: set by the tests to play the fill of migration 3 (default: ready)
 
         function docsOf(base, kinds) {
             const out = [];
@@ -145,7 +146,7 @@
             const p = parse(query, 100, 20);
             if (p.error) { return p.error; }
             if (query.group !== undefined && query.group !== "kind") { return bad("group"); }
-            const index = { state: "ready", pending: 0 };
+            const index = indexes[base] || { state: "ready", pending: 0, progress: 100 };
             const empty = { query: { words: p.words, tags: p.tags, kinds: p.kinds, lang: p.lang, partial: p.partial }, results: [], groups: [], facets: { kinds: {}, tags: [] }, total: 0, approx: false, orFallback: false, suggestion: null, completion: "", index: index };
             if (!p.text && !p.tags.length) { return reply(200, { data: empty, rev: bases[base].changes || 0, next: null }); }
             let found = matches(base, p);
@@ -278,7 +279,7 @@
             if (what === "search" && parts.length === 3 && req.method === "GET") { return search(base, query); }
             if (what === "search" && parts[3] === "related" && parts.length === 4 && req.method === "GET") { return related(base, query); }
             if (what === "search" && parts[3] === "classify" && parts.length === 4 && req.method === "POST") { return classify(base, req.body); }
-            if (what === "search" && parts[3] === "status" && parts.length === 4 && req.method === "GET") { return reply(200, { data: { state: "ready", pending: 0, job: null }, rev: bases[base].changes || 0 }); }
+            if (what === "search" && parts[3] === "status" && parts.length === 4 && req.method === "GET") { return reply(200, { data: { state: "ready", pending: 0, progress: 100, job: null }, rev: bases[base].changes || 0 }); }
             if (what === "complete" && parts.length === 3 && req.method === "GET") { return complete(base, query); }
             if (what === "palette" && parts[3] === "recents" && parts.length === 4 && (req.method === "GET" || req.method === "PUT")) { return paletteRecents(base, req); }
             if (what === "search" || what === "complete" || what === "palette") { return fail(405, "server.method_not_allowed", req.method + " is not allowed here"); }
@@ -302,7 +303,7 @@
             scope.forEach(function (id, rank) {
                 if (bases[id].info.locked) { skipped.push({ base: id, alias: bases[id].info.alias, reason: "locked" }); return; }
                 const found = p.text || p.tags.length ? matches(id, p) : [];
-                searched.push({ base: id, total: found.length, approx: false, index: { state: "ready", pending: 0 } });
+                searched.push({ base: id, total: found.length, approx: false, index: { state: "ready", pending: 0, progress: 100 } });
                 found.forEach(function (m) { merged.push({ m: m, base: id, rank: rank }); });
             });
             merged.sort(function (a, b) { return TIERS.indexOf(a.m.tier) - TIERS.indexOf(b.m.tier) || b.m.score - a.m.score || a.rank - b.rank; });
@@ -310,6 +311,7 @@
             return reply(200, { data: { query: { words: p.words, tags: p.tags, kinds: p.kinds, lang: p.lang, partial: p.partial }, results: merged.slice(0, p.limit).map(function (x) { return result(x.m, p.lang, x.base); }), bases: searched, skipped: skipped, total: total }, rev: null });
         };
         handler.recents = recents;
+        handler.indexes = indexes;
         return handler;
     };
 })();
