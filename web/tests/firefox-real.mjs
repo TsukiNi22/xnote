@@ -1,6 +1,7 @@
 // Headless Firefox over WebDriver BiDi on the REAL binary (own instance, own PIDs, killed at the end), on a temporary base with fake data:
 //   node web/tests/firefox-real.mjs <abs path of the xnote binary> <abs path of an EMPTY temporary folder> [abs path of web/ for a Debug build: --web-dir]
-// Covers the M4 screens: calendar, tasks, journal, a table with a filter, a PDF and a 3D model upload + view, graph, history + revert, trash + restore, purge.
+// Covers the M4 screens: calendar, tasks, journal, a table with a filter, a PDF and a 3D model upload + view, graph, history + revert, trash + restore, purge;
+// and M5: the search and completion routes, a cross-base search, the palette and the completion popup on the server's engine.
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -56,7 +57,6 @@ async function flow(name, fn) {
     catch (e) { results.push("FAIL " + name + " " + String(e.message).slice(0, 400)); }
 }
 const WAIT = "const until = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = f(); if (v) { return v; } await new Promise(r => setTimeout(r, 50)); } return null; };";
-
 
 await nav(launchUrl); // the ticket becomes the cookie, the page is served by the real binary
 await sleep(2500);
@@ -136,6 +136,60 @@ await flow("purge: a job runs, its progress is read at GET purge, the blobs stag
     const ok = await until(async () => false, 10);
     for (let i = 0; i < 100; i += 1) { last = await XN.history.last('notebook'); if (last && last.state !== 'running') { break; } await new Promise(r => setTimeout(r, 100)); }
     return last && last.state === 'done' ? { state: last.state, blobs: last.result.blobs } : { error: JSON.stringify(last) };`));
+
+/* ---------- M5: the palette, the completion and the cross-base search on the server's engine ---------- */
+await flow("search: the server's engine answers GET /search and /complete on the seeded records", () => js(WAIT + `
+    const s = await XN.api.get('${P}/search', { q: 'page one', group: 'kind' });
+    const c = await XN.api.get('${P}/complete', { q: 'fir' });
+    const g = s.data.groups.find(x => x.kind === 'pages');
+    return g && c.data.items[0] && c.data.items[0].text === 'first' ? { pages: g.count, word: c.data.items[0].text } : { error: JSON.stringify({ groups: s.data.groups.length, items: c.data.items }) };`));
+
+await flow("cross-base: a second Open base is searched from the first, tagged with its base", () => js(WAIT + `
+    const made = await XN.api.post('/bases', { mode: 'notebook', preset: 'open', name: 'Second example' }).catch(e => ({ error: e.code }));
+    if (made.error) { return { error: 'create ' + made.error }; }
+    const id = made.data.id || (made.data.base && made.data.base.id);
+    await XN.api.post('/bases/' + encodeURIComponent(id) + '/open', {}).catch(() => null);
+    await XN.api.post('/b/' + encodeURIComponent(id) + '/pages', { ${A}, id: 'far-page', data: { title: 'Page far away', body: 'second base body' } });
+    const r = await XN.api.get('/search', { from: 'notebook', q: 'page' });
+    const other = r.data.results.find(x => x.base === id);
+    return other ? { bases: r.data.bases.length, other: other.title.text } : { error: JSON.stringify(r.data).slice(0, 300) };`));
+
+await flow("palette: Ctrl+K, typing asks the server, rows grouped by kind and by base, Enter opens the page", () => js(WAIT + `
+    location.hash = '#/notebook/home';
+    await until(() => XN.router.current && XN.router.current.viewId === 'notebook.home');
+    XN.palette.open();
+    const input = document.querySelector('.pal input');
+    input.value = 'page';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const row = await until(() => [...document.querySelectorAll('.pal-item')].find(b => /Page One/.test(b.textContent)));
+    const groups = [...document.querySelectorAll('.pal-group span:first-child')].map(s => s.textContent);
+    const marked = !!document.querySelector('.pal-item mark');
+    if (!row) { return { error: 'no row ' + groups.join() }; }
+    const far = groups.some(g => /Second example/.test(g));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    XN.palette.open();
+    const again = document.querySelector('.pal input');
+    again.value = 'page one';
+    again.dispatchEvent(new Event('input', { bubbles: true }));
+    await until(() => [...document.querySelectorAll('.pal-item')].find(b => /Page One/.test(b.textContent) && b.classList.contains('sel')));
+    again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const opened = await until(() => XN.router.current.viewId === 'notebook.wiki');
+    const recents = await XN.api.get('${P}/palette/recents');
+    return opened && marked && far ? { groups, recents: recents.data.items } : { error: JSON.stringify({ opened: !!opened, marked, far, groups }) };`));
+
+await flow("completion: the wiki filter field shows the words of the base from GET /complete", () => js(WAIT + `
+    location.hash = '#/notebook/wiki';
+    const find = () => [...document.querySelectorAll('input')].find(i => i.getAttribute('placeholder') === XN.t('nb.wiki.filter'));
+    await until(find);
+    await new Promise(r => setTimeout(r, 600)); // the view may draw again once the store answers: take the field that is there now
+    const field = find();
+    if (!field) { return { error: 'no filter field' }; }
+    field.focus();
+    if (document.activeElement !== field) { return { error: 'focus elsewhere: ' + (document.activeElement && document.activeElement.outerHTML.slice(0, 80)) }; }
+    field.value = 'fir';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    const pop = await until(() => [...document.querySelectorAll('.xs-pop .xs-label')].find(l => l.textContent === 'first'));
+    return pop ? { ok: true } : { error: 'no popup: ' + [...document.querySelectorAll('.xs-label')].map(l => l.textContent).join() + ' active=' + (document.activeElement === field) };`));
 
 await flow("the page raised no CSP violation and no script error", async () => {
     const bad = logs.filter(l => /Content-Security-Policy|CSP|error: /.test(l) && !/favicon|NS_ERROR_NET|Source map|WebGL|webgl/.test(l));
