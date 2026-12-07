@@ -155,13 +155,17 @@ void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IR
         this->_bases[id] = {info, &store, blobs};
     }
     const xnote::api::IWorkerAccess* access = dynamic_cast<const xnote::api::IWorkerAccess*>(&store);
+    xnote::storage::BaseWorker* worker = access != nullptr ? &access->getWorker() : nullptr; // it outlives its own listener calls
+    std::shared_ptr<xnote::api::Api::Alive> alive = this->_alive;
 
-    store.setListener([this, id, access](const xnote::storage::Change& change) { // the worker thread of the base
+    store.setListener([this, id, worker, alive](const xnote::storage::Change& change) { // the worker thread of the base
+        std::shared_lock<std::shared_mutex> guard(alive->lock); // the Api waits for this call before it ends
         xnote::api::Publisher publisher;
 
-        if (access != nullptr) { // the search index: its queue goes into FTS5 after each write (the triggers cannot write FTS5)
+        if (!alive->alive) return;
+        if (worker != nullptr) { // the search index: its queue goes into FTS5 after each write (the triggers cannot write FTS5)
             try {
-                (void)xnote::search::Index::flush(access->getWorker().getBase().getHandle());
+                (void)xnote::search::Index::flush(worker->getBase().getHandle());
             } catch (...) { /* the next search flushes it again */ }
         }
 
