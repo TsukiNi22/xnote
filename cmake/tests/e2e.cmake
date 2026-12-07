@@ -8,5 +8,6 @@ if(NOT WIN32)
         e2e/Install.cpp
         e2e/Wire.cpp
         e2e/M4.cpp
+        e2e/Search.cpp
     )
 endif()

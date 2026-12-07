@@ -88,7 +88,10 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     steps.revoke = [this]() {this->server.revoke();};
     steps.close = std::move(stop);
     // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
-    steps.zero = [this]() {this->api.wipeAll();};
+    steps.zero = [this]() {
+        this->api.wipeAll();
+        if (this->completeRoutes) this->completeRoutes->clear(); // the palette recents of the wiped bases
+    };
     steps.lock = [this](const std::string& id) {this->api.lockBase(id);};
     if (options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*options.heartbeatTtl);
 
@@ -125,6 +128,7 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     this->api.setCatalog(this->catalog);
     this->api.setObserver([this](const std::string& id, const bool opened) {
         if (!opened) {
+            if (this->completeRoutes) this->completeRoutes->forget(id); // the palette recents live as long as the unlock
             this->guard->closed(id);
             return;
         }
@@ -168,6 +172,8 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->searchRoutes = std::make_unique<xnote::api::SearchRoutes>(this->api);
     this->searchRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
     this->searchRoutes->install(this->server.getRouter());
+    this->completeRoutes = std::make_unique<xnote::api::CompleteRoutes>(this->api);
+    this->completeRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 
