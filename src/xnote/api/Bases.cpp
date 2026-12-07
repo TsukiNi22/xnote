@@ -130,12 +130,10 @@ void xnote::api::Api::wipeAll(void) const
 
 /* ------------------------------- routes ------------------------------- */
 
-xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::Request& request) const
+std::vector<xnote::api::Api::Listed> xnote::api::Api::listed(void) const
 {
-    std::vector<xnote::api::BaseInfo> infos;
+    std::vector<xnote::api::Api::Listed> out;
     std::map<std::string, xnote::api::Api::Entry> registry;
-    xnote::server::Response response;
-    std::string items = "[";
 
     {
         std::shared_lock<std::shared_mutex> lock(this->_lock);
@@ -149,15 +147,23 @@ xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::
 
             info.open = it != registry.end() && it->second.store != nullptr && !it->second.info.locked && !entry.locked;
             if (info.open) info.readOnly = it->second.info.readOnly;
+            out.push_back({info, info.open ? it->second.store : nullptr});
             registry.erase(entry.id);
-            infos.push_back(info);
         }
     }
     for (const auto &[id, entry]: registry) // the bases the app added itself
-        infos.push_back(entry.info);
-    for (const xnote::api::BaseInfo& info: infos) {
+        out.push_back({entry.info, entry.info.locked ? nullptr : entry.store});
+    return out;
+}
+
+xnote::server::Response xnote::api::Api::getBases_(_unused const xnote::server::Request& request) const
+{
+    xnote::server::Response response;
+    std::string items = "[";
+
+    for (const xnote::api::Api::Listed& listed: this->listed()) {
         if (items.size() > 1) items += ",";
-        items += xnote::api::Wire::base(info);
+        items += xnote::api::Wire::base(listed.info);
     }
     items += "]";
     response.body = xnote::api::Json::data(items, 0);

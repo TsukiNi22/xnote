@@ -74,6 +74,10 @@ struct InstallContext {
 class Api {
     public:
         struct Job; // a wizard run: its state, its result, its thread (defined in Install.cpp)
+        struct Listed { // a base as GET /bases lists it
+            xnote::api::BaseInfo info;
+            xnote::api::IRecordStore* store = nullptr; // an unlocked base, else nullptr
+        };
 
     private:
         struct Alive { // shared with the change listeners: the Api ends only once no listener runs
@@ -147,6 +151,7 @@ class Api {
         _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
         _cold _nodiscard std::uint64_t sweepBlobs(const std::string& id) const; // the blob sweep of an unlocked base (rows removed; 0 without blobs), the registry held shared so a lock waits for it
+        _cold _nodiscard std::vector<xnote::api::Api::Listed> listed(void) const; // every base in the order of GET /bases, with the store of the unlocked ones (a snapshot: a lock may come after it)
         _cold _nodiscard bool find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const; // an unlocked base of the registry (the terminal UI joins one the web UI unlocked); false when it is not there
         _cold void endJobs(void); // joins the wizard job when one is running (the core calls it before the opener ends)
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
