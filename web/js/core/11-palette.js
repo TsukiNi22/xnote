@@ -151,7 +151,7 @@
         every.forEach(function (e) { byKey[e.key] = e; });
         /* the records of an API mode come from the server: only its views stay in the page list */
         const entries = every.filter(function (e) { return e.doc.section === "actions" || !XN.searchApi.base(e.mode); });
-        const st = { q: initial || "", sel: 0, group: null, items: [], counts: {}, completion: "", suggestion: "", orFallback: false,
+        const st = { q: initial || "", sel: 0, group: null, items: [], counts: {}, completion: "", suggestion: "", orFallback: false, building: null,
             seq: 0, timer: null, remote: null, names: {}, related: {}, recents: base ? served[base] || [] : recents };
         if (base) {
             XN.searchApi.recents(base).then(function (keys) { st.recents = served[base] = keys; if (overlay && !input.value.trim()) { run(); } }, function () { /* no recents */ });
@@ -212,6 +212,7 @@
                 all.forEach(function (e) { if (!e.remote || e.remote.base !== base) { st.counts[e.group] = (st.counts[e.group] || 0) + 1; } });
                 if (remote) { Object.keys(remote.counts).forEach(function (k) { st.counts[k] = remote.counts[k]; }); }
                 st.orFallback = !!(remote && remote.orFallback);
+                st.building = remote && remote.index && remote.index.state === "building" ? remote.index : null;
                 if (st.group && !st.counts[st.group]) { st.group = null; }
                 st.items = byGroup(all).filter(function (g) { return !st.group || g.id === st.group; })
                     .reduce(function (out, g) { return out.concat(st.group ? g.items.slice(0, 50) : g.items.filter(function (e, i) { return e.action || i < PER_GROUP; })); }, []);
@@ -254,7 +255,7 @@
                     const counts = Object.assign({}, data.facets.kinds);
                     others.forEach(function (r) { counts["base:" + r.base] = (counts["base:" + r.base] || 0) + 1; });
                     st.remote = { q: q, group: group, items: own.map(function (r) { return remoteEntry(r, false); }).concat(others.map(function (r) { return remoteEntry(r, true); })),
-                        counts: counts, kinds: data.facets.kinds, suggestion: data.suggestion, completion: data.completion, orFallback: data.orFallback };
+                        counts: counts, kinds: data.facets.kinds, suggestion: data.suggestion, completion: data.completion, orFallback: data.orFallback, index: data.index };
                     run();
                 }, function () {
                     if (seq !== st.seq || !overlay) { return; }
@@ -288,8 +289,9 @@
             facets.hidden = empty;
             /* note: spelling suggestion / tips */
             XN.clear(note);
-            note.hidden = !st.suggestion && !empty && !st.orFallback;
+            note.hidden = !st.suggestion && !empty && !st.orFallback && !st.building;
             if (st.orFallback && !empty) { note.appendChild(h("span.pal-tip", XN.t("search.partial"))); }
+            if (st.building) { note.appendChild(h("span.pal-tip", XN.t("search.building", { progress: st.building.progress, pending: st.building.pending }))); }
             if (st.suggestion) {
                 note.appendChild(document.createTextNode(XN.t("search.did_you_mean") + " "));
                 note.appendChild(h("button", { type: "button", onclick: function () { input.value = st.suggestion; st.group = null; run(); input.focus(); } }, st.suggestion));

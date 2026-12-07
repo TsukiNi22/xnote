@@ -83,6 +83,7 @@ check("search: suggestion of a typo, ghost completion, OR fallback, #tag and in:
         return t.api.get(B + "/search", { q: "zylophone qwxkjv" });
     }).then(function (res) {
         assert.ok(res.data.orFallback && res.data.total >= 1);
+        same(res.data.index, { state: "ready", pending: 0, progress: 100 }); // 5.Z: "building" while the migration fill runs
         return t.api.get(B + "/search", { q: "#zylo in:pages" });
     }).then(function (res) {
         same(res.data.results.map(function (r) { return r.id; }), ["zy1"]);
@@ -191,6 +192,28 @@ check("palette on the API: server groups and facets, another base in its own gro
         return settle(env);
     }).then(function () {
         assert.strictEqual(env.one(".pal-group span").textContent, XN.t("search.recent_group"));
+        XN.palette.close();
+    });
+});
+
+check("palette on the API: an index still being built says so, with its progress (5.Z, migration 3 fill)", function () {
+    const env = boot({ lang: "en" });
+    const XN = env.XN;
+    env.go("#/notebook/home");
+    const server = XN.fakeApi.server;
+    server.external("notebook", "pages", "zy1", PAGE, "Ada");
+    server.m5.indexes.notebook = { state: "building", pending: 1200, progress: 40 };
+    XN.palette.open();
+    env.type(env.one(".pal input"), "zylophone");
+    return settle(env).then(function () {
+        const note = env.one(".pal-note");
+        assert.ok(!note.hidden, "the note is shown");
+        assert.ok(note.textContent.indexOf(XN.t("search.building", { progress: 40, pending: 1200 })) >= 0, note.textContent);
+        delete server.m5.indexes.notebook;
+        env.type(env.one(".pal input"), "zylophone tuning");
+        return settle(env);
+    }).then(function () {
+        assert.ok(env.one(".pal-note").textContent.indexOf("40 %") < 0, "gone once the index is ready");
         XN.palette.close();
     });
 });
