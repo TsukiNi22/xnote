@@ -266,7 +266,10 @@
         function draw() {
             XN.clear(out);
             const filtered = st.q || st.tag || st.mood;
-            const list = jr.filter(ctx.data.journal, { q: st.q, tag: st.tag, mood: st.mood }).filter(function (j) { return filtered || j.date !== date; });
+            const q = String(st.q || "").trim();
+            const list = XN.searchApi.rank({ id: "nb.journal", kinds: "journal", q: q, keepOrder: true, list: jr.filter(ctx.data.journal, { tag: st.tag, mood: st.mood }), idOf: function (j) { return j.date; },
+                local: function () { return jr.filter(ctx.data.journal, { q: st.q, tag: st.tag, mood: st.mood }); },
+                redraw: function () { if (String(st.q || "").trim() === q && out.isConnected !== false) { draw(); } } }).filter(function (j) { return filtered || j.date !== date; });
             count.textContent = t("nb.journal.count", { n: list.length });
             if (!list.length) {
                 out.appendChild(ui.state({ kind: "noresults", title: t("nb.journal.none_found"), query: st.q || "", onClear: function () { st.q = ""; st.tag = ""; st.mood = 0; ctx.refresh(); } }));
@@ -281,7 +284,7 @@
                 out.appendChild(h("button.btn.nb-more", { type: "button", "data-fk": "more", onclick: function () { st.limit = (st.limit || PAGE) + PAGE; draw(); nb.kit.focusKey("more"); } }, t("nb.journal.more")));
             }
         }
-        const search = ui.searchField({ value: st.q || "", placeholder: t("nb.journal.search"), onInput: function (v) { st.q = v; draw(); } });
+        const search = ui.searchField({ server: { field: "word", kinds: "journal", mode: "notebook" }, value: st.q || "", placeholder: t("nb.journal.search"), onInput: function (v) { st.q = v; draw(); } });
         const input = search.querySelector ? search.querySelector("input") : null;
         if (input) { input.setAttribute("data-fk", "jsearch"); }
         const tag = h("select", { "aria-label": t("nb.journal.tags"), "data-fk": "jtag" }, h("option", { value: "" }, t("nb.journal.all_tags")), jr.tags(ctx.data.journal).map(function (x) { return h("option", { value: x, selected: st.tag === x }, "#" + x); }));

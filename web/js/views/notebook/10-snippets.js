@@ -45,7 +45,11 @@
             const count = h("span.muted.xs");
             function fillList() {
                 const key = XN.search.core.fold(st.q || "");
-                const shown = all.filter(function (s) { return (!st.lang || s.syntax === st.lang) && (!key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0); });
+                const q = String(st.q || "").trim();
+                const inLang = all.filter(function (s) { return !st.lang || s.syntax === st.lang; });
+                const shown = XN.searchApi.rank({ id: "nb.snippets", kinds: "snippets", q: q, list: inLang, idOf: function (s) { return s.id; },
+                    local: function () { return inLang.filter(function (s) { return !key || XN.search.core.fold(s.title + " " + s.tags.join(" ") + " " + s.desc).indexOf(key) >= 0; }); },
+                    redraw: function () { if (String(st.q || "").trim() === q && listBox.isConnected !== false) { fillList(); } } });
                 count.textContent = t("nb.snip.count", { n: shown.length });
                 XN.clear(listBox);
                 listBox.appendChild(ui.list(shown.map(function (s) { return { icon: "code", title: s.title, sub: s.desc || s.tags.map(function (x) { return "#" + x; }).join(" "), badge: ui.tag(s.syntax, "accent"), selected: s.id === sel.id, href: XN.router.href("notebook.snippets", s.id) }; }),
@@ -53,7 +57,7 @@
             }
             fillList();
             const chips = h("div.cluster.nb-chips", langs.map(function (l) { return h("button.chip" + (st.lang === l ? ".on" : ""), { type: "button", "aria-pressed": st.lang === l ? "true" : "false", onclick: function () { st.lang = st.lang === l ? null : l; ctx.refresh(); } }, l); }));
-            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.snip.search"), onInput: function (v) { st.q = v; fillList(); } }), count), chips, listBox);
+            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ server: { field: "word", kinds: "snippets", mode: "notebook" }, value: st.q || "", placeholder: t("nb.snip.search"), onInput: function (v) { st.q = v; fillList(); } }), count), chips, listBox);
 
             const pre = h("pre.nb-code", { tabindex: "0" }, h("code"));
             pre.firstChild.innerHTML = XN.hl.highlight(sel.code, sel.syntax);

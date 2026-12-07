@@ -49,7 +49,9 @@
             const count = h("span.muted.xs");
             function matches() {
                 const q = String(st.q || "").trim();
-                return !q ? all : XN.search.filter(all, q, { fields: [{ key: "title" }, { key: "site", weight: 0.85 }, { key: "tags", weight: 0.8, get: function (b) { return b.tags.join(" "); } }] });
+                const local = function () { return !q ? all : XN.search.filter(all, q, { fields: [{ key: "title" }, { key: "site", weight: 0.85 }, { key: "tags", weight: 0.8, get: function (b) { return b.tags.join(" "); } }] }); };
+                return XN.searchApi.rank({ id: "nb.bookmarks", kinds: "bookmarks", q: q, list: all, idOf: function (b) { return b.id; }, local: local,
+                    redraw: function () { if (String(st.q || "").trim() === q && listBox.isConnected !== false) { fillList(); } } });
             }
             function fillList() {
                 XN.clear(listBox);
@@ -60,7 +62,7 @@
                 }), { dense: true, query: st.q || "", onClear: function () { st.q = ""; ctx.refresh(); } }));
             }
             fillList();
-            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ value: st.q || "", placeholder: t("nb.bm.search"), onInput: function (v) { st.q = v; fillList(); }, items: function () { return all.map(function (b) { return { label: b.title, sub: b.site, keywords: b.tags.join(" "), icon: "bookmark" }; }); } }), count), listBox);
+            const side = h("div.nb-side-pad", h("div.nb-side-bar", ui.searchField({ server: { field: "word", kinds: "bookmarks", mode: "notebook" }, value: st.q || "", placeholder: t("nb.bm.search"), onInput: function (v) { st.q = v; fillList(); }, items: function () { return all.map(function (b) { return { label: b.title, sub: b.site, keywords: b.tags.join(" "), icon: "bookmark" }; }); } }), count), listBox);
 
             let body;
             if (st.tab === "reader") {

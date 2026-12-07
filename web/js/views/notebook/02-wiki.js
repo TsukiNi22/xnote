@@ -34,7 +34,9 @@
         function draw() {
             XN.clear(box);
             const query = String(st.treeQuery || "").trim();
-            const pages = query ? nb.kit.rank(query, ctx.data.pages, function (p) { return p.title + " " + p.tags.join(" "); }) : ctx.data.pages;
+            const pages = XN.searchApi.rank({ id: "nb.wiki", kinds: "pages", q: query, list: ctx.data.pages, idOf: function (p) { return p.id; },
+                local: function () { return query ? nb.kit.rank(query, ctx.data.pages, function (p) { return p.title + " " + p.tags.join(" "); }) : ctx.data.pages; },
+                redraw: function () { if (String(st.treeQuery || "").trim() === query && box.isConnected !== false) { draw(); } } });
             count.textContent = t("ui.of_total", { n: pages.length, total: ctx.data.pages.length });
             if (!pages.length) { box.appendChild(ui.state({ kind: "noresults", query: query, onClear: function () { st.treeQuery = ""; ctx.refresh(); } })); return; }
             lib.tree(pages, ctx.data.sections).forEach(function (section) {
@@ -73,7 +75,7 @@
             ev.preventDefault();
             focus(to);
         });
-        const search = ui.searchField({ value: st.treeQuery || "", placeholder: t("nb.wiki.filter"), onInput: function (v) { st.treeQuery = v; draw(); } });
+        const search = ui.searchField({ server: { field: "word", kinds: "pages", mode: "notebook" }, value: st.treeQuery || "", placeholder: t("nb.wiki.filter"), onInput: function (v) { st.treeQuery = v; draw(); } });
         const all = function (open) { st.touched = true; setClosed(open ? [] : lib.tree(ctx.data.pages, ctx.data.sections).map(function (s) { return s.folder; })); draw(); };
         draw();
         return h("nav.nb-wiki-tree", { "aria-label": t("nb.wiki.tree") },

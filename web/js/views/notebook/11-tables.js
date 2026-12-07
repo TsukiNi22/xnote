@@ -344,7 +344,7 @@
                 });
             }
 
-            const search = ui.searchField({ value: view.search || "", placeholder: t("nb.table.search"), onInput: function (v) { view.search = v; draw(); } });
+            const search = ui.searchField({ server: { field: "word", kinds: "rows", mode: "notebook" }, value: view.search || "", placeholder: t("nb.table.search"), onInput: function (v) { view.search = v; draw(); } });
             const input = search.querySelector ? search.querySelector("input") : null;
             if (input) { input.setAttribute("data-fk", "search"); }
             const panelButton = function (id, icon, label, n) {
