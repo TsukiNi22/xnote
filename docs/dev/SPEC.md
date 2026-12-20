@@ -278,7 +278,7 @@ Off at every launch (never up by itself), enabled from the settings; port automa
 | `full` | yes | directly |
 
 - Signature: an `author` argument / variable gives the name; every change coming from the MCP also gets an `ai` tag in the
-  history (`Tsukini · ai`).
+  history (`TsukiNi · ai`).
 - Log of the AI calls; inbox to accept / edit / refuse the proposals.
 - Sensitive base: a notice to the AI (keep nothing, remove it afterwards).
 
