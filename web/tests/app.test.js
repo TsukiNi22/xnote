@@ -174,7 +174,7 @@ check("MCP modes match the SPEC table", function () {
     assert.strictEqual(by["full-propose"].reads, true);
     assert.strictEqual(by["full-propose"].writes, "inbox");
     assert.strictEqual(by.full.writes, "direct");
-    assert.strictEqual(app.authorTag("Tsukini"), "Tsukini · ai");
+    assert.strictEqual(app.authorTag("TsukiNi"), "TsukiNi · ai");
 });
 check("MCP answers per mode: refused as if the endpoint did not exist", function () {
     assert.strictEqual(app.mcpDecide("search", "read").result, "ok");
@@ -353,8 +353,8 @@ check("scenarios: incoming MCP calls follow the mode of the base", function () {
     run(env, "mcp-full");
     e = app.settingsOf(harbour).mcp.log[0];
     assert.strictEqual(e.result, "ok");
-    assert.ok(/Tsukini · ai/.test(e.note), e.note);
-    assert.strictEqual(app.settingsOf(harbour).mcp.history[0].author, "Tsukini · ai");
+    assert.ok(/TsukiNi · ai/.test(e.note), e.note);
+    assert.strictEqual(app.settingsOf(harbour).mcp.history[0].author, "TsukiNi · ai");
     run(env, "mcp-append");
     assert.ok(/appended/.test(app.settingsOf(harbour).mcp.log[0].note));
     run(env, "mcp-sensitive");

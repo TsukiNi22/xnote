@@ -1,4 +1,4 @@
-/* xnote POC - JS port of the core of c2dmp-hsm (github.com/TsukiNi22/c2dmp-hsm, by Tsukini, CC BY-NC-SA 4.0): "Compute Distance
+/* xnote POC - JS port of the core of c2dmp-hsm (github.com/TsukiNi22/c2dmp-hsm, by TsukiNi, CC BY-NC-SA 4.0): "Compute Distance
    using Differences, Misplaced characters and Prefix depth - Heuristic String Matching".
    Ported from include/c2dmp-hsm/algorithm/optimized.hpp (full = false, the default c2dmp<>) and fsimplified.hpp (full = true).
    No DOM, no XN dependency: it loads in the browser (window.XN.c2dmp) and in node. No eval. It is the fuzzy tier of XN.search

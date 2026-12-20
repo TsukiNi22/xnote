@@ -327,7 +327,7 @@
             const calm = !flags.sensitive;
             store[base.id] = {
                 server: { mode: calm ? "lan" : "off", port: "auto", host: "", code: "", devices: calm ? app.data().devices.map(function (d) { return Object.assign({}, d); }) : [] },
-                mcp: { enabled: false, port: "auto", portValue: 7421, mode: "read", author: "Tsukini", log: app.data().mcp.log.map(function (c) { return Object.assign({}, c); }), inbox: app.data().mcp.inbox.map(function (p) { return Object.assign({}, p); }), history: [] },
+                mcp: { enabled: false, port: "auto", portValue: 7421, mode: "read", author: "TsukiNi", log: app.data().mcp.log.map(function (c) { return Object.assign({}, c); }), inbox: app.data().mcp.inbox.map(function (p) { return Object.assign({}, p); }), history: [] },
                 prot: { panic: flags.sensitive, usb: flags.sensitive, serverLost: flags.sensitive, screenLock: flags.sensitive, idle: flags.sensitive, idleMin: 10, duress: false, duressAction: "decoy", maxFailures: base.maxFailures || 5 },
             };
         }
