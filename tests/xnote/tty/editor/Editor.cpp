@@ -59,7 +59,7 @@ TEST(TtyEditor, SplitCommandKeepsQuotes) {
 
                 this->_had = old != nullptr;
                 if (this->_had) this->_old = old;
-                ::(void)setenv(name.c_str(), value.c_str(), 1);
+                (void)::setenv(name.c_str(), value.c_str(), 1);
             }
 
             ~EnvGuard()

@@ -17,8 +17,9 @@ File Description:
 ##  Unit tests of the Windows helpers: command line, origin rule, Edge lookup, console hook
 \**************************************************************/
 
-#include <shellapi.h> // CommandLineToArgvW
 #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+
+#include <shellapi.h> // CommandLineToArgvW, needs windows.h first
 
 #define _Attribute
 #define _Exception

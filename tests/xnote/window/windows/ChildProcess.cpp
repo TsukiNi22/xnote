@@ -17,8 +17,9 @@ File Description:
 ##  Unit tests of the child process in a Job object (Windows)
 \**************************************************************/
 
-#include <tlhelp32.h>
 #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+
+#include <tlhelp32.h> // process snapshot, needs windows.h first
 
 #define _Attribute
 #define _Exception
