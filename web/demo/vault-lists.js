@@ -1,7 +1,7 @@
 /* xnote POC - FAKE DATA of the Vault password audit: the leaked / common password lists the audit compares against, locally.
    Everything is simulated: the "cached" lists below are tiny demo subsets (the declared sizes are those of the real lists), the
    words are generic and public (they are what a leak list is made of), nothing is downloaded and nothing leaves the device.
-   No DOM, no XN dependency: it loads in the browser (window.XN.vaultLists) and in node (tests/vault.test.js).
+   No DOM, no XN dependency: it loads in the browser (window.XN.vaultLists) and in node (tests/vault/vault.test.js).
 
    list {id, kind, leak?, common?, netId?, host, license, declared, updated, words[], name {en, fr}, text {en, fr}}
      kind: "range"    Pwned Passwords range API (k-anonymity): the SHA-1 prefix leaves, the suffixes are compared here (HIBP)

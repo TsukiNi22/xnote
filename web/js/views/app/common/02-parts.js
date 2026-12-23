@@ -11,7 +11,7 @@
     /* the demo passphrases of the POC (no real crypto: the modal just compares with these) */
     app.DEMO = { pass: "demo-pass", duress: "decoy-demo" };
 
-    /* plural helper: key.one / key.other (tests/check.test.js cannot follow the suffix, so the calls go through here) */
+    /* plural helper: key.one / key.other (tests/core/check.test.js cannot follow the suffix, so the calls go through here) */
     app.tn = function (key, n, params) { return XN.tn(key, n, params); };
     app.modeIcon = function (mode) { const def = XN.modes.get(mode); return def ? def.icon : "book"; };
     app.modeName = function (mode) { return XN.t("mode." + mode); };

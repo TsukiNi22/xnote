@@ -73,12 +73,12 @@ struct Region {
     std::uint64_t size = 0; // L
 };
 
-bool has_code(const utils::exception::IException& error, const utils::exception::ExternalCode code) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+bool has_code(const utils::exception::IException& error, const utils::exception::ExternalCode code)
 {
     return error.getCode() == static_cast<utils::exception::InternalCode>(code);
 }
 
-[[noreturn]] void fail(const utils::exception::ExternalCode code, const std::string& what) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+[[noreturn]] void fail(const utils::exception::ExternalCode code, const std::string& what)
 {
     throw utils::exception::ErrorException(code, what);
 }
@@ -89,7 +89,7 @@ std::span<const std::uint8_t> bytes_of(const std::string_view text)
 }
 
 // L of a region sealing an image of n bytes
-std::uint64_t region_size(const std::uint64_t n) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+std::uint64_t region_size(const std::uint64_t n)
 {
     return sealed::SAVE_SALT_SIZE + xnote::crypto::envelope::sealedSize(sealed::format::padme(LENGTH_SIZE + n));
 }

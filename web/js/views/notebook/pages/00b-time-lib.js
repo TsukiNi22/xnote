@@ -1,4 +1,4 @@
-/* xnote POC - Notebook calendar and journal logic, DOM-free (tested by tests/notebook.test.js): month grid, weeks, keyboard
+/* xnote POC - Notebook calendar and journal logic, DOM-free (tested by tests/notebook/notebook.test.js): month grid, weeks, keyboard
    moves between days, items of a day (events, tasks, journal), event moves, journal filters, grouping, "on this day".
    Namespaces: XN.notebook.cal, XN.notebook.jr, and XN.notebook.monthGrid. */
 (function () {

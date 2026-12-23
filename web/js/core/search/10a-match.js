@@ -1,5 +1,5 @@
 /* xnote POC - XN.search.match / rank / filter: the ONE matcher of every search bar, list and table filter (DOM-free but markNodes,
-   tested by tests/match.test.js). Case, accents and separators are normalised ("Wi-Fi", "wifi" and "wi fi" are the same), then each
+   tested by tests/core/match.test.js). Case, accents and separators are normalised ("Wi-Fi", "wifi" and "wi fi" are the same), then each
    word of the query is scored against each field in tiers: exact > prefix > word prefix > substring > c2dmp-hsm fuzzy (typos).
    The score of a record (0..1) is what its fields give times their weight; below the threshold the record is hidden. Every word of the
    query must be found (AND). The ranking is stable: score first, then the original order. Ranges are positions in the ORIGINAL text.

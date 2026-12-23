@@ -1,5 +1,5 @@
 /* xnote POC - Vault key material: encoders, random tokens, entropy mixing, hashes (and chains of hashes) and SSH key pairs.
-   DOM-free, loads in the browser (window.XN.vaultKeys) and in node (tests/keys.test.js). Every function takes the WebCrypto
+   DOM-free, loads in the browser (window.XN.vaultKeys) and in node (tests/vault/keys.test.js). Every function takes the WebCrypto
    object as its last argument (default: the global one).
    REAL when crypto.subtle has the algorithm: SHA-256/384/512, HKDF-SHA-512, Ed25519, RSA, ECDSA P-256, the OpenSSH formats.
    SIMULATED (flagged {simulated: true}): SHA3, BLAKE2b, BLAKE3, and anything the browser cannot do. */

@@ -3,7 +3,7 @@
    (direct / Tor / SOCKS5), the policy on a sensitive base, the SearXNG URL, the masked API keys, the run log, a fake SHA-256
    fingerprint and the argument arrays external tools would get. Everything is simulated: nothing here touches the network.
    State lives in XN.state under keys prefixed "net" (in memory is fine); every change emits XN.bus "net".
-   Call XN.net at render time, never at load time. DOM-free: tests/net.test.js runs it under node. */
+   Call XN.net at render time, never at load time. DOM-free: tests/core/net.test.js runs it under node. */
 (function () {
     "use strict";
 

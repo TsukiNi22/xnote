@@ -1,4 +1,4 @@
-/* xnote POC - the OSINT tool catalogue, pure (tests/osint.test.js): XN.profiler.osint. Names, licenses and install commands as
+/* xnote POC - the OSINT tool catalogue, pure (tests/profiler/osint.test.js): XN.profiler.osint. Names, licenses and install commands as
    plain text; every run and install is SIMULATED with deterministic fake data, nothing is executed or sent.
    A command is built with the input quoted for a POSIX shell; an input that a tool could read as an option is refused. */
 (function () {

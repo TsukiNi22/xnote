@@ -17,6 +17,8 @@ File Description:
 ##  The panic key (Esc pressed 3 times within 1.2 s) and the sequence that erases the terminal
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #ifndef PANIC_H
     #define PANIC_H
 

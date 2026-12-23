@@ -1,4 +1,4 @@
-/* xnote POC - graph geometry, pure (tests/graph.test.js): XN.graphview.layout / project / orbit / unproject / bounds / fit / separate /
+/* xnote POC - graph geometry, pure (tests/profiler/graph.test.js): XN.graphview.layout / project / orbit / unproject / bounds / fit / separate /
    placeLabels / freeSpot. A node is {id, layer}; a position is {x, z} on a plane (z towards the viewer), the layer gives the height.
    A camera is {yaw, tilt (degrees), zoom, panX, panY, mode: "flat" | "layers"}: tilt 0 looks straight down on the planes, 90 from
    the side, beyond from below. Reusable by any mode (nothing of the Profiler inside). */

@@ -1,4 +1,4 @@
-/* xnote POC - Profiler timeline model, pure (tests/timeline.test.js): days, the visible window (zoom, pan, presets), the ticks,
+/* xnote POC - Profiler timeline model, pure (tests/profiler/timeline.test.js): days, the visible window (zoom, pan, presets), the ticks,
    the filters, the lanes, the clustering of dense events and the grouping by month.
    A window is {a, b}: two day numbers, both included. An event is {id, date, kind, who[], whereId, source, ...}. */
 (function () {

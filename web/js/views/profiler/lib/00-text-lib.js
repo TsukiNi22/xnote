@@ -1,4 +1,4 @@
-/* xnote POC - the text tool engine, pure and deterministic (tests/text.test.js): XN.profiler.textLib. No model, no network.
+/* xnote POC - the text tool engine, pure and deterministic (tests/profiler/text.test.js): XN.profiler.textLib. No model, no network.
    A rule is {id, type, on, from, to, value}; types: spelling, punctuation, fuzzy, word, regex, tone (formal | casual), length (words
    per sentence), emoji (none | often), greeting, paragraphs (sentences each), hashtags, final (no last full stop), signature, and for
    a way of speaking only: expression, vocabulary. A fuzzy rule is {list: "business" | "names" | "custom", words, action: "replace" |

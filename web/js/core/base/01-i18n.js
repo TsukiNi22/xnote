@@ -1,6 +1,6 @@
 /* xnote POC - i18n. Every visible string goes through XN.t(key, params). Strings are registered per file:
    XN.i18n.register({ en: { "key": "..." }, fr: { "key": "..." } }). Both languages must be complete
-   (XN.i18n.check() lists the holes; tests/check.test.js runs it). */
+   (XN.i18n.check() lists the holes; tests/core/check.test.js runs it). */
 (function () {
     "use strict";
 

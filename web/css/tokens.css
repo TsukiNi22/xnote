@@ -2,7 +2,7 @@
    The POC has ONE look, "Graphite": the palette and the metrics of the Qt theme of xdesk / xmouse (graphite + signal green, flat surfaces,
    hairlines, 3-4 px radii; see xdesk/src/xdesk/ui/gui/Theme.cpp and xdesk/web/style.css). The other styles (console, cluster, ops) exist only
    on styles.html (styles/styles.css). Hard rule: the look comes ONLY from the xsuite apps.
-   A few light values are a touch darker than the Qt ones so that every text pair reaches WCAG AA (4.5:1), checked by tests/layout.test.js.
+   A few light values are a touch darker than the Qt ones so that every text pair reaches WCAG AA (4.5:1), checked by tests/core/layout.test.js.
    JS always writes data-theme on <html>; the media block is the no-JS fallback. */
 :root {
     color-scheme: light;

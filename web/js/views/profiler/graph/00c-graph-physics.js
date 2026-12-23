@@ -1,4 +1,4 @@
-/* xnote POC - live force layout and "categories only" model of the graph renderer, pure (tests/graph.test.js). Reusable by any mode.
+/* xnote POC - live force layout and "categories only" model of the graph renderer, pure (tests/profiler/graph.test.js). Reusable by any mode.
    XN.graphview.tick(sim) moves one step of {nodes: [{id, kind, r}], edges, at: {id: {x, z, vx, vz}}, fixed: {id: true}, alpha,
    strength, distance, cluster}: the nodes push each other away, the links pull, then friction. -> false when at rest.
    XN.graphview.categorize(nodes, edges, open, names) -> {nodes, edges}: one node per kind (id "cat:<kind>", with its count) and the

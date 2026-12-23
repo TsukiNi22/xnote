@@ -1,5 +1,5 @@
 /* xnote POC - Vault password audit engine: compares ONE password against the leaked / common lists, locally, and gives a 0-100 score.
-   No DOM, no XN dependency beyond the pure modules: it loads in the browser (window.XN.vaultLeaks) and in node (tests/vault.test.js).
+   No DOM, no XN dependency beyond the pure modules: it loads in the browser (window.XN.vaultLeaks) and in node (tests/vault/vault.test.js).
    Nothing is real network: the HIBP range answer is simulated from the demo list, the SHA-1 is real (the k-anonymity step is shown as it is).
 
    check(password, ctx) -> result

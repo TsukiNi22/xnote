@@ -25,7 +25,7 @@ const jsFiles = walk(path.join(ROOT, "js"), []).concat(walk(path.join(ROOT, "dem
 const cssFiles = walk(path.join(ROOT, "css"), []).filter(function (p) { return p.endsWith(".css"); }).sort();
 
 /* 1. syntax */
-jsFiles.concat([path.join(ROOT, "tests", "check.test.js"), path.join(ROOT, "tests", "search.test.js")]).forEach(function (file) {
+jsFiles.concat([path.join(__dirname, "check.test.js"), path.join(__dirname, "search.test.js")]).forEach(function (file) {
     try { new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }); } catch (e) { problems.push("syntax " + rel(file) + ": " + e.message); }
 });
 

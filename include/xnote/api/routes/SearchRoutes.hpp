@@ -73,12 +73,11 @@ class SearchRoutes {
         _hot _nodiscard static std::string baseLang(xnote::storage::Repository& repository); // the search language of a base: author.lang of its content settings, else en
 
         _cold void install(xnote::server::Router& router); // adds the routes; the object must outlive the router
+        _cold void end(void); // joins the rebuild jobs (the core calls it before the opener ends)
 
         // ------------ Function ---------- //
         /* setter */
         _cold inline void setPublisher(xnote::api::Publisher publisher) {this->_publisher = std::move(publisher);}; // before install
-        _cold inline void end(void)                                     {xnote::api::joinAll(this->_jobs, this->_lock);}; // joins the rebuild jobs (the core calls it before the opener ends)
-
         // ------------ Operator ---------- //
         SearchRoutes& operator=(const SearchRoutes& other) = delete;
         SearchRoutes& operator=(SearchRoutes&& other) = delete;

@@ -51,7 +51,7 @@ namespace {
 
 constexpr std::size_t CHUNK = xnote::crypto::CHUNK_SIZE;
 
-std::filesystem::path file_of(const tests::storage::TempBase& temp) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+std::filesystem::path file_of(const tests::storage::TempBase& temp)
 {
     return temp.getFolder() / "base.xnote";
 }

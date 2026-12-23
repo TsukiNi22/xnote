@@ -1,4 +1,4 @@
-/* xnote POC - Profiler library: PURE functions (no DOM, no XN.* call), tested under node by tests/profiler.test.js.
+/* xnote POC - Profiler library: PURE functions (no DOM, no XN.* call), tested under node by tests/profiler/profiler.test.js.
    goto parser ("18 ans", "2019", "mars 2021"), age, timeline buckets, entity fields / reliability / last change,
    relations, citations, "answer" engine, fake sha256 fingerprint, AI-compact and Markdown exports.
    Every function takes the dataset `d` ({entities, relations, timeline, sources, media}) as its first argument. */

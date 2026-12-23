@@ -1,4 +1,4 @@
-/* xnote POC - Notebook wiki logic, DOM-free (tested by tests/notebook.test.js): fuzzy match, editor completion triggers
+/* xnote POC - Notebook wiki logic, DOM-free (tested by tests/notebook/notebook.test.js): fuzzy match, editor completion triggers
    ([[page, [[page#heading, #tag, @person, /command), slash command snippets, headings, page tree, translation status.
    Namespace: XN.notebook.wikiLib. */
 (function () {

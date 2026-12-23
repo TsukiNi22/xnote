@@ -1,5 +1,5 @@
 /* xnote POC - styles page: the strings of the page, of the four GUI mini screens (g.*, gui.*) and of the TTY demo document (tty.*),
-   English and French, both complete (tests/styles.test.js checks the parity and that every key used in styles/*.js exists). */
+   English and French, both complete (tests/core/styles.test.js checks the parity and that every key used in styles/*.js exists). */
 (function () {
     "use strict";
 

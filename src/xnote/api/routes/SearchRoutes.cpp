@@ -271,6 +271,11 @@ xnote::api::SearchRoutes::~SearchRoutes()
     this->end();
 }
 
+void xnote::api::SearchRoutes::end(void)
+{
+    xnote::api::joinAll(this->_jobs, this->_lock);
+}
+
 /* ------------------------------- routes ------------------------------- */
 
 xnote::server::Response xnote::api::SearchRoutes::search_(const xnote::server::Request& request) const

@@ -193,6 +193,11 @@ xnote::api::HistoryRoutes::~HistoryRoutes()
     this->end();
 }
 
+void xnote::api::HistoryRoutes::end(void)
+{
+    xnote::api::joinAll(this->_jobs, this->_lock);
+}
+
 /* ------------------------------- history ------------------------------- */
 
 xnote::server::Response xnote::api::HistoryRoutes::history_(const xnote::server::Request& request) const

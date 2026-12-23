@@ -1,4 +1,4 @@
-/* xnote POC - Notebook tables logic, DOM-free (tested by tests/notebook.test.js): column types, values, search, filters,
+/* xnote POC - Notebook tables logic, DOM-free (tested by tests/notebook/notebook.test.js): column types, values, search, filters,
    sort, groups, summaries, column order / visibility / width, spreadsheet keyboard moves.
    Namespace: XN.notebook.tbl. */
 (function () {

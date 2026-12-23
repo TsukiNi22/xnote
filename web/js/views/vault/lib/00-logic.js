@@ -1,5 +1,5 @@
 /* xnote POC - Vault pure logic: password strength, reuse, generators, fake TOTP, audit, key art, import helpers, search docs.
-   No DOM, no XN dependency: it loads in the browser (window.XN.vaultLogic) and in node (tests/vault.test.js).
+   No DOM, no XN dependency: it loads in the browser (window.XN.vaultLogic) and in node (tests/vault/vault.test.js).
    Nothing here is real crypto: the TOTP is a deterministic fake built from the seed and the time step, the "QR" is a
    QR-like drawing, the strength is a small zxcvbn-like heuristic. */
 (function () {

@@ -1,4 +1,4 @@
-/* xnote POC - search engine (plain JS, no dependency, DOM-free: tests/search.test.js runs it under node).
+/* xnote POC - search engine (plain JS, no dependency, DOM-free: tests/core/search.test.js runs it under node).
    Pipeline: French accent folding -> tokens -> inverted index per field (BM25-like, per-field weights) ->
    query expansion: exact, prefix completion, Damerau-Levenshtein (candidates from a trigram index),
    French phonetic key, glued words split / joined -> AND of the query words (OR fallback) -> bonuses -> facets,

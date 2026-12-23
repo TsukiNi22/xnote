@@ -1,4 +1,4 @@
-/* xnote POC - Profiler profile library: PURE functions (no DOM, no XN.* call), tested by tests/profile.test.js.
+/* xnote POC - Profiler profile library: PURE functions (no DOM, no XN.* call), tested by tests/profiler/profile.test.js.
    What is known about a person beyond the entity fields: life events, photos, links, accounts, passwords, API keys, way of
    speaking, custom fields and the display options of the sheet. Every function takes the dataset `d` ({profiles, ...}). */
 (function () {

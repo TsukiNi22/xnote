@@ -2,7 +2,7 @@
    (box-drawing characters, key hints at the bottom), what `xnote --tty` would draw for the same screens: picker, passphrase prompt,
    home of each mode, search, settings, wipe / countdown / neutral page, and a "limited in --tty" line where a view cannot exist.
    Nothing is copied: every line is read from the registries and the data objects of the GUI (XN.data, XN.search, app.settingsOf,
-   app.baseLabels, app.wipe state...). DOM-free (15-tty.js draws it), so tests/app.test.js can read it. */
+   app.baseLabels, app.wipe state...). DOM-free (15-tty.js draws it), so tests/app/app.test.js can read it. */
 (function () {
     "use strict";
 

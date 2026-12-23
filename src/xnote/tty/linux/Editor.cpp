@@ -103,7 +103,7 @@ class TempFile {
             }
             if (fd >= 0) ::close(fd);
             if (this->_fd >= 0) ::close(this->_fd);
-            ::(void)unlink(this->_path.c_str());
+            (void)::unlink(this->_path.c_str());
         }
 };
 

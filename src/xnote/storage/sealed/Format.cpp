@@ -46,12 +46,12 @@ constexpr std::size_t H_MIN = BINDING_END - sealed::HEADER_BODY_OFFSET + 1 + 1 +
 constexpr std::string_view INFO_HEADER = "xnote/sealed/header";
 constexpr std::string_view INFO_COUNTER = "xnote/sealed/counter";
 
-[[noreturn]] void invalid(const std::string& what) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+[[noreturn]] void invalid(const std::string& what)
 {
     throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseInvalid, what);
 }
 
-[[noreturn]] void bad_spec(const std::string& what) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+[[noreturn]] void bad_spec(const std::string& what)
 {
     throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageInvalidSpec, what);
 }
@@ -76,7 +76,7 @@ void put_be(std::vector<std::uint8_t>& out, const std::uint64_t value, const std
         out.push_back(static_cast<std::uint8_t>(value >> ((i - 1) * 8)));
 }
 
-void put(std::vector<std::uint8_t>& out, const std::span<const std::uint8_t> bytes) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+void put(std::vector<std::uint8_t>& out, const std::span<const std::uint8_t> bytes)
 {
     out.insert(out.end(), bytes.begin(), bytes.end());
 }
@@ -121,7 +121,7 @@ bool is_utf8(const std::string_view text)
 }
 
 // a is newer than b (serial number arithmetic: seq wraps after 2^32 writes)
-bool newer(const std::uint32_t a, const std::uint32_t b) // xstyle: ignore CPP-SINGLE-STATEMENT (file-local helper)
+bool newer(const std::uint32_t a, const std::uint32_t b)
 {
     return static_cast<std::int32_t>(a - b) > 0;
 }

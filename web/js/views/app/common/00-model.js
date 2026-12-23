@@ -1,5 +1,5 @@
 /* xnote POC - application screens: model. Pure rules (levels, alias generator, passphrase strength, migration matrix,
-   line diff) that tests/app.test.js runs under node, plus the in-memory session (current install / base, which base is
+   line diff) that tests/app/app.test.js runs under node, plus the in-memory session (current install / base, which base is
    unlocked, per-base settings). Namespace: XN.app. Everything is simulated, nothing is stored anywhere. */
 (function () {
     "use strict";

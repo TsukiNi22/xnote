@@ -45,7 +45,7 @@
         const age = lib.ageAt(born, iso);
         return age === null ? "" : XN.t("pr.age", { n: age });
     };
-    /* plural key pair: pr.plural("pr.x", n) uses "pr.x.one" / "pr.x.other" (not a literal XN.tn call, so tests/check.test.js reads the pair as a prefix) */
+    /* plural key pair: pr.plural("pr.x", n) uses "pr.x.one" / "pr.x.other" (not a literal XN.tn call, so tests/core/check.test.js reads the pair as a prefix) */
     pr.plural = function (key, n, params) { return XN.tn(key, n, params); };
     pr.fmtSize = function (bytes) { return XN.util.fmtSize(bytes); };
     /* the ISO date of a goto result described for a human ("18 years old: 14 Jun 1999") */
