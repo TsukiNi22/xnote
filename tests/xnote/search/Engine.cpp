@@ -51,7 +51,7 @@ class EngineTest: public ::testing::Test {
 
         void SetUp(void) override {this->_base.open();};
 
-        // The 5 documents of web/tests/search.test.js
+        // The 5 documents of web/tests/core/search.test.js
         void poc(void)
         {
             this->_repository.create("pages", R"({"title":"Sensor calibration","tags":["hardware"],"body":"How to calibrate the pressure sensor of the buoy in the darkroom.","lang":"en"})", this->_me, "p1");

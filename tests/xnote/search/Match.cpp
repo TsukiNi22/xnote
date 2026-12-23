@@ -14,7 +14,7 @@ File Name:
 ##  @file Match.cpp
 
 File Description:
-##  Text and Match: the cases of web/tests/search.test.js and match.test.js, the c2dmp reference, Extract
+##  Text and Match: the cases of web/tests/core/search.test.js and match.test.js, the c2dmp reference, Extract
 \**************************************************************/
 
 #define _C2DMP

@@ -1,6 +1,6 @@
 /* xnote POC - FAKE DATA of the Vault demo base ("Personal Vault"). Everything is invented and every secret is an obvious
    placeholder: example domains, test card numbers, the public "abandon ... about" test mnemonic, TOTP seeds that open nothing.
-   Documented in ARCHITECTURE.md ("Fake data"). The Vault search provider (js/views/vault/02-model.js) indexes titles, sites, logins and tags only, never a secret.
+   Documented in ARCHITECTURE.md ("Fake data"). The Vault search provider (js/views/vault/lib/02-model.js) indexes titles, sites, logins and tags only, never a secret.
 
    Shape: {base, entries[], folders[], typeIcon}
      entry {id, type, title, folder, tags[], favorite?, created, updated, expires?, strength?, user?, url?,

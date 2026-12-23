@@ -57,7 +57,7 @@ module.exports = function boot(opts) {
 
     const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     const scripts = (html.match(/<script src="([^"]+)"><\/script>/g) || []).map(function (s) { return /src="([^"]+)"/.exec(s)[1]; });
-    scripts.filter(function (s) { return s !== "js/core/14-app.js"; }).forEach(function (src) {
+    scripts.filter(function (s) { return s !== "js/core/shell/14-app.js"; }).forEach(function (src) {
         vm.runInContext(fs.readFileSync(path.join(ROOT, src), "utf8"), sandbox, { filename: src });
     });
 

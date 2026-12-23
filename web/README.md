@@ -42,9 +42,9 @@ arrows to move, `Enter` to open, `Esc` to close. Results are grouped by section 
 ## Checks
 
 ```bash
-node --test --test-concurrency=1 "web/tests/*.test.js"   # every test (Node 22: a quoted glob, not the directory)
-node web/tests/check.test.js                              # syntax, EN = FR strings, index.html references
-node web/tests/csp.test.js                                # no inline script / style / handler (CSP of the server)
+node --test --test-concurrency=1 "web/tests/**/*.test.js"   # every test (Node 22: a quoted glob, not the directory)
+node web/tests/core/check.test.js                              # syntax, EN = FR strings, index.html references
+node web/tests/core/csp.test.js                                # no inline script / style / handler (CSP of the server)
 ```
 
 See `docs/dev/UI.md` to add a view, or a mode.

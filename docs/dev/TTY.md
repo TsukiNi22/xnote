@@ -1,7 +1,7 @@
 # Terminal UI: `xnote --tty` (task 3.D)
 
 How the `tty/` module of [ARCHITECTURE.md](ARCHITECTURE.md) (sections 1, 2, 6) is built. The look comes from the POC
-(`web/js/views/app/14-tty-model.js`, `15-tty.js`, `web/styles/tty-styles.js`, SPEC "Look and focus rules").
+(`web/js/views/app/tty/14-tty-model.js`, `15-tty.js`, `web/styles/tty-styles.js`, SPEC "Look and focus rules").
 
 ## Start
 - `--tty` forces it (`Role::Tty`, `App::runTty_` in `core/App-tty.cpp`). Without a terminal (standard input or output is not one)

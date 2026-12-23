@@ -306,7 +306,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
 cmake --build build --parallel $(nproc)                       # ./unit_tests at the root
 (cd build && ctest --output-on-failure)
 make tests                                                    # the three commands above
-node --test --test-concurrency=1 "web/tests/*.test.js"        # web tests (Node 22)
+node --test --test-concurrency=1 "web/tests/**/*.test.js"        # web tests (Node 22)
 ```
 
 ## Pre-commit hook

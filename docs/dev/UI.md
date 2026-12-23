@@ -14,7 +14,7 @@ web/
   demo/                   fake data of a mode (<mode>.js), fake-api.js (the backend of file:// pages and node tests)
   js/views/<mode>/        00-model.js? 01-strings.js, 02-*.js ... one file per screen
   tests/                  search.test.js (engine), layout.test.js (primitives, shell, tty), check.test.js (syntax, EN = FR strings, index.html),
-                          csp.test.js, api.test.js, store.test.js; run all: node --test --test-concurrency=1 "web/tests/*.test.js"
+                          csp.test.js, api.test.js, store.test.js; run all: node --test --test-concurrency=1 "web/tests/**/*.test.js"
 ```
 
 Parallel sessions only ADD files plus ONE line per file in their own block of `index.html`.
@@ -67,7 +67,7 @@ A view must not keep its own copy of the language or theme: `refresh()` is calle
 | `XN.md.render/mount/strip/links`, `XN.hl.highlight(code, lang)`, `XN.viewers.*` | Markdown with `[[links]]`, code highlighter, media viewers (image, gif, video, audio, pdf, 3d, reader) |
 | `XN.util.*` | `today()` (fixed demo day 2026-12-02), `esc`, `iso`, `addDays`, `diffDays`, `debounce`, `uid`, `slug`, `rng(seed)`, `groupBy`, `byId`, `copyText` ... |
 
-### Search engine (`js/core/10-search.js`, DOM-free, tested by `tests/search.test.js`)
+### Search engine (`js/core/search/10-search.js`, DOM-free, tested by `tests/search.test.js`)
 
 Per-field BM25-like score (title 3, alias 2.5, tags 2, subtitle 1.5, heading 1.5, body 1); accent and case folding;
 typo tolerance (Damerau-Levenshtein behind a trigram index); French phonetic key; glued words ("sensorcalibration");
@@ -296,7 +296,7 @@ Row search of the tables, the table export and the wiki backlinks of table relat
 
 ## Layout and ergonomics guide
 
-Build every screen from these primitives (`js/core/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
+Build every screen from these primitives (`js/core/ui/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
 The older helpers (`ui.card`, `ui.field(label, control)`, `ui.modal`, `ui.toast`...) keep working.
 
 | Need | Primitive | Signature |
@@ -387,7 +387,7 @@ ui.confirmDanger(t("x.del"), t("x.del.text"), doDelete, t("x.del.go"));
 | File | Content |
 |---|---|
 | `demo/notebook.js` | "Harbour Notes": 23 pages (broken links and an orphan on purpose), 12 journal days, 15 tasks, events, 15 media, 10 bookmarks, 8 snippets, 6 templates, 3 tables |
-| `demo/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
+| `demo/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/lib/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
 | `demo/vault.js` | "Personal Vault": 26 entries (accounts, TOTP, API keys, documents, SSH / GPG keys, recovery phrase, cards, Wi-Fi, secure notes); every secret is a placeholder |
 
 ## Status (phase 1)

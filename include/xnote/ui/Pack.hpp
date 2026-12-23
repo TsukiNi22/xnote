@@ -33,7 +33,7 @@ namespace xnote::ui { // namespace start
 
 // One file of the pack, sorted by path (bytes order): the gzip bytes are xnote_ui_pack[offset, offset + size)
 struct PackEntry {
-    const char* path; // /js/core/00-ns.js
+    const char* path; // /js/core/base/00-ns.js
     const char* mime; // Content-Type
     const char* etag; // SHA-256 of the file before gzip (hex)
     std::uint32_t offset;

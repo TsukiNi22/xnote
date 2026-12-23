@@ -153,7 +153,7 @@
 .vault-lk-matches code { overflow-wrap: anywhere; }
 .vault-lk-out:empty { display: none; }
 
-/* ---------- Shared archive export dialog (js/core/06c-archive.js, any mode) ---------- */
+/* ---------- Shared archive export dialog (js/core/ui/06c-archive.js, any mode) ---------- */
 .arc, .arc-result { display: flex; flex-direction: column; gap: var(--gap); }
 .arc p { margin: 0; }
 .arc [hidden] { display: none; }

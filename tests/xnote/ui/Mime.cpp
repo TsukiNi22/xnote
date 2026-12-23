@@ -25,7 +25,7 @@ File Description:
 TEST(Mime, WebTypes) {
     EXPECT_EQ(xnote::ui::mime_of("/index.html"), "text/html; charset=utf-8");
     EXPECT_EQ(xnote::ui::mime_of("/css/base.css"), "text/css; charset=utf-8");
-    EXPECT_EQ(xnote::ui::mime_of("/js/core/00-ns.js"), "text/javascript; charset=utf-8");
+    EXPECT_EQ(xnote::ui::mime_of("/js/core/base/00-ns.js"), "text/javascript; charset=utf-8");
     EXPECT_EQ(xnote::ui::mime_of("/demo/data.json"), "application/json");
     EXPECT_EQ(xnote::ui::mime_of("/icon.svg"), "image/svg+xml");
     EXPECT_EQ(xnote::ui::mime_of("/font.woff2"), "font/woff2");

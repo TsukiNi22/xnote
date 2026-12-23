@@ -159,5 +159,5 @@ jobs:
         run: |
           set -euo pipefail
           node --version
-          node --test --test-concurrency=1 "web/tests/*.test.js"
+          node --test --test-concurrency=1 "web/tests/**/*.test.js"
         timeout-minutes: 5

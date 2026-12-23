@@ -14,7 +14,7 @@ File Name:
 ##  @file Match.hpp
 
 File Description:
-##  Port of the POC matcher (web/js/core/10a-match.js): tiers, c2dmp typos, threshold, ranges in the source text
+##  Port of the POC matcher (web/js/core/search/10a-match.js): tiers, c2dmp typos, threshold, ranges in the source text
 \**************************************************************/
 
 #ifndef MATCH_H
