@@ -18,15 +18,19 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
+#define _Exception
+#include <utils/utils.hpp>
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/api/ApiType.hpp"
 #include "xnote/api/Json.hpp"
 #include "xnote/api/Wire.hpp"
 #include <string_view>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
+#include <cmath>
 
 std::string_view xnote::api::Wire::opName(const xnote::storage::Op op)
 {
@@ -155,5 +159,34 @@ std::string xnote::api::Wire::session(const xnote::api::SessionInfo& info)
     out += std::string(",\"readOnly\":") + (info.readOnly ? "true" : "false");
     out += ",\"launchBase\":" + (info.launchBase.empty() ? std::string("null") : xnote::api::Json::escape(info.launchBase));
     out += "}";
+    return out;
+}
+
+void xnote::api::Wire::badRequest(const std::string& info)
+{
+    throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, info);
+}
+
+std::uint64_t xnote::api::Wire::number(const std::string& text, const char* what)
+{
+    std::uint64_t value = 0;
+
+    if (text.empty() || text.size() > 18) xnote::api::Wire::badRequest(std::string("invalid ") + what);
+    for (const char c: text) {
+        if (c < '0' || c > '9') xnote::api::Wire::badRequest(std::string("invalid ") + what);
+        value = value * 10 + static_cast<std::uint64_t>(c - '0');
+    }
+    return value;
+}
+
+std::string xnote::api::Wire::score(const double score)
+{
+    char text[32] = {};
+    const std::to_chars_result end = std::to_chars(text, text + sizeof(text) - 1, std::round(score * 1000) / 1000, std::chars_format::fixed, 3);
+    std::string out(text, end.ptr);
+
+    while (out.size() > 1 && out.back() == '0' && out.find('.') != std::string::npos)
+        out.pop_back();
+    if (!out.empty() && out.back() == '.') out.pop_back();
     return out;
 }

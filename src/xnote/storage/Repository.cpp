@@ -94,22 +94,6 @@ void check_json(const std::string& data)
         throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageInvalidJson);
 }
 
-sqlite3* readable(const xnote::storage::Base& base)
-{
-    if (!base.isOpen()) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed);
-    return base.getHandle();
-}
-
-sqlite3* writable(const xnote::storage::Base& base)
-{
-    sqlite3* db = readable(base);
-
-    if (base.isReadOnly()) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
-    return db;
-}
-
 // ULID: 48 bits of time (ms) then 80 random bits, Crockford base 32 (26 characters, sorted by creation time)
 std::string new_ulid(void)
 {
@@ -217,7 +201,7 @@ std::vector<xnote::storage::Edge> edges_of(xnote::storage::Statement& statement)
 
 xnote::storage::Record xnote::storage::Repository::create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     std::optional<Row> current;
     std::uint64_t number = 0;
     Row row;
@@ -266,7 +250,7 @@ xnote::storage::Record xnote::storage::Repository::create(const std::string& kin
 
 std::optional<xnote::storage::Record> xnote::storage::Repository::get(const std::string& kind, const std::string& id) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     std::optional<Row> row;
 
     check_kind(kind);
@@ -278,7 +262,7 @@ std::optional<xnote::storage::Record> xnote::storage::Repository::get(const std:
 
 std::size_t xnote::storage::Repository::count(const xnote::storage::Query& query) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     // with the deleted ones the count is read in the (kind, id) index alone: no row to open
     xnote::storage::Statement statement(db, std::string("SELECT COUNT(*) FROM records WHERE kind = ?1 AND (?2 = '' OR (id >= ?2 AND id < ?3))") + (query.withDeleted ? "" : " AND deleted = 0"));
 
@@ -292,7 +276,7 @@ std::size_t xnote::storage::Repository::count(const xnote::storage::Query& query
 
 void xnote::storage::Repository::batch(const std::function<void(void)>& writes, const std::string& quietKind)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     const std::size_t before = this->_changes.size();
     xnote::storage::Transaction transaction(db);
 
@@ -309,7 +293,7 @@ void xnote::storage::Repository::batch(const std::function<void(void)>& writes, 
 
 xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Query& query) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     xnote::storage::Statement statement(db, "SELECT " + std::string(ROW_COLUMNS) + " FROM records WHERE kind = ?1 AND seq > ?2 AND (?3 OR deleted = 0) AND (?5 = '' OR (id >= ?5 AND id < ?6)) ORDER BY seq LIMIT ?4");
     std::int64_t after = 0;
     std::int64_t last = 0;
@@ -345,7 +329,7 @@ xnote::storage::Page xnote::storage::Repository::list(const xnote::storage::Quer
 
 xnote::storage::Record xnote::storage::Repository::update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     std::uint64_t number = 0;
     Row row;
 
@@ -377,7 +361,7 @@ xnote::storage::Record xnote::storage::Repository::update(const std::string& kin
 
 xnote::storage::Record xnote::storage::Repository::remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     std::uint64_t number = 0;
     Row row;
 
@@ -401,7 +385,7 @@ xnote::storage::Record xnote::storage::Repository::remove(const std::string& kin
 
 std::vector<xnote::storage::Revision> xnote::storage::Repository::history(const std::string& kind, const std::string& id) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     std::vector<xnote::storage::Revision> revisions;
     std::optional<Row> row;
 
@@ -430,7 +414,7 @@ std::vector<xnote::storage::Revision> xnote::storage::Repository::history(const 
 
 xnote::storage::Record xnote::storage::Repository::revert(const std::string& kind, const std::string& id, const std::uint64_t to, const xnote::storage::Author& author)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     std::optional<Row> current;
     std::uint64_t number = 0;
     Row row;
@@ -463,7 +447,7 @@ xnote::storage::Record xnote::storage::Repository::revert(const std::string& kin
 
 std::size_t xnote::storage::Repository::purge(const std::string& kind, const std::string& id, const std::uint64_t keep)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     std::optional<Row> row;
     std::size_t count = 0;
 
@@ -488,7 +472,7 @@ std::size_t xnote::storage::Repository::purge(const std::string& kind, const std
 
 void xnote::storage::Repository::setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
 
     check_ref(from);
     check_kind(kind);
@@ -517,7 +501,7 @@ void xnote::storage::Repository::setEdges(const xnote::storage::Ref& from, const
 
 std::vector<xnote::storage::Edge> xnote::storage::Repository::getEdges(const xnote::storage::Ref& from) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     xnote::storage::Statement statement(db, "SELECT from_kind, from_id, kind, to_kind, to_id FROM edges WHERE from_kind = ?1 AND from_id = ?2 ORDER BY kind, to_kind, to_id");
 
     check_ref(from);
@@ -528,7 +512,7 @@ std::vector<xnote::storage::Edge> xnote::storage::Repository::getEdges(const xno
 
 std::vector<xnote::storage::Edge> xnote::storage::Repository::getBacklinks(const xnote::storage::Ref& to) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     xnote::storage::Statement statement(db, "SELECT from_kind, from_id, kind, to_kind, to_id FROM edges WHERE to_kind = ?1 AND to_id = ?2 ORDER BY from_kind, from_id, kind");
 
     check_ref(to);
@@ -541,7 +525,7 @@ std::vector<xnote::storage::Edge> xnote::storage::Repository::getBacklinks(const
 
 std::uint64_t xnote::storage::Repository::getChangeNumber(void) const
 {
-    xnote::storage::Statement statement(readable(this->_base), "SELECT value FROM meta WHERE key = 'change'");
+    xnote::storage::Statement statement(xnote::storage::sql::readable(this->_base), "SELECT value FROM meta WHERE key = 'change'");
 
     if (!statement.step()) _unlikely
         throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseInvalid, "no change number");

@@ -19,6 +19,7 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/tables/Cell.hpp"
 #include "xnote/notebook/Check.hpp"
 #include <unordered_set>
@@ -55,37 +56,16 @@ constexpr std::size_t PERSON_MAX = 80;
     throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookLimit, std::string(column) + ": " + std::string(rule));
 }
 
-// ---------- Text ---------- //
-bool isSpace(const char c)
-{
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v';
-}
-
-bool isControl(const char c)
-{
-    return static_cast<unsigned char>(c) < 0x20 || c == 0x7f;
-}
-
-std::string trimmed(const std::string_view text)
-{
-    std::size_t begin = 0;
-    std::size_t end = text.size();
-
-    while (begin < end && isSpace(text[begin])) begin++;
-    while (end > begin && isSpace(text[end - 1])) end--;
-    return std::string(text.substr(begin, end - begin));
-}
-
 // A one-line text: no control character at all
 bool oneLine(const std::string_view text)
 {
-    return std::none_of(text.begin(), text.end(), isControl);
+    return std::none_of(text.begin(), text.end(), xnote::notebook::isControl);
 }
 
 // Text cells keep line breaks and tabs, nothing else under 0x20
 bool plain(const std::string_view text)
 {
-    return std::all_of(text.begin(), text.end(), [](const char c) {return !isControl(c) || c == '\n' || c == '\t' || c == '\r';});
+    return std::all_of(text.begin(), text.end(), [](const char c) {return !xnote::notebook::isControl(c) || c == '\n' || c == '\t' || c == '\r';});
 }
 
 // Latin-1 (U+00C0 to U+00FF) and Latin Extended-A (U+0100 to U+017F): the letter without its mark
@@ -133,7 +113,7 @@ std::string cut(const std::string_view text, const std::size_t max)
 
 std::optional<double> toNumber(const std::string_view raw)
 {
-    std::string text = trimmed(raw);
+    std::string text = xnote::notebook::trimmed(raw);
     char* end = nullptr;
     double value = 0.0;
 
@@ -148,13 +128,13 @@ bool isUrl(const std::string_view text)
 {
     const bool scheme = text.rfind("http://", 0) == 0 || text.rfind("https://", 0) == 0;
 
-    return scheme && text.size() > 8 && text.size() <= Limits::url && std::none_of(text.begin(), text.end(), [](const char c) {return isControl(c) || c == ' ';});
+    return scheme && text.size() > 8 && text.size() <= Limits::url && std::none_of(text.begin(), text.end(), [](const char c) {return xnote::notebook::isControl(c) || c == ' ';});
 }
 
-// One short text of a choice: trimmed, one line, within `max` bytes ("" = nothing)
+// One short text of a choice: xnote::notebook::trimmed, one line, within `max` bytes ("" = nothing)
 std::string choice(const std::string_view column, const std::string_view raw, const std::size_t max)
 {
-    const std::string text = trimmed(raw);
+    const std::string text = xnote::notebook::trimmed(raw);
 
     if (!oneLine(text)) refuse(column, "must be one line without control characters");
     if (text.size() > max) over(column, "over " + std::to_string(max) + " bytes");
@@ -207,7 +187,7 @@ std::vector<std::string> split(const std::string_view text)
 
     while (from <= text.size()) {
         std::size_t at = text.find(',', from);
-        const std::string item = trimmed(text.substr(from, at == std::string_view::npos ? std::string_view::npos : at - from));
+        const std::string item = xnote::notebook::trimmed(text.substr(from, at == std::string_view::npos ? std::string_view::npos : at - from));
 
         if (!item.empty() && std::find(out.begin(), out.end(), item) == out.end()) out.push_back(item);
         if (at == std::string_view::npos) break;
@@ -312,7 +292,7 @@ std::string xnote::notebook::tables::Cell::fold(const std::string_view text)
         if (code < 0x80) {
             const char ch = static_cast<char>(code);
 
-            if (isSpace(ch)) {
+            if (xnote::notebook::isSpace(ch)) {
                 if (!space) out.push_back(' ');
                 space = true;
             } else {
@@ -454,7 +434,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
             const std::size_t max = title ? Limits::title : Limits::text;
 
             if (value.kind == Value::Kind::Text) {
-                const std::string text = trimmed(value.text);
+                const std::string text = xnote::notebook::trimmed(value.text);
 
                 if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
                 if (title ? !oneLine(text) : !plain(text)) refuse(name, title ? "the title is one line" : "control characters are not allowed");
@@ -464,7 +444,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
             if (value.langs.size() > xnote::notebook::Limits::languages) over(name, "over " + std::to_string(xnote::notebook::Limits::languages) + " languages");
             out.kind = Value::Kind::Lang;
             for (const std::pair<const std::string, std::string>& entry: value.langs) {
-                const std::string text = trimmed(entry.second);
+                const std::string text = xnote::notebook::trimmed(entry.second);
 
                 if (!xnote::notebook::Check::isLang(entry.first)) refuse(name, "language codes are 2 or 3 lower case letters");
                 if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
@@ -496,7 +476,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
         }
         case ColumnType::Date: {
             if (value.kind != Value::Kind::Text) refuse(name, "must be a date YYYY-MM-DD");
-            const std::string text = trimmed(value.text);
+            const std::string text = xnote::notebook::trimmed(value.text);
 
             if (text.empty()) return Value();
             if (!Cell::isDay(text)) refuse(name, "must be a date YYYY-MM-DD");
@@ -512,7 +492,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
             return value;
         case ColumnType::Url: {
             if (value.kind != Value::Kind::Text) refuse(name, "must be a link starting with http:// or https://");
-            const std::string text = trimmed(value.text);
+            const std::string text = xnote::notebook::trimmed(value.text);
 
             if (text.empty()) return Value();
             if (!isUrl(text)) refuse(name, "must be a link starting with http:// or https://, without space");
@@ -634,7 +614,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::convert(const Colu
             break;
         }
         case ColumnType::Url:
-            if (isUrl(trimmed(text))) out = valueOf(trimmed(text));
+            if (isUrl(xnote::notebook::trimmed(text))) out = valueOf(xnote::notebook::trimmed(text));
             else lost = true;
             break;
         case ColumnType::Checkbox: {
@@ -652,8 +632,8 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::convert(const Colu
         case ColumnType::Person: {
             std::string first = items.front();
 
-            std::replace_if(first.begin(), first.end(), isControl, ' ');
-            first = cut(trimmed(first), to.type == ColumnType::Person ? PERSON_MAX : Limits::choice);
+            std::replace_if(first.begin(), first.end(), xnote::notebook::isControl, ' ');
+            first = cut(xnote::notebook::trimmed(first), to.type == ColumnType::Person ? PERSON_MAX : Limits::choice);
             out = valueOf(first);
             lost = many || out.kind == Value::Kind::Empty;
             break;
@@ -663,8 +643,8 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::convert(const Colu
             std::vector<std::string> kept;
 
             for (std::string& item: list) {
-                std::replace_if(item.begin(), item.end(), isControl, ' ');
-                item = cut(trimmed(item), Limits::choice);
+                std::replace_if(item.begin(), item.end(), xnote::notebook::isControl, ' ');
+                item = cut(xnote::notebook::trimmed(item), Limits::choice);
                 if (!item.empty() && std::find(kept.begin(), kept.end(), item) == kept.end() && kept.size() < Limits::list) kept.push_back(item);
             }
             out = listOf(kept);

@@ -20,6 +20,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/search/Fts.hpp"
 #include "xnote/search/complete/Similar.hpp"
 #include "xnote/search/SearchType.hpp"
 #include "xnote/search/Extract.hpp"
@@ -49,8 +50,6 @@ namespace {
 
 // BM25 weights of the six fields (5.A): title, alias, tags, heading, meta, body
 constexpr double WEIGHTS[XNOTE_SEARCH_FIELDS] = {3, 2.5, 2, 1.5, 1.5, 1};
-const char* PARENT = "CASE WHEN r.kind = 'rows' THEN (SELECT t.data FROM records t WHERE t.kind = 'tables' AND t.id = json_extract(r.data, '$.table') AND t.deleted = 0) END";
-
 struct Weighted {
     std::string term;
     double weight = 0;
@@ -69,27 +68,6 @@ struct Row {
     std::uint64_t rev = 0;
     std::int64_t updated = 0;
 };
-
-std::string quote(const std::string_view text)
-{
-    std::string out = "\"";
-
-    for (const char c: text)
-        out += c == '"' ? std::string("\"\"") : std::string(1, c);
-    return out + "\"";
-}
-
-template <typename Fn, typename R = std::invoke_result_t<Fn>>
-R guarded(Fn fn)
-{
-    try {
-        return fn();
-    } catch (const utils::exception::IException& e) {
-        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageBaseInvalid))
-            throw utils::exception::ErrorException(utils::exception::ExternalCode::SearchIndexDamaged, "rebuild the index");
-        throw;
-    }
-}
 
 // tf of the tokens of some texts, each one weighted; `rows` counts the texts holding each token (the rows of the source)
 void add_terms(std::unordered_map<std::string, double>& tf, std::unordered_map<std::string, std::size_t>& rows, const std::string& text, const double weight, std::unordered_set<std::string>& seen)
@@ -133,7 +111,7 @@ std::vector<Neighbour> neighbours(sqlite3* db, const std::vector<Weighted>& term
     std::string match;
 
     for (const Weighted& term: terms)
-        match += (match.empty() ? "" : " OR ") + quote(term.term);
+        match += (match.empty() ? "" : " OR ") + xnote::search::fts::quote(term.term);
     if (match.empty()) return out;
     xnote::storage::Statement statement(db, "SELECT sr.seq, CAST(bm25(search, 3, 2.5, 2, 1.5, 1.5, 1) * 1000000 AS INTEGER) AS b FROM search JOIN search_rows sr ON sr.row = search.rowid JOIN records r ON r.seq = sr.seq"
         " WHERE search MATCH ?1 AND r.deleted = 0 AND sr.seq != ?2 ORDER BY b LIMIT " + std::to_string(rows));
@@ -183,9 +161,9 @@ xnote::search::complete::RelatedList xnote::search::complete::Similar::related(c
 {
     sqlite3* db = this->_base.getHandle();
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         xnote::search::complete::RelatedList out;
-        xnote::storage::Statement source(db, std::string("SELECT r.kind, r.id, r.data, ") + PARENT + ", r.rev, r.updated, r.seq FROM records r WHERE r.kind = ?1 AND r.id = ?2 AND r.deleted = 0");
+        xnote::storage::Statement source(db, std::string("SELECT r.kind, r.id, r.data, ") + xnote::search::fts::PARENT + ", r.rev, r.updated, r.seq FROM records r WHERE r.kind = ?1 AND r.id = ?2 AND r.deleted = 0");
         std::unordered_map<std::string, double> tf;
         std::unordered_map<std::string, std::size_t> rows;
 
@@ -213,7 +191,7 @@ xnote::search::complete::RelatedList xnote::search::complete::Similar::related(c
         const double best = found.front().bm25 < 0 ? found.front().bm25 : -1;
 
         if (found.size() > limit * 4) found.resize(limit * 4); // the tags are read for the best ones only
-        xnote::storage::Statement fetch(db, std::string("SELECT r.kind, r.id, r.data, ") + PARENT + ", r.rev, r.updated FROM records r WHERE r.seq = ?1");
+        xnote::storage::Statement fetch(db, std::string("SELECT r.kind, r.id, r.data, ") + xnote::search::fts::PARENT + ", r.rev, r.updated FROM records r WHERE r.seq = ?1");
 
         for (const Neighbour& neighbour: found) {
             fetch.reset();
@@ -255,7 +233,7 @@ xnote::search::complete::Classified xnote::search::complete::Similar::classify(c
 {
     sqlite3* db = this->_base.getHandle();
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         xnote::search::complete::Classified out;
         std::unordered_map<std::string, double> tf;
         std::unordered_map<std::string, std::size_t> rows;
@@ -273,7 +251,7 @@ xnote::search::complete::Classified xnote::search::complete::Similar::classify(c
 
         if (found.empty()) return out;
         const double best = found.front().bm25 < 0 ? found.front().bm25 : -1;
-        xnote::storage::Statement fetch(db, std::string("SELECT r.kind, r.id, r.data, ") + PARENT + ", r.rev, r.updated FROM records r WHERE r.seq = ?1");
+        xnote::storage::Statement fetch(db, std::string("SELECT r.kind, r.id, r.data, ") + xnote::search::fts::PARENT + ", r.rev, r.updated FROM records r WHERE r.seq = ?1");
 
         for (const Neighbour& neighbour: found) {
             fetch.reset();

@@ -49,11 +49,6 @@ using utils::exception::ExternalCode;
 
 namespace {
 
-[[noreturn]] void bad_request(const std::string& info)
-{
-    throw ErrorException(ExternalCode::ApiBadRequest, info);
-}
-
 xnote::api::BaseInfo to_info(const xnote::install::BaseEntry& entry)
 {
     return xnote::api::Wire::infoOf(entry);
@@ -232,7 +227,7 @@ xnote::server::Response xnote::api::Api::openBase_(const xnote::server::Request&
     if (!request.body.empty()) { // optional: {"readOnly": bool}; an Open base has no passphrase, the body is no secret
         const xnote::api::Json json = xnote::api::Json::parse(request.body, XNOTE_BODY_MAX);
 
-        if (!json.isObject() || json.has("passphrase")) bad_request("body");
+        if (!json.isObject() || json.has("passphrase")) xnote::api::Wire::badRequest("body");
         readOnly = xnote::api::BasesBody::optBool(json, "readOnly").value_or(false);
     }
     opened = this->_catalog->open(id, readOnly);

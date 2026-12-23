@@ -25,7 +25,7 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>               // _hot, _nodiscard
+    #include <utils/utils.hpp>               // _cold, _hot, _nodiscard, _noreturn
     #include "../storage/StorageType.hpp"    // xnote::storage::Record, Page, Change, Op
     #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
     #include "../install/InstallType.hpp"      // xnote::install::BaseEntry
@@ -49,6 +49,11 @@ class Wire {
         _hot _nodiscard static std::string base(const xnote::api::BaseInfo& info); // {id, alias, displayName, name, mode, kind, level, encrypted, sensitive, readOnly, owner, created, locked, open, refused}
         _hot _nodiscard static xnote::api::BaseInfo infoOf(const xnote::install::BaseEntry& entry); // the listing entry as a BaseInfo (open = not locked)
         _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, appRole, version, lang, route, readOnly, launchBase}
+
+        /* request values */
+        _cold _noreturn static void badRequest(const std::string& info); // ApiBadRequest
+        _hot _nodiscard static std::uint64_t number(const std::string& text, const char* what); // ApiBadRequest unless 1 to 18 digits
+        _hot _nodiscard static std::string score(const double score); // 3 decimals at most, no trailing zero
 
         // ------------ Operator ---------- //
         Wire& operator=(const Wire& other) = delete;

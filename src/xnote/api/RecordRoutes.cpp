@@ -47,11 +47,6 @@ File Description:
 
 namespace {
 
-[[noreturn]] void bad_request(const std::string& info)
-{
-    throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, info);
-}
-
 // kind: 1 to 32 of a-z 0-9 _ (the rule of the storage)
 void check_kind(const std::string& kind)
 {
@@ -69,7 +64,7 @@ void check_id(const std::string& id)
 
     for (const char c: id)
         valid = valid && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-');
-    if (!valid) bad_request("invalid record id");
+    if (!valid) xnote::api::Wire::badRequest("invalid record id");
 }
 
 // cursor: opaque for the client, short and printable (the storage checks what it means)
@@ -79,7 +74,7 @@ void check_cursor(const std::string& cursor)
 
     for (const char c: cursor)
         valid = valid && c >= 0x21 && c < 0x7F;
-    if (!valid) bad_request("invalid cursor");
+    if (!valid) xnote::api::Wire::badRequest("invalid cursor");
 }
 
 std::string query_of(const xnote::server::Request& request, const std::string& key)
@@ -87,18 +82,6 @@ std::string query_of(const xnote::server::Request& request, const std::string& k
     const auto it = request.query.find(key);
 
     return it == request.query.end() ? std::string() : it->second;
-}
-
-std::uint64_t parse_number(const std::string& text, const char* what)
-{
-    std::uint64_t value = 0;
-
-    if (text.empty() || text.size() > 18) bad_request(std::string("invalid ") + what);
-    for (const char c: text) {
-        if (c < '0' || c > '9') bad_request(std::string("invalid ") + what);
-        value = value * 10 + static_cast<std::uint64_t>(c - '0');
-    }
-    return value;
 }
 
 // If-Match: the revision read, bare or quoted
@@ -110,7 +93,7 @@ std::uint64_t if_match(const xnote::server::Request& request)
     if (it == request.headers.end()) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiPreconditionRequired);
     text = it->second;
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2);
-    return parse_number(text, "If-Match");
+    return xnote::api::Wire::number(text, "If-Match");
 }
 
 xnote::storage::Author author_of(const xnote::server::Request& request, const xnote::api::Json* body)
@@ -120,10 +103,10 @@ xnote::storage::Author author_of(const xnote::server::Request& request, const xn
 
     if (body != nullptr && body->has("author")) {
         name = body->getString("author");
-        if (!name) bad_request("author must be a string");
+        if (!name) xnote::api::Wire::badRequest("author must be a string");
     } else if (request.query.contains("author")) name = request.query.at("author"); // DELETE carries no body
     if (name && !name->empty()) {
-        if (name->size() > XNOTE_AUTHOR_MAX) bad_request("author is too long");
+        if (name->size() > XNOTE_AUTHOR_MAX) xnote::api::Wire::badRequest("author is too long");
         author.name = *name;
     }
     return author; // the UI is never an AI: the MCP listener sets the flag
@@ -142,7 +125,7 @@ std::vector<std::string> fields_of(const xnote::server::Request& request)
         if (to > from) fields.push_back(text.substr(from, to - from));
         from = to + 1;
     }
-    if (fields.size() > XNOTE_FIELDS_MAX) bad_request("too many fields");
+    if (fields.size() > XNOTE_FIELDS_MAX) xnote::api::Wire::badRequest("too many fields");
     return fields;
 }
 
@@ -206,8 +189,8 @@ xnote::api::Json read_body(const xnote::server::Request& request)
 {
     xnote::api::Json body = xnote::api::Json::parse(request.body);
 
-    if (!body.isObject()) bad_request("the body must be a JSON object");
-    if (!body.isObject("data")) bad_request("data is required");
+    if (!body.isObject()) xnote::api::Wire::badRequest("the body must be a JSON object");
+    if (!body.isObject("data")) xnote::api::Wire::badRequest("data is required");
     return body;
 }
 
@@ -219,7 +202,7 @@ xnote::server::Response xnote::api::Api::listRecords_(const xnote::server::Reque
 {
     const xnote::api::Api::Entry entry = this->resolve_(request, false);
     const std::string limitText = query_of(request, "limit");
-    std::size_t limit = limitText.empty() ? XNOTE_LIST_DEFAULT : static_cast<std::size_t>(parse_number(limitText, "limit"));
+    std::size_t limit = limitText.empty() ? XNOTE_LIST_DEFAULT : static_cast<std::size_t>(xnote::api::Wire::number(limitText, "limit"));
     xnote::storage::Query query;
     xnote::server::Response response;
 
@@ -244,7 +227,7 @@ xnote::server::Response xnote::api::Api::createRecord_(const xnote::server::Requ
     if (body.has("id")) {
         const std::optional<std::string> proposed = body.getString("id");
 
-        if (!proposed) bad_request("id must be a string");
+        if (!proposed) xnote::api::Wire::badRequest("id must be a string");
         id = *proposed;
         check_id(id);
     }

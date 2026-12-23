@@ -17,6 +17,7 @@ File Description:
 ##  [[links]] of a Markdown body and the folding of titles
 \**************************************************************/
 
+#include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/Links.hpp"
 #include <string_view>
 #include <cstddef>
@@ -26,18 +27,13 @@ File Description:
 
 namespace {
 
-bool isSpace(const char c)
-{
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v';
-}
-
 std::string_view trim(const std::string_view text)
 {
     std::size_t begin = 0;
     std::size_t end = text.size();
 
-    while (begin < end && isSpace(text[begin])) begin++;
-    while (end > begin && isSpace(text[end - 1])) end--;
+    while (begin < end && xnote::notebook::isSpace(text[begin])) begin++;
+    while (end > begin && xnote::notebook::isSpace(text[end - 1])) end--;
     return text.substr(begin, end - begin);
 }
 
@@ -126,7 +122,7 @@ std::string xnote::notebook::Links::fold(const std::string_view text)
 
     out.reserve(clean.size());
     for (const char c: clean) {
-        if (isSpace(c)) {
+        if (xnote::notebook::isSpace(c)) {
             space = true;
             continue;
         }

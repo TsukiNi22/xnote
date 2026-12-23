@@ -20,6 +20,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/search/Fts.hpp"
 #include "xnote/search/Extract.hpp"
 #include "xnote/search/Engine.hpp"
 #include "xnote/search/Index.hpp"
@@ -75,17 +76,6 @@ struct Candidate {
     double bm25 = 0;
 };
 
-std::string quote(const std::string& token)
-{
-    std::string out = "\"";
-
-    for (const char c: token) {
-        if (c == '"') out += '"';
-        out += c;
-    }
-    return out + "\"";
-}
-
 bool digits_only(const std::string& word)
 {
     return std::all_of(word.begin(), word.end(), [](const char c) {return c >= '0' && c <= '9';});
@@ -129,7 +119,7 @@ Expansion expand(sqlite3* db, const std::string& word)
     if (w.size() >= 3) { // substrings, through the trigrams of the vocabulary
         xnote::storage::Statement statement(db, "SELECT t.term FROM search_grams g JOIN search_terms t ON t.id = g.rowid WHERE search_grams MATCH ?1 ORDER BY t.df DESC LIMIT 40");
 
-        statement.bind(1, quote(word));
+        statement.bind(1, xnote::search::fts::quote(word));
         while (statement.step() && out.substrings.size() < 32) {
             const std::string term = statement.text(0);
 
@@ -141,7 +131,7 @@ Expansion expand(sqlite3* db, const std::string& word)
         std::vector<std::pair<std::size_t, Term>> near;
 
         for (std::size_t i = 0; i + 3 <= w.size(); ++i)
-            grams += (grams.empty() ? "" : " OR ") + quote(xnote::search::Text::toUtf8(std::u32string_view(w).substr(i, 3)));
+            grams += (grams.empty() ? "" : " OR ") + xnote::search::fts::quote(xnote::search::Text::toUtf8(std::u32string_view(w).substr(i, 3)));
         xnote::storage::Statement statement(db, "SELECT t.term, t.df FROM (SELECT rowid AS id, rank AS r FROM search_grams WHERE search_grams MATCH ?1 ORDER BY rank LIMIT 200) g JOIN search_terms t ON t.id = g.id");
 
         statement.bind(1, grams);
@@ -208,20 +198,20 @@ std::vector<Expansion> expand_all(sqlite3* db, const Parsed& parsed)
 // One FTS5 group: the OR of the candidates of a word for a pass (2 = word and prefixes, 3 = + substrings and glued, 4 = + typos)
 std::string group(const Expansion& e, const int pass)
 {
-    std::vector<std::string> parts = {quote(e.word) + "*"};
+    std::vector<std::string> parts = {xnote::search::fts::quote(e.word) + "*"};
 
     if (pass >= 3) {
         for (const std::string& term: e.substrings)
-            parts.push_back(quote(term));
+            parts.push_back(xnote::search::fts::quote(term));
         for (const std::string& term: e.joined)
-            parts.push_back(quote(term));
-        if (e.glued.size() == 2) parts.push_back("(" + quote(e.glued[0]) + " AND " + quote(e.glued[1]) + ")");
+            parts.push_back(xnote::search::fts::quote(term));
+        if (e.glued.size() == 2) parts.push_back("(" + xnote::search::fts::quote(e.glued[0]) + " AND " + xnote::search::fts::quote(e.glued[1]) + ")");
     }
     if (pass >= 4) {
         for (const std::string& term: e.typos)
-            parts.push_back(quote(term));
+            parts.push_back(xnote::search::fts::quote(term));
         for (const std::string& term: e.sounds)
-            parts.push_back(quote(term));
+            parts.push_back(xnote::search::fts::quote(term));
     }
     if (parts.size() == 1) return parts[0];
     std::string out = "(";
@@ -240,7 +230,7 @@ std::string tag_filter(const Parsed& parsed)
 
         for (const std::string& token: tokens)
             phrase += (phrase.empty() ? "" : " ") + token;
-        if (!phrase.empty()) out += (out.empty() ? "" : " AND ") + std::string("tags : ") + quote(phrase);
+        if (!phrase.empty()) out += (out.empty() ? "" : " AND ") + std::string("tags : ") + xnote::search::fts::quote(phrase);
     }
     return out;
 }
@@ -256,7 +246,7 @@ std::string expression(const std::vector<Expansion>& expansions, const Parsed& p
 
         for (const Expansion& e: expansions)
             phrase += (phrase.empty() ? "" : " ") + e.word;
-        if (!phrase.empty()) words = "{title alias} : ^ " + quote(phrase) + (parsed.partial ? " *" : "");
+        if (!phrase.empty()) words = "{title alias} : ^ " + xnote::search::fts::quote(phrase) + (parsed.partial ? " *" : "");
     } else {
         for (const Expansion& e: expansions)
             words += (words.empty() ? "" : joiner) + group(e, pass);
@@ -534,19 +524,6 @@ xnote::search::Status light_status(sqlite3* db, const bool read_only)
     return out;
 }
 
-// SQLITE_CORRUPT of the index (StorageBaseInvalid from the statements) is SearchIndexDamaged
-template<typename Fn, typename R = std::invoke_result_t<Fn>>
-R guarded(Fn fn)
-{
-    try {
-        return fn();
-    } catch (const utils::exception::IException& e) {
-        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageBaseInvalid))
-            throw utils::exception::ErrorException(utils::exception::ExternalCode::SearchIndexDamaged, "rebuild the index");
-        throw;
-    }
-}
-
 }
 
 /* ------------------------------- parse ------------------------------- */
@@ -607,7 +584,7 @@ xnote::search::Results xnote::search::Engine::search(const xnote::search::Query&
     sqlite3* db = this->_base.getHandle();
     const bool read_only = this->_base.isReadOnly();
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         xnote::search::Results out;
         const xnote::search::Parsed parsed = xnote::search::Engine::parse(query.text);
         std::vector<std::string> kinds = query.kinds;
@@ -726,7 +703,7 @@ std::vector<xnote::search::Term> xnote::search::Engine::terms(const std::string_
     const std::vector<std::string> tokens = xnote::search::Text::tokens(prefix);
 
     if (tokens.empty()) return {};
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         if (!this->_base.isReadOnly()) (void)xnote::search::Index::flush(this->_base.getHandle());
         return prefix_terms(this->_base.getHandle(), tokens.back(), limit, true);
     });
@@ -739,7 +716,7 @@ std::vector<xnote::search::Result> xnote::search::Engine::titles(const std::stri
 
     parsed.tags.clear();
     if (parsed.words.empty()) return {};
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         std::vector<Result> out;
         std::unordered_set<std::int64_t> seen;
         std::string phrase;
@@ -749,9 +726,9 @@ std::vector<xnote::search::Result> xnote::search::Engine::titles(const std::stri
         if (!this->_base.isReadOnly()) (void)xnote::search::Index::flush(db);
         for (const std::string& word: parsed.words) {
             phrase += (phrase.empty() ? "" : " ") + word;
-            words += (words.empty() ? "" : " AND ") + quote(word) + "*";
+            words += (words.empty() ? "" : " AND ") + xnote::search::fts::quote(word) + "*";
         }
-        for (const std::string& match: {"{title alias} : ^ " + quote(phrase) + " *", "{title alias} : (" + words + ")"}) {
+        for (const std::string& match: {"{title alias} : ^ " + xnote::search::fts::quote(phrase) + " *", "{title alias} : (" + words + ")"}) {
             for (const Candidate& candidate: candidates(db, match, kinds, "", limit + XNOTE_SEARCH_EXTRA)) {
                 if (!seen.insert(candidate.seq).second) continue;
                 std::optional<Result> result = scorer.score(candidate, false);
@@ -771,7 +748,7 @@ std::vector<xnote::search::TagCount> xnote::search::Engine::tags(const std::stri
     sqlite3* db = this->_base.getHandle();
     const std::string folded = xnote::search::Text::fold(prefix);
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         std::map<std::string, std::pair<std::string, std::size_t>> counts;
         std::vector<xnote::search::TagCount> out;
         std::string kinds;
@@ -803,7 +780,7 @@ std::string xnote::search::Engine::suggest(const std::string_view query) const
     sqlite3* db = this->_base.getHandle();
     const xnote::search::Parsed parsed = xnote::search::Engine::parse(query);
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         bool changed = false;
         const std::string fix = suggestion_of(expand_all(db, parsed), parsed, changed);
 

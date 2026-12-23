@@ -50,11 +50,6 @@ using xnote::api::Json;
 using xnote::server::Request;
 using xnote::server::Response;
 
-[[noreturn]] void bad_request(const std::string& info)
-{
-    throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, info);
-}
-
 std::string query_of(const Request& request, const std::string& key)
 {
     const auto it = request.query.find(key);
@@ -74,20 +69,8 @@ std::vector<std::string> split(const std::string& text)
         if (to > from) out.push_back(text.substr(from, to - from));
         from = to + 1;
     }
-    if (out.size() > 64) bad_request("too many values");
+    if (out.size() > 64) xnote::api::Wire::badRequest("too many values");
     return out;
-}
-
-std::uint64_t parse_number(const std::string& text, const char* what)
-{
-    std::uint64_t value = 0;
-
-    if (text.empty() || text.size() > 18) bad_request(std::string("invalid ") + what);
-    for (const char c: text) {
-        if (c < '0' || c > '9') bad_request(std::string("invalid ") + what);
-        value = value * 10 + static_cast<std::uint64_t>(c - '0');
-    }
-    return value;
 }
 
 std::optional<std::uint64_t> if_match(const Request& request)
@@ -98,7 +81,7 @@ std::optional<std::uint64_t> if_match(const Request& request)
     if (it == request.headers.end()) return std::nullopt;
     text = it->second;
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2);
-    return parse_number(text, "If-Match");
+    return xnote::api::Wire::number(text, "If-Match");
 }
 
 xnote::storage::Author author_of(const Json& body)
@@ -108,8 +91,8 @@ xnote::storage::Author author_of(const Json& body)
     if (body.has("author")) {
         const std::optional<std::string> name = body.getString("author");
 
-        if (!name) bad_request("author must be a string");
-        if (name->size() > XNOTE_AUTHOR_MAX) bad_request("author is too long");
+        if (!name) xnote::api::Wire::badRequest("author must be a string");
+        if (name->size() > XNOTE_AUTHOR_MAX) xnote::api::Wire::badRequest("author is too long");
         if (!name->empty()) author.name = *name;
     }
     return author;
@@ -123,7 +106,7 @@ std::string text_of(const Json& body, const char* key)
 
     if (!value) {
         if (body.getRaw(key) == std::optional<std::string>("null")) return {};
-        bad_request(std::string(key) + " must be a string");
+        xnote::api::Wire::badRequest(std::string(key) + " must be a string");
     }
     return *value;
 }
@@ -132,7 +115,7 @@ Json body_of(const Request& request)
 {
     Json body = Json::parse(request.body);
 
-    if (!body.isObject()) bad_request("the body must be a JSON object");
+    if (!body.isObject()) xnote::api::Wire::badRequest("the body must be a JSON object");
     return body;
 }
 
@@ -176,9 +159,9 @@ std::string default_lang(const xnote::api::IRecordStore& store)
 Response paged(const xnote::notebook::Found& found, const Request& request)
 {
     const std::string limitText = query_of(request, "limit");
-    std::size_t limit = limitText.empty() ? 100 : static_cast<std::size_t>(parse_number(limitText, "limit"));
+    std::size_t limit = limitText.empty() ? 100 : static_cast<std::size_t>(xnote::api::Wire::number(limitText, "limit"));
     const std::string cursorText = query_of(request, "cursor");
-    const std::size_t from = cursorText.empty() ? 0 : static_cast<std::size_t>(parse_number(cursorText, "cursor"));
+    const std::size_t from = cursorText.empty() ? 0 : static_cast<std::size_t>(xnote::api::Wire::number(cursorText, "cursor"));
     std::vector<std::string> fields;
     std::string out = "{\"data\":[";
     std::size_t end = 0;
@@ -240,13 +223,13 @@ Response xnote::api::Api::getCalendar_(const Request& request) const
     bool journal = false;
     Response response;
 
-    if (from.empty() || to.empty()) bad_request("from and to are both needed");
-    if (!xnote::notebook::Check::isDate(from) || !xnote::notebook::Check::isDate(to) || to < from) bad_request("from and to must be dates, to not before from");
+    if (from.empty() || to.empty()) xnote::api::Wire::badRequest("from and to are both needed");
+    if (!xnote::notebook::Check::isDate(from) || !xnote::notebook::Check::isDate(to) || to < from) xnote::api::Wire::badRequest("from and to must be dates, to not before from");
     for (const std::string& name: show) {
         if (name == "events") events = true;
         else if (name == "tasks") tasks = true;
         else if (name == "journal") journal = true;
-        else bad_request("show: events, tasks or journal");
+        else xnote::api::Wire::badRequest("show: events, tasks or journal");
     }
     StoreRecords records(*entry.store);
     const xnote::notebook::Range range = xnote::notebook::Agenda::range(records, from, to, events, tasks, journal);
@@ -280,7 +263,7 @@ Response xnote::api::Api::getTasks_(const Request& request) const
     try {
         return paged(xnote::notebook::Agenda::tasks(records, query), request);
     } catch (const utils::exception::IException& e) {
-        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::NotebookInvalid)) bad_request(e.what());
+        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::NotebookInvalid)) xnote::api::Wire::badRequest(e.what());
         throw;
     }
 }
@@ -299,15 +282,15 @@ Response xnote::api::Api::getJournal_(const Request& request) const
     query.from = query_of(request, "from");
     query.to = query_of(request, "to");
     query.tag = query_of(request, "tag");
-    if (request.query.contains("mood")) query.mood = static_cast<int>(parse_number(query_of(request, "mood"), "mood"));
-    if (!order.empty() && order != "asc" && order != "desc") bad_request("order: asc or desc");
+    if (request.query.contains("mood")) query.mood = static_cast<int>(xnote::api::Wire::number(query_of(request, "mood"), "mood"));
+    if (!order.empty() && order != "asc" && order != "desc") xnote::api::Wire::badRequest("order: asc or desc");
     query.ascending = order == "asc";
     StoreRecords records(*entry.store);
 
     try {
         return paged(xnote::notebook::Agenda::journal(records, query), request);
     } catch (const utils::exception::IException& e) {
-        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::NotebookInvalid)) bad_request(e.what());
+        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::NotebookInvalid)) xnote::api::Wire::badRequest(e.what());
         throw;
     }
 }
@@ -335,7 +318,7 @@ Response xnote::api::Api::useTemplate_(const Request& request) const
     use.rev = rev.value_or(0);
     use.defaultLang = default_lang(*entry.store);
     if (body.has("data")) {
-        if (!body.isObject("data")) bad_request("data must be an object");
+        if (!body.isObject("data")) xnote::api::Wire::badRequest("data must be an object");
         use.data = *body.getRaw("data");
     }
     StoreRecords records(*entry.store);
@@ -399,7 +382,7 @@ Response xnote::api::Api::putContent_(const Request& request) const
     Response response;
 
     if (!rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiPreconditionRequired);
-    if (!body.isObject("data")) bad_request("data is required");
+    if (!body.isObject("data")) xnote::api::Wire::badRequest("data is required");
     const std::string stored = stored_content(*entry.store, current);
     const std::string merged = xnote::notebook::ContentSettings::merge(stored, *body.getRaw("data"));
     xnote::storage::Record record;

@@ -16,6 +16,7 @@ set(SRC_API
     src/xnote/api/HistoryTools.cpp
     src/xnote/api/GraphRoutes.cpp
     src/xnote/api/HistoryRoutes.cpp
+    src/xnote/api/BackgroundJob.cpp
     src/xnote/api/TablesRoutes.cpp
     src/xnote/api/SearchRoutes.cpp
     src/xnote/api/CompleteRoutes.cpp

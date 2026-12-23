@@ -20,6 +20,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/search/Fts.hpp"
 #include "xnote/search/complete/Complete.hpp"
 #include "xnote/search/Extract.hpp"
 #include "xnote/search/Engine.hpp"
@@ -45,9 +46,6 @@ namespace {
 
 using xnote::search::complete::Item;
 
-// The table of a row (its columns) as the SQL of the triggers gives it, else NULL
-const char* PARENT = "CASE WHEN r.kind = 'rows' THEN (SELECT t.data FROM records t WHERE t.kind = 'tables' AND t.id = json_extract(r.data, '$.table') AND t.deleted = 0) END";
-
 // SQL of the allow list: 'pages', 'journal', ...
 std::string allowed_list(void)
 {
@@ -56,29 +54,6 @@ std::string allowed_list(void)
     for (const std::string& kind: xnote::search::Extract::kinds())
         out += (out.empty() ? "'" : ", '") + kind + "'";
     return out;
-}
-
-// FTS5 string: the text between double quotes, the quotes doubled
-std::string quote(const std::string_view text)
-{
-    std::string out = "\"";
-
-    for (const char c: text)
-        out += c == '"' ? std::string("\"\"") : std::string(1, c);
-    return out + "\"";
-}
-
-// A damaged index answers SearchIndexDamaged, like the engine
-template <typename Fn, typename R = std::invoke_result_t<Fn>>
-R guarded(Fn fn)
-{
-    try {
-        return fn();
-    } catch (const utils::exception::IException& e) {
-        if (e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageBaseInvalid))
-            throw utils::exception::ErrorException(utils::exception::ExternalCode::SearchIndexDamaged, "rebuild the index");
-        throw;
-    }
 }
 
 // The ranges of `q` in `text` when it starts a word of it (or `q` is empty); none when it does not
@@ -198,9 +173,9 @@ std::vector<xnote::search::complete::Item> xnote::search::complete::Complete::ta
     sqlite3* db = this->_base.getHandle();
     const std::string folded = xnote::search::Text::fold(q);
 
-    return guarded([&]() {
+    return xnote::search::fts::guarded([&]() {
         std::map<std::string, std::pair<std::string, std::size_t>> counts;
-        const std::string select = std::string("SELECT r.kind, r.data, ") + PARENT + " FROM records r WHERE ";
+        const std::string select = std::string("SELECT r.kind, r.data, ") + xnote::search::fts::PARENT + " FROM records r WHERE ";
 
         if (!this->_base.isReadOnly()) (void)xnote::search::Index::flush(db);
         if (folded.empty()) { // the most used: the most recent records
@@ -213,7 +188,7 @@ std::vector<xnote::search::complete::Item> xnote::search::complete::Complete::ta
             xnote::storage::Statement statement(db, select + "r.seq IN (SELECT sr.seq FROM search JOIN search_rows sr ON sr.row = search.rowid WHERE search MATCH ?1 LIMIT "
                 + std::to_string(XNOTE_COMPLETE_TAG_ROWS) + ") AND r.deleted = 0");
 
-            statement.bind(1, "{tags} : " + quote(folded) + " *");
+            statement.bind(1, "{tags} : " + xnote::search::fts::quote(folded) + " *");
             while (statement.step())
                 for (const std::string& tag: xnote::search::Extract::tags(statement.text(0), statement.text(1), statement.text(2)))
                     count(counts, tag);

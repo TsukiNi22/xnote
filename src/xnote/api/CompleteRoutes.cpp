@@ -95,18 +95,6 @@ std::string lang_of(const xnote::server::Request& request)
     return lang;
 }
 
-std::string score_text(const double score)
-{
-    char text[32] = {};
-    const std::to_chars_result end = std::to_chars(text, text + sizeof(text) - 1, std::round(score * 1000) / 1000, std::chars_format::fixed, 3);
-    std::string out(text, end.ptr);
-
-    while (out.size() > 1 && out.back() == '0' && out.find('.') != std::string::npos)
-        out.pop_back();
-    if (!out.empty() && out.back() == '.') out.pop_back();
-    return out;
-}
-
 std::string strings_json(const std::vector<std::string>& values)
 {
     std::string out = "[";
@@ -256,7 +244,7 @@ xnote::server::Response xnote::api::CompleteRoutes::related_(const xnote::server
     for (const xnote::search::complete::Related& related: list.results) {
         results += (results.size() > 1 ? "," : "") + std::string("{\"kind\":") + Json::escape(related.kind) + ",\"id\":" + Json::escape(related.id) + ",\"rev\":" + std::to_string(related.rev)
             + ",\"updated\":" + Json::escape(xnote::api::Wire::iso(related.updated)) + ",\"title\":" + Json::escape(related.title) + ",\"tags\":" + strings_json(related.tags)
-            + ",\"score\":" + score_text(related.score) + ",\"shared\":" + strings_json(related.shared) + "}";
+            + ",\"score\":" + xnote::api::Wire::score(related.score) + ",\"shared\":" + strings_json(related.shared) + "}";
     }
     return HistoryTools::ok(200, Json::data("{\"results\":" + results + "],\"terms\":" + strings_json(list.terms) + "}", std::get<1>(found)));
 }
@@ -282,11 +270,11 @@ xnote::server::Response xnote::api::CompleteRoutes::classify_(const xnote::serve
         std::string out = "[";
 
         for (const xnote::search::complete::Vote& vote: list)
-            out += (out.size() > 1 ? "," : "") + std::string("{\"") + key + "\":" + Json::escape(vote.name) + ",\"score\":" + score_text(vote.score) + "}";
+            out += (out.size() > 1 ? "," : "") + std::string("{\"") + key + "\":" + Json::escape(vote.name) + ",\"score\":" + xnote::api::Wire::score(vote.score) + "}";
         return out + "]";
     };
 
-    return HistoryTools::ok(200, Json::data("{\"section\":" + optional_text(classified.section) + ",\"confidence\":" + score_text(classified.confidence) + ",\"known\":" + std::to_string(classified.known)
+    return HistoryTools::ok(200, Json::data("{\"section\":" + optional_text(classified.section) + ",\"confidence\":" + xnote::api::Wire::score(classified.confidence) + ",\"known\":" + std::to_string(classified.known)
         + ",\"sections\":" + votes(classified.sections, "section") + ",\"tags\":" + votes(classified.tags, "tag") + "}", std::get<1>(found)));
 }
 

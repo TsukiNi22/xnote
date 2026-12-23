@@ -57,17 +57,7 @@ File Description:
 
 /* ------------------------------- job ------------------------------- */
 
-struct xnote::api::SearchRoutes::Job {
-    std::string id;
-    std::string base;
-    xnote::storage::BaseWorker* worker = nullptr;
-    mutable std::mutex lock;
-    std::string state = "running"; // running, done, failed
-    int progress = 0;
-    std::string stage = "clear";
-    std::string result; // JSON text once done
-    std::string error;  // JSON text once failed
-    std::thread thread;
+struct xnote::api::SearchRoutes::Job: public xnote::api::BackgroundJob {
 };
 
 /* ------------------------------- helpers ------------------------------- */
@@ -76,14 +66,6 @@ namespace {
 
 using xnote::api::HistoryTools;
 using xnote::api::Json;
-
-std::string job_json(const xnote::api::SearchRoutes::Job& job)
-{
-    std::lock_guard<std::mutex> state(job.lock);
-
-    return "{\"id\":" + Json::escape(job.id) + ",\"kind\":\"search.rebuild\",\"base\":" + Json::escape(job.base) + ",\"state\":" + Json::escape(job.state) + ",\"progress\":" + std::to_string(job.progress)
-        + ",\"stage\":" + Json::escape(job.stage) + ",\"result\":" + (job.result.empty() ? std::string("null") : job.result) + ",\"error\":" + (job.error.empty() ? std::string("null") : job.error) + "}";
-}
 
 // FNV-1a of what a cursor belongs to (q, kinds, lang, group)
 std::string fingerprint(const xnote::server::Request& request)
@@ -153,18 +135,6 @@ xnote::search::Query query_of(const xnote::server::Request& request)
     return query;
 }
 
-std::string score_text(const double score)
-{
-    char text[32] = {};
-    const std::to_chars_result end = std::to_chars(text, text + sizeof(text) - 1, std::round(score * 1000) / 1000, std::chars_format::fixed, 3);
-    std::string out(text, end.ptr);
-
-    while (out.size() > 1 && out.back() == '0' && out.find('.') != std::string::npos)
-        out.pop_back();
-    if (!out.empty() && out.back() == '.') out.pop_back();
-    return out;
-}
-
 std::string strings_json(const std::vector<std::string>& values)
 {
     std::string out = "[";
@@ -186,7 +156,7 @@ std::string hit_json(const xnote::search::Hit& hit)
 std::string result_json(const xnote::search::Result& result)
 {
     std::string out = "{\"kind\":" + Json::escape(result.kind) + ",\"id\":" + Json::escape(result.id) + ",\"rev\":" + std::to_string(result.rev) + ",\"updated\":" + Json::escape(xnote::api::Wire::iso(result.updated))
-        + ",\"lang\":" + Json::escape(result.lang) + ",\"tier\":" + Json::escape(xnote::search::Match::tierName(result.tier)) + ",\"score\":" + score_text(result.score) + ",\"tags\":" + strings_json(result.tags)
+        + ",\"lang\":" + Json::escape(result.lang) + ",\"tier\":" + Json::escape(xnote::search::Match::tierName(result.tier)) + ",\"score\":" + xnote::api::Wire::score(result.score) + ",\"tags\":" + strings_json(result.tags)
         + ",\"title\":" + hit_json(result.title) + ",\"highlights\":[";
 
     for (std::size_t i = 0; i < result.highlights.size(); ++i)
@@ -298,16 +268,7 @@ void xnote::api::SearchRoutes::install(xnote::server::Router& router)
 
 void xnote::api::SearchRoutes::end(void)
 {
-    std::vector<std::shared_ptr<xnote::api::SearchRoutes::Job>> jobs;
-
-    {
-        std::lock_guard<std::mutex> lock(this->_lock);
-
-        for (const auto &[id, job]: this->_jobs)
-            jobs.push_back(job);
-    }
-    for (const std::shared_ptr<xnote::api::SearchRoutes::Job>& job: jobs)
-        if (job->thread.joinable()) job->thread.join();
+    xnote::api::joinAll(this->_jobs, this->_lock);
 }
 
 xnote::api::SearchRoutes::~SearchRoutes()
@@ -365,7 +326,7 @@ xnote::server::Response xnote::api::SearchRoutes::status_(const xnote::server::R
         std::lock_guard<std::mutex> lock(this->_lock);
         const auto last = this->_jobs.find(request.params.at("b"));
 
-        if (last != this->_jobs.end()) job = job_json(*last->second);
+        if (last != this->_jobs.end()) job = last->second->toJson("search.rebuild");
     }
     return HistoryTools::ok(200, Json::data("{\"state\":" + Json::escape(status.state) + ",\"version\":" + std::to_string(status.version) + ",\"records\":" + std::to_string(status.records) + ",\"rows\":" + std::to_string(status.rows)
         + ",\"terms\":" + std::to_string(status.terms) + ",\"pending\":" + std::to_string(status.pending) + ",\"progress\":" + std::to_string(status.progress) + ",\"job\":" + job + "}", std::get<1>(read)));
@@ -380,7 +341,7 @@ xnote::server::Response xnote::api::SearchRoutes::rebuild_(const xnote::server::
     const std::shared_ptr<xnote::api::SearchRoutes::Job> job = this->start_(request.params.at("b"), target.worker);
     const std::uint64_t rev = HistoryTools::wait(target.worker->submit([](xnote::storage::Repository& repository) {return repository.getChangeNumber();}));
 
-    return HistoryTools::ok(202, Json::data(job_json(*job), rev));
+    return HistoryTools::ok(202, Json::data(job->toJson("search.rebuild"), rev));
 }
 
 /* ------------------------------- job ------------------------------- */
@@ -391,39 +352,19 @@ std::shared_ptr<xnote::api::SearchRoutes::Job> xnote::api::SearchRoutes::start_(
 
     job->base = base;
     job->worker = worker;
+    job->stage = "clear";
     {
         std::lock_guard<std::mutex> lock(this->_lock);
-        const auto found = this->_jobs.find(base);
 
-        if (found != this->_jobs.end()) {
-            bool running = false;
-
-            {
-                std::lock_guard<std::mutex> state(found->second->lock);
-
-                running = found->second->state == "running";
-            }
-            if (running) throw utils::exception::ErrorException(utils::exception::ExternalCode::SearchRebuildBusy);
-            if (found->second->thread.joinable()) found->second->thread.join(); // it only has its last event to publish
-        }
-        job->id = "search-" + std::to_string(++this->_counter);
-        this->_jobs[base] = job;
+        xnote::api::enlist(this->_jobs, job, "search-", this->_counter, utils::exception::ExternalCode::SearchRebuildBusy);
     }
     job->thread = std::thread([this, job]() {this->run_(job);});
     return job;
 }
 
-void xnote::api::SearchRoutes::publish_(const xnote::api::SearchRoutes::Job& job) const
+void xnote::api::SearchRoutes::publish_(const xnote::api::SearchRoutes::Job& job) const // xstyle: ignore CPP-SINGLE-STATEMENT (Job is complete here only)
 {
-    std::string json;
-
-    if (!this->_publisher) return;
-    {
-        std::lock_guard<std::mutex> state(job.lock);
-
-        json = "{\"id\":" + Json::escape(job.id) + ",\"kind\":\"search.rebuild\",\"base\":" + Json::escape(job.base) + ",\"state\":" + Json::escape(job.state) + ",\"progress\":" + std::to_string(job.progress) + ",\"stage\":" + Json::escape(job.stage) + "}";
-    }
-    this->_publisher("job", json);
+    if (this->_publisher) this->_publisher("job", job.event("search.rebuild"));
 }
 
 void xnote::api::SearchRoutes::run_(const std::shared_ptr<xnote::api::SearchRoutes::Job>& job) const
@@ -431,12 +372,7 @@ void xnote::api::SearchRoutes::run_(const std::shared_ptr<xnote::api::SearchRout
     xnote::storage::BaseWorker* worker = job->worker;
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     const std::function<void(const char*, const int)> stage = [&](const char* name, const int progress) {
-        {
-            std::lock_guard<std::mutex> state(job->lock);
-
-            job->stage = name;
-            job->progress = progress;
-        }
+        job->advance(name, progress);
         this->publish_(*job);
     };
 
@@ -452,33 +388,11 @@ void xnote::api::SearchRoutes::run_(const std::shared_ptr<xnote::api::SearchRout
         if (!worker->submitBase([](xnote::storage::Base& base) {return xnote::search::Index::check(base.getHandle());}).get())
             throw utils::exception::ErrorException(utils::exception::ExternalCode::SearchIndexDamaged, "the rebuilt index fails its check");
         stage("save", 90);
-        for (int wait = 0; wait < 300; ++wait) { // a sealed base: the worker saves 250 ms after the change; an Open base is never dirty
-            if (!worker->submit([worker](xnote::storage::Repository&) {return worker->getBase().isDirty();}).get()) break;
-            if (wait == 299) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "the base was not saved");
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
+        job->awaitSave();
         const xnote::search::Status status = worker->submitBase([](xnote::storage::Base& base) {return xnote::search::Index::status(base.getHandle(), false);}).get();
         const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
 
-        {
-            std::lock_guard<std::mutex> state(job->lock);
-
-            job->result = "{\"records\":" + std::to_string(status.records) + ",\"rows\":" + std::to_string(status.rows) + ",\"terms\":" + std::to_string(status.terms) + ",\"ms\":" + std::to_string(ms) + "}";
-            job->state = "done";
-            job->progress = 100;
-        }
-    } catch (...) {
-        xnote::api::Failure failure;
-
-        try {
-            throw;
-        } catch (const utils::exception::IException& e) {
-            failure = xnote::api::Errors::describe(e);
-        } catch (...) { /* the default: server.internal */ }
-        std::lock_guard<std::mutex> state(job->lock);
-
-        job->error = "{\"code\":" + Json::escape(failure.code) + ",\"message\":" + Json::escape(failure.message) + ",\"info\":" + (failure.info.empty() ? std::string("null") : failure.info) + "}";
-        job->state = "failed";
-    }
+        job->succeed("{\"records\":" + std::to_string(status.records) + ",\"rows\":" + std::to_string(status.rows) + ",\"terms\":" + std::to_string(status.terms) + ",\"ms\":" + std::to_string(ms) + "}");
+    } catch (...) { job->fail(); }
     this->publish_(*job);
 }

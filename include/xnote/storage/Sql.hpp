@@ -39,11 +39,16 @@ struct sqlite3;
 struct sqlite3_stmt;
 
 namespace xnote::storage { // namespace start
+
+class Base;
+
 //----------------------------------------------------------------//
 /* FUNCTION */
 
 namespace sql { // namespace start
 
+_hot _nodiscard sqlite3* readable(const xnote::storage::Base& base); // its handle (StorageBaseClosed)
+_hot _nodiscard sqlite3* writable(const xnote::storage::Base& base); // its handle (StorageBaseClosed, StorageReadOnly)
 _cold void exec(sqlite3* db, const std::string_view sql); // statements without result (StorageSql)
 _cold _noreturn void raise(sqlite3* db, const int rc); // throw the code of rc: StorageBaseInvalid, StorageReadOnly, StorageSql
 _cold _nodiscard std::string utf8(const std::filesystem::path& path); // the path for SQLite (UTF-8 on every platform)

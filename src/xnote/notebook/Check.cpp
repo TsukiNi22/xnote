@@ -19,6 +19,7 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/Check.hpp"
 #include "xnote/notebook/Media.hpp"
 #include <unordered_set>
@@ -48,30 +49,9 @@ using xnote::notebook::Limits;
     throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookLimit, std::string(path) + ": " + std::string(rule));
 }
 
-// ---------- Text ---------- //
-bool isSpace(const char c)
-{
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v';
-}
-
-bool isControl(const char c)
-{
-    return static_cast<unsigned char>(c) < 0x20 || c == 0x7f;
-}
-
-std::string trimmed(const std::string_view text)
-{
-    std::size_t begin = 0;
-    std::size_t end = text.size();
-
-    while (begin < end && isSpace(text[begin])) begin++;
-    while (end > begin && isSpace(text[end - 1])) end--;
-    return std::string(text.substr(begin, end - begin));
-}
-
 bool hasControl(const std::string_view text)
 {
-    return std::any_of(text.begin(), text.end(), isControl);
+    return std::any_of(text.begin(), text.end(), xnote::notebook::isControl);
 }
 
 // Cut at `max` bytes without splitting a UTF-8 sequence
@@ -177,7 +157,7 @@ std::string text(yyjson_mut_val* object, const char* key, const std::string& pat
     std::string value;
 
     if (!getString(object, key, path, value)) return {};
-    if (trim) value = trimmed(value);
+    if (trim) value = xnote::notebook::trimmed(value);
     if (value.size() > max) limit(path, "over " + std::to_string(max) + " bytes");
     return value;
 }
@@ -230,7 +210,7 @@ std::vector<std::string> strings(const Work& work, yyjson_mut_val* object, const
     yyjson_mut_arr_foreach(list, index, max, item) {
         if (!yyjson_mut_is_str(item)) invalid(path + "[" + std::to_string(index) + "]", "must be a text");
         std::string value(yyjson_mut_get_str(item), yyjson_mut_get_len(item));
-        value = tag ? trimmed(value) : xnote::notebook::Check::name(value);
+        value = tag ? xnote::notebook::trimmed(value) : xnote::notebook::Check::name(value);
         if (tag) while (value.starts_with('#')) value.erase(0, 1);
         if (value.empty() || hasControl(value)) {
             if (tag && !value.empty()) invalid(path + "[" + std::to_string(index) + "]", "no control character");
@@ -276,7 +256,7 @@ void languages(const Work& work, const std::vector<Member>& members, const char*
     yyjson_mut_val* root = work.root;
     std::string source(fallback);
 
-    if (getString(root, "lang", "lang", source)) source = trimmed(source);
+    if (getString(root, "lang", "lang", source)) source = xnote::notebook::trimmed(source);
     if (!xnote::notebook::Check::isLang(source)) invalid("lang", "must be a language code of 2 or 3 lower case letters");
     putString(work, root, "lang", source);
 
@@ -304,9 +284,9 @@ void languages(const Work& work, const std::vector<Member>& members, const char*
         for (const Member& member: members) {
             const std::string value = member.line ? line(entry, member.name, path + "." + member.name, member.max) : text(entry, member.name, path + "." + member.name, member.max, false);
 
-            if (key != nullptr && std::string_view(key) == member.name) filled = !trimmed(value).empty();
-            if (key == nullptr && !trimmed(value).empty()) filled = true;
-            if (!value.empty() && !trimmed(value).empty()) values.emplace_back(member.name, value);
+            if (key != nullptr && std::string_view(key) == member.name) filled = !xnote::notebook::trimmed(value).empty();
+            if (key == nullptr && !xnote::notebook::trimmed(value).empty()) filled = true;
+            if (!value.empty() && !xnote::notebook::trimmed(value).empty()) values.emplace_back(member.name, value);
         }
         if (lang == source || !filled) continue; // no translation: the record falls back to its source
         if (++kept + 1 > Limits::languages) limit("tr", "over " + std::to_string(Limits::languages - 1) + " translations");
@@ -346,7 +326,7 @@ std::string read(yyjson_mut_val* object, const char* key)
 // A member that is an empty text counts as missing (the POC forms send "")
 void blank(yyjson_mut_val* object, const char* key)
 {
-    if (trimmed(read(object, key)).empty() && yyjson_mut_is_str(yyjson_mut_obj_get(object, key))) yyjson_mut_obj_remove_str(object, key);
+    if (xnote::notebook::trimmed(read(object, key)).empty() && yyjson_mut_is_str(yyjson_mut_obj_get(object, key))) yyjson_mut_obj_remove_str(object, key);
 }
 
 void timeOf(yyjson_mut_val* object, const char* key)
@@ -360,7 +340,7 @@ void timeOf(yyjson_mut_val* object, const char* key)
     if (!yyjson_mut_is_str(value) || !isTime(std::string_view(yyjson_mut_get_str(value), yyjson_mut_get_len(value)))) invalid(key, "must be a time HH:MM");
 }
 
-// A text member put back trimmed, removed when empty
+// A text member put back xnote::notebook::trimmed, removed when empty
 void optional(const Work& work, const char* key, const std::size_t max, const bool oneLine)
 {
     const std::string value = oneLine ? line(work.root, key, key, max) : text(work.root, key, key, max, true);
@@ -431,10 +411,10 @@ void localized(const Work& work, const char* key, const std::size_t max, const b
     if (yyjson_mut_is_str(value)) {
         std::string body(yyjson_mut_get_str(value), yyjson_mut_get_len(value));
 
-        if (trim) body = trimmed(body);
+        if (trim) body = xnote::notebook::trimmed(body);
         if (body.size() > max) limit(key, "over " + std::to_string(max) + " bytes");
         if (trim && hasControl(body)) invalid(key, "no line break or control character");
-        if (trimmed(body).empty()) {
+        if (xnote::notebook::trimmed(body).empty()) {
             if (required) invalid(key, "is required");
             yyjson_mut_obj_remove_str(work.root, key);
             return;
@@ -458,10 +438,10 @@ void localized(const Work& work, const char* key, const std::size_t max, const b
         if (!yyjson_mut_is_str(entry)) invalid(path, "must be a text");
         std::string body(yyjson_mut_get_str(entry), yyjson_mut_get_len(entry));
 
-        if (trim) body = trimmed(body);
+        if (trim) body = xnote::notebook::trimmed(body);
         if (body.size() > max) limit(path, "over " + std::to_string(max) + " bytes");
         if (trim && hasControl(body)) invalid(path, "no line break or control character");
-        if (trimmed(body).empty()) continue;
+        if (xnote::notebook::trimmed(body).empty()) continue;
         if (++kept > Limits::languages) limit(key, "over " + std::to_string(Limits::languages) + " languages");
         yyjson_mut_obj_add(clean, yyjson_mut_strncpy(work.doc(), lang.data(), lang.size()), yyjson_mut_strncpy(work.doc(), body.data(), body.size()));
     }
@@ -482,7 +462,7 @@ std::string xnote::notebook::Check::name(const std::string_view raw)
     bool space = false;
 
     for (const char c: raw) {
-        if (isSpace(c) || isControl(c)) {
+        if (xnote::notebook::isSpace(c) || xnote::notebook::isControl(c)) {
             space = !out.empty();
             continue;
         }

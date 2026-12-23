@@ -21,6 +21,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/storage/Base.hpp"
 #include "xnote/storage/Sql.hpp"
 #include <string_view>
 #include <filesystem>
@@ -30,6 +31,22 @@ File Description:
 #include <string>
 
 /* ------------------------------- helpers ------------------------------- */
+
+sqlite3* xnote::storage::sql::readable(const xnote::storage::Base& base)
+{
+    if (!base.isOpen()) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed);
+    return base.getHandle();
+}
+
+sqlite3* xnote::storage::sql::writable(const xnote::storage::Base& base)
+{
+    sqlite3* db = xnote::storage::sql::readable(base);
+
+    if (base.isReadOnly()) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
+    return db;
+}
 
 void xnote::storage::sql::exec(sqlite3* db, const std::string_view sql)
 {

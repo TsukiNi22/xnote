@@ -21,6 +21,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/api/Wire.hpp"
 #include "xnote/crypto/SecureBuffer.hpp"
 #include "xnote/api/BasesBody.hpp"
 #include <string_view>
@@ -38,11 +39,6 @@ using utils::exception::ExternalCode;
 /* ------------------------------- helpers ------------------------------- */
 
 namespace {
-
-[[noreturn]] void bad_request(const std::string& info)
-{
-    throw ErrorException(ExternalCode::ApiBadRequest, info);
-}
 
 [[noreturn]] void bad_passphrase(const std::string& info)
 {
@@ -131,7 +127,7 @@ std::size_t string_end(const std::string_view raw, const std::size_t from)
         if (raw[i] == '\\') i++;
         else if (raw[i] == '"') return i;
     }
-    bad_request("not JSON");
+    xnote::api::Wire::badRequest("not JSON");
 }
 
 } // namespace
@@ -157,7 +153,7 @@ xnote::api::BasesBodyParts xnote::api::BasesBody::split(const std::string_view r
                 const bool top = stack.size() == 1 && stack.back().key == "passphrase";
                 const bool deep = stack.size() == 2 && stack.back().key == "passphrase" && stack.front().key == "duress";
 
-                if ((top && parts.hasPassphrase) || (deep && parts.hasDuress)) bad_request("duplicate passphrase");
+                if ((top && parts.hasPassphrase) || (deep && parts.hasDuress)) xnote::api::Wire::badRequest("duplicate passphrase");
                 if (top || deep) {
                     xnote::crypto::SecureBuffer text = unescape_secret(inner);
                     xnote::crypto::SecureBuffer secret = xnote::api::BasesBody::decode(std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
@@ -179,10 +175,10 @@ xnote::api::BasesBodyParts xnote::api::BasesBody::split(const std::string_view r
             continue;
         }
         if (c == '{' || c == '[') {
-            if (stack.size() >= XNOTE_DEPTH_MAX) bad_request("too deep");
+            if (stack.size() >= XNOTE_DEPTH_MAX) xnote::api::Wire::badRequest("too deep");
             stack.push_back({c, "", c == '{'});
         } else if (c == '}' || c == ']') {
-            if (stack.empty()) bad_request("not JSON");
+            if (stack.empty()) xnote::api::Wire::badRequest("not JSON");
             stack.pop_back();
         } else if (c == ',' && !stack.empty() && stack.back().kind == '{') {
             stack.back().expectKey = true;
@@ -207,9 +203,9 @@ xnote::api::Json xnote::api::BasesBody::parse(const xnote::api::BasesBodyParts& 
 {
     xnote::api::Json json = xnote::api::Json::parse(parts.redacted, XNOTE_BODY_MAX);
 
-    if (!json.isObject()) bad_request("body");
+    if (!json.isObject()) xnote::api::Wire::badRequest("body");
     // a passphrase the scanner did not take (a repeated key, an escaped key) would stay in the clear: refused
-    if (json.has("passphrase") && (!parts.hasPassphrase || json.getString("passphrase").value_or("x") != "")) bad_request("passphrase");
+    if (json.has("passphrase") && (!parts.hasPassphrase || json.getString("passphrase").value_or("x") != "")) xnote::api::Wire::badRequest("passphrase");
     return json;
 }
 
@@ -218,7 +214,7 @@ std::optional<std::string> xnote::api::BasesBody::optString(const xnote::api::Js
     if (!json.has(key) || json.getRaw(key).value_or("null") == "null") return std::nullopt;
     const std::optional<std::string> value = json.getString(key);
 
-    if (!value) bad_request(std::string(key));
+    if (!value) xnote::api::Wire::badRequest(std::string(key));
     return value;
 }
 
@@ -228,7 +224,7 @@ std::optional<bool> xnote::api::BasesBody::optBool(const xnote::api::Json& json,
     const std::string raw = json.getRaw(key).value_or("null");
 
     if (raw == "null") return std::nullopt;
-    if (raw != "true" && raw != "false") bad_request(std::string(key));
+    if (raw != "true" && raw != "false") xnote::api::Wire::badRequest(std::string(key));
     return raw == "true";
 }
 
@@ -249,12 +245,12 @@ xnote::install::CreateRequest xnote::api::BasesBody::createRequest(const xnote::
     if (json.has("maxFailures")) {
         const std::optional<std::int64_t> failures = json.getInt("maxFailures");
 
-        if (!failures || *failures < 0 || *failures > 1000) bad_request("maxFailures");
+        if (!failures || *failures < 0 || *failures > 1000) xnote::api::Wire::badRequest("maxFailures");
         create.maxFailures = static_cast<int>(*failures);
     }
     create.hasPassphrase = parts.hasPassphrase;
     if (json.has("duress") && json.getRaw("duress").value_or("null") != "null") {
-        if (!json.isObject("duress")) bad_request("duress");
+        if (!json.isObject("duress")) xnote::api::Wire::badRequest("duress");
         const xnote::api::Json inner = xnote::api::Json::parse(json.getRaw("duress").value_or("{}"), XNOTE_BODY_MAX);
 
         if (!withoutSecrets && (!parts.hasDuress || inner.getString("passphrase").value_or("x") != "")) throw ErrorException(ExternalCode::InstallInvalidPassphrase, "duress passphrase");

@@ -33,22 +33,6 @@ File Description:
 
 namespace {
 
-sqlite3* readable(const xnote::storage::Base& base)
-{
-    if (!base.isOpen()) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseClosed);
-    return base.getHandle();
-}
-
-sqlite3* writable(const xnote::storage::Base& base)
-{
-    sqlite3* db = readable(base);
-
-    if (base.isReadOnly()) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
-    return db;
-}
-
 // The revisions a purge may remove, as a WHERE over `revisions v JOIN records r`: ?1 = before (ms) or keep, ?2 = a batch, ?3.. = the kinds
 std::string revision_condition(const xnote::storage::PurgeSpec& spec)
 {
@@ -112,7 +96,7 @@ xnote::storage::Revision revision_of(xnote::storage::Statement& statement, const
 
 std::vector<xnote::storage::Edge> xnote::storage::History::listEdges(void) const
 {
-    xnote::storage::Statement statement(readable(this->_base), "SELECT from_kind, from_id, kind, to_kind, to_id FROM edges ORDER BY from_kind, from_id, kind, to_kind, to_id");
+    xnote::storage::Statement statement(xnote::storage::sql::readable(this->_base), "SELECT from_kind, from_id, kind, to_kind, to_id FROM edges ORDER BY from_kind, from_id, kind, to_kind, to_id");
     std::vector<xnote::storage::Edge> edges;
 
     while (statement.step()) {
@@ -128,7 +112,7 @@ std::vector<xnote::storage::Edge> xnote::storage::History::listEdges(void) const
 
 std::optional<xnote::storage::Revision> xnote::storage::History::getRevision(const std::string& kind, const std::string& id, const std::uint64_t rev) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     xnote::storage::Statement record(db, "SELECT seq FROM records WHERE kind = ?1 AND id = ?2");
     xnote::storage::Statement statement(db, "SELECT rev, author, ai, date, op, data FROM revisions WHERE seq = ?1 AND rev = ?2");
 
@@ -144,7 +128,7 @@ std::optional<xnote::storage::Revision> xnote::storage::History::getRevision(con
 
 std::vector<xnote::storage::Trashed> xnote::storage::History::listDeleted(const std::string& kind) const
 {
-    xnote::storage::Statement statement(readable(this->_base), "SELECT r.kind, r.id, r.rev, r.updated, r.data, COALESCE(v.author, ''), COALESCE(v.ai, 0) FROM records r LEFT JOIN revisions v ON v.seq = r.seq AND v.rev = r.rev WHERE r.deleted = 1 AND (?1 = '' OR r.kind = ?1) ORDER BY r.updated DESC, r.seq DESC");
+    xnote::storage::Statement statement(xnote::storage::sql::readable(this->_base), "SELECT r.kind, r.id, r.rev, r.updated, r.data, COALESCE(v.author, ''), COALESCE(v.ai, 0) FROM records r LEFT JOIN revisions v ON v.seq = r.seq AND v.rev = r.rev WHERE r.deleted = 1 AND (?1 = '' OR r.kind = ?1) ORDER BY r.updated DESC, r.seq DESC");
     std::vector<xnote::storage::Trashed> out;
 
     statement.bind(1, kind);
@@ -165,7 +149,7 @@ std::vector<xnote::storage::Trashed> xnote::storage::History::listDeleted(const 
 
 xnote::storage::PurgeCount xnote::storage::History::purgePlan(const xnote::storage::PurgeSpec& spec) const
 {
-    sqlite3* db = readable(this->_base);
+    sqlite3* db = xnote::storage::sql::readable(this->_base);
     xnote::storage::PurgeCount count;
     xnote::storage::Statement revisions(db, "SELECT COUNT(*) FROM revisions v JOIN records r ON r.seq = v.seq WHERE " + revision_condition(spec));
 
@@ -204,7 +188,7 @@ bool xnote::storage::History::hasBackup(void) const
 
 std::size_t xnote::storage::History::purgeRevisions(const xnote::storage::PurgeSpec& spec, const std::size_t batch)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     xnote::storage::Transaction transaction(db);
     xnote::storage::Statement statement(db, "DELETE FROM revisions WHERE (seq, rev) IN (SELECT v.seq, v.rev FROM revisions v JOIN records r ON r.seq = v.seq WHERE " + revision_condition(spec) + " LIMIT ?2)");
 
@@ -218,7 +202,7 @@ std::size_t xnote::storage::History::purgeRevisions(const xnote::storage::PurgeS
 
 std::size_t xnote::storage::History::purgeTrash(const xnote::storage::PurgeSpec& spec, const std::size_t batch)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
     xnote::storage::Transaction transaction(db);
     xnote::storage::Statement pick(db, "SELECT r.seq, r.kind, r.id FROM records r WHERE " + trash_condition(spec) + " LIMIT ?2");
     xnote::storage::Statement edges(db, "DELETE FROM edges WHERE from_kind = ?1 AND from_id = ?2");
@@ -250,7 +234,7 @@ std::size_t xnote::storage::History::purgeTrash(const xnote::storage::PurgeSpec&
 
 void xnote::storage::History::compact(void)
 {
-    sqlite3* db = writable(this->_base);
+    sqlite3* db = xnote::storage::sql::writable(this->_base);
 
     // The FTS5 tables of the search index (migration 3) merge their segments first, so the VACUUM gives their space back
     xnote::storage::sql::exec(db, "INSERT INTO search (search) VALUES ('optimize'); INSERT INTO search_grams (search_grams) VALUES ('optimize')");
@@ -262,6 +246,6 @@ bool xnote::storage::History::removeBackup(void)
 {
     std::error_code error;
 
-    (void)writable(this->_base);
+    (void)xnote::storage::sql::writable(this->_base);
     return std::filesystem::remove(this->_base.getFolder() / "base.prev", error) && !error;
 }

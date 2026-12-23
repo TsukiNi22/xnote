@@ -21,6 +21,7 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>          // _cold, _hot, _nodiscard
+    #include "BackgroundJob.hpp" // xnote::api::BackgroundJob
     #include "../server/ServerType.hpp" // xnote::server::Request, Response
     #include "../server/Router.hpp"     // xnote::server::Router
     #include "Api.hpp"                  // xnote::api::Api, Publisher
