@@ -271,7 +271,7 @@ xnote::api::SearchRoutes::~SearchRoutes()
     this->end();
 }
 
-void xnote::api::SearchRoutes::end(void)
+void xnote::api::SearchRoutes::end(void) // xstyle: ignore CPP-SINGLE-STATEMENT (Job is incomplete in the header)
 {
     xnote::api::joinAll(this->_jobs, this->_lock);
 }
