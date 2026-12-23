@@ -44,7 +44,8 @@ Les paquets Windows demandent `WebView2Loader.dll` : la configuration téléchar
 |---|---|
 | `src/xnote/` | sources par module : `core` (`App`, ligne de commande, boucle), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
 | `include/xnote/` | en-têtes ; `exception/` est généré depuis `cmake/config/exceptions/` |
-| `tests/xnote/` | tests unitaires (GoogleTest) |
+| `tests/xnote/` | tests unitaires (GoogleTest), un dossier par module |
+| `web/` | l'interface : `js/core/<domaine>/`, `js/views/<mode>/<domaine>/`, tests node dans `tests/<mode>/` |
 | `cmake/` | codes d'exception, paquets (CPack, Arch), toolchain MinGW-w64 |
 | `docs/site/` | sources de ce site (Markdown + `gen/`) |
 

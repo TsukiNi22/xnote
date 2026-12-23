@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## [v1.5.1-pre] - 2026-12-23
+### Changed
+- The `api`, `core`, `tty` and `notebook` modules are split into domain sub-folders (`include/`, `src/` and `tests/` alike), and so are the web scripts and their tests; nothing changes for the user
+- Helpers written several times are shared (storage handles, full-text query pieces, text classes, request values), and the purge and index rebuild jobs use one `BackgroundJob`
+
+### Fixed
+- The time bounds of the 10 000 row table test are wider in the AddressSanitizer build, which failed the unit tests of the CI
+
 ## [v1.5.0-pre] - 2026-12-08
 ### Added
 - `search`: full-text search of a base in the base's own SQLite (FTS5): pages, journal, tasks, calendar, bookmarks, snippets, templates, media, tables and rows, one index row per content language, deleted records left out
@@ -325,6 +333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - First version of `xnote` (binary), set up from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template)
 
+[v1.5.1-pre]: https://github.com/TsukiNi22/xnote/releases/tag/v1.5.1-pre
 [v1.2.0-pre]: https://github.com/TsukiNi22/xnote/releases/tag/v1.2.0-pre
 [v1.1.0-pre]: https://github.com/TsukiNi22/xnote/releases/tag/v1.1.0-pre
 [v1.0.0]: https://github.com/TsukiNi22/xnote/releases/tag/v1.0.0

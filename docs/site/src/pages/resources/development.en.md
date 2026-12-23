@@ -46,7 +46,8 @@ The Windows packages need `WebView2Loader.dll`: the configure downloads the pinn
 |---|---|
 | `src/xnote/` | sources by module: `core` (`App`, command line, run loop), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
 | `include/xnote/` | headers; `exception/` is generated from `cmake/config/exceptions/` |
-| `tests/xnote/` | unit tests (GoogleTest) |
+| `tests/xnote/` | unit tests (GoogleTest), one folder per module |
+| `web/` | the UI: `js/core/<domain>/`, `js/views/<mode>/<domain>/`, node tests in `tests/<mode>/` |
 | `cmake/` | exception codes, packaging (CPack, Arch), MinGW-w64 toolchain |
 | `docs/site/` | sources of this site (Markdown + `gen/`) |
 

@@ -67,6 +67,15 @@ src/xnote/<module>/*.cpp            implementation; src/xnote/main.cpp builds co
 src/xnote/window/{linux,windows}/    platform backends, selected in CMake (SRC_WINDOWS / SRC_LINUX)
 tests/xnote/<module>/*.cpp          GTest, one file per class or close group
 tests/fixtures/                     fake data only: *.example, 192.0.2.0/24, 555 numbers
+
+A large module has one sub-folder per domain, the same in include/, src/ and tests/:
+  api/{routes,wire}                 HTTP handlers per resource / JSON and error answers
+  core/{app,base}                   the run and its front-ends / opening and listing the bases
+  notebook/{content,demo,tables}    pages and links / demo and starter data / tables
+  tty/{editor,term}                 text editors / keys, grid and painting
+web/js/core/<domain>                base, ui, viewers, search, content, data, shell, strings
+web/js/views/<mode>/<domain>        the screens of a mode by domain (the file numbers keep the load order)
+web/tests/<mode>/                   node tests, one folder per mode plus core/ and app/
 cmake/sources/<module>.cmake        SRC_<MODULE> list of the module (explicit, no GLOB)
 cmake/tests/<module>.cmake          test sources of the module
 cmake/config/exceptions/<module>.json  error codes of the module (libutils-exception)
