@@ -28,6 +28,7 @@ File Description:
 #include "xnote/storage/Repository.hpp"
 #include "xnote/storage/TempBase.hpp"
 #include "tools/ExpectCode.hpp"
+#include "tools/Timing.hpp"
 #include <gtest/gtest.h>
 #include <type_traits>
 #include <functional>
@@ -303,7 +304,7 @@ TEST_F(OpenTables, TenThousandRowsOnAnOpenBase) {
     EXPECT_EQ(answer.tableRows, 10000u);
     EXPECT_EQ(answer.rows.size(), 100u);
     EXPECT_GT(answer.total, 1000u);
-    EXPECT_LT(ms(filled, queried), 3000);
+    EXPECT_LT(ms(filled, queried), 3000 * tests::tools::TIME_FACTOR);
     // a bulk retype of one column over 10 000 rows
     const std::uint64_t rev = onBase(*this->_worker, [](Tables&, xnote::storage::Repository& repository) {return repository.get("tables", "items")->rev;});
     const std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
@@ -311,7 +312,7 @@ TEST_F(OpenTables, TenThousandRowsOnAnOpenBase) {
 
     std::printf("[ timing ] retype of one column over 10000 rows: %lld ms\n", ms(began, std::chrono::steady_clock::now()));
     EXPECT_GT(result.rows, 9000u);
-    EXPECT_LT(ms(began, std::chrono::steady_clock::now()), 15000);
+    EXPECT_LT(ms(began, std::chrono::steady_clock::now()), 15000 * tests::tools::TIME_FACTOR);
 }
 
 TEST(TablesReadOnly, EveryWriteIsRefused) {
