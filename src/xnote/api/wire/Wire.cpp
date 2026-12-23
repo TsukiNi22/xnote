@@ -21,9 +21,9 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/storage/StorageType.hpp"
-#include "xnote/api/ApiType.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/api/wire/Wire.hpp"
+#include "xnote/api/ApiType.hpp"
 #include <string_view>
 #include <charconv>
 #include <cstdint>
@@ -160,11 +160,6 @@ std::string xnote::api::Wire::session(const xnote::api::SessionInfo& info)
     out += ",\"launchBase\":" + (info.launchBase.empty() ? std::string("null") : xnote::api::Json::escape(info.launchBase));
     out += "}";
     return out;
-}
-
-void xnote::api::Wire::badRequest(const std::string& info)
-{
-    throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, info);
 }
 
 std::uint64_t xnote::api::Wire::number(const std::string& text, const char* what)

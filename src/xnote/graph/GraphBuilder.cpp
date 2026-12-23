@@ -68,11 +68,6 @@ xnote::graph::GraphBuilder::GraphBuilder(const std::string& mode)
     if (mode == "notebook") this->_providers.push_back(std::make_unique<xnote::graph::NotebookProvider>());
 }
 
-void xnote::graph::GraphBuilder::add(std::unique_ptr<xnote::graph::IProvider> provider)
-{
-    this->_providers.push_back(std::move(provider));
-}
-
 /* ------------------------------- build ------------------------------- */
 
 xnote::graph::Graph xnote::graph::GraphBuilder::build(const xnote::graph::IGraphSource& source, const std::string& mode, const xnote::graph::Query& query) const

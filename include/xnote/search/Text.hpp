@@ -67,7 +67,7 @@ class Text {
         _hot _nodiscard static std::vector<std::string> tokens(const std::string_view text); // folded words (UTF-8), the ones over XNOTE_SEARCH_TOKEN_MAX characters dropped
         _hot _nodiscard static std::string fold(const std::string_view text); // the tokens joined by one space
         _hot _nodiscard static std::string phonetic(const std::string_view word); // French key of a folded word (POC 10-search.js)
-        _hot _nodiscard static std::size_t damerau(const std::u32string_view a, const std::u32string_view b, const std::size_t max); // optimal string alignment, max + 1 when farther
+        _hot _nodiscard static std::size_t damerau(const std::u32string_view a, const std::u32string_view b, const std::size_t max); // optimal string alignment, max + 1 when farther // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
         _hot _nodiscard static std::u32string toU32(const std::string_view text);
         _hot _nodiscard static std::string toUtf8(const std::u32string_view text);
         _hot _nodiscard static std::size_t utf16Length(const std::string_view text);

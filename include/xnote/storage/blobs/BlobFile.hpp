@@ -27,10 +27,12 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>               // _hot, _cold, _nodiscard
     #include "../../crypto/SecureBuffer.hpp" // xnote::crypto::SecureBuffer
-    #include "../../crypto/CryptoType.hpp"   // xnote::crypto::ByteSink
+    #include "../../crypto/CryptoType.hpp"   // xnote::crypto::ByteSink, CHUNK_SIZE
+    #include "../../crypto/Envelope.hpp"     // xnote::crypto::envelope::sealedSize
     #include "BlobType.hpp"                  // xnote::storage::blobs::ByteRange
     #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path
+    #include <algorithm>                     // std::max
     #include <cstdint>                       // std::uint64_t
     #include <string>                        // std::string
 
@@ -52,14 +54,16 @@ class BlobFile {
         _cold _nodiscard static std::filesystem::path path(const std::filesystem::path& folder, const std::string_view id); // <folder>/blobs/<id> (StorageInvalidId when the id is not valid: no path is built from an outside string)
         /* sizes */
         _cold _nodiscard static std::uint64_t padme(const std::uint64_t size); // Padme size (PURBs, 2019): size rounded up to keep its 2 + log2(log2(size)) leading bits, 12 % more at most; 0 and 1 stay
-        _cold _nodiscard static std::uint64_t storedSize(const std::uint64_t plain_size, const bool padded); // bytes inside the envelope: plain_size, or padme(plain_size) (zero bytes after the data)
-        _cold _nodiscard static std::uint64_t fileSize(const std::uint64_t plain_size, const bool sealed, const bool padded); // bytes of the file: sealedSize(storedSize), or plain_size on an Open base
-        _cold _nodiscard static std::uint64_t recordCount(const std::uint64_t stored_size); // max(1, ceil(stored_size / CHUNK_SIZE))
         /* read */
         _hot static void read(const std::filesystem::path& file, const std::string_view id, const std::uint64_t plain_size, const bool padded, const xnote::crypto::SecureBuffer* key, const xnote::storage::blobs::ByteRange range, const xnote::crypto::ByteSink& sink); // key = the blob key of a sealed base, nullptr for an Open one; the sink gets the bytes of the range in order, from a SecureBuffer span when sealed; StorageBlobRange (outside the size), StorageBlobNotFound (no file), StorageBlobDamaged (file size, a tag), CryptoAuthFailed is turned into StorageBlobDamaged
         _cold _nodiscard static bool owns(const std::filesystem::path& file, const std::string_view id, const xnote::crypto::SecureBuffer& key) noexcept; // the first record of the file opens under this key for this id (the sweep of a sealed base: a file of the other region of a duress base does not)
         /* erase */
         _cold static bool erase(const std::filesystem::path& file, const bool overwrite) noexcept; // overwrite = one pass of random bytes, flushed, then unlink; false when the file is still there
+
+        // ------------ Function ---------- //
+        _cold _nodiscard static inline std::uint64_t storedSize(const std::uint64_t plain_size, const bool padded)                  {return padded ? xnote::storage::blobs::BlobFile::padme(plain_size) : plain_size;}; // bytes inside the envelope: plain_size, or padme(plain_size) (zero bytes after the data)
+        _cold _nodiscard static inline std::uint64_t fileSize(const std::uint64_t plain_size, const bool sealed, const bool padded) {return sealed ? xnote::crypto::envelope::sealedSize(xnote::storage::blobs::BlobFile::storedSize(plain_size, padded)) : plain_size;}; // bytes of the file: sealedSize(storedSize), or plain_size on an Open base
+        _cold _nodiscard static inline std::uint64_t recordCount(const std::uint64_t stored_size)                                   {return std::max<std::uint64_t>(1, (stored_size + xnote::crypto::CHUNK_SIZE - 1) / xnote::crypto::CHUNK_SIZE);}; // max(1, ceil(stored_size / CHUNK_SIZE))
 
         // ------------ Operator ---------- //
         BlobFile& operator=(const BlobFile& other) = delete;

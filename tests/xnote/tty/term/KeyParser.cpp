@@ -17,6 +17,8 @@ File Description:
 ##  Tests of the keys read from the bytes of a terminal
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/term/KeyParser.hpp"

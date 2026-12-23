@@ -22,11 +22,11 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/storage/sealed/SealedFile.hpp"
+#include "xnote/storage/blobs/BlobShred.hpp"
 #include "xnote/storage/sealed/Format.hpp"
 #include "xnote/crypto/EnvelopeReader.hpp"
 #include "xnote/crypto/EnvelopeWriter.hpp"
 #include "xnote/storage/sealed/File.hpp"
-#include "xnote/storage/blobs/BlobShred.hpp"
 #include "xnote/crypto/Envelope.hpp"
 #include "xnote/crypto/Random.hpp"
 #include "xnote/crypto/Aead.hpp"

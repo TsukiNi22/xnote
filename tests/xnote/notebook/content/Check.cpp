@@ -22,8 +22,8 @@ File Description:
 #include "xnote/notebook/content/Check.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
-#include <yyjson.h>
 #include <functional>
+#include <yyjson.h>
 #include <string>
 
 using xnote::notebook::Check;

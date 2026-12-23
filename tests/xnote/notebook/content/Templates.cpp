@@ -21,9 +21,9 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/notebook/content/ContentSettings.hpp"
 #include "xnote/notebook/content/Templates.hpp"
-#include "xnote/notebook/Notebook.hpp"
 #include "xnote/notebook/demo/Starter.hpp"
 #include "xnote/notebook/content/Page.hpp"
+#include "xnote/notebook/Notebook.hpp"
 #include "tools/FakeRecords.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>

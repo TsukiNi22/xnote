@@ -18,11 +18,11 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#include <windows.h>
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/guard/System.hpp"
 #include <filesystem>
+#include <windows.h>
 #include <optional>
 #include <cstdint>
 #include <chrono>

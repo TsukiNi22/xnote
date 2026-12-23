@@ -25,13 +25,14 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>   // _cold, _nodiscard
-    #include <string_view>       // std::string_view
-    #include <filesystem>        // std::filesystem::path
-    #include <optional>          // std::optional
-    #include <cstdint>           // std::uint16_t, std::intptr_t
-    #include <chrono>            // std::chrono::milliseconds
-    #include <string>            // std::string
+    #include <utils/utils.hpp>               // _cold, _nodiscard
+    #include "../../crypto/SecureMemory.hpp" // xnote::crypto::memory::equal
+    #include <string_view>                   // std::string_view
+    #include <filesystem>                    // std::filesystem::path
+    #include <optional>                      // std::optional
+    #include <cstdint>                       // std::uint16_t, std::intptr_t
+    #include <chrono>                        // std::chrono::milliseconds
+    #include <string>                        // std::string
 
 namespace xnote::core { // namespace start
 //----------------------------------------------------------------//
@@ -79,8 +80,8 @@ class Handoff {
         std::intptr_t _lock = -1; // the handle of the .lock file while owned
         std::string _token;
 
-        // ---------- Pre-Function -------- //
-        _cold _nodiscard std::filesystem::path record_(void) const;
+        // ------------ Function ---------- //
+        _cold _nodiscard inline std::filesystem::path record_(void) const {return this->_folder / (this->_key + ".run");};
 
     public:
         // ---------- Pre-Function -------- //
@@ -91,13 +92,13 @@ class Handoff {
         _cold _nodiscard xnote::core::Claim claim(void); // take the lock (the folder is created if needed)
         _cold bool publish(const std::uint16_t port); // new token, the .run file; false when it could not be written
         _cold _nodiscard xnote::core::HandoffAnswer contact(const std::chrono::milliseconds wait) const; // read the record (waiting for a copy that is starting) and ask it to raise its window
-        _cold _nodiscard bool accepts(const std::string_view presented) const noexcept; // constant time compare with the token
         _cold void release(void) noexcept; // remove the record, free the lock; idempotent
 
         // ------------ Function ---------- //
         /* getter */
-        _cold _nodiscard inline const std::string& token(void) const {return this->_token;};
-        _cold _nodiscard inline bool owns(void) const                {return this->_lock != -1;};
+        _cold _nodiscard inline const std::string& token(void) const                          {return this->_token;};
+        _cold _nodiscard inline bool owns(void) const                                         {return this->_lock != -1;};
+        _cold _nodiscard inline bool accepts(const std::string_view presented) const noexcept {return !this->_token.empty() && presented.size() == this->_token.size() && xnote::crypto::memory::equal(presented.data(), this->_token.data(), presented.size());}; // constant time compare with the token
 
         // ------------ Operator ---------- //
         Handoff& operator=(const Handoff& other) = delete;

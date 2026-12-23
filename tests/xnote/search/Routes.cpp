@@ -20,12 +20,12 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/storage/sealed/SealedTest.hpp"
+#include "xnote/api/routes/SearchRoutes.hpp"
+#include "xnote/core/base/BaseStore.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
 #include "xnote/server/ServerType.hpp"
-#include "xnote/api/routes/SearchRoutes.hpp"
 #include "xnote/storage/TempBase.hpp"
-#include "xnote/core/base/BaseStore.hpp"
 #include "xnote/storage/Schema.hpp"
 #include "xnote/server/Router.hpp"
 #include "xnote/storage/Base.hpp"

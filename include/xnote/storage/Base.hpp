@@ -30,11 +30,11 @@ File Description:
     #include "sealed/SealedFile.hpp"      // xnote::storage::sealed::SealedFile
     #include "sealed/SealedType.hpp"      // xnote::storage::sealed::CreateSpec, xnote::storage::sealed::UnlockResult
     #include "StorageType.hpp"            // xnote::storage::BaseKind, xnote::storage::Mode
+    #include <string_view>                // std::string_view
     #include <filesystem>                 // std::filesystem::path
     #include <optional>                   // std::optional
     #include <cstdint>                    // std::int64_t
     #include <memory>                     // std::unique_ptr
-    #include <string_view>                // std::string_view
     #include <string>                     // std::string
 
 //----------------------------------------------------------------//

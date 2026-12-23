@@ -41,10 +41,12 @@ class Media {
     public:
         // ---------- Pre-Function -------- //
         _hot _nodiscard static std::string check(const std::string_view json); // the normalized JSON text to store
-        _cold _nodiscard static bool isType(const std::string_view type); // image, video, audio, gif, pdf, model
         _cold _nodiscard static bool isLang(const std::string_view lang); // 2 or 3 lower case letters (en, fr, fil)
         _hot _nodiscard static std::optional<std::string> blobOf(const std::string_view json); // the `blob` id of a stored record (validity not checked)
         _hot _nodiscard static std::optional<std::string> posterOf(const std::string_view json); // the `poster` id, nullopt when none
+
+        // ------------ Function ---------- //
+        _cold _nodiscard static inline bool isType(const std::string_view type) {return type == "image" || type == "video" || type == "audio" || type == "gif" || type == "pdf" || type == "model";}; // image, video, audio, gif, pdf, model
 
         // ------------ Operator ---------- //
         Media& operator=(const Media& other) = delete;

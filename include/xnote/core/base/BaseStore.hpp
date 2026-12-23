@@ -29,8 +29,8 @@ File Description:
     #include <utils/utils.hpp>                   // _cold, _hot, _nodiscard, utils::exception::ErrorException
     #include "../../storage/BaseWorker.hpp"      // xnote::storage::BaseWorker
     #include "../../notebook/Notebook.hpp"       // xnote::notebook::Notebook
-    #include "../../api/IRecordStore.hpp"        // xnote::api::IRecordStore
     #include "../../api/IWorkerAccess.hpp"       // xnote::api::IWorkerAccess
+    #include "../../api/IRecordStore.hpp"        // xnote::api::IRecordStore
     #include "../../api/WorkerStore.hpp"         // xnote::api::WorkerStore
     #include <type_traits>                       // std::invoke_result_t
     #include <utility>                           // std::move
@@ -77,7 +77,7 @@ class BaseStore final: public xnote::api::IRecordStore, public xnote::api::IWork
 
         /* setter */
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener) override {this->_plain.setListener(std::move(listener));};
-        _hot _nodiscard xnote::storage::BaseWorker& getWorker(void) const override {return this->_worker;};
+        _hot _nodiscard xnote::storage::BaseWorker& getWorker(void) const override                   {return this->_worker;};
 
         // ------------ Operator ---------- //
         BaseStore& operator=(const BaseStore& other) = delete;

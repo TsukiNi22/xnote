@@ -25,12 +25,12 @@ File Description:
 
     /* type */
     #include "xnote/storage/StorageType.hpp" // xnote::storage::Record
+    #include <optional>                      // std::optional
     #include <cstdint>                       // std::uint8_t, std::uint64_t
     #include <cstddef>                       // std::size_t
+    #include <utility>                       // std::pair
     #include <string>                        // std::string
     #include <vector>                        // std::vector
-    #include <utility>                       // std::pair
-    #include <optional>                      // std::optional
     #include <map>                           // std::map
 
 namespace xnote::notebook::tables { // namespace start

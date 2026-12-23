@@ -26,7 +26,7 @@ File Description:
     /* type */
     #define _Attribute
     #define _Exception
-    #include <utils/utils.hpp>                         // IException, ExternalCode
+    #include <utils/utils.hpp>                           // IException, ExternalCode
     #include "xnote/storage/sealed/SealedTest.hpp"       // tests::sealed::secret, spec, pattern
     #include "xnote/storage/blobs/BlobService.hpp"       // xnote::storage::blobs::BlobService, BlobStore
     #include "xnote/storage/blobs/BlobFile.hpp"          // xnote::storage::blobs::BlobFile

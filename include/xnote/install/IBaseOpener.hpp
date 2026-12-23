@@ -30,7 +30,7 @@ File Description:
     #include "InstallType.hpp"                  // BaseEntry, CreateSpec, OpenedBase, UnlockOutcome
     #include <filesystem>                       // std::filesystem::path
     #include <optional>                         // std::optional
-    #include <string>                       // std::string
+    #include <string>                           // std::string
 
 namespace xnote::install { // namespace start
 //----------------------------------------------------------------//

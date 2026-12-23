@@ -17,6 +17,8 @@ File Description:
 ##  Tests of the terminal screens over the install services: the wizard, the discovery, the listing settings, the base shared with the web UI
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>

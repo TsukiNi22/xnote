@@ -26,22 +26,22 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>                           // _cold, _nodiscard
-    #include "../../install/wizard/Targets.hpp"          // xnote::install::Targets
-    #include "../../install/wizard/Wizard.hpp"           // xnote::install::Wizard
-    #include "../../install/wizard/Roles.hpp"            // xnote::install::Roles
-    #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
     #include "../../api/routes/CompleteRoutes.hpp"       // xnote::api::CompleteRoutes
     #include "../../api/routes/HistoryRoutes.hpp"        // xnote::api::HistoryRoutes
     #include "../../api/routes/TablesRoutes.hpp"         // xnote::api::TablesRoutes
     #include "../../api/routes/SearchRoutes.hpp"         // xnote::api::SearchRoutes
+    #include "../../install/wizard/Targets.hpp"          // xnote::install::Targets
     #include "../../api/routes/GraphRoutes.hpp"          // xnote::api::GraphRoutes
+    #include "../../install/wizard/Wizard.hpp"           // xnote::install::Wizard
+    #include "../../install/wizard/Roles.hpp"            // xnote::install::Roles
+    #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
     #include "../../server/Server.hpp"                   // xnote::server::Server
+    #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
     #include "../../guard/Guard.hpp"                     // xnote::guard::Guard
     #include "../../api/ApiType.hpp"                     // xnote::api::SessionInfo
+    #include "../base/OpenBase.hpp"                      // xnote::core::OpenBase
     #include "../../ui/Assets.hpp"                       // xnote::ui::Assets
     #include "../../api/Api.hpp"                         // xnote::api::Api
-    #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
-    #include "../base/OpenBase.hpp"                      // xnote::core::OpenBase
     #include "../CoreType.hpp"                           // xnote::core::Options, Service
     #include <functional>                                // std::function
     #include <optional>                                  // std::optional

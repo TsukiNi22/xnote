@@ -17,6 +17,8 @@ File Description:
 ##  The panic key (Esc pressed 3 times within 1.2 s) and the sequence that erases the terminal
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/Panic.hpp"
@@ -29,14 +31,4 @@ bool xnote::tty::PanicKeys::press(const std::chrono::steady_clock::time_point no
     if (this->_presses.size() < xnote::tty::PanicKeys::PRESSES) return false;
     this->_presses.clear();
     return true;
-}
-
-void xnote::tty::PanicKeys::reset(void)
-{
-    this->_presses.clear();
-}
-
-std::string_view xnote::tty::panic_sequence(void)
-{
-    return "\x1b[?1000l\x1b[?1006l\x1b[?2004l\x1b[?1049l\x1b[0m\x1b[2J\x1b[3J\x1b[H\x1b[?25h\x1b" "c";
 }

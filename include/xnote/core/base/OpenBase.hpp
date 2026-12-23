@@ -25,16 +25,16 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>              // _cold, _nodiscard
-    #include "../../storage/BaseWorker.hpp"    // xnote::storage::BaseWorker
-    #include "../../api/IRecordStore.hpp"      // xnote::api::IRecordStore
-    #include "../../api/ApiType.hpp"           // xnote::api::BaseInfo
+    #include <utils/utils.hpp>                     // _cold, _nodiscard
     #include "../../storage/blobs/BlobService.hpp" // xnote::storage::blobs::BlobService
     #include "../../storage/blobs/BlobStore.hpp"   // xnote::storage::blobs::BlobStore
-    #include "BaseStore.hpp"                // xnote::core::BaseStore
-    #include "../CoreType.hpp"                 // xnote::core::Options
-    #include <filesystem>                   // std::filesystem::path
-    #include <memory>                       // std::unique_ptr
+    #include "../../storage/BaseWorker.hpp"        // xnote::storage::BaseWorker
+    #include "../../api/IRecordStore.hpp"          // xnote::api::IRecordStore
+    #include "../../api/ApiType.hpp"               // xnote::api::BaseInfo
+    #include "../CoreType.hpp"                     // xnote::core::Options
+    #include "BaseStore.hpp"                       // xnote::core::BaseStore
+    #include <filesystem>                          // std::filesystem::path
+    #include <memory>                              // std::unique_ptr
 
 namespace xnote::core { // namespace start
 

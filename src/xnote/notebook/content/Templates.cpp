@@ -133,11 +133,6 @@ std::string xnote::notebook::Templates::render(const std::string_view body, cons
     return out;
 }
 
-std::string xnote::notebook::Templates::blank(void)
-{
-    return R"({"name":{"en":"Blank page","fr":"Page vierge"},"icon":"wiki","body":"# {{title}}\n\n","kinds":["pages"]})";
-}
-
 xnote::notebook::Used xnote::notebook::Templates::use(xnote::notebook::IRecords& records, const std::string& id, const xnote::notebook::UseRequest& request)
 {
     xnote::notebook::Used out;

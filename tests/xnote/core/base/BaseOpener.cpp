@@ -19,11 +19,11 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/core/base/BaseOpener.hpp"
 #include "xnote/install/InstallType.hpp"
 #include "xnote/crypto/SecureBuffer.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/api/IRecordStore.hpp"
-#include "xnote/core/base/BaseOpener.hpp"
 #include "tools/ExpectCode.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>

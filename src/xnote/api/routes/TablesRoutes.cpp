@@ -19,11 +19,11 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/tables/Tables.hpp"
-#include "xnote/notebook/tables/RowEngine.hpp"
 #include "xnote/notebook/RepositoryRecords.hpp"
+#include "xnote/notebook/tables/RowEngine.hpp"
 #include "xnote/api/routes/TablesRoutes.hpp"
 #include "xnote/api/routes/HistoryTools.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/api/wire/Wire.hpp"
@@ -174,11 +174,6 @@ void xnote::api::TablesRoutes::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Post, base + "/columns/{c}/type", guard(this, &xnote::api::TablesRoutes::type_));
     router.add(xnote::server::Method::Delete, base + "/columns/{c}", guard(this, &xnote::api::TablesRoutes::removeColumn_));
     router.add(xnote::server::Method::Post, base + "/columns/{c}/options", guard(this, &xnote::api::TablesRoutes::options_));
-}
-
-void xnote::api::TablesRoutes::setPublisher(xnote::api::Publisher publisher)
-{
-    this->_publisher = std::move(publisher);
 }
 
 /* ------------------------------- the rows ------------------------------- */

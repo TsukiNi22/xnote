@@ -28,8 +28,8 @@ File Description:
     #define _Exception
     #include <utils/utils.hpp>               // ErrorException, ExternalCode
     #include "xnote/notebook/IRecords.hpp"   // xnote::notebook::IRecords
-    #include <algorithm>                     // std::find_if, std::remove_if, std::count_if
     #include <functional>                    // std::function
+    #include <algorithm>                     // std::find_if, std::remove_if, std::count_if
     #include <optional>                      // std::optional
     #include <cstdint>                       // std::uint64_t
     #include <string>                        // std::string, std::to_string

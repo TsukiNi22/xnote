@@ -40,8 +40,10 @@ class GraphBuilder {
 
     public:
         // ---------- Pre-Function -------- //
-        _cold void add(std::unique_ptr<xnote::graph::IProvider> provider); // runs after the ones already added
         _hot _nodiscard xnote::graph::Graph build(const xnote::graph::IGraphSource& source, const std::string& mode, const xnote::graph::Query& query) const; // GraphInvalidQuery, GraphNodeNotFound
+
+        // ------------ Function ---------- //
+        _cold inline void add(std::unique_ptr<xnote::graph::IProvider> provider) {this->_providers.push_back(std::move(provider));}; // runs after the ones already added
 
         // ------------ Operator ---------- //
         GraphBuilder& operator=(const GraphBuilder& other) = delete;

@@ -20,17 +20,17 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/tty/editor/Editor.hpp"
 #include "xnote/crypto/SecureMemory.hpp"
+#include "xnote/tty/editor/Editor.hpp"
 #include <sys/types.h>
-#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <spawn.h>
-#include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <cerrno>
 #include <string>
 
 extern char** environ;
@@ -103,7 +103,7 @@ class TempFile {
             }
             if (fd >= 0) ::close(fd);
             if (this->_fd >= 0) ::close(this->_fd);
-            ::unlink(this->_path.c_str());
+            ::(void)unlink(this->_path.c_str());
         }
 };
 

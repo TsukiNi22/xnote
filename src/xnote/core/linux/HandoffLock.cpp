@@ -54,7 +54,7 @@ int xnote::core::lock_file(const std::filesystem::path& path, std::intptr_t& han
     return why == EWOULDBLOCK ? 1 : -1;
 }
 
-void xnote::core::unlock_file(const std::intptr_t handle) noexcept
+void xnote::core::unlock_file(const std::intptr_t handle) noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     if (handle >= 0) (void)::close(static_cast<int>(handle)); // closing frees the flock; the file stays (an unlink would race a new owner)
 }
@@ -67,17 +67,17 @@ bool xnote::core::private_file(const std::filesystem::path& path)
     return S_ISREG(info.st_mode) && info.st_uid == ::geteuid() && (info.st_mode & 077) == 0;
 }
 
-void xnote::core::restrict_file(const std::filesystem::path& path)
+void xnote::core::restrict_file(const std::filesystem::path& path) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     (void)::chmod(path.c_str(), 0600);
 }
 
-long xnote::core::current_pid(void)
+long xnote::core::current_pid(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return static_cast<long>(::getpid());
 }
 
-std::string xnote::core::user_tag(void)
+std::string xnote::core::user_tag(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return std::to_string(static_cast<long>(::geteuid()));
 }

@@ -22,23 +22,23 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureBuffer.hpp"
-#include "xnote/server/Server.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/server/Server.hpp"
 #include <string_view>
 #include <functional>
-#include <optional>
-#include <utility>
 #include <httplib.h>
 #include <exception>
 #include <stdexcept>
-#include <regex>
 #include <algorithm>
+#include <optional>
 #include <charconv>
+#include <utility>
 #include <cstddef>
 #include <cstdint>
 #include <chrono>
 #include <memory>
 #include <string>
+#include <regex>
 #include <span>
 
 /* ------------------------------- helpers ------------------------------- */

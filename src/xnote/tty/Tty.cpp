@@ -20,13 +20,13 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/notebook/content/Check.hpp"
-#include "xnote/install/Levels.hpp"
 #include "xnote/notebook/content/Page.hpp"
-#include "xnote/tty/Strings.hpp"
+#include "xnote/crypto/SecureMemory.hpp"
+#include "xnote/install/Levels.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/tty/term/Text.hpp"
+#include "xnote/tty/Strings.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
 #include <cctype>
@@ -76,16 +76,6 @@ xnote::tty::Tty::~Tty()
 
 /* ---------- tools ---------- */
 
-std::string xnote::tty::Tty::tr_(const std::string_view key) const
-{
-    return xnote::tty::Strings::get(this->_config.lang, key);
-}
-
-std::string xnote::tty::Tty::tr_(const std::string_view key, const std::vector<std::pair<std::string, std::string>>& values) const
-{
-    return xnote::tty::Strings::format(this->_config.lang, key, values);
-}
-
 void xnote::tty::Tty::say_(const std::string& text, const xnote::tty::Tone tone)
 {
     this->_message = xnote::tty::Tty::Message{text, tone};
@@ -96,16 +86,6 @@ void xnote::tty::Tty::go_(const xnote::tty::Screen screen)
     if ((screen == Screen::Settings || screen == Screen::Help) && this->_screen != Screen::Settings && this->_screen != Screen::Help) this->_before = this->_screen;
     this->_screen = screen;
     this->_message.reset();
-}
-
-std::chrono::steady_clock::time_point xnote::tty::Tty::now_(void) const
-{
-    return this->_services.now ? this->_services.now() : std::chrono::steady_clock::now();
-}
-
-bool xnote::tty::Tty::mono_(void) const
-{
-    return this->_depth == xnote::tty::Depth::None;
 }
 
 xnote::tty::Tty::Session* xnote::tty::Tty::session_(void)

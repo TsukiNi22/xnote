@@ -17,17 +17,19 @@ File Description:
 ##  The terminal of a Linux process: termios raw mode on the controlling terminal, poll and read
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Exception
 #define _Platform
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/ITerminal.hpp"
 #include <sys/ioctl.h>
-#include <unistd.h>
 #include <termios.h>
+#include <unistd.h>
+#include <cstdlib>
 #include <poll.h>
 #include <cerrno>
-#include <cstdlib>
 #include <string>
 
 namespace {
@@ -106,14 +108,14 @@ class PosixTerminal final: public xnote::tty::ITerminal {
             return n == 0 ? xnote::tty::ITerminal::END : static_cast<std::size_t>(n);
         }
 
-        void write(const std::string_view bytes) override {this->put_(bytes);}
+        void write(const std::string_view bytes) override {this->put_(bytes);};
 
-        ~PosixTerminal() override {this->leave();}
+        ~PosixTerminal() override {this->leave();};
 };
 
 } // namespace
 
-bool xnote::tty::is_terminal(void)
+bool xnote::tty::is_terminal(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return ::isatty(STDIN_FILENO) == 1 && ::isatty(STDOUT_FILENO) == 1;
 }

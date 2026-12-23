@@ -148,7 +148,7 @@ xnote::install::Targets::Targets(const xnote::install::IBaseOpener& opener, xnot
 {
 }
 
-bool xnote::install::Targets::writableAt(const std::filesystem::path& path)
+bool xnote::install::Targets::writableAt(const std::filesystem::path& path) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return can_write_at(path);
 }
@@ -293,11 +293,6 @@ bool xnote::install::Targets::isRemovable(const std::filesystem::path& path) con
         if (under(path, drive.path)) return true;
     }
     return false;
-}
-
-fs::path xnote::install::Targets::defaultFolder(void) const
-{
-    return this->_config.home.empty() ? this->_config.data : this->_config.home / "xnote";
 }
 
 xnote::install::Payload xnote::install::Targets::payload(void) const

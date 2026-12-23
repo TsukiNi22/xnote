@@ -20,12 +20,12 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/RepositoryRecords.hpp"
+#include "xnote/notebook/demo/Starter.hpp"
 #include "xnote/storage/StorageType.hpp"
+#include "xnote/core/base/BaseStore.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/notebook/Notebook.hpp"
-#include "xnote/notebook/demo/Starter.hpp"
 #include "xnote/server/Router.hpp"
-#include "xnote/core/base/BaseStore.hpp"
 #include "xnote/storage/Base.hpp"
 #include "xnote/api/Api.hpp"
 #include "tools/TempDir.hpp"
@@ -100,10 +100,7 @@ class NotebookRoutesTest: public ::testing::Test {
             return this->_router.dispatch(request);
         }
 
-        Response add(const std::string& kind, const std::string& data, const std::string& id = "")
-        {
-            return this->call(Method::Post, "/api/v1/b/main/" + kind, "{\"author\":\"Ines\",\"data\":" + data + (id.empty() ? "" : ",\"id\":\"" + id + "\"") + "}");
-        }
+        Response add(const std::string& kind, const std::string& data, const std::string& id = "") {return this->call(Method::Post, "/api/v1/b/main/" + kind, "{\"author\":\"Ines\",\"data\":" + data + (id.empty() ? "" : ",\"id\":\"" + id + "\"") + "}");};
 };
 
 bool has(const Response& response, const std::string& text)

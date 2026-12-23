@@ -329,7 +329,7 @@ void xnote::window::WebKitGtk::wait(void)
     }
 }
 
-void xnote::window::WebKitGtk::close(void) noexcept
+void xnote::window::WebKitGtk::close(void) noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (the state is only complete in the .cpp)
 {
     this->_state->quit(); // the window itself is destroyed by wait() (or the destructor), on the main thread
 }
@@ -343,7 +343,7 @@ bool xnote::window::WebKitGtk::focus(void) noexcept
     return true;
 }
 
-std::string xnote::window::WebKitGtk::name(void) const
+std::string xnote::window::WebKitGtk::name(void) const // xstyle: ignore CPP-SINGLE-STATEMENT (the state is only complete in the .cpp)
 {
     return this->_state->libraries.gtk4 ? "webkitgtk-6.0" : "webkitgtk-4.1";
 }

@@ -19,8 +19,8 @@ File Description:
 
 #include "xnote/notebook/RepositoryRecords.hpp"
 #include "xnote/storage/StorageType.hpp"
-#include "xnote/notebook/Notebook.hpp"
 #include "xnote/core/base/BaseStore.hpp"
+#include "xnote/notebook/Notebook.hpp"
 #include <cstdint>
 #include <string>
 

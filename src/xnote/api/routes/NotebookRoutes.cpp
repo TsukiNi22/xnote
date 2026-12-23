@@ -21,15 +21,15 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/content/ContentSettings.hpp"
+#include "xnote/notebook/content/Templates.hpp"
+#include "xnote/notebook/content/Check.hpp"
 #include "xnote/notebook/NotebookType.hpp"
 #include "xnote/storage/StorageType.hpp"
-#include "xnote/notebook/content/Templates.hpp"
 #include "xnote/notebook/Notebook.hpp"
 #include "xnote/notebook/IRecords.hpp"
 #include "xnote/server/ServerType.hpp"
 #include "xnote/api/IRecordStore.hpp"
 #include "xnote/notebook/Agenda.hpp"
-#include "xnote/notebook/content/Check.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/api/wire/Wire.hpp"

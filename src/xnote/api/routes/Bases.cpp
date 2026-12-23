@@ -20,15 +20,15 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/api/routes/BasesBody.hpp"
 #include "xnote/install/BaseCatalog.hpp"
 #include "xnote/install/InstallType.hpp"
 #include "xnote/server/ServerType.hpp"
 #include "xnote/api/IRecordStore.hpp"
-#include "xnote/api/routes/BasesBody.hpp"
-#include "xnote/api/ApiType.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/api/wire/Wire.hpp"
+#include "xnote/api/ApiType.hpp"
 #include "xnote/api/Api.hpp"
 #include <shared_mutex>
 #include <string_view>

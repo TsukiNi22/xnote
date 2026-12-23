@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the child process in a Job object (Windows)
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <tlhelp32.h>
+#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 
 #define _Attribute
 #define _Exception
@@ -26,11 +26,11 @@ File Description:
 #include "xnote/window/ChildProcess.hpp"
 #include <gtest/gtest.h>
 #include <algorithm>
-#include <cctype>
 #include <cstdlib>
-#include <set>
+#include <cctype>
 #include <string>
 #include <vector>
+#include <set>
 
 namespace {
 std::string system_file(const char* name)

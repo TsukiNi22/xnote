@@ -20,17 +20,17 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>          // _cold, _hot, _nodiscard
-    #include "../BackgroundJob.hpp" // xnote::api::BackgroundJob
+    #include <utils/utils.hpp>             // _cold, _hot, _nodiscard
     #include "../../server/ServerType.hpp" // xnote::server::Request, Response
     #include "../../server/Router.hpp"     // xnote::server::Router
+    #include "../BackgroundJob.hpp"        // xnote::api::BackgroundJob
     #include "../Api.hpp"                  // xnote::api::Api, Publisher
-    #include <functional>               // std::function
-    #include <cstdint>                  // std::uint64_t
-    #include <memory>                   // std::shared_ptr
-    #include <string>                   // std::string
-    #include <mutex>                    // std::mutex
-    #include <map>                      // std::map
+    #include <functional>                  // std::function
+    #include <cstdint>                     // std::uint64_t
+    #include <memory>                      // std::shared_ptr
+    #include <string>                      // std::string
+    #include <mutex>                       // std::mutex
+    #include <map>                         // std::map
 
 namespace xnote::api { // namespace start
 
@@ -44,9 +44,8 @@ using BlobSweep = std::function<std::uint64_t(const std::string& base)>;
 /* CLASS */
 
 class HistoryRoutes {
-    public:
-        struct Job; // one purge: its state and its thread (defined in HistoryRoutes.cpp)
     private:
+        struct Job; // one purge: its state and its thread (defined in HistoryRoutes.cpp)
         const xnote::api::Api& _api;
         xnote::api::Publisher _publisher; // events `job`
         xnote::api::BlobSweep _sweep;     // none: the blobs stage removes nothing
@@ -70,12 +69,12 @@ class HistoryRoutes {
     public:
         // ---------- Pre-Function -------- //
         _cold void install(xnote::server::Router& router); // adds the routes; the object must outlive the router
-        _cold void end(void); // joins the purge jobs (the core calls it before the opener ends)
 
         // ------------ Function ---------- //
         /* setter */
         _cold inline void setPublisher(xnote::api::Publisher publisher) {this->_publisher = std::move(publisher);}; // before install
         _cold inline void setSweep(xnote::api::BlobSweep sweep)         {this->_sweep = std::move(sweep);};         // before install
+        _cold inline void end(void)                                     {xnote::api::joinAll(this->_jobs, this->_lock);}; // joins the purge jobs (the core calls it before the opener ends)
 
         // ------------ Operator ---------- //
         HistoryRoutes& operator=(const HistoryRoutes& other) = delete;

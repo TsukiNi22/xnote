@@ -25,8 +25,8 @@ File Description:
 #include "xnote/storage/Repository.hpp"
 #include "xnote/storage/Sql.hpp"
 #include <string_view>
-#include <algorithm>
 #include <functional>
+#include <algorithm>
 #include <sqlite3.h>
 #include <optional>
 #include <yyjson.h>

@@ -17,9 +17,9 @@ File Description:
 ##  WebView2 window: COM API called directly, InPrivate, temp data folder wiped on close, navigation limited to the core's origin
 \**************************************************************/
 
+#include <wrl/client.h>
 #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <objbase.h>
-#include <wrl/client.h>
 
 // The SDK header of third_party/webview2, by a relative path: the module and the unit tests both compile this file
 #pragma GCC diagnostic push
@@ -38,8 +38,8 @@ File Description:
 #include "xnote/window/WebView2.hpp"
 #include "xnote/window/OpenUrl.hpp"
 #include "xnote/window/Win32.hpp"
-#include <type_traits>
 #include <system_error>
+#include <type_traits>
 #include <filesystem>
 #include <functional>
 #include <fstream>
@@ -72,7 +72,7 @@ class Callback final: public Handler {
             *object = nullptr;
             return E_NOINTERFACE;
         }
-        ULONG STDMETHODCALLTYPE AddRef(void) override {return ++this->_references;}
+        ULONG STDMETHODCALLTYPE AddRef(void) override {return ++this->_references;};
         ULONG STDMETHODCALLTYPE Release(void) override
         {
             const ULONG count = --this->_references;
@@ -80,7 +80,7 @@ class Callback final: public Handler {
             if (count == 0) delete this;
             return count;
         }
-        HRESULT STDMETHODCALLTYPE Invoke(Args... args) override {return this->_function(args...);}
+        HRESULT STDMETHODCALLTYPE Invoke(Args... args) override {return this->_function(args...);};
         Callback(std::function<HRESULT(Args...)> function, const IID& iid): _function{std::move(function)}, _iid{iid} {}
 };
 
@@ -319,11 +319,11 @@ void xnote::window::WebView2Window::open(const std::string& url)
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(controller.Get()));
 
     // Settings: no autofill, no saved password, no devtools or menu outside Debug, nothing that leaves the page
-#ifdef NDEBUG
-    const bool debug = false;
-#else
-    const bool debug = this->_options.devtools;
-#endif
+    #ifdef NDEBUG
+        const bool debug = false;
+    #else
+        const bool debug = this->_options.devtools;
+    #endif
     Microsoft::WRL::ComPtr<ICoreWebView2Settings> settings;
 
     if (SUCCEEDED(webview->get_Settings(&settings))) {

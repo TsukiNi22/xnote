@@ -33,7 +33,9 @@ namespace xnote::api { // namespace start
 class IRecordStore;
 } // namespace end
 
-namespace xnote::storage::blobs { class BlobService; } // blobs of a base (M4)
+namespace xnote::storage::blobs { // namespace start
+class BlobService;
+} // namespace end
 
 namespace xnote::install { // namespace start
 //----------------------------------------------------------------//

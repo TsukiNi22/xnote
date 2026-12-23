@@ -19,8 +19,8 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/Agenda.hpp"
 #include "xnote/notebook/content/Page.hpp"
+#include "xnote/notebook/Agenda.hpp"
 #include "tools/FakeRecords.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>

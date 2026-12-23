@@ -21,16 +21,16 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/RepositoryRecords.hpp"
-#include "xnote/storage/sealed/SealedType.hpp"
-#include "xnote/install/InstallType.hpp"
-#include "xnote/notebook/Notebook.hpp"
-#include "xnote/notebook/demo/Starter.hpp"
-#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/RepositoryRecords.hpp"
-#include "xnote/core/base/BaseOpener.hpp"
-#include "xnote/guard/Destruct.hpp"
+#include "xnote/storage/sealed/SealedType.hpp"
 #include "xnote/storage/blobs/BlobService.hpp"
 #include "xnote/storage/blobs/BlobStore.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
+#include "xnote/notebook/demo/Starter.hpp"
+#include "xnote/core/base/BaseOpener.hpp"
+#include "xnote/install/InstallType.hpp"
+#include "xnote/notebook/Notebook.hpp"
+#include "xnote/guard/Destruct.hpp"
 #include "xnote/storage/Base.hpp"
 #include <system_error>
 #include <string_view>
@@ -122,14 +122,12 @@ xnote::install::OpenedBase xnote::core::BaseOpener::adopt_(const std::filesystem
                 return xnote::notebook::tables::Tables(records).split();
             }).get();
         } catch (...) {
-            /* the next open tries again */
         }
     }
     opened.blobs = live.blobs.get();
     try {
         (void)live.blobs->sweep(); // orphans of a crash; a read-only open does nothing
     } catch (...) {
-        /* the next open tries again */
     }
     std::lock_guard<std::mutex> lock(this->_lock);
 
@@ -246,11 +244,6 @@ xnote::install::UnlockOutcome xnote::core::BaseOpener::unlock(const xnote::insta
     }
     outcome.opened = this->adopt_(entry.folder, std::move(worker));
     return outcome;
-}
-
-xnote::install::OpenedBase xnote::core::BaseOpener::open(const xnote::install::BaseEntry& entry, const bool readOnly)
-{
-    return this->adopt_(entry.folder, std::make_unique<xnote::storage::BaseWorker>(entry.folder, readOnly));
 }
 
 /* ------------------------------- lock, wipe ------------------------------- */

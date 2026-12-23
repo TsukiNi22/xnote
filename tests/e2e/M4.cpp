@@ -41,7 +41,7 @@ class M4E2e: public E2eTest {
         std::string _b = "notebook"; // the id of the base under test
         const std::string _author = R"("author":"Ana Example")";
 
-        std::string path(const std::string& tail) const {return "/api/v1/b/" + this->_b + tail;}
+        std::string path(const std::string& tail) const {return "/api/v1/b/" + this->_b + tail;};
 
         // The Open base of the command line (id notebook)
         void startOpen(void)

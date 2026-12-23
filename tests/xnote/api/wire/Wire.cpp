@@ -18,8 +18,8 @@ File Description:
 \**************************************************************/
 
 #include "xnote/storage/StorageType.hpp"
-#include "xnote/api/ApiType.hpp"
 #include "xnote/api/wire/Wire.hpp"
+#include "xnote/api/ApiType.hpp"
 #include <gtest/gtest.h>
 #include <string>
 

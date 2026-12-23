@@ -46,11 +46,11 @@ void xnote::window::ChildProcess::start(const std::vector<std::string>& argv)
 
     for (std::string& argument: copy) pointers.push_back(argument.data());
     pointers.push_back(nullptr);
-    if (pipe2(report, O_CLOEXEC) != 0) _unlikely
+    if (pipe2(report, O_CLOEXEC) != 0) _unlikely // xstyle: ignore LU-SYSCALL
         throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowSpawnFailed, "pipe failed");
 
     const pid_t parent = getpid();
-    const pid_t pid = fork();
+    const pid_t pid = fork(); // xstyle: ignore LU-SYSCALL
 
     if (pid < 0) {
         close(report[0]);
@@ -66,9 +66,9 @@ void xnote::window::ChildProcess::start(const std::vector<std::string>& argv)
         if (getppid() != parent) _exit(127); // the core is already gone
         setpgid(0, 0);
         if (null >= 0) {
-            (void)dup2(null, 0);
-            (void)dup2(null, 1);
-            (void)dup2(null, 2);
+            (void)dup2(null, 0); // xstyle: ignore LU-SYSCALL
+            (void)dup2(null, 1); // xstyle: ignore LU-SYSCALL
+            (void)dup2(null, 2); // xstyle: ignore LU-SYSCALL
             if (null > 2) close(null);
         }
         (void)execv(pointers[0], pointers.data());
@@ -120,7 +120,7 @@ void xnote::window::ChildProcess::terminate(void) noexcept
     this->_pid.compare_exchange_strong(pid, -1);
 }
 
-bool xnote::window::ChildProcess::running(void) const noexcept
+bool xnote::window::ChildProcess::running(void) const noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return this->_pid.load() > 0;
 }

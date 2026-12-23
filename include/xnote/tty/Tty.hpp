@@ -31,14 +31,15 @@ File Description:
     #include "../install/BaseCatalog.hpp"         // xnote::install::BaseCatalog
     #include "../crypto/SecureBuffer.hpp"         // xnote::crypto::SecureBuffer
     #include "../api/IRecordStore.hpp"            // xnote::api::IRecordStore
-    #include "../api/ApiType.hpp"                 // xnote::api::BaseInfo
     #include "editor/TextEditor.hpp"              // xnote::tty::TextEditor
+    #include "../api/ApiType.hpp"                 // xnote::api::BaseInfo
     #include "term/KeyParser.hpp"                 // xnote::tty::KeyParser
-    #include "ITerminal.hpp"                      // xnote::tty::ITerminal
     #include "term/Painter.hpp"                   // xnote::tty::Painter
-    #include "TtyType.hpp"                        // Style, Lang, Key
-    #include "Panic.hpp"                          // xnote::tty::PanicKeys
+    #include "ITerminal.hpp"                      // xnote::tty::ITerminal
     #include "term/Grid.hpp"                      // xnote::tty::Grid
+    #include "TtyType.hpp"                        // Style, Lang, Key
+    #include "Strings.hpp"                        // xnote::tty::Strings
+    #include "Panic.hpp"                          // xnote::tty::PanicKeys
     #include <functional>                         // std::function
     #include <optional>                           // std::optional
     #include <cstddef>                            // std::size_t
@@ -230,12 +231,8 @@ class Tty {
 
         // ---------- Pre-Function -------- //
         /* tools */
-        _hot _nodiscard std::string tr_(const std::string_view key) const;
-        _hot _nodiscard std::string tr_(const std::string_view key, const std::vector<std::pair<std::string, std::string>>& values) const;
         _cold void say_(const std::string& text, const xnote::tty::Tone tone);
         _cold void go_(const xnote::tty::Screen screen);
-        _hot _nodiscard std::chrono::steady_clock::time_point now_(void) const;
-        _cold _nodiscard bool mono_(void) const;
         _cold _nodiscard xnote::tty::Tty::Session* session_(void); // the base on show, none if lost
         _cold void present_(const bool full); // the grid to the terminal: the rows that changed
 
@@ -294,6 +291,12 @@ class Tty {
         _cold void drawHelp_(const xnote::tty::Painter& painter, const xnote::tty::Rect& rect);
         _cold _nodiscard std::vector<xnote::tty::Hint> hints_(void) const;
         _cold _nodiscard std::string label_(void) const;
+
+        // ------------ Function ---------- //
+        _hot _nodiscard inline std::string tr_(const std::string_view key) const                                                                 {return xnote::tty::Strings::get(this->_config.lang, key);};
+        _hot _nodiscard inline std::string tr_(const std::string_view key, const std::vector<std::pair<std::string, std::string>>& values) const {return xnote::tty::Strings::format(this->_config.lang, key, values);};
+        _hot _nodiscard inline std::chrono::steady_clock::time_point now_(void) const                                                            {return this->_services.now ? this->_services.now() : std::chrono::steady_clock::now();};
+        _cold _nodiscard inline bool mono_(void) const                                                                                           {return this->_depth == xnote::tty::Depth::None;};
 
     public:
         // ---------- Pre-Function -------- //

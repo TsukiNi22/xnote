@@ -17,6 +17,8 @@ File Description:
 ##  Tests of the terminal UI on a fake terminal and a fake base opener: screens, keys, unlock, edit, panic, wipe
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>

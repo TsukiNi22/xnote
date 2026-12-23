@@ -34,7 +34,7 @@ namespace xnote::notebook { // namespace start
 //----------------------------------------------------------------//
 /* FUNCTION */
 
-_hot _nodiscard inline bool isSpace(const char c) {return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v';};
+_hot _nodiscard inline bool isSpace(const char c)   {return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v';};
 _hot _nodiscard inline bool isControl(const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7f;};
 
 // The text without the spaces of its two ends

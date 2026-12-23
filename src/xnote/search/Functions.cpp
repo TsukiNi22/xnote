@@ -70,7 +70,7 @@ std::string string_json(const std::string& text)
 
 std::vector<xnote::search::Doc> docs_of(sqlite3_value** argv)
 {
-    if (sqlite3_value_type(argv[0]) == SQLITE_NULL || sqlite3_value_int(argv[3]) != 0) return {};
+    if (sqlite3_value_type(argv[0]) == SQLITE_NULL || sqlite3_value_int(argv[3]) != 0) return {}; // xstyle: ignore LU-ARGS (SQL function arguments, not the command line)
     return xnote::search::Extract::rows(text_arg(argv[0]), text_arg(argv[1]), text_arg(argv[2]), text_arg(argv[4]));
 }
 

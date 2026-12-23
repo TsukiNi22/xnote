@@ -21,18 +21,18 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/content/ContentSettings.hpp"
+#include "xnote/api/routes/HistoryTools.hpp"
+#include "xnote/api/routes/SearchRoutes.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
 #include "xnote/search/SearchType.hpp"
-#include "xnote/api/routes/HistoryTools.hpp"
-#include "xnote/api/routes/SearchRoutes.hpp"
-#include "xnote/search/Engine.hpp"
-#include "xnote/search/Index.hpp"
-#include "xnote/search/Match.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/search/Engine.hpp"
 #include "xnote/api/wire/Wire.hpp"
 #include "xnote/api/wire/Json.hpp"
+#include "xnote/search/Index.hpp"
+#include "xnote/search/Match.hpp"
 #include <functional>
 #include <exception>
 #include <algorithm>
@@ -223,7 +223,7 @@ bool damaged(const std::exception_ptr& error)
 
 /* ------------------------------- wire ------------------------------- */
 
-std::string xnote::api::SearchRoutes::resultJson(const xnote::search::Result& result)
+std::string xnote::api::SearchRoutes::resultJson(const xnote::search::Result& result) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return result_json(result);
 }
@@ -234,7 +234,7 @@ std::string xnote::api::SearchRoutes::queryJson(const xnote::search::Results& re
         + ",\"partial\":" + (results.partial ? "true" : "false") + "}";
 }
 
-std::string xnote::api::SearchRoutes::baseLang(xnote::storage::Repository& repository)
+std::string xnote::api::SearchRoutes::baseLang(xnote::storage::Repository& repository) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return base_lang(repository);
 }
@@ -264,11 +264,6 @@ void xnote::api::SearchRoutes::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Get, base, guard(this, &xnote::api::SearchRoutes::search_));
     router.add(xnote::server::Method::Get, base + "/status", guard(this, &xnote::api::SearchRoutes::status_));
     router.add(xnote::server::Method::Post, base + "/rebuild", guard(this, &xnote::api::SearchRoutes::rebuild_));
-}
-
-void xnote::api::SearchRoutes::end(void)
-{
-    xnote::api::joinAll(this->_jobs, this->_lock);
 }
 
 xnote::api::SearchRoutes::~SearchRoutes()

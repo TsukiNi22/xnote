@@ -20,8 +20,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/content/Links.hpp"
-#include "xnote/notebook/demo/Demo.hpp"
 #include "xnote/notebook/content/Page.hpp"
+#include "xnote/notebook/demo/Demo.hpp"
 #include "tools/FakeRecords.hpp"
 #include <gtest/gtest.h>
 #include <yyjson.h>

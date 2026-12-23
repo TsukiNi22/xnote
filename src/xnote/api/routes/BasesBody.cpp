@@ -21,9 +21,9 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/api/wire/Wire.hpp"
-#include "xnote/crypto/SecureBuffer.hpp"
 #include "xnote/api/routes/BasesBody.hpp"
+#include "xnote/crypto/SecureBuffer.hpp"
+#include "xnote/api/wire/Wire.hpp"
 #include <string_view>
 #include <cstdint>
 #include <cstddef>

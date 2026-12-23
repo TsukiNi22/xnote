@@ -32,8 +32,8 @@ File Description:
     #include "../server/ServerType.hpp"      // xnote::server::Request, Response, Handler
     #include "../server/Router.hpp"          // xnote::server::Router
     #include "IRecordStore.hpp"              // xnote::api::IRecordStore
+    #include "routes/Blobs.hpp"              // xnote::api::Blobs
     #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
-    #include "routes/Blobs.hpp"                      // xnote::api::Blobs
     #include <shared_mutex>                  // std::shared_mutex
     #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path
@@ -72,7 +72,7 @@ struct InstallContext {
 
 // Routes of ARCHITECTURE section 6; the stores stay owned by the caller (remove a base only once the server is stopped)
 class Api {
-    public:
+    public: // xstyle: ignore CPP-ACCESS-ORDER (nested types the members and the callers both name)
         struct Job; // a wizard run: its state, its result, its thread (defined in Install.cpp)
         struct Listed { // a base as GET /bases lists it
             xnote::api::BaseInfo info;
@@ -148,7 +148,6 @@ class Api {
         // ---------- Pre-Function -------- //
         _cold void install(xnote::server::Router& router); // adds the routes; the api must outlive the router
         _cold void addBlobs(const std::string& id, xnote::storage::blobs::BlobService& blobs); // the blob routes of a base added by addBase (tests, demo); the opener gives its own with the base
-        _cold void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store); // its changes go to the publisher; replaces a base with the same id
         _cold void removeBase(const std::string& id);
         _cold _nodiscard std::uint64_t sweepBlobs(const std::string& id) const; // the blob sweep of an unlocked base (rows removed; 0 without blobs), the registry held shared so a lock waits for it
         _cold _nodiscard std::vector<xnote::api::Api::Listed> listed(void) const; // every base in the order of GET /bases, with the store of the unlocked ones (a snapshot: a lock may come after it)
@@ -161,9 +160,10 @@ class Api {
 
         // ------------ Function ---------- //
         /* setter */
-        _cold inline void setInstall(const xnote::api::InstallContext& install) {this->_install = install;}; // before install
-        _cold inline void setSession(const xnote::api::SessionInfo& session)    {this->_session = session;}; // before install
-        _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)      {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
+        _cold inline void setInstall(const xnote::api::InstallContext& install)                      {this->_install = install;}; // before install
+        _cold inline void setSession(const xnote::api::SessionInfo& session)                         {this->_session = session;}; // before install
+        _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)                           {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it
+        _cold inline void addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store) {this->register_(info, store);}; // its changes go to the publisher; replaces a base with the same id
 
         // ------------ Operator ---------- //
         Api& operator=(const Api& other) = delete;

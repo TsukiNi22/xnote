@@ -58,11 +58,6 @@ std::string xnote::notebook::Days::date(const std::int64_t number)
     return text;
 }
 
-std::string xnote::notebook::Days::add(const std::string_view date, const std::int64_t days)
-{
-    return Days::date(Days::number(date) + days);
-}
-
 std::string xnote::notebook::Days::week(const std::string_view date)
 {
     const std::int64_t n = Days::number(date);

@@ -17,8 +17,8 @@ File Description:
 ##  [[links]] of a Markdown body and the folding of titles
 \**************************************************************/
 
-#include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/content/Links.hpp"
+#include "xnote/notebook/Chars.hpp"
 #include <string_view>
 #include <cstddef>
 #include <utility>

@@ -25,11 +25,11 @@ File Description:
 #include "xnote/server/ServerType.hpp"
 #include "xnote/api/IWorkerAccess.hpp"
 #include "xnote/api/IRecordStore.hpp"
-#include "xnote/server/Router.hpp"
-#include "xnote/search/Index.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/server/Router.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/api/wire/Wire.hpp"
+#include "xnote/search/Index.hpp"
 #include "xnote/api/Api.hpp"
 #include <shared_mutex>
 #include <string_view>
@@ -138,11 +138,6 @@ void xnote::api::Api::addBlobs(const std::string& id, xnote::storage::blobs::Blo
     const auto it = this->_bases.find(id);
 
     if (it != this->_bases.end()) it->second.blobs = &blobs;
-}
-
-void xnote::api::Api::addBase(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store)
-{
-    this->register_(info, store);
 }
 
 void xnote::api::Api::register_(const xnote::api::BaseInfo& info, xnote::api::IRecordStore& store, xnote::storage::blobs::BlobService* blobs) const

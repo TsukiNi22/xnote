@@ -111,7 +111,7 @@ bool xnote::server::Access::hasSession(const std::string_view cookieHeader) cons
     return found;
 }
 
-std::string xnote::server::Access::cookie(const std::string_view session) const
+std::string xnote::server::Access::cookie(const std::string_view session) const // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local define)
 {
     return std::string(XNOTE_COOKIE_NAME) + "=" + std::string(session) + "; Path=/; HttpOnly; SameSite=Strict";
 }

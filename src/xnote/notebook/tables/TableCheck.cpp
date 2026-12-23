@@ -20,8 +20,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/tables/TableCheck.hpp"
-#include "xnote/notebook/tables/Cell.hpp"
 #include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/tables/Cell.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>
@@ -371,12 +371,12 @@ std::string optionsJson(const Column& one)
 }
 
 // ---------- Ids ---------- //
-bool xnote::notebook::tables::TableCheck::isTableId(const std::string_view id)
+bool xnote::notebook::tables::TableCheck::isTableId(const std::string_view id) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return isName(id, Limits::id);
 }
 
-bool xnote::notebook::tables::TableCheck::isRowPart(const std::string_view id)
+bool xnote::notebook::tables::TableCheck::isRowPart(const std::string_view id) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return isName(id, Limits::id - 1);
 }

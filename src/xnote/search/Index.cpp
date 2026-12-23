@@ -52,7 +52,7 @@ bool read_only(sqlite3* db)
 
 /* ------------------------------- Index ------------------------------- */
 
-std::size_t xnote::search::Index::queued(sqlite3* db)
+std::size_t xnote::search::Index::queued(sqlite3* db) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return static_cast<std::size_t>(integer(db, "SELECT count(*) FROM search_queue"));
 }
@@ -95,7 +95,7 @@ std::size_t xnote::search::Index::flush(sqlite3* db)
     return moved;
 }
 
-bool xnote::search::Index::building(sqlite3* db)
+bool xnote::search::Index::building(sqlite3* db) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return integer(db, "SELECT count(*) FROM meta WHERE key = 'search_rebuild'") > 0;
 }

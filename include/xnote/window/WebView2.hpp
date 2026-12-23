@@ -48,6 +48,7 @@ class WebView2Window final: public xnote::window::IWindow {
         bool _com = false; // CoInitializeEx done by this object
         std::atomic<bool> _closing{false};
 
+        // ---------- Pre-Function -------- //
         void cleanup(void) noexcept; // controller closed, window destroyed, folder wiped (about 3 s of retries while the browser process lets go of its files)
 
     public:

@@ -63,7 +63,6 @@ class Painter {
         _cold _nodiscard static bool parseStyle(const std::string_view name, xnote::tty::Style& style); // false: unknown
 
         /* drawing */
-        _cold void background(xnote::tty::Grid& grid) const; // the whole grid
         _cold int title(xnote::tty::Grid& grid, const int y, const std::string_view title, const std::string_view info) const; // the rows used
         _cold _nodiscard xnote::tty::Rect panel(xnote::tty::Grid& grid, const xnote::tty::Rect& outer, const std::string_view label) const; // the frame; the inner rectangle
         _hot void row(xnote::tty::Grid& grid, const int x, const int y, const int w, const std::string_view left, const std::string_view right, const bool selected, const xnote::tty::Tone tone = xnote::tty::Tone::Normal) const;
@@ -76,6 +75,7 @@ class Painter {
         /* getter */
         _cold _nodiscard inline xnote::tty::Style style(void) const           {return this->_style;};
         _cold _nodiscard inline const xnote::tty::Palette& colors(void) const {return this->_palette;};
+        _cold inline void background(xnote::tty::Grid& grid) const            {grid.clear(this->attr_(this->_palette.fg, this->_palette.bg));}; // the whole grid
 
         // ---------- Constructor --------- //
         Painter(const xnote::tty::Style style, const bool dark, const bool mono);

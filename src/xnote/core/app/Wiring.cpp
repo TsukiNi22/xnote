@@ -19,12 +19,12 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/install/Levels.hpp"
-#include "xnote/storage/Base.hpp"
 #include "xnote/core/app/Signals.hpp"
 #include "xnote/core/app/Wiring.hpp"
-#include "xnote/core/app/Front.hpp"
 #include "xnote/core/base/Roots.hpp"
+#include "xnote/install/Levels.hpp"
+#include "xnote/core/app/Front.hpp"
+#include "xnote/storage/Base.hpp"
 #include <filesystem>
 #include <cstdlib>
 #include <string>

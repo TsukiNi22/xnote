@@ -326,7 +326,7 @@ bool is_empty(const xnote::search::Doc& doc)
 
 /* ------------------------------- Extract ------------------------------- */
 
-bool xnote::search::Extract::indexed(const std::string_view kind)
+bool xnote::search::Extract::indexed(const std::string_view kind) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return is_translated_kind(kind) || kind == "templates" || kind == "media" || kind == "tables" || kind == "rows";
 }

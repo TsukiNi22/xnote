@@ -100,7 +100,7 @@ TEST(SearchText, FoldAccentsAndLigatures) {
 }
 
 TEST(SearchText, Damerau) {
-    EXPECT_EQ(Text::damerau(U"calibration", U"calibraiton", 2), 1u);
+    EXPECT_EQ(Text::damerau(U"calibration", U"calibraiton", 2), 1u); // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
     EXPECT_EQ(Text::damerau(U"abc", U"wxyz", 1), 2u);
     EXPECT_EQ(Text::damerau(U"sensor", U"sensor", 2), 0u);
 }

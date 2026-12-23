@@ -59,7 +59,7 @@ xnote::storage::blobs::UploadResult xnote::storage::blobs::BlobService::upload(c
     if (this->_worker.getBase().isReadOnly()) _unlikely
         throw utils::exception::ErrorException(ExternalCode::StorageReadOnly, "the base is open read-only");
     upload = this->_store.begin(declared, length);
-    pump([this, &upload](const std::span<const std::uint8_t> bytes) {
+    (void)pump([this, &upload](const std::span<const std::uint8_t> bytes) {
         if (this->_store.isClosed()) _unlikely
             throw utils::exception::ErrorException(ExternalCode::StorageBaseClosed, "the base is closed");
         upload->write(bytes);
@@ -100,11 +100,6 @@ xnote::storage::blobs::Blob xnote::storage::blobs::BlobService::info(const std::
     if (!found.has_value()) _unlikely
         throw utils::exception::ErrorException(ExternalCode::StorageBlobNotFound, "no such blob");
     return *found;
-}
-
-void xnote::storage::blobs::BlobService::read(const xnote::storage::blobs::Blob& blob, const xnote::storage::blobs::ByteRange range, const xnote::crypto::ByteSink& sink) const
-{
-    this->_store.read(blob, range, sink);
 }
 
 void xnote::storage::blobs::BlobService::remove(const std::string_view id)

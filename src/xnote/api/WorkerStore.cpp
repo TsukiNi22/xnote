@@ -55,4 +55,3 @@ xnote::storage::Record xnote::api::WorkerStore::remove(const std::string& kind, 
 {
     return this->run_([kind, id, rev, author](xnote::storage::Repository& repository) {return repository.remove(kind, id, rev, author);});
 }
-

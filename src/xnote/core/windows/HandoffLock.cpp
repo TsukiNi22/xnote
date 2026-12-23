@@ -46,7 +46,7 @@ int xnote::core::lock_file(const std::filesystem::path& path, std::intptr_t& han
     return GetLastError() == ERROR_SHARING_VIOLATION || GetLastError() == ERROR_ACCESS_DENIED ? 1 : -1;
 }
 
-void xnote::core::unlock_file(const std::intptr_t handle) noexcept
+void xnote::core::unlock_file(const std::intptr_t handle) noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     if (handle != -1) CloseHandle(reinterpret_cast<HANDLE>(handle));
 }
@@ -58,12 +58,12 @@ bool xnote::core::private_file(const std::filesystem::path& path)
     return std::filesystem::is_regular_file(path, error) && !std::filesystem::is_symlink(path, error);
 }
 
-void xnote::core::restrict_file(const std::filesystem::path& path)
+void xnote::core::restrict_file(const std::filesystem::path& path) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     (void)path; // the ACL of the folder is the user's
 }
 
-long xnote::core::current_pid(void)
+long xnote::core::current_pid(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return static_cast<long>(GetCurrentProcessId());
 }

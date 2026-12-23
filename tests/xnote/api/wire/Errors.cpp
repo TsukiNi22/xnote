@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the error mapping: exception code to HTTP status and wire code
 \**************************************************************/
 
-#include "xnote/api/Support.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/api/Support.hpp"
 #include <gtest/gtest.h>
 #include <exception>
 #include <string>
@@ -31,7 +31,7 @@ namespace {
 
 // A foreign exception (not a libutils one): the message must never leave the process
 struct Foreign: public std::exception {
-    const char* what() const noexcept override {return "boom: /home/someone/file";};
+    const char* what(void) const noexcept override {return "boom: /home/someone/file";};
 };
 
 xnote::api::Failure describe(const Code code, const std::string& info = "")

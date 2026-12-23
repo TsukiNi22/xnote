@@ -97,11 +97,6 @@ void xnote::tty::Painter::box_(xnote::tty::Grid& grid, const xnote::tty::Rect& r
     }
 }
 
-void xnote::tty::Painter::background(xnote::tty::Grid& grid) const
-{
-    grid.clear(this->attr_(this->_palette.fg, this->_palette.bg));
-}
-
 int xnote::tty::Painter::title(xnote::tty::Grid& grid, const int y, const std::string_view title, const std::string_view info) const
 {
     const xnote::tty::Palette& p = this->_palette;

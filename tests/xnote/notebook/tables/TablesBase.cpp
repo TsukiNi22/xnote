@@ -19,10 +19,10 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/tables/Tables.hpp"
-#include "xnote/notebook/tables/RowEngine.hpp"
 #include "xnote/notebook/RepositoryRecords.hpp"
+#include "xnote/notebook/tables/RowEngine.hpp"
 #include "xnote/storage/sealed/SealedTest.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
@@ -32,9 +32,9 @@ File Description:
 #include <gtest/gtest.h>
 #include <type_traits>
 #include <functional>
+#include <stdexcept>
 #include <chrono>
 #include <cstdio>
-#include <stdexcept>
 #include <thread>
 #include <memory>
 #include <string>
@@ -265,7 +265,7 @@ TEST_F(OpenTables, TheChangesOfACascadeSkipTheRows) {
 }
 
 TEST_F(OpenTables, ARowLimitOfTwentyThousand) {
-    onBase(*this->_worker, [](Tables& tables, xnote::storage::Repository& repository) {
+    (void)onBase(*this->_worker, [](Tables& tables, xnote::storage::Repository& repository) {
         repository.batch([&] {
             for (int i = 0; i < 20000; i++) (void)repository.create("rows", R"({"table":"items","cells":{}})", ME, "items.r" + std::to_string(i));
         }, "rows");
@@ -282,7 +282,7 @@ TEST_F(OpenTables, ARowLimitOfTwentyThousand) {
 TEST_F(OpenTables, TenThousandRowsOnAnOpenBase) {
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
-    onBase(*this->_worker, [](Tables& tables, xnote::storage::Repository& repository) {
+    (void)onBase(*this->_worker, [](Tables& tables, xnote::storage::Repository& repository) {
         repository.batch([&] {
             for (int i = 0; i < 10000; i++) (void)tables.create("rows", rowJson(i), ME, "items.r" + std::to_string(i));
         }, "rows");

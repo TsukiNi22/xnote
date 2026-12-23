@@ -168,11 +168,6 @@ void xnote::window::Chromium::close(void) noexcept
     this->_profile.wipe(); // after the child: it no longer writes
 }
 
-bool xnote::window::Chromium::focus(void) noexcept
-{
-    return false;
-}
-
 xnote::window::Chromium::Chromium(std::filesystem::path program, xnote::window::WindowOptions options)
 : _program{std::move(program)}, _options{std::move(options)}
 {

@@ -20,7 +20,6 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/search/Fts.hpp"
 #include "xnote/search/complete/Complete.hpp"
 #include "xnote/search/Extract.hpp"
 #include "xnote/search/Engine.hpp"
@@ -28,6 +27,7 @@ File Description:
 #include "xnote/search/Match.hpp"
 #include "xnote/search/Text.hpp"
 #include "xnote/storage/Sql.hpp"
+#include "xnote/search/Fts.hpp"
 #include <string_view>
 #include <algorithm>
 #include <optional>

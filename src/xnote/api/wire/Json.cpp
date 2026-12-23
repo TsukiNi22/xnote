@@ -131,7 +131,7 @@ xnote::api::Json xnote::api::Json::parse(const std::string_view text, const std:
     return json;
 }
 
-bool xnote::api::Json::isObject(void) const
+bool xnote::api::Json::isObject(void) const // xstyle: ignore CPP-SINGLE-STATEMENT (keeps the library include out of the header)
 {
     return this->_doc != nullptr && yyjson_is_obj(yyjson_doc_get_root(this->_doc));
 }

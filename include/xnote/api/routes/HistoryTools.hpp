@@ -25,8 +25,8 @@ File Description:
     #include "../../storage/BaseWorker.hpp"      // xnote::storage::BaseWorker
     #include "../../server/ServerType.hpp"       // xnote::server::Request, Response
     #include "../IRecordStore.hpp"               // xnote::api::IRecordStore
-    #include "../ApiType.hpp"                    // xnote::api::BaseInfo
     #include "../wire/Json.hpp"                  // xnote::api::Json
+    #include "../ApiType.hpp"                    // xnote::api::BaseInfo
     #include "../Api.hpp"                        // xnote::api::Api
     #include <string_view>                       // std::string_view
     #include <cstdint>                           // std::uint64_t, std::int64_t
@@ -56,8 +56,8 @@ class HistoryTools {
         /* base */
         _hot _nodiscard static xnote::api::Target target(const xnote::api::Api& api, const xnote::server::Request& request, const bool write); // ApiBaseNotFound (unknown or locked), StorageReadOnly when `write` on a read-only open, ServerNotFound for a store without a worker
         _hot _nodiscard static std::string mode(const xnote::api::Target& target); // notebook, profiler, vault
+
         /* parameters */
-        [[noreturn]] static void badRequest(const std::string& detail); // ApiBadRequest
         _hot _nodiscard static std::string query(const xnote::server::Request& request, const std::string& key); // empty when missing
         _hot _nodiscard static std::uint64_t number(const std::string& text, const char* what); // digits only, 18 at most
         _hot _nodiscard static std::uint64_t ifMatch(const xnote::server::Request& request); // ApiPreconditionRequired
@@ -66,11 +66,12 @@ class HistoryTools {
         _hot static void checkKind(const std::string& kind); // StorageInvalidKind: bad characters, or a name of a route (graph, trash, purge, settings...)
         _hot static void checkId(const std::string& id); // StorageInvalidId
         _cold _nodiscard static std::int64_t parseIso(const std::string& text); // 2026-11-01T00:00:00.000Z or a date: unix ms, ApiBadRequest
+
         /* answers */
         _hot _nodiscard static xnote::server::Response ok(const int status, const std::string& body);
         _cold _nodiscard static xnote::server::Response conflict(const xnote::api::IRecordStore& store, const std::string& kind, const std::string& id, const utils::exception::IException& e); // 409 with the current revision
-        _hot _nodiscard static bool isConflict(const utils::exception::IException& e);
 
+        // ------------ Function ---------- //
         /* worker */
         template<typename R>
         _hot static R wait(std::future<R> result) // ApiTimeout after 15 s
@@ -79,6 +80,8 @@ class HistoryTools {
                 throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiTimeout, "no answer of the base worker");
             return result.get();
         };
+        _cold _noreturn static inline void badRequest(const std::string& detail)             {throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, detail);}; // ApiBadRequest
+        _hot _nodiscard static inline bool isConflict(const utils::exception::IException& e) {return e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageConflict);};
 
         // ------------ Operator ---------- //
         HistoryTools& operator=(const HistoryTools& other) = delete;

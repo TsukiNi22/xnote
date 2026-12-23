@@ -27,9 +27,9 @@ File Description:
 #include <cstdlib>
 #include <cstdint>
 #include <cstddef>
-#include <cmath>
 #include <string>
 #include <vector>
+#include <cmath>
 #include <map>
 
 namespace {
@@ -476,7 +476,7 @@ std::pair<std::string, std::string> xnote::notebook::tables::RowEngine::parseSum
     return {std::string(spec.substr(0, at)), std::string(spec.substr(at + 1))};
 }
 
-std::string xnote::notebook::tables::RowEngine::addDays(const std::string_view day, const long days)
+std::string xnote::notebook::tables::RowEngine::addDays(const std::string_view day, const long days) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return civilFromDays(daysFromCivil(std::stol(std::string(day.substr(0, 4))), std::stol(std::string(day.substr(5, 2))), std::stol(std::string(day.substr(8, 2)))) + days);
 }

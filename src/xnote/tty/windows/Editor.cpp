@@ -17,13 +17,13 @@ File Description:
 ##  Edit a text in the external editor on a private temporary file (Windows: GetTempFileNameW, CreateProcessW)
 \**************************************************************/
 
-#include <windows.h>
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/tty/editor/Editor.hpp"
 #include "xnote/crypto/SecureMemory.hpp"
+#include "xnote/tty/editor/Editor.hpp"
 #include <filesystem>
+#include <windows.h>
 #include <fstream>
 #include <string>
 

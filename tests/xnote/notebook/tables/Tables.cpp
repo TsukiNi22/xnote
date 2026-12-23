@@ -19,8 +19,8 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/tables/RowEngine.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include "tools/FakeRecords.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
@@ -61,15 +61,9 @@ class TablesTest: public ::testing::Test {
         Tables _tables{this->_records};
         xnote::storage::Author _me{"Ada example", false};
 
-        xnote::storage::Record table(const std::string& id = "projects", const std::string& json = TABLE)
-        {
-            return this->_tables.create("tables", json, this->_me, id);
-        }
+        xnote::storage::Record table(const std::string& id = "projects", const std::string& json = TABLE) {return this->_tables.create("tables", json, this->_me, id);};
 
-        xnote::storage::Record row(const std::string& cells, const std::string& id = "", const std::string& table = "projects")
-        {
-            return this->_tables.create("rows", R"({"table":")" + table + R"(","cells":)" + cells + "}", this->_me, id);
-        }
+        xnote::storage::Record row(const std::string& cells, const std::string& id = "", const std::string& table = "projects") {return this->_tables.create("rows", R"({"table":")" + table + R"(","cells":)" + cells + "}", this->_me, id);};
 
         std::string ids(const std::string& table = "projects", const RowQuery& query = RowQuery()) const
         {

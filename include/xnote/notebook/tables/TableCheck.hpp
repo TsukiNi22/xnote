@@ -28,8 +28,8 @@ File Description:
     #include <utils/utils.hpp>                      // _cold, _hot, _nodiscard
     #include "xnote/notebook/tables/TablesType.hpp" // xnote::notebook::tables::Table, Column
     #include <string_view>                          // std::string_view
-    #include <map>                                  // std::map
     #include <string>                               // std::string
+    #include <map>                                  // std::map
 
 namespace xnote::notebook::tables { // namespace start
 //----------------------------------------------------------------//

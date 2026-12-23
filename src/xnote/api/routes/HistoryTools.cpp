@@ -15,9 +15,9 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/api/routes/HistoryTools.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/api/IWorkerAccess.hpp"
-#include "xnote/api/routes/HistoryTools.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include <functional>
 #include <algorithm>
@@ -56,11 +56,6 @@ std::string xnote::api::HistoryTools::mode(const xnote::api::Target& target)
 }
 
 /* ------------------------------- parameters ------------------------------- */
-
-void xnote::api::HistoryTools::badRequest(const std::string& detail)
-{
-    throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, detail);
-}
 
 std::string xnote::api::HistoryTools::query(const xnote::server::Request& request, const std::string& key)
 {
@@ -199,11 +194,6 @@ xnote::server::Response xnote::api::HistoryTools::ok(const int status, const std
     response.status = status;
     response.body = body;
     return response;
-}
-
-bool xnote::api::HistoryTools::isConflict(const utils::exception::IException& e)
-{
-    return e.getCode() == static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::StorageConflict);
 }
 
 xnote::server::Response xnote::api::HistoryTools::conflict(const xnote::api::IRecordStore& store, const std::string& kind, const std::string& id, const utils::exception::IException& e)

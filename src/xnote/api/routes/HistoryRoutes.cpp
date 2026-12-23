@@ -15,14 +15,14 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/storage/StorageType.hpp"
 #include "xnote/api/routes/HistoryRoutes.hpp"
 #include "xnote/api/routes/HistoryTools.hpp"
+#include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/History.hpp"
-#include "xnote/graph/Label.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include "xnote/api/wire/Wire.hpp"
 #include "xnote/api/wire/Json.hpp"
+#include "xnote/graph/Label.hpp"
 #include <condition_variable>
 #include <functional>
 #include <algorithm>
@@ -186,11 +186,6 @@ void xnote::api::HistoryRoutes::install(xnote::server::Router& router)
             return xnote::api::Errors::fromCurrent();
         }
     });
-}
-
-void xnote::api::HistoryRoutes::end(void)
-{
-    xnote::api::joinAll(this->_jobs, this->_lock);
 }
 
 xnote::api::HistoryRoutes::~HistoryRoutes()

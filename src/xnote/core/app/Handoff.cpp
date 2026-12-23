@@ -21,8 +21,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/crypto/SecureBuffer.hpp"
-#include "xnote/crypto/Random.hpp"
 #include "xnote/core/app/Handoff.hpp"
+#include "xnote/crypto/Random.hpp"
 #include "xnote/crypto/Kdf.hpp"
 #include <system_error>
 #include <string_view>
@@ -74,11 +74,6 @@ xnote::core::Handoff::Handoff(const std::filesystem::path& folder, const std::st
 xnote::core::Handoff::~Handoff()
 {
     this->release();
-}
-
-std::filesystem::path xnote::core::Handoff::record_(void) const
-{
-    return this->_folder / (this->_key + ".run");
 }
 
 std::filesystem::path xnote::core::Handoff::runtimeFolder(void)
@@ -237,11 +232,6 @@ xnote::core::HandoffAnswer xnote::core::Handoff::contact(const std::chrono::mill
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     } while (std::chrono::steady_clock::now() < end);
     return answer;
-}
-
-bool xnote::core::Handoff::accepts(const std::string_view presented) const noexcept
-{
-    return !this->_token.empty() && presented.size() == this->_token.size() && xnote::crypto::memory::equal(presented.data(), this->_token.data(), presented.size());
 }
 
 void xnote::core::Handoff::release(void) noexcept

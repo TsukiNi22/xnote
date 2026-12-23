@@ -25,21 +25,22 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include "../../storage/blobs/BlobService.hpp" // xnote::storage::blobs::BlobService, BlobStore
     #include <utils/utils.hpp>              // _cold, _nodiscard
-    #include "../../install/IBaseOpener.hpp"   // xnote::install::IBaseOpener
-    #include "../../install/InstallType.hpp"   // BaseEntry, CreateSpec, OpenedBase, UnlockOutcome
-    #include "../../crypto/SecureBuffer.hpp"   // xnote::crypto::SecureBuffer
-    #include "../../storage/BaseWorker.hpp"    // xnote::storage::BaseWorker
-    #include "../../crypto/CryptoType.hpp"     // xnote::crypto::Argon2Params
-    #include "BaseStore.hpp"                // xnote::core::BaseStore
-    #include <filesystem>                   // std::filesystem::path
-    #include <optional>                     // std::optional
-    #include <memory>                       // std::unique_ptr
-    #include <string>                       // std::string
-    #include <vector>                       // std::vector
-    #include <mutex>                        // std::mutex
-    #include <map>                          // std::map
+    #define _Attribute
+    #include "../../storage/blobs/BlobService.hpp" // xnote::storage::blobs::BlobService, BlobStore
+    #include "../../install/IBaseOpener.hpp"       // xnote::install::IBaseOpener
+    #include "../../install/InstallType.hpp"       // BaseEntry, CreateSpec, OpenedBase, UnlockOutcome
+    #include "../../crypto/SecureBuffer.hpp"       // xnote::crypto::SecureBuffer
+    #include "../../storage/BaseWorker.hpp"        // xnote::storage::BaseWorker
+    #include "../../crypto/CryptoType.hpp"         // xnote::crypto::Argon2Params
+    #include "BaseStore.hpp"                       // xnote::core::BaseStore
+    #include <filesystem>                          // std::filesystem::path
+    #include <optional>                            // std::optional
+    #include <memory>                              // std::unique_ptr
+    #include <string>                              // std::string
+    #include <vector>                              // std::vector
+    #include <mutex>                               // std::mutex
+    #include <map>                                 // std::map
 
 namespace xnote::core { // namespace start
 
@@ -73,10 +74,12 @@ class BaseOpener final: public xnote::install::IBaseOpener {
         _cold _nodiscard std::optional<xnote::install::BaseEntry> probe(const std::filesystem::path& folder) const override;
         _cold xnote::install::OpenedBase create(const std::filesystem::path& folder, const xnote::install::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress) override;
         _cold xnote::install::UnlockOutcome unlock(const xnote::install::BaseEntry& entry, const xnote::crypto::SecureBuffer& passphrase, const bool readOnly) override;
-        _cold xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) override;
         _cold void lock(const xnote::install::BaseEntry& entry) override;
         _cold void setListing(const xnote::install::BaseEntry& entry, const std::string& alias, const std::string& displayName, const int maxFailures) override;
         _cold void wipe(const xnote::install::BaseEntry& entry) override;
+
+        // ------------ Function ---------- //
+        _cold xnote::install::OpenedBase open(const xnote::install::BaseEntry& entry, const bool readOnly) override {return this->adopt_(entry.folder, std::make_unique<xnote::storage::BaseWorker>(entry.folder, readOnly));};
 
         // ------------ Operator ---------- //
         BaseOpener& operator=(const BaseOpener& other) = delete;

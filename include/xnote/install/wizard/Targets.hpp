@@ -80,7 +80,6 @@ class Targets {
         _cold _nodiscard std::vector<xnote::install::FolderTarget> folders(void) const; // ~/xnote, ~/Documents/xnote, the user data folder
         _cold _nodiscard std::vector<xnote::install::RemovableDrive> removable(void) const; // Linux: mountinfo + /sys/block/*/removable + media roots; Windows: GetDriveTypeW
         _cold _nodiscard xnote::install::Payload payload(void) const; // the running binary and the other one: <program>, <program>/../lib/xnote, <program>/payload
-        _cold _nodiscard std::filesystem::path defaultFolder(void) const; // ~/xnote
         _cold _nodiscard bool isRemovable(const std::filesystem::path& path) const; // the path is on a drive of removable()
         _cold _nodiscard static bool writableAt(const std::filesystem::path& path); // the folder is writable, or does not exist yet and its parent is
         _cold _nodiscard static std::filesystem::path normalize(const std::filesystem::path& path); // InstallInvalidTarget: relative, "..", empty, a root
@@ -89,6 +88,7 @@ class Targets {
         // ------------ Function ---------- //
         /* getter */
         _cold _nodiscard inline const xnote::install::TargetsConfig& config(void) const {return this->_config;};
+        _cold _nodiscard inline std::filesystem::path defaultFolder(void) const         {return this->_config.home.empty() ? this->_config.data : this->_config.home / "xnote";}; // ~/xnote
         // ------------ Operator ---------- //
         Targets& operator=(const Targets& other) = delete;
         Targets& operator=(Targets&& other) = delete;

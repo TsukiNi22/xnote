@@ -113,7 +113,7 @@ xnote::server::Response xnote::api::Blobs::download(const xnote::server::Request
     return response;
 }
 
-xnote::server::Response xnote::api::Blobs::info(const xnote::server::Request& request) const
+xnote::server::Response xnote::api::Blobs::info(const xnote::server::Request& request) const // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return ok(200, blob_json(this->_resolve(request, false).info(request.params.at("id"))));
 }

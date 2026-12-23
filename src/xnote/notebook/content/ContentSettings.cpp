@@ -21,8 +21,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/content/ContentSettings.hpp"
-#include "xnote/notebook/NotebookType.hpp"
 #include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/NotebookType.hpp"
 #include "xnote/notebook/content/Page.hpp"
 #include <string_view>
 #include <algorithm>
@@ -124,7 +124,7 @@ std::string dump(const Values& values, const std::string_view known)
 
 } // namespace
 
-std::string xnote::notebook::ContentSettings::view(const std::string_view stored, const std::string_view known)
+std::string xnote::notebook::ContentSettings::view(const std::string_view stored, const std::string_view known) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return dump(load(stored), known.empty() ? std::string_view("[]") : known);
 }

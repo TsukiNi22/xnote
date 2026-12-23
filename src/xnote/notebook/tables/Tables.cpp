@@ -19,21 +19,21 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/tables/TableCheck.hpp"
 #include "xnote/notebook/tables/RowEngine.hpp"
+#include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/tables/Cell.hpp"
 #include <unordered_set>
 #include <string_view>
+#include <functional>
 #include <algorithm>
 #include <optional>
 #include <yyjson.h>
-#include <functional>
-#include <memory>
-#include <random>
 #include <cstdlib>
 #include <cstdint>
 #include <cstddef>
+#include <memory>
+#include <random>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -247,11 +247,6 @@ xnote::storage::Author author_(const std::string& name)
 }
 
 // ---------- Pre-Function ---------- //
-bool xnote::notebook::tables::Tables::isKind(const std::string_view kind)
-{
-    return kind == "tables" || kind == "rows";
-}
-
 std::string xnote::notebook::tables::Tables::title(const std::string_view rowJson, const std::string_view tableJson)
 {
     xnote::storage::Record record;

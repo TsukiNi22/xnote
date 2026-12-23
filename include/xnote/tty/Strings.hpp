@@ -42,8 +42,10 @@ class Strings {
         _cold _nodiscard static std::string get(const xnote::tty::Lang lang, const std::string_view key); // the key itself when it is unknown
         _cold _nodiscard static std::string format(const xnote::tty::Lang lang, const std::string_view key, const std::vector<std::pair<std::string, std::string>>& values); // {name} replaced
         _cold _nodiscard static std::vector<std::string> keys(const xnote::tty::Lang lang); // sorted: both languages have the same ones
-        _cold _nodiscard static const char* code(const xnote::tty::Lang lang); // en, fr
         _cold _nodiscard static bool parse(const std::string_view code, xnote::tty::Lang& lang); // en, fr (a region after '_' or '-' is ignored)
+
+        // ------------ Function ---------- //
+        _cold _nodiscard static inline const char* code(const xnote::tty::Lang lang) {return lang == xnote::tty::Lang::Fr ? "fr" : "en";}; // en, fr
 
         // ------------ Operator ---------- //
         Strings& operator=(const Strings& other) = delete;

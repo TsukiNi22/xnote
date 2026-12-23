@@ -19,9 +19,9 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/Chars.hpp"
-#include "xnote/notebook/tables/Cell.hpp"
 #include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/tables/Cell.hpp"
+#include "xnote/notebook/Chars.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>
@@ -30,10 +30,10 @@ File Description:
 #include <cstdlib>
 #include <cstdint>
 #include <cstddef>
-#include <cmath>
-#include <ctime>
 #include <string>
 #include <vector>
+#include <cmath>
+#include <ctime>
 
 namespace {
 
@@ -224,21 +224,6 @@ std::optional<xnote::notebook::tables::ColumnType> xnote::notebook::tables::Cell
     return std::nullopt;
 }
 
-bool xnote::notebook::tables::Cell::isChoice(const ColumnType type)
-{
-    return type == ColumnType::Select || type == ColumnType::Multiselect || type == ColumnType::Person;
-}
-
-bool xnote::notebook::tables::Cell::isList(const ColumnType type)
-{
-    return type == ColumnType::Multiselect || type == ColumnType::Relation || type == ColumnType::File;
-}
-
-bool xnote::notebook::tables::Cell::canGroup(const ColumnType type)
-{
-    return Cell::isChoice(type) || type == ColumnType::Checkbox || type == ColumnType::Rating;
-}
-
 bool xnote::notebook::tables::Cell::allows(const ColumnType type, const std::string_view op)
 {
     static const std::vector<std::pair<ColumnType, std::vector<std::string_view>>> table = {
@@ -367,21 +352,16 @@ std::string xnote::notebook::tables::Cell::today(void)
     std::tm local{};
     char buffer[16];
 
-#ifdef _WIN32
-    localtime_s(&local, &now);
-#else
-    localtime_r(&now, &local);
-#endif
+    #ifdef _WIN32
+        localtime_s(&local, &now);
+    #else
+        localtime_r(&now, &local);
+    #endif
     std::strftime(buffer, sizeof(buffer), "%Y-%m-%d", &local);
     return buffer;
 }
 
 // ---------- Values ---------- //
-bool xnote::notebook::tables::Cell::isEmpty(const Value& value)
-{
-    return value.kind == Value::Kind::Empty;
-}
-
 xnote::notebook::tables::Value xnote::notebook::tables::Cell::read(yyjson_val* json, const std::string& column)
 {
     Value value;

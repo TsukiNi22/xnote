@@ -40,6 +40,8 @@ class RepositorySource final: public xnote::graph::IGraphSource {
     public:
         // ---------- Pre-Function -------- //
         _hot _nodiscard std::vector<xnote::storage::Record> records(const std::string& kind) const override;
+
+        // ------------ Function ---------- //
         _hot _nodiscard std::vector<xnote::storage::Edge> edges(void) const override {return this->_history.listEdges();};
 
         // ------------ Operator ---------- //

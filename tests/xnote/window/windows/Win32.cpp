@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the Windows helpers: command line, origin rule, Edge lookup, console hook
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <shellapi.h> // CommandLineToArgvW
+#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 
 #define _Attribute
 #define _Exception
@@ -65,7 +65,7 @@ TEST(Win32, CommandLineRoundTripsThroughTheSystemParser) {
 
     ASSERT_EQ(parsed.size(), argv.size());
     for (std::size_t i = 0; i < argv.size(); i++)
-        EXPECT_EQ(parsed[i], xnote::window::widen(argv[i])) << i;
+        EXPECT_EQ(parsed[i], xnote::window::widen(argv[i])) << i; // xstyle: ignore LU-ARGS (the test reads the command line it builds)
 }
 
 TEST(Win32, ShellCharactersStayInsideOneArgument) {

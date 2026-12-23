@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the JSON helper: limits of the parser, access to the members, patch, wire envelopes
 \**************************************************************/
 
-#include "xnote/api/Support.hpp"
 #include "xnote/api/wire/Json.hpp"
+#include "xnote/api/Support.hpp"
 #include <gtest/gtest.h>
 #include <string>
 

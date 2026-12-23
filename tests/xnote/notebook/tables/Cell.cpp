@@ -22,9 +22,9 @@ File Description:
 #include "xnote/notebook/tables/Cell.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
-#include <memory>
 #include <yyjson.h>
 #include <optional>
+#include <memory>
 #include <string>
 #include <vector>
 #include <map>

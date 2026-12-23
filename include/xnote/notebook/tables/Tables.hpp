@@ -27,8 +27,8 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>                          // _cold, _hot, _nodiscard
     #include "xnote/notebook/tables/TablesType.hpp"     // xnote::notebook::tables::RowQuery, RowAnswer, BulkResult
-    #include "xnote/notebook/IRecords.hpp"              // xnote::notebook::IRecords
     #include "xnote/storage/StorageType.hpp"            // xnote::storage::Record, Author, Op
+    #include "xnote/notebook/IRecords.hpp"              // xnote::notebook::IRecords
     #include <string_view>                              // std::string_view
     #include <cstdint>                                  // std::uint64_t
     #include <cstddef>                                  // std::size_t
@@ -46,17 +46,15 @@ class Tables {
     private:
         xnote::notebook::IRecords& _records;
 
-        // ----------- Function ----------- //
+        // ---------- Pre-Function -------- //
         _hot _nodiscard xnote::notebook::tables::Table load_(const std::string& id, xnote::storage::Record* record = nullptr) const; // a live table; StorageNotFound
         _hot void indexRow_(const xnote::storage::Record& row, const xnote::notebook::tables::Table& table); // the relation and file edges of a row
         _hot _nodiscard std::vector<xnote::storage::Record> rowsOf_(const std::string& table, const bool withDeleted) const; // every row of a table, creation order
 
     public:
         // ---------- Pre-Function -------- //
-        _cold _nodiscard static bool isKind(const std::string_view kind); // `tables` or `rows`
         _cold _nodiscard static std::string title(const std::string_view rowJson, const std::string_view tableJson); // the title cell of a row as text
 
-        // ------------ Function ---------- //
         /* writes: the kinds `tables` and `rows` */
         _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id = ""); // id empty: a ULID (rows: <table>.<ULID>)
         _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // op Revert on a table: a restore also brings back the rows deleted with it
@@ -72,6 +70,10 @@ class Tables {
 
         /* older bases */
         _cold std::size_t split(void); // tables with inline `rows` (M1 to M3): each row becomes a `rows` record; idempotent; the number of rows moved
+
+        // ------------ Function ---------- //
+        /* writes: the kinds `tables` and `rows` */
+        _cold _nodiscard static inline bool isKind(const std::string_view kind) {return kind == "tables" || kind == "rows";}; // `tables` or `rows`
 
         // ------------ Operator ---------- //
         Tables& operator=(const Tables& other) = delete;

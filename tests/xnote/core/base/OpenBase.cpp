@@ -20,8 +20,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/notebook/demo/Demo.hpp"
-#include "xnote/core/CoreType.hpp"
 #include "xnote/core/base/OpenBase.hpp"
+#include "xnote/core/CoreType.hpp"
 #include "xnote/storage/Base.hpp"
 #include "tools/ExpectCode.hpp"
 #include "tools/TempDir.hpp"

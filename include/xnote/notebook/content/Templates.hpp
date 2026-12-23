@@ -37,8 +37,10 @@ class Templates {
     public:
         // ---------- Pre-Function -------- //
         _hot _nodiscard static std::string render(const std::string_view body, const std::string_view title, const std::string_view date, const std::string_view time, const std::string_view author); // {{title}}, {{date}}, {{time}}, {{week}}, {{author}}; an unknown name stays as it is
-        _hot _nodiscard static std::string blank(void); // the template `blank` when no record has this id (JSON)
         _hot static xnote::notebook::Used use(xnote::notebook::IRecords& records, const std::string& id, const xnote::notebook::UseRequest& request); // StorageNotFound, StorageConflict, NotebookInvalid, NotebookLimit
+
+        // ------------ Function ---------- //
+        _hot _nodiscard static inline std::string blank(void) {return R"({"name":{"en":"Blank page","fr":"Page vierge"},"icon":"wiki","body":"# {{title}}\n\n","kinds":["pages"]})";}; // the template `blank` when no record has this id (JSON)
 
         // ------------ Operator ---------- //
         Templates& operator=(const Templates& other) = delete;

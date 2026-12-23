@@ -45,7 +45,7 @@ class Notebook {
     private:
         xnote::notebook::IRecords& _records;
 
-        // ----------- Function ----------- //
+        // ---------- Pre-Function -------- //
         _hot _nodiscard std::string defaultLang(void) const; // the language of a record that has none: author.lang of the content settings, "en"
         _hot _nodiscard xnote::notebook::TitleIndex index(void) const; // title (source and translations) or id of every live page -> id
         _hot void indexLinks(const xnote::storage::Record& record, const xnote::notebook::TitleIndex& titles); // rewrites the "link" edges of a record
@@ -56,8 +56,6 @@ class Notebook {
         // ---------- Pre-Function -------- //
         _cold _nodiscard static const std::vector<std::string_view>& kinds(void); // record kinds of the mode (ARCHITECTURE section 6)
         _cold _nodiscard static bool isKind(const std::string_view kind); // one of the kinds above
-
-        // ------------ Function ---------- //
         _hot xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id = ""); // id empty: a ULID (journal: the date); NotebookInvalid / NotebookLimit / NotebookUnknownKind, StorageConflict
         _hot xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update); // op Revert: a restore, the record may be deleted; StorageNotFound, StorageConflict (from storage)
         _hot xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author);

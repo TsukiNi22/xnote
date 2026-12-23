@@ -64,8 +64,8 @@ class Access {
         /* ticket and session */
         _cold _nodiscard std::string issueTicket(void); // a new ticket replaces the previous one
         _cold _nodiscard std::optional<std::string> redeem(const std::string_view ticket); // the cookie value, once: the ticket dies on the first try, right or wrong
-        _hot _nodiscard bool hasSession(const std::string_view cookieHeader) const; // the Cookie header carries a live session
         _hot _nodiscard std::string cookie(const std::string_view session) const; // Set-Cookie value: HttpOnly, SameSite=Strict, Path=/
+        _hot _nodiscard bool hasSession(const std::string_view cookieHeader) const; // the Cookie header carries a live session
         _cold void revoke(void) noexcept; // every session and the ticket dropped for good: later calls are 401, a ticket never redeems again
         _hot _nodiscard bool revoked(void) const;
 

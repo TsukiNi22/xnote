@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the body of unlock and create: base64 of the passphrases, split in a body without secrets
 \**************************************************************/
 
-#include "xnote/install/FakeOpener.hpp"
 #include "xnote/api/routes/BasesBody.hpp"
+#include "xnote/install/FakeOpener.hpp"
 #include <gtest/gtest.h>
 #include <string>
 

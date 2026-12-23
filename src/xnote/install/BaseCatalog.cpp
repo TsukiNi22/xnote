@@ -211,16 +211,6 @@ xnote::install::BaseEntry xnote::install::BaseCatalog::find(const std::string& i
     throw ErrorException(ExternalCode::ApiBaseNotFound);
 }
 
-void xnote::install::BaseCatalog::addFolder(const std::filesystem::path& folder)
-{
-    this->_discovery.addFolder(folder);
-}
-
-void xnote::install::BaseCatalog::exclude(const std::filesystem::path& folder)
-{
-    this->_discovery.exclude(folder);
-}
-
 std::string xnote::install::BaseCatalog::idOf(const std::filesystem::path& folder)
 {
     std::error_code error;

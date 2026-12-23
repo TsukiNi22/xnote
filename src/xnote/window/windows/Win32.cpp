@@ -25,15 +25,15 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/window/Win32.hpp"
 #include <string_view>
+#include <type_traits>
 #include <filesystem>
 #include <algorithm>
-#include <type_traits>
 #include <optional>
 #include <utility>
 #include <cstdlib>
 #include <string>
-#include <mutex>
 #include <vector>
+#include <mutex>
 
 namespace {
 struct Origin {
@@ -139,7 +139,7 @@ BOOL WINAPI console_handler(DWORD event)
         callback = console_callback;
     }
     if (!callback) return FALSE;
-    callback();
+    (void)callback();
     return TRUE;
 }
 
@@ -186,7 +186,7 @@ std::wstring xnote::window::command_line(const std::vector<std::string>& argv)
 
     for (std::size_t i = 0; i < argv.size(); i++) {
         if (i != 0) line.push_back(' ');
-        line += xnote::window::quote_argument(argv[i]);
+        line += xnote::window::quote_argument(argv[i]); // xstyle: ignore LU-ARGS (raw arguments of the platform entry, no parser needed)
     }
     return xnote::window::widen(line);
 }
@@ -243,7 +243,7 @@ std::vector<std::filesystem::path> xnote::window::edge_candidates(void)
     return paths;
 }
 
-std::filesystem::path xnote::window::edge_executable(void)
+std::filesystem::path xnote::window::edge_executable(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return xnote::window::first_existing(xnote::window::edge_candidates());
 }

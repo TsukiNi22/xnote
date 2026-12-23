@@ -44,6 +44,11 @@ class IRecords {
         virtual xnote::storage::Page list(const xnote::storage::Query& query) const = 0;
         virtual xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) = 0;
         virtual xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) = 0;
+        virtual void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) = 0; // replace the edges of this kind
+        virtual std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const = 0;
+        virtual std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const = 0;
+
+        // ------------ Function ---------- //
         virtual std::size_t count(const xnote::storage::Query& query) const // the records `list` would give (cursor and limit ignored); a slow default over `list`
         {
             xnote::storage::Query page = query;
@@ -64,9 +69,6 @@ class IRecords {
             (void)quietKind;
             writes();
         }
-        virtual void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) = 0; // replace the edges of this kind
-        virtual std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const = 0;
-        virtual std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const = 0;
 
         // ------------ Operator ---------- //
         IRecords& operator=(const IRecords& other) = delete;

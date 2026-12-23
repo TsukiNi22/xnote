@@ -129,21 +129,6 @@ std::uint64_t xnote::storage::blobs::BlobFile::padme(const std::uint64_t size)
     return (size + mask) & ~mask;
 }
 
-std::uint64_t xnote::storage::blobs::BlobFile::storedSize(const std::uint64_t plain_size, const bool padded)
-{
-    return padded ? xnote::storage::blobs::BlobFile::padme(plain_size) : plain_size;
-}
-
-std::uint64_t xnote::storage::blobs::BlobFile::fileSize(const std::uint64_t plain_size, const bool sealed, const bool padded)
-{
-    return sealed ? xnote::crypto::envelope::sealedSize(xnote::storage::blobs::BlobFile::storedSize(plain_size, padded)) : plain_size;
-}
-
-std::uint64_t xnote::storage::blobs::BlobFile::recordCount(const std::uint64_t stored_size)
-{
-    return std::max<std::uint64_t>(1, (stored_size + xnote::crypto::CHUNK_SIZE - 1) / xnote::crypto::CHUNK_SIZE);
-}
-
 void xnote::storage::blobs::BlobFile::read(const std::filesystem::path& file, const std::string_view id, const std::uint64_t plain_size, const bool padded, const xnote::crypto::SecureBuffer* key, const xnote::storage::blobs::ByteRange range, const xnote::crypto::ByteSink& sink)
 {
     const bool sealed = key != nullptr;

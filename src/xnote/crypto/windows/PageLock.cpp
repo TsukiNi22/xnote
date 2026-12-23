@@ -18,10 +18,10 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#include <windows.h>
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureMemory.hpp"
+#include <windows.h>
 #include <cstddef>
 
 /* --------------------------------- pages -------------------------------- */

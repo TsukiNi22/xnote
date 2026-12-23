@@ -68,8 +68,6 @@ class BaseCatalog {
         _cold _nodiscard std::vector<xnote::install::BaseEntry> list(void); // every base, sorted by alias, none opened
         _cold _nodiscard xnote::install::BaseEntry find(const std::string& id); // ApiBaseNotFound, InstallBaseDestroyed
         _cold void checkUnlock(const xnote::install::BaseEntry& entry) const; // InstallLevelRefused (main role, level above 0), InstallNotSealed
-        _cold void addFolder(const std::filesystem::path& folder); // a base outside the roots (the one of the command line): listed with the others
-        _cold void exclude(const std::filesystem::path& folder); // a base the app holds open under its own id: never listed here
         _cold _nodiscard std::string idOf(const std::filesystem::path& folder); // the id of the listed base in this folder ("" when none)
         _cold _nodiscard bool isUnlocked(const std::string& id) const;
         _cold _nodiscard xnote::install::OpenedBase create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress); // the rules of the level, aliases and secrets; 201 of POST /bases
@@ -81,6 +79,10 @@ class BaseCatalog {
         _cold _nodiscard xnote::install::BaseEntry setListing(const std::string& id, const xnote::install::ListingChange& change); // alias, display name, failure limit of an unlocked sealed base: InstallSettingsLocked (main role), InstallNotSealed, ApiBaseLocked, StorageReadOnly, InstallInvalidAlias, InstallAliasTaken, StorageInvalidSpec
         _cold _nodiscard static int validate(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress, const bool secrets = true); // the shape and level rules of create (nothing written); secrets = false: the passphrases are not given, only their flags are checked. Returns the level
         _cold void wipeAll(void); // panic: every unlocked sealed or sensitive base zeroed without a final save (the opener's wipe), then locked; never throws
+
+        // ------------ Function ---------- //
+        _cold inline void addFolder(const std::filesystem::path& folder) {this->_discovery.addFolder(folder);}; // a base outside the roots (the one of the command line): listed with the others
+        _cold inline void exclude(const std::filesystem::path& folder)   {this->_discovery.exclude(folder);}; // a base the app holds open under its own id: never listed here
 
         // ------------ Operator ---------- //
         BaseCatalog& operator=(const BaseCatalog& other) = delete;

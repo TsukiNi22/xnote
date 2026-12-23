@@ -177,11 +177,6 @@ std::vector<std::string> xnote::tty::Strings::keys(const xnote::tty::Lang lang)
     return out;
 }
 
-const char* xnote::tty::Strings::code(const xnote::tty::Lang lang)
-{
-    return lang == xnote::tty::Lang::Fr ? "fr" : "en";
-}
-
 bool xnote::tty::Strings::parse(const std::string_view code, xnote::tty::Lang& lang)
 {
     const std::string_view base = code.substr(0, code.find_first_of("_-."));

@@ -17,8 +17,8 @@ File Description:
 ##  Unit tests of the install roots: --bases-dir, the bases folder next to the binary, the user data folder
 \**************************************************************/
 
-#include "xnote/core/CoreType.hpp"
 #include "xnote/core/base/Roots.hpp"
+#include "xnote/core/CoreType.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>

@@ -36,10 +36,9 @@ File Description:
     #include <mutex>           // std::mutex, std::lock_guard
     #include <map>             // std::map
 
-//----------------------------------------------------------------//
-/* STRUCT */
-
-namespace xnote::storage { class BaseWorker; }
+namespace xnote::storage { // namespace start
+class BaseWorker;
+} // namespace end
 
 namespace xnote::api { // namespace start
 
@@ -68,7 +67,9 @@ struct BackgroundJob {
 
     /* tools */
     _cold void awaitSave(void) const; // the base of the worker is written (StorageIo after 15 s)
-    _cold void join(void);            // nothing when the thread never started
+
+    // ------------ Function ---------- //
+    _cold inline void join(void) {if (this->thread.joinable()) this->thread.join();}; // nothing when the thread never started
 };
 
 //----------------------------------------------------------------//

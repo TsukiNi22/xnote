@@ -25,14 +25,15 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>               // _cold, _hot, _nodiscard, _noreturn
-    #include "../../storage/StorageType.hpp"    // xnote::storage::Record, Page, Change, Op
-    #include "../ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
+    #define _Exception
+    #include <utils/utils.hpp>                    // _cold, _hot, _nodiscard, _noreturn
+    #include "../../storage/StorageType.hpp"      // xnote::storage::Record, Page, Change, Op
     #include "../../install/InstallType.hpp"      // xnote::install::BaseEntry
-    #include <string_view>                   // std::string_view
-    #include <cstdint>                       // std::int64_t
-    #include <string>                        // std::string
-    #include <vector>                        // std::vector
+    #include "../ApiType.hpp"                     // xnote::api::BaseInfo, SessionInfo
+    #include <string_view>                        // std::string_view
+    #include <cstdint>                            // std::int64_t
+    #include <string>                             // std::string
+    #include <vector>                             // std::vector
 
 namespace xnote::api { // namespace start
 //----------------------------------------------------------------//
@@ -51,9 +52,11 @@ class Wire {
         _hot _nodiscard static std::string session(const xnote::api::SessionInfo& info); // {role, appRole, version, lang, route, readOnly, launchBase}
 
         /* request values */
-        _cold _noreturn static void badRequest(const std::string& info); // ApiBadRequest
         _hot _nodiscard static std::uint64_t number(const std::string& text, const char* what); // ApiBadRequest unless 1 to 18 digits
         _hot _nodiscard static std::string score(const double score); // 3 decimals at most, no trailing zero
+
+        // ------------ Function ---------- //
+        _cold _noreturn static inline void badRequest(const std::string& info) {throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBadRequest, info);}; // ApiBadRequest
 
         // ------------ Operator ---------- //
         Wire& operator=(const Wire& other) = delete;

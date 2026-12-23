@@ -19,9 +19,9 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/content/Check.hpp"
 #include "xnote/notebook/content/Media.hpp"
+#include "xnote/notebook/Chars.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>

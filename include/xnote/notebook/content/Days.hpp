@@ -35,9 +35,11 @@ class Days {
         // ---------- Pre-Function -------- //
         _cold _nodiscard static std::int64_t number(const std::string_view date); // days since 1970-01-01
         _cold _nodiscard static std::string date(const std::int64_t number); // the day of that number
-        _cold _nodiscard static std::string add(const std::string_view date, const std::int64_t days); // date + days
         _cold _nodiscard static std::string week(const std::string_view date); // ISO week: 2026-W49
         _cold _nodiscard static std::string clock(void); // local time now, HH:MM
+
+        // ------------ Function ---------- //
+        _cold _nodiscard static inline std::string add(const std::string_view date, const std::int64_t days) {return Days::date(Days::number(date) + days);}; // date + days
 
         // ------------ Operator ---------- //
         Days& operator=(const Days& other) = delete;

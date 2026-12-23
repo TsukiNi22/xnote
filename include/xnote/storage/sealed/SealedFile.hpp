@@ -28,10 +28,10 @@ File Description:
     #include <utils/utils.hpp>               // _cold, _hot, _nodiscard
     #include "../../crypto/SecureBuffer.hpp" // xnote::crypto::SecureBuffer
     #include "SealedType.hpp"                // xnote::storage::sealed::Header, CreateSpec, UnlockResult, Counter
+    #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path
     #include <cstdint>                       // std::uint8_t
     #include <cstddef>                       // std::size_t
-    #include <string_view>                   // std::string_view
     #include <string>                        // std::string
     #include <vector>                        // std::vector
     #include <span>                          // std::span

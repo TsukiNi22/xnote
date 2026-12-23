@@ -28,8 +28,8 @@ File Description:
     #define _Exception
     #include <utils/utils.hpp>                // _cold, _hot, _nodiscard, utils::exception::ErrorException
     #include "../storage/BaseWorker.hpp"      // xnote::storage::BaseWorker
-    #include "IRecordStore.hpp"               // xnote::api::IRecordStore
     #include "IWorkerAccess.hpp"              // xnote::api::IWorkerAccess
+    #include "IRecordStore.hpp"               // xnote::api::IRecordStore
     #include <type_traits>                    // std::invoke_result_t
     #include <utility>                        // std::move
     #include <chrono>                         // std::chrono::seconds
@@ -68,7 +68,7 @@ class WorkerStore final: public xnote::api::IRecordStore, public xnote::api::IWo
         // ------------ Function ---------- //
         /* setter */
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener) override {this->_worker.setListener(std::move(listener));};
-        _hot _nodiscard xnote::storage::BaseWorker& getWorker(void) const override {return this->_worker;};
+        _hot _nodiscard xnote::storage::BaseWorker& getWorker(void) const override                   {return this->_worker;};
 
         // ------------ Operator ---------- //
         WorkerStore& operator=(const WorkerStore& other) = delete;

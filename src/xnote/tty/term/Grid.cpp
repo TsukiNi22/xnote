@@ -17,6 +17,8 @@ File Description:
 ##  Grid of character cells: what a screen draws on, and its ANSI rendering at a color depth
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/term/Grid.hpp"

@@ -22,9 +22,9 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/storage/blobs/BlobFile.hpp"
+#include "xnote/notebook/content/Media.hpp"
 #include "xnote/notebook/NotebookType.hpp"
 #include "xnote/storage/blobs/Sniff.hpp"
-#include "xnote/notebook/content/Media.hpp"
 #include <string_view>
 #include <algorithm>
 #include <optional>
@@ -128,11 +128,6 @@ std::string id_of(yyjson_val* value, const std::string_view path)
 bool xnote::notebook::Media::isLang(const std::string_view lang)
 {
     return lang.size() >= 2 && lang.size() <= 3 && std::all_of(lang.begin(), lang.end(), [](const char c) {return c >= 'a' && c <= 'z';});
-}
-
-bool xnote::notebook::Media::isType(const std::string_view type)
-{
-    return type == "image" || type == "video" || type == "audio" || type == "gif" || type == "pdf" || type == "model";
 }
 
 std::string xnote::notebook::Media::check(const std::string_view json)

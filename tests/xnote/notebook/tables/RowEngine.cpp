@@ -19,17 +19,17 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/tables/RowEngine.hpp"
 #include "xnote/notebook/tables/TableCheck.hpp"
+#include "xnote/notebook/tables/RowEngine.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
-#include <yyjson.h>
 #include <algorithm>
+#include <yyjson.h>
 #include <chrono>
 #include <cstdio>
-#include <map>
 #include <string>
 #include <vector>
+#include <map>
 
 using xnote::notebook::tables::Row;
 using xnote::notebook::tables::RowAnswer;
@@ -92,10 +92,7 @@ class RowEngineTest: public ::testing::Test {
             this->add("r8", R"({"name":"Zebra","status":"Archived","due":"2026-12-07","budget":150,"owner":"Ines"})");
         }
 
-        RowAnswer run(const RowQuery& query = RowQuery()) const
-        {
-            return RowEngine::run(this->_table, this->_rows, query, nullptr, 7);
-        }
+        RowAnswer run(const RowQuery& query = RowQuery()) const {return RowEngine::run(this->_table, this->_rows, query, nullptr, 7);};
 
         // The ids (without the table) of the rows, in order
         static std::string ids(const RowAnswer& answer)

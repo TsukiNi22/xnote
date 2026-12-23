@@ -17,6 +17,8 @@ File Description:
 ##  The terminal of a Windows process: console modes (virtual terminal processing and input), UTF-8 code page, console events
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
@@ -113,7 +115,7 @@ class WindowsTerminal final: public xnote::tty::ITerminal {
                 this->_carry.erase(0, n);
             };
 
-            flush();
+            (void)flush();
             if (size > 0) return size;
             if (::WaitForSingleObject(this->_in, static_cast<DWORD>(timeoutMs)) != WAIT_OBJECT_0) return 0;
             INPUT_RECORD records[64];
@@ -135,13 +137,13 @@ class WindowsTerminal final: public xnote::tty::ITerminal {
                 if (need > 0) ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), this->_carry.data(), need, nullptr, nullptr);
                 std::fill(wide.begin(), wide.end(), L'\0'); // a typed passphrase passes here
             }
-            flush();
+            (void)flush();
             return size;
         }
 
-        void write(const std::string_view bytes) override {this->put_(bytes);}
+        void write(const std::string_view bytes) override {this->put_(bytes);};
 
-        ~WindowsTerminal() override {this->leave();}
+        ~WindowsTerminal() override {this->leave();};
 };
 
 } // namespace

@@ -26,9 +26,9 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>         // _cold, _hot, _nodiscard
-    #include "../TtyType.hpp"          // Key, Rect
     #include "../term/Painter.hpp"     // xnote::tty::Painter
     #include "../term/Grid.hpp"        // xnote::tty::Grid
+    #include "../TtyType.hpp"          // Key, Rect
     #include <string_view>             // std::string_view
     #include <cstddef>                 // std::size_t
     #include <string>                  // std::string

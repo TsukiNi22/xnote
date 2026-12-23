@@ -31,8 +31,8 @@ File Description:
     #include <cstdint>                    // std::uint8_t, std::uint16_t
     #include <memory>                     // std::shared_ptr
     #include <chrono>                     // std::chrono::seconds
-    #include <span>                       // std::span
     #include <string>                     // std::string
+    #include <span>                       // std::span
 
 namespace xnote::server { // namespace start
 //----------------------------------------------------------------//

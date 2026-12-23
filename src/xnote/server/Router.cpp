@@ -21,8 +21,8 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/server/Router.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/server/Router.hpp"
 #include <string_view>
 #include <utility>
 #include <cstddef>

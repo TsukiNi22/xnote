@@ -19,8 +19,8 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/tty/editor/TextEditor.hpp"
+#include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/tty/term/Text.hpp"
 #include <algorithm>
 

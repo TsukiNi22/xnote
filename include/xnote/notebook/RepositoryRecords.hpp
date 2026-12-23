@@ -42,17 +42,17 @@ class RepositoryRecords final: public xnote::notebook::IRecords {
         xnote::storage::Repository& _repository;
 
     public:
-        // ---------- Pre-Function -------- //
-        xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id) override;
-        std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override;
-        xnote::storage::Page list(const xnote::storage::Query& query) const override;
-        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override;
-        xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override;
-        std::size_t count(const xnote::storage::Query& query) const override;
-        void batch(const std::function<void(void)>& writes, const std::string& quietKind) override;
-        void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) override;
-        std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override;
-        std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const override;
+        // ------------ Function ---------- //
+        xnote::storage::Record create(const std::string& kind, const std::string& data, const xnote::storage::Author& author, const std::string& id) override                                                                                    {return this->_repository.create(kind, data, author, id);};
+        std::optional<xnote::storage::Record> get(const std::string& kind, const std::string& id) const override                     {return this->_repository.get(kind, id);};
+        xnote::storage::Page list(const xnote::storage::Query& query) const override {return this->_repository.list(query);};
+        xnote::storage::Record update(const std::string& kind, const std::string& id, const std::string& data, const std::uint64_t rev, const xnote::storage::Author& author, const xnote::storage::Op op = xnote::storage::Op::Update) override {return this->_repository.update(kind, id, data, rev, author, op);};
+        xnote::storage::Record remove(const std::string& kind, const std::string& id, const std::uint64_t rev, const xnote::storage::Author& author) override                                                                                    {return this->_repository.remove(kind, id, rev, author);};
+        std::size_t count(const xnote::storage::Query& query) const override         {return this->_repository.count(query);};
+        void batch(const std::function<void(void)>& writes, const std::string& quietKind) override                                   {this->_repository.batch(writes, quietKind);};
+        void setEdges(const xnote::storage::Ref& from, const std::string& kind, const std::vector<xnote::storage::Ref>& to) override {this->_repository.setEdges(from, kind, to);};
+        std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const override                                 {return this->_repository.getBacklinks(to);};
+        std::vector<xnote::storage::Edge> getEdges(const xnote::storage::Ref& from) const override                                   {return this->_repository.getEdges(from);};
 
         // ------------ Operator ---------- //
         RepositoryRecords& operator=(const RepositoryRecords& other) = delete;

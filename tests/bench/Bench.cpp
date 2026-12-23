@@ -149,7 +149,7 @@ int main(int argc, char** argv)
     std::string out_path;
 
     for (int i = 1; i + 1 < argc; i += 2) {
-        const std::string key = argv[i];
+        const std::string key = argv[i]; // xstyle: ignore LU-ARGS (bench filter only)
 
         if (key == "--records") records = std::stoul(argv[i + 1]);
         else if (key == "--runs") runs = std::stoul(argv[i + 1]);

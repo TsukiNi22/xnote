@@ -38,10 +38,10 @@ class ContentSettings {
         static constexpr const char* id = "content";
 
         // ---------- Pre-Function -------- //
-        _cold _nodiscard static std::string view(const std::string_view stored, const std::string_view known); // the stored settings over the defaults, "known" (JSON list of names) added
         _hot _nodiscard static std::string merge(const std::string_view stored, const std::string_view patch); // the new value to store; NotebookInvalid (message = member and rule)
         _hot _nodiscard static std::string authorLang(const std::string_view stored); // author.lang, "en" by default
         _hot _nodiscard static std::string knownNames(const xnote::notebook::IRecords& records, const std::string_view stored); // JSON list: the default author and the authors of the pages, 64 at most, sorted
+        _cold _nodiscard static std::string view(const std::string_view stored, const std::string_view known); // the stored settings over the defaults, "known" (JSON list of names) added
 
         // ------------ Operator ---------- //
         ContentSettings& operator=(const ContentSettings& other) = delete;

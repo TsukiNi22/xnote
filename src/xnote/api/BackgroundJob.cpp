@@ -114,8 +114,3 @@ void xnote::api::BackgroundJob::awaitSave(void) const
     }
     throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "the base was not saved");
 }
-
-void xnote::api::BackgroundJob::join(void)
-{
-    if (this->thread.joinable()) this->thread.join();
-}

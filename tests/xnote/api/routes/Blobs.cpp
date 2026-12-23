@@ -27,8 +27,8 @@ File Description:
 #include "xnote/api/Api.hpp"
 #include <gtest/gtest.h>
 #include <string_view>
-#include <httplib.h>
 #include <functional>
+#include <httplib.h>
 #include <cstdint>
 #include <memory>
 #include <string>

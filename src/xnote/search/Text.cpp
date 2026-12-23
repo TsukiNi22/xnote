@@ -262,7 +262,7 @@ std::string xnote::search::Text::phonetic(const std::string_view word)
     return w;
 }
 
-std::size_t xnote::search::Text::damerau(const std::u32string_view a, const std::u32string_view b, const std::size_t max)
+std::size_t xnote::search::Text::damerau(const std::u32string_view a, const std::u32string_view b, const std::size_t max) // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
 {
     const std::size_t la = a.size();
     const std::size_t lb = b.size();

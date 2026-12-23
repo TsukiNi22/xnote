@@ -54,9 +54,6 @@ class Cell {
         /* types */
         _cold _nodiscard static std::string typeName(const xnote::notebook::tables::ColumnType type); // "text", "multiselect", ...
         _cold _nodiscard static std::optional<xnote::notebook::tables::ColumnType> typeOf(const std::string_view name);
-        _cold _nodiscard static bool isChoice(const xnote::notebook::tables::ColumnType type); // select, multiselect, person: have options
-        _cold _nodiscard static bool isList(const xnote::notebook::tables::ColumnType type); // multiselect, relation, file
-        _cold _nodiscard static bool canGroup(const xnote::notebook::tables::ColumnType type); // select, multiselect, person, checkbox, rating
         _cold _nodiscard static bool allows(const xnote::notebook::tables::ColumnType type, const std::string_view op); // the filter operators of a type
         _cold _nodiscard static bool allowsSummary(const xnote::notebook::tables::ColumnType type, const std::string_view summary);
 
@@ -68,12 +65,17 @@ class Cell {
         _cold _nodiscard static std::string today(void); // the local day
 
         /* values */
-        _hot _nodiscard static bool isEmpty(const xnote::notebook::tables::Value& value);
         _hot _nodiscard static xnote::notebook::tables::Value read(yyjson_val* json, const std::string& column); // any JSON value, as it is; the shape only
         _hot _nodiscard static xnote::notebook::tables::Value check(const xnote::notebook::tables::Column& column, const xnote::notebook::tables::Value& value, const bool title); // normalized for the column: empty values stay empty; title = the title column
         _hot _nodiscard static std::string json(const xnote::notebook::tables::Value& value); // JSON text
         _hot _nodiscard static std::string text(const xnote::notebook::tables::Column& column, const xnote::notebook::tables::Value& value, const std::string& lang, const xnote::notebook::tables::Labels& labels); // the shown text
         _hot _nodiscard static xnote::notebook::tables::Value convert(const xnote::notebook::tables::Column& from, const xnote::notebook::tables::Value& value, const xnote::notebook::tables::Column& to, const std::string& lang, const xnote::notebook::tables::Labels& labels, const xnote::notebook::tables::Resolver& resolver, bool& lost); // lost: data was dropped
+
+        // ------------ Function ---------- //
+        _cold _nodiscard static inline bool isChoice(const xnote::notebook::tables::ColumnType type) {return type == ColumnType::Select || type == ColumnType::Multiselect || type == ColumnType::Person;}; // select, multiselect, person: have options
+        _cold _nodiscard static inline bool isList(const xnote::notebook::tables::ColumnType type)   {return type == ColumnType::Multiselect || type == ColumnType::Relation || type == ColumnType::File;}; // multiselect, relation, file
+        _cold _nodiscard static inline bool canGroup(const xnote::notebook::tables::ColumnType type) {return Cell::isChoice(type) || type == ColumnType::Checkbox || type == ColumnType::Rating;}; // select, multiselect, person, checkbox, rating
+        _hot _nodiscard static inline bool isEmpty(const xnote::notebook::tables::Value& value)      {return value.kind == Value::Kind::Empty;};
 
         // ------------ Operator ---------- //
         Cell& operator=(const Cell& other) = delete;

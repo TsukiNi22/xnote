@@ -15,10 +15,10 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/graph/RepositorySource.hpp"
-#include "xnote/graph/GraphBuilder.hpp"
 #include "xnote/api/routes/HistoryTools.hpp"
+#include "xnote/graph/RepositorySource.hpp"
 #include "xnote/api/routes/GraphRoutes.hpp"
+#include "xnote/graph/GraphBuilder.hpp"
 #include "xnote/graph/GraphType.hpp"
 #include "xnote/api/wire/Errors.hpp"
 #include "xnote/api/wire/Json.hpp"

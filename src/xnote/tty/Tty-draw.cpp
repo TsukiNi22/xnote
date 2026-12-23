@@ -17,10 +17,12 @@ File Description:
 ##  The terminal UI: how each screen is drawn on the grid, and how the grid reaches the terminal
 \**************************************************************/
 
+// xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
+
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/tty/Strings.hpp"
 #include "xnote/tty/term/Text.hpp"
+#include "xnote/tty/Strings.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
 
@@ -278,15 +280,15 @@ void xnote::tty::Tty::drawSettings_(const xnote::tty::Painter& painter, const xn
     };
     const xnote::tty::Tty::Session* session = this->_sessions.count(this->_current) > 0 ? &this->_sessions.at(this->_current) : nullptr;
 
-    line(this->tr_("settings.base"), session != nullptr ? this->label_() : this->tr_("settings.none"));
+    (void)line(this->tr_("settings.base"), session != nullptr ? this->label_() : this->tr_("settings.none"));
     if (session != nullptr) {
-        line(this->tr_("settings.mode"), this->tr_("picker.mode." + session->info.mode));
-        line(this->tr_("settings.level"), this->tr_("level." + std::to_string(session->info.level)));
-        line(this->tr_("settings.access"), this->tr_(session->info.readOnly ? "settings.readonly" : "settings.readwrite"));
+        (void)line(this->tr_("settings.mode"), this->tr_("picker.mode." + session->info.mode));
+        (void)line(this->tr_("settings.level"), this->tr_("level." + std::to_string(session->info.level)));
+        (void)line(this->tr_("settings.access"), this->tr_(session->info.readOnly ? "settings.readonly" : "settings.readwrite"));
     }
-    line(this->tr_("settings.server"), this->_services.address.empty() ? this->tr_("settings.noserver") : this->_services.address);
-    line(this->tr_("settings.colors"), this->tr_("depth." + std::to_string(static_cast<int>(this->_depth))));
-    line(this->tr_("settings.size"), std::to_string(this->_size.cols) + "x" + std::to_string(this->_size.rows));
+    (void)line(this->tr_("settings.server"), this->_services.address.empty() ? this->tr_("settings.noserver") : this->_services.address);
+    (void)line(this->tr_("settings.colors"), this->tr_("depth." + std::to_string(static_cast<int>(this->_depth))));
+    (void)line(this->tr_("settings.size"), std::to_string(this->_size.cols) + "x" + std::to_string(this->_size.rows));
 }
 
 void xnote::tty::Tty::drawHelp_(const xnote::tty::Painter& painter, const xnote::tty::Rect& rect)

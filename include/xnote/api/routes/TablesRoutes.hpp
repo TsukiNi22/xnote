@@ -26,9 +26,9 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>             // _cold, _nodiscard
-    #include "../Api.hpp"                  // xnote::api::Api, Publisher
-    #include "../../server/Router.hpp"     // xnote::server::Router
     #include "../../server/ServerType.hpp" // xnote::server::Request, Response
+    #include "../../server/Router.hpp"     // xnote::server::Router
+    #include "../Api.hpp"                  // xnote::api::Api, Publisher
 
 namespace xnote::api { // namespace start
 
@@ -50,7 +50,9 @@ class TablesRoutes {
     public:
         // ---------- Pre-Function -------- //
         _cold void install(xnote::server::Router& router); // adds the routes; the object must outlive the router
-        _cold void setPublisher(xnote::api::Publisher publisher); // the `table` events, before the first request
+
+        // ------------ Function ---------- //
+        _cold inline void setPublisher(xnote::api::Publisher publisher) {this->_publisher = std::move(publisher);}; // the `table` events, before the first request
 
         // ------------ Operator ---------- //
         TablesRoutes& operator=(const TablesRoutes& other) = delete;

@@ -25,14 +25,14 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>                // _hot, _nodiscard
-    #include "../../crypto/SecureBuffer.hpp"     // xnote::crypto::SecureBuffer
+    #include <utils/utils.hpp>                    // _hot, _nodiscard
+    #include "../../crypto/SecureBuffer.hpp"      // xnote::crypto::SecureBuffer
     #include "../../install/InstallType.hpp"      // xnote::install::CreateRequest
     #include "../../server/ServerType.hpp"        // xnote::server::Request
-    #include "../wire/Json.hpp"                        // xnote::api::Json
-    #include <string_view>                    // std::string_view
-    #include <optional>                        // std::optional
-    #include <string>                         // std::string
+    #include "../wire/Json.hpp"                   // xnote::api::Json
+    #include <string_view>                        // std::string_view
+    #include <optional>                           // std::optional
+    #include <string>                             // std::string
 
 namespace xnote::api { // namespace start
 //----------------------------------------------------------------//

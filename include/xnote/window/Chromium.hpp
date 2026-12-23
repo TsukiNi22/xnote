@@ -92,12 +92,12 @@ class Chromium final: public xnote::window::IWindow {
         _cold void open(const std::string& url) override; // WindowInvalidUrl, WindowProfileRefused, WindowProfileFailed, WindowSpawnFailed
         _cold void wait(void) override; // until the child ends, then the profile is wiped
         _cold void close(void) noexcept override; // ends the child, wipes the profile
-        _cold bool focus(void) noexcept override; // false: a Chromium window cannot be raised from outside (the core serves a page that does it)
         // ------------ Function ---------- //
         /* getter */
         _cold _nodiscard bool tracksClose(void) const noexcept override  {return true;};
         _cold _nodiscard bool leavesTraces(void) const noexcept override {return false;}; // the profile is in RAM and wiped
         _cold _nodiscard std::string name(void) const override           {return "chromium";};
+        _cold bool focus(void) noexcept override                         {return false;}; // false: a Chromium window cannot be raised from outside (the core serves a page that does it)
 
         // ------------ Operator ---------- //
         Chromium& operator=(const Chromium& other) = delete;

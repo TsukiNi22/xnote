@@ -26,14 +26,14 @@ File Description:
 #include "xnote/install/Discovery.hpp"
 #include <string_view>
 #include <filesystem>
-#include <optional>
-#include <mutex>
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <utility>
 #include <cstddef>
 #include <string>
 #include <vector>
+#include <mutex>
 #include <set>
 
 #define XNOTE_ID_MAX 64 // characters of a base id

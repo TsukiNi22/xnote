@@ -20,13 +20,13 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/search/Fts.hpp"
 #include "xnote/search/Extract.hpp"
 #include "xnote/search/Engine.hpp"
 #include "xnote/search/Index.hpp"
 #include "xnote/search/Match.hpp"
 #include "xnote/search/Text.hpp"
 #include "xnote/storage/Sql.hpp"
+#include "xnote/search/Fts.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <type_traits>
@@ -140,7 +140,7 @@ Expansion expand(sqlite3* db, const std::string& word)
             const std::u32string candidate = xnote::search::Text::toU32(term);
 
             if (term == word || xnote::search::Match::similarity(w, candidate) < xnote::search::Match::FUZZY_MIN) continue;
-            near.push_back({xnote::search::Text::damerau(w, candidate, 3), {term, static_cast<std::size_t>(statement.integer(1))}});
+            near.push_back({xnote::search::Text::damerau(w, candidate, 3), {term, static_cast<std::size_t>(statement.integer(1))}}); // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
         }
         std::sort(near.begin(), near.end(), [](const std::pair<std::size_t, Term>& a, const std::pair<std::size_t, Term>& b) {return a.first != b.first ? a.first < b.first : a.second.df != b.second.df ? a.second.df > b.second.df : a.second.term < b.second.term;});
         for (std::size_t i = 0; i < near.size() && i < 8; ++i)

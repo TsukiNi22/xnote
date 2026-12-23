@@ -64,15 +64,18 @@ class Model {
         _hot void link(const std::string& from, const std::string& to, const std::string& kind, const bool weak); // both ends must exist, once per (from, to, kind)
         _hot _nodiscard xnote::graph::Node nodeFor(const xnote::storage::Record& record) const; // the node of a record by the generic rules of its kind (category = kind)
         _cold void expect(const std::vector<std::string>& categories); // the categories listed first, in this order
+
+        /* getter */
+        _hot _nodiscard std::string nodeOf(const std::string& kind, const std::string& id) const; // node id of a record, empty when it has none
+        _hot _nodiscard std::vector<xnote::graph::Category> categories(void) const; // present ones, in order, count and layer
+
+        // ------------ Function ---------- //
         _cold void markDone(const std::string& kind)     {this->_done.insert(kind);};
         _cold void allowMissing(const std::string& kind) {this->_missing.insert(kind);};
 
-        // ------------ Function ---------- //
         /* getter */
-        _hot _nodiscard std::string nodeOf(const std::string& kind, const std::string& id) const; // node id of a record, empty when it has none
-        _hot _nodiscard bool isDone(const std::string& kind) const           {return this->_done.contains(kind);};
-        _hot _nodiscard bool isMissingAllowed(const std::string& kind) const {return this->_missing.contains(kind);};
-        _hot _nodiscard std::vector<xnote::graph::Category> categories(void) const; // present ones, in order, count and layer
+        _hot _nodiscard bool isDone(const std::string& kind) const             {return this->_done.contains(kind);};
+        _hot _nodiscard bool isMissingAllowed(const std::string& kind) const   {return this->_missing.contains(kind);};
         _hot _nodiscard inline std::vector<xnote::graph::Node>& getNodes(void) {return this->_nodes;};
         _hot _nodiscard inline std::vector<xnote::graph::Edge>& getEdges(void) {return this->_edges;};
 

@@ -20,13 +20,13 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/search/Fts.hpp"
 #include "xnote/search/complete/Similar.hpp"
 #include "xnote/search/SearchType.hpp"
 #include "xnote/search/Extract.hpp"
 #include "xnote/search/Index.hpp"
 #include "xnote/search/Text.hpp"
 #include "xnote/storage/Sql.hpp"
+#include "xnote/search/Fts.hpp"
 #include <unordered_map>
 #include <unordered_set>
 #include <string_view>

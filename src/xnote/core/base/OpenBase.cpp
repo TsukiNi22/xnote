@@ -21,12 +21,12 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/notebook/RepositoryRecords.hpp"
-#include "xnote/storage/BaseWorker.hpp"
-#include "xnote/notebook/Notebook.hpp"
 #include "xnote/notebook/tables/Tables.hpp"
 #include "xnote/notebook/demo/Starter.hpp"
+#include "xnote/storage/BaseWorker.hpp"
 #include "xnote/core/base/OpenBase.hpp"
 #include "xnote/notebook/demo/Demo.hpp"
+#include "xnote/notebook/Notebook.hpp"
 #include "xnote/storage/Base.hpp"
 #include <filesystem>
 #include <random>
@@ -107,7 +107,6 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
     try {
         (void)this->_blobs->sweep(); // orphans of a crash; a read-only open does nothing
     } catch (...) {
-        /* the next open tries again */
     }
 
     if (created) (void)this->_worker->submit([](xnote::storage::Repository& repository) {
@@ -127,7 +126,6 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
                 return xnote::notebook::tables::Tables(records).split();
             }).get();
         } catch (...) {
-            /* the next open tries again */
         }
     }
 

@@ -20,8 +20,8 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/window/IWindow.hpp"
 #include "xnote/core/app/Signals.hpp"
+#include "xnote/window/IWindow.hpp"
 #include "xnote/core/app/App.hpp"
 #include <condition_variable>
 #include <gtest/gtest.h>
