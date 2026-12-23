@@ -22,7 +22,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/server/Router.hpp"
-#include "xnote/api/Errors.hpp"
+#include "xnote/api/wire/Errors.hpp"
 #include <string_view>
 #include <utility>
 #include <cstddef>

@@ -21,12 +21,12 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureMemory.hpp"
-#include "xnote/notebook/Check.hpp"
+#include "xnote/notebook/content/Check.hpp"
 #include "xnote/install/Levels.hpp"
-#include "xnote/notebook/Page.hpp"
+#include "xnote/notebook/content/Page.hpp"
 #include "xnote/tty/Strings.hpp"
-#include "xnote/api/Json.hpp"
-#include "xnote/tty/Text.hpp"
+#include "xnote/api/wire/Json.hpp"
+#include "xnote/tty/term/Text.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
 #include <cctype>

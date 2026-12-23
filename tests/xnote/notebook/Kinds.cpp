@@ -19,8 +19,8 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/Check.hpp"
-#include "xnote/notebook/Days.hpp"
+#include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/content/Days.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
 #include <string>

@@ -2,24 +2,24 @@
 # Sources of the module, from the root (no GLOB); its task adds each new .cpp here
 set(SRC_TTY
     # Text and drawing
-    src/xnote/tty/Text.cpp
-    src/xnote/tty/Grid.cpp
-    src/xnote/tty/Painter.cpp
+    src/xnote/tty/term/Text.cpp
+    src/xnote/tty/term/Grid.cpp
+    src/xnote/tty/term/Painter.cpp
     src/xnote/tty/Strings.cpp
 
     # Keys
-    src/xnote/tty/KeyParser.cpp
+    src/xnote/tty/term/KeyParser.cpp
     src/xnote/tty/Panic.cpp
 
     # Screens
-    src/xnote/tty/TextEditor.cpp
+    src/xnote/tty/editor/TextEditor.cpp
     src/xnote/tty/Tty.cpp
     src/xnote/tty/Tty-draw.cpp
     src/xnote/tty/Tty-install.cpp
 
     # Terminal and editor
-    src/xnote/tty/Terminal.cpp
-    src/xnote/tty/Editor.cpp
+    src/xnote/tty/term/Terminal.cpp
+    src/xnote/tty/editor/Editor.cpp
 )
 
 # Platform files: one per system, same functions

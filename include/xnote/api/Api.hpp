@@ -33,7 +33,7 @@ File Description:
     #include "../server/Router.hpp"          // xnote::server::Router
     #include "IRecordStore.hpp"              // xnote::api::IRecordStore
     #include "ApiType.hpp"                   // xnote::api::BaseInfo, SessionInfo
-    #include "Blobs.hpp"                      // xnote::api::Blobs
+    #include "routes/Blobs.hpp"                      // xnote::api::Blobs
     #include <shared_mutex>                  // std::shared_mutex
     #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path

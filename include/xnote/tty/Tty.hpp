@@ -32,13 +32,13 @@ File Description:
     #include "../crypto/SecureBuffer.hpp"         // xnote::crypto::SecureBuffer
     #include "../api/IRecordStore.hpp"            // xnote::api::IRecordStore
     #include "../api/ApiType.hpp"                 // xnote::api::BaseInfo
-    #include "TextEditor.hpp"                     // xnote::tty::TextEditor
-    #include "KeyParser.hpp"                      // xnote::tty::KeyParser
+    #include "editor/TextEditor.hpp"              // xnote::tty::TextEditor
+    #include "term/KeyParser.hpp"                 // xnote::tty::KeyParser
     #include "ITerminal.hpp"                      // xnote::tty::ITerminal
-    #include "Painter.hpp"                        // xnote::tty::Painter
+    #include "term/Painter.hpp"                   // xnote::tty::Painter
     #include "TtyType.hpp"                        // Style, Lang, Key
     #include "Panic.hpp"                          // xnote::tty::PanicKeys
-    #include "Grid.hpp"                           // xnote::tty::Grid
+    #include "term/Grid.hpp"                      // xnote::tty::Grid
     #include <functional>                         // std::function
     #include <optional>                           // std::optional
     #include <cstddef>                            // std::size_t

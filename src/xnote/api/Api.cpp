@@ -27,9 +27,9 @@ File Description:
 #include "xnote/api/IRecordStore.hpp"
 #include "xnote/server/Router.hpp"
 #include "xnote/search/Index.hpp"
-#include "xnote/api/Errors.hpp"
-#include "xnote/api/Json.hpp"
-#include "xnote/api/Wire.hpp"
+#include "xnote/api/wire/Errors.hpp"
+#include "xnote/api/wire/Json.hpp"
+#include "xnote/api/wire/Wire.hpp"
 #include "xnote/api/Api.hpp"
 #include <shared_mutex>
 #include <string_view>

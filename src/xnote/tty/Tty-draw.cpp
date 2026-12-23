@@ -20,7 +20,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/Strings.hpp"
-#include "xnote/tty/Text.hpp"
+#include "xnote/tty/term/Text.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
 

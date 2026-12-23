@@ -19,7 +19,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/core/Handoff.hpp"
+#include "xnote/core/app/Handoff.hpp"
 #include <system_error>
 #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <string>

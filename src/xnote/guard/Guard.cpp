@@ -25,7 +25,7 @@ File Description:
 #include "xnote/server/Router.hpp"
 #include "xnote/guard/System.hpp"
 #include "xnote/guard/Guard.hpp"
-#include "xnote/api/Json.hpp"
+#include "xnote/api/wire/Json.hpp"
 #include <condition_variable>
 #include <stop_token>
 #include <filesystem>

@@ -22,10 +22,10 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/notebook/NotebookType.hpp"
 #include "xnote/notebook/Agenda.hpp"
-#include "xnote/notebook/Check.hpp"
-#include "xnote/notebook/Links.hpp"
-#include "xnote/notebook/Days.hpp"
-#include "xnote/notebook/Page.hpp"
+#include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/content/Links.hpp"
+#include "xnote/notebook/content/Days.hpp"
+#include "xnote/notebook/content/Page.hpp"
 #include <string_view>
 #include <algorithm>
 #include <optional>

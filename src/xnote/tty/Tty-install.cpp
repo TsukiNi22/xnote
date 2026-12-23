@@ -23,7 +23,7 @@ File Description:
 #include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/install/Levels.hpp"
 #include "xnote/tty/Strings.hpp"
-#include "xnote/tty/Text.hpp"
+#include "xnote/tty/term/Text.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
 #include <charconv>

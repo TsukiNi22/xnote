@@ -22,8 +22,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/api/BackgroundJob.hpp"
-#include "xnote/api/Errors.hpp"
-#include "xnote/api/Json.hpp"
+#include "xnote/api/wire/Errors.hpp"
+#include "xnote/api/wire/Json.hpp"
 #include <string_view>
 #include <chrono>
 #include <string>

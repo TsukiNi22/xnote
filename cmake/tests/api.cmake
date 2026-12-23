@@ -1,13 +1,13 @@
 # Tests of the module api (xnote::api), from tests/ (no GLOB); its task adds each new test file here
 set(TESTS_API
-    xnote/api/Json.cpp
-    xnote/api/Errors.cpp
-    xnote/api/Wire.cpp
+    xnote/api/wire/Json.cpp
+    xnote/api/wire/Errors.cpp
+    xnote/api/wire/Wire.cpp
     xnote/api/Api.cpp
-    xnote/api/BasesBody.cpp
-    xnote/api/Bases.cpp
-    xnote/api/Install.cpp
-    xnote/api/NotebookRoutes.cpp
-    xnote/api/Blobs.cpp
-    xnote/api/TablesRoutes.cpp
+    xnote/api/routes/BasesBody.cpp
+    xnote/api/routes/Bases.cpp
+    xnote/api/routes/Install.cpp
+    xnote/api/routes/NotebookRoutes.cpp
+    xnote/api/routes/Blobs.cpp
+    xnote/api/routes/TablesRoutes.cpp
 )

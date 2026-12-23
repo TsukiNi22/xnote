@@ -19,7 +19,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/core/Handoff.hpp"
+#include "xnote/core/app/Handoff.hpp"
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>

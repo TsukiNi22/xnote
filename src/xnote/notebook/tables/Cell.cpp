@@ -21,7 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/notebook/Chars.hpp"
 #include "xnote/notebook/tables/Cell.hpp"
-#include "xnote/notebook/Check.hpp"
+#include "xnote/notebook/content/Check.hpp"
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>

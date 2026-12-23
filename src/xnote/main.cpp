@@ -13,7 +13,7 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/core/App.hpp"
+#include "xnote/core/app/App.hpp"
 #include <exception>
 #include <iostream>
 

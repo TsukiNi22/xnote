@@ -19,11 +19,11 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/notebook/ContentSettings.hpp"
+#include "xnote/notebook/content/ContentSettings.hpp"
 #include "xnote/notebook/Notebook.hpp"
-#include "xnote/notebook/Check.hpp"
-#include "xnote/notebook/Links.hpp"
-#include "xnote/notebook/Page.hpp"
+#include "xnote/notebook/content/Check.hpp"
+#include "xnote/notebook/content/Links.hpp"
+#include "xnote/notebook/content/Page.hpp"
 #include "xnote/notebook/tables/Tables.hpp"
 #include <string_view>
 #include <algorithm>

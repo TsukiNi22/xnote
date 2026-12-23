@@ -23,7 +23,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureBuffer.hpp"
 #include "xnote/server/Server.hpp"
-#include "xnote/api/Errors.hpp"
+#include "xnote/api/wire/Errors.hpp"
 #include <string_view>
 #include <functional>
 #include <optional>

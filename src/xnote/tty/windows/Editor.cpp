@@ -21,7 +21,7 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/tty/Editor.hpp"
+#include "xnote/tty/editor/Editor.hpp"
 #include "xnote/crypto/SecureMemory.hpp"
 #include <filesystem>
 #include <fstream>
