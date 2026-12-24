@@ -27,9 +27,9 @@ File Description:
 #include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/vault/audit/Audit.hpp"
 #include "xnote/vault/entry/Entry.hpp"
-#include "xnote/vault/entry/Doc.hpp"
 #include "xnote/vault/totp/Totp.hpp"
 #include "xnote/api/wire/Errors.hpp"
+#include "xnote/core/json/Doc.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include <functional>
 #include <yyjson.h>
@@ -40,7 +40,7 @@ File Description:
 namespace {
 
 using xnote::api::HistoryTools;
-using xnote::vault::Doc;
+using xnote::json::Doc;
 namespace generator = xnote::vault::generator;
 
 std::string_view view(const xnote::crypto::SecureBuffer& buffer)

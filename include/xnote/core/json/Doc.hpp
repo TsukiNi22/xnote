@@ -32,7 +32,7 @@ File Description:
     #include <cstddef>         // std::size_t
     #include <string>          // std::string
 
-namespace xnote::vault { // namespace start
+namespace xnote::json { // namespace start
 //----------------------------------------------------------------//
 /* CLASS */
 
@@ -44,7 +44,7 @@ class Doc {
     public:
         // ---------- Pre-Function -------- //
         /* parsing: empty when the text is not a JSON object */
-        _hot _nodiscard static std::optional<xnote::vault::Doc> parse(const std::string_view text);
+        _hot _nodiscard static std::optional<xnote::json::Doc> parse(const std::string_view text);
 
         /* writing */
         _hot _nodiscard std::string write(void) const; // the whole document

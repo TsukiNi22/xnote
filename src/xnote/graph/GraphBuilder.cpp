@@ -16,6 +16,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/graph/NotebookProvider.hpp"
+#include "xnote/graph/ProfilerProvider.hpp"
 #include "xnote/graph/EdgeProvider.hpp"
 #include "xnote/graph/GraphBuilder.hpp"
 #include "xnote/graph/GraphType.hpp"
@@ -66,6 +67,7 @@ void check_query(const xnote::graph::Query& query)
 xnote::graph::GraphBuilder::GraphBuilder(const std::string& mode)
 {
     if (mode == "notebook") this->_providers.push_back(std::make_unique<xnote::graph::NotebookProvider>());
+    if (mode == "profiler") this->_providers.push_back(std::make_unique<xnote::graph::ProfilerProvider>());
 }
 
 /* ------------------------------- build ------------------------------- */

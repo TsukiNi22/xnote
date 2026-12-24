@@ -89,7 +89,18 @@
         return out;
     }
 
+    const icons = (XN.data.get("vault") || {}).typeIcon || {}; // not a record: the same on every base
+    /* the folders of a real base are the names its entries use */
+    function prepare(set) {
+        set.typeIcon = icons;
+        set.folders = [];
+        set.entries.forEach(function (e) {
+            if (e.folder && !set.folders.some(function (f) { return f.id === e.folder; })) { set.folders.push({ id: e.folder, name: e.folder }); }
+        });
+    }
+
     XN.store.shapes.vault = {
+        prepare: prepare,
         from: fromServer,
         to: toServer,
         loaded: function (base) { vault.base = base; vault.forgetNotes(); return refreshAudit(); },

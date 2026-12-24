@@ -5,6 +5,7 @@ set(SRC_GRAPH
     src/xnote/graph/Model.cpp
     src/xnote/graph/RepositorySource.cpp
     src/xnote/graph/NotebookProvider.cpp
+    src/xnote/graph/ProfilerProvider.cpp
     src/xnote/graph/EdgeProvider.cpp
     src/xnote/graph/GraphBuilder.cpp
 )

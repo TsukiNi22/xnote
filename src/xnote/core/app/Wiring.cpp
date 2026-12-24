@@ -167,6 +167,8 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->graphRoutes->install(this->server.getRouter());
     this->vaultRoutes = std::make_unique<xnote::api::VaultRoutes>(this->api);
     this->vaultRoutes->install(this->server.getRouter());
+    this->profilerRoutes = std::make_unique<xnote::api::ProfilerRoutes>(this->api);
+    this->profilerRoutes->install(this->server.getRouter());
     this->historyRoutes = std::make_unique<xnote::api::HistoryRoutes>(this->api);
     this->historyRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
     this->historyRoutes->setSweep([this](const std::string& id) {return this->api.sweepBlobs(id);}); // the purge's blob stage

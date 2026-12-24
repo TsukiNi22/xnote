@@ -21,8 +21,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/vault/audit/Strength.hpp"
 #include "xnote/vault/entry/Entry.hpp"
-#include "xnote/vault/entry/Doc.hpp"
 #include "xnote/vault/totp/Totp.hpp"
+#include "xnote/core/json/Doc.hpp"
 #include <algorithm>
 #include <yyjson.h>
 #include <array>
@@ -35,7 +35,7 @@ File Description:
 
 namespace {
 
-using xnote::vault::Doc;
+using xnote::json::Doc;
 
 constexpr std::array<std::string_view, 10> TYPES = {"account", "totp", "apikey", "document", "ssh", "gpg", "seed", "card", "wifi", "note"};
 // Field keys that are secret whatever the client says

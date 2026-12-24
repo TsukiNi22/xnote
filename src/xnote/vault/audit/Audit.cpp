@@ -21,7 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/vault/audit/Strength.hpp"
 #include "xnote/vault/audit/Audit.hpp"
-#include "xnote/vault/entry/Doc.hpp"
+#include "xnote/core/json/Doc.hpp"
 #include <openssl/evp.h>
 #include <algorithm>
 #include <yyjson.h>
@@ -33,7 +33,7 @@ File Description:
 
 namespace {
 
-using xnote::vault::Doc;
+using xnote::json::Doc;
 using Signature = std::array<unsigned char, 32>;
 
 // Days since 1970-01-01 of a YYYY-MM-DD date

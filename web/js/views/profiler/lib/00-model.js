@@ -18,7 +18,8 @@
     pr.entity = function (id) { return lib.byId(pr.data().entities, id); };
     pr.source = function (id) { return lib.byId(pr.data().sources, id); };
     pr.people = function () { return pr.data().entities.filter(function (e) { return e.type === "person"; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }); };
-    pr.person = function () { return pr.entity(currentId) || pr.entity(DEFAULT_PERSON); };
+    const NOBODY = { id: "", type: "person", name: "", aliases: [], tags: [], attrs: [] }; // a base without any person yet
+    pr.person = function () { return pr.entity(currentId) || pr.entity(DEFAULT_PERSON) || pr.people()[0] || NOBODY; };
     pr.flags = function () { return XN.state.flags(); };
     pr.today = function () { return XN.util.today(); };
     pr.touch = function () { XN.search.invalidate("profiler"); XN.bus.emit("data", { mode: "profiler" }); };

@@ -22,7 +22,7 @@
     const KINDS = {
         notebook: ["pages", "journal", "tasks", "media", "bookmarks", "snippets", "tables", "templates", "calendar"],
     }; // Kinds served by the API, by mode (ARCHITECTURE section 6)
-    const SET_KEY = { calendar: "events" }; // Kinds kept in the data set under another name (the route /events is the change stream)
+    const SET_KEY = { calendar: "events", events: "timeline" }; // Kinds kept in the data set under another name: {kind: key of the set}
     const ID_FIELD = { journal: "date" }; // Kinds whose natural key is not "id": one entry per day
     const LOCAL = {}; // Lists of the data set that the API does not serve: kept in memory, fed by the demo data only
     const PAGE = 500; // Records asked per list request
@@ -52,7 +52,7 @@
     }
     function snapshot(kind, rec) { return JSON.stringify(strip(kind, rec)); }
     /* the server drops an empty optional member (a record without tag has no `tags`): the views read these lists as they are */
-    const LISTS = { pages: ["tags", "authors"], tasks: ["tags"], journal: ["tags", "tasks", "events"], calendar: ["tags"], bookmarks: ["tags"], snippets: ["tags"], media: ["tags"] };
+    const LISTS = { pages: ["tags", "authors"], tasks: ["tags"], journal: ["tags", "tasks", "events"], calendar: ["tags"], bookmarks: ["tags"], snippets: ["tags"], media: ["tags"], entities: ["aliases", "tags", "attrs"], events: ["entities"], sources: ["tags"] };
     function fromItem(kind, item) {
         const out = ID_FIELD[kind] ? Object.assign({}, item.data) : Object.assign({ id: item.id }, item.data);
         (LISTS[kind] || []).forEach(function (key) { if (!Array.isArray(out[key])) { out[key] = []; } });
@@ -181,6 +181,7 @@
                     revs[kind] = {};
                     set[setKey(kind)] = lists[i].map(function (item) { revs[kind][item.id] = item.rev; return fromItem(kind, item); });
                 });
+                if (shapes[mode] && shapes[mode].prepare) { shapes[mode].prepare(set); } // what is not a record (icons, folders)
                 const st = store.attach(mode, set, { base: base.id, revs: revs });
                 if (shapes[mode] && shapes[mode].loaded) { return shapes[mode].loaded(base.id).then(function () { return set; }); }
                 if (mode === "notebook" && XN.contentSync) { return XN.contentSync.load(base.id).then(function () { return set; }); } // the content languages and the author live in the base

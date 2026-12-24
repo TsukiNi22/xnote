@@ -23,8 +23,10 @@ File Description:
 #include "xnote/storage/blobs/BlobService.hpp"
 #include "xnote/api/routes/VaultRoutes.hpp"
 #include "xnote/notebook/content/Media.hpp"
+#include "xnote/profiler/record/Record.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/blobs/Sniff.hpp"
+#include "xnote/profiler/date/Date.hpp"
 #include "xnote/vault/entry/Entry.hpp"
 #include "xnote/server/ServerType.hpp"
 #include "xnote/api/IRecordStore.hpp"
@@ -112,6 +114,18 @@ xnote::storage::Author author_of(const xnote::server::Request& request, const xn
         author.name = *name;
     }
     return author; // the UI is never an AI: the MCP listener sets the flag
+}
+
+// The data to store by the rules of the base mode; previous is empty for a new record
+std::string stored_data(const std::string_view mode, const std::string_view kind, const std::string_view previous, const std::string& incoming, const xnote::storage::Author& author)
+{
+    if (xnote::profiler::record::applies(mode, kind)) return xnote::profiler::record::stored(kind, previous, incoming, author.name, xnote::profiler::date::today());
+    return xnote::api::VaultRoutes::stored(mode, kind, previous, incoming);
+}
+
+bool keeps_previous(const std::string_view mode, const std::string_view kind)
+{
+    return xnote::vault::entry::applies(mode, kind) || xnote::profiler::record::applies(mode, kind);
 }
 
 std::vector<std::string> fields_of(const xnote::server::Request& request)
@@ -238,7 +252,7 @@ xnote::server::Response xnote::api::Api::createRecord_(const xnote::server::Requ
         check_id(id);
     }
     check_media(entry.blobs, kind, *body.getRaw("data"));
-    return record_response(201, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->create(kind, id, xnote::api::VaultRoutes::stored(entry.info.mode, kind, {}, *body.getRaw("data")), author_of(request, &body))));
+    return record_response(201, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->create(kind, id, stored_data(entry.info.mode, kind, {}, *body.getRaw("data"), author_of(request, &body)), author_of(request, &body))));
 }
 
 xnote::server::Response xnote::api::Api::getRecord_(const xnote::server::Request& request) const
@@ -267,7 +281,7 @@ xnote::server::Response xnote::api::Api::replaceRecord_(const xnote::server::Req
     (void)fetch(*entry.store, kind, id);
     check_media(entry.blobs, kind, *body.getRaw("data"));
     try {
-        const std::string data = xnote::vault::entry::applies(entry.info.mode, kind) ? xnote::api::VaultRoutes::stored(entry.info.mode, kind, fetch(*entry.store, kind, id).data, *body.getRaw("data")) : *body.getRaw("data");
+        const std::string data = keeps_previous(entry.info.mode, kind) ? stored_data(entry.info.mode, kind, fetch(*entry.store, kind, id).data, *body.getRaw("data"), author_of(request, &body)) : *body.getRaw("data");
 
         return record_response(200, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->update(kind, id, data, rev, author_of(request, &body))));
     } catch (const utils::exception::IException& e) {
@@ -294,7 +308,7 @@ xnote::server::Response xnote::api::Api::patchRecord_(const xnote::server::Reque
         const std::string merged = xnote::api::Json::mergePatch(current.data, *body.getRaw("data"));
 
         check_media(entry.blobs, kind, merged);
-        const std::string data = xnote::api::VaultRoutes::stored(entry.info.mode, kind, current.data, merged);
+        const std::string data = stored_data(entry.info.mode, kind, current.data, merged, author_of(request, &body));
 
         return record_response(200, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->update(kind, id, data, rev, author_of(request, &body)))); // the rev check of update covers a write between the read and here
     } catch (const utils::exception::IException& e) {

@@ -1,0 +1,28 @@
+{
+    "errors": [
+        {
+            "code": "ProfilerInvalidRecord",
+            "message": "The Profiler record is not valid",
+            "info": "The message names the member and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ProfilerInvalidRequest",
+            "message": "The Profiler request is not valid",
+            "info": "The message names the parameter and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ProfilerUnsupported",
+            "message": "This base is not a Profiler base",
+            "info": "Go to, answers and sheets exist on Profiler bases only",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ProfilerEntityNotFound",
+            "message": "No entity with this id",
+            "info": "The entity is unknown or deleted",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

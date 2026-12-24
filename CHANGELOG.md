@@ -18,6 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.7.0-pre] - 2026-12-24
+### Added
+- `profiler`: entities, relations, events and sources with their checks; each attribute value keeps the date and the author of its last change
+- `profiler`: "go to" a date or an age, answers to a question about an entity, one-page sheet with sources and reliability
+- `profiler`: text tool: correction and style rules (fuzzy words, regex, tone, length, greeting, ways of speaking), seven built-in sets
+- `graph`: the graph of a Profiler base
+- `web`: the Profiler views read and write the base of the server
+
+### Changed
+- `core`: the JSON document with wiped memory moved from the Vault to the core
+
+### Fixed
+- `api`: history and search of the `events` records of a base
+- `web`: the Vault views of a real server had no type icons nor folders
+- `web`: a Profiler base without the demo person opens
+
+---
+
 ## [v1.6.0-pre] - 2026-12-24
 ### Added
 - `vault`: entries (account, TOTP, API key, document, SSH, GPG, seed, card, Wi-Fi, note) with their checks; a secret leaves the server only through reveal, never in a list, a read, a write answer or a revision

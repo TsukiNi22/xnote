@@ -14,6 +14,7 @@ set(SRC_CORE
     src/xnote/core/base/OpenBase.cpp
     src/xnote/core/base/BaseOpener.cpp
     src/xnote/core/base/Roots.cpp
+    src/xnote/core/json/Doc.cpp
 
     # Second launch, front-end, one wiring for the window, the terminal and the address
     src/xnote/core/app/Handoff.cpp

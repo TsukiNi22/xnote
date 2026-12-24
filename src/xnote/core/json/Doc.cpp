@@ -18,7 +18,7 @@ File Description:
 \**************************************************************/
 
 #include "xnote/crypto/SecureMemory.hpp"
-#include "xnote/vault/entry/Doc.hpp"
+#include "xnote/core/json/Doc.hpp"
 #include <yyjson.h>
 #include <cstdlib>
 #include <utility>
@@ -53,11 +53,11 @@ std::string take(char* text, const std::size_t size)
 
 } // namespace
 
-xnote::vault::Doc::Doc(xnote::vault::Doc&& other) noexcept
+xnote::json::Doc::Doc(xnote::json::Doc&& other) noexcept
 : _doc{std::exchange(other._doc, nullptr)}
 {}
 
-xnote::vault::Doc& xnote::vault::Doc::operator=(xnote::vault::Doc&& other) noexcept
+xnote::json::Doc& xnote::json::Doc::operator=(xnote::json::Doc&& other) noexcept
 {
     if (this == &other) return *this;
     yyjson_mut_doc_free(this->_doc);
@@ -65,15 +65,15 @@ xnote::vault::Doc& xnote::vault::Doc::operator=(xnote::vault::Doc&& other) noexc
     return *this;
 }
 
-xnote::vault::Doc::~Doc() noexcept
+xnote::json::Doc::~Doc() noexcept
 {
     yyjson_mut_doc_free(this->_doc);
 }
 
-std::optional<xnote::vault::Doc> xnote::vault::Doc::parse(const std::string_view text)
+std::optional<xnote::json::Doc> xnote::json::Doc::parse(const std::string_view text)
 {
     yyjson_doc* read = yyjson_read_opts(const_cast<char*>(text.data()), text.size(), YYJSON_READ_NOFLAG, &WIPED, nullptr);
-    xnote::vault::Doc doc;
+    xnote::json::Doc doc;
 
     if (read == nullptr) return std::nullopt;
     if (yyjson_is_obj(yyjson_doc_get_root(read))) doc._doc = yyjson_doc_mut_copy(read, &WIPED);
@@ -82,12 +82,12 @@ std::optional<xnote::vault::Doc> xnote::vault::Doc::parse(const std::string_view
     return doc;
 }
 
-yyjson_mut_val* xnote::vault::Doc::root(void) const // xstyle: ignore CPP-SINGLE-STATEMENT (keeps the library include out of the header)
+yyjson_mut_val* xnote::json::Doc::root(void) const // xstyle: ignore CPP-SINGLE-STATEMENT (keeps the library include out of the header)
 {
     return yyjson_mut_doc_get_root(this->_doc);
 }
 
-std::string xnote::vault::Doc::write(void) const
+std::string xnote::json::Doc::write(void) const
 {
     std::size_t size = 0;
     char* text = yyjson_mut_write_opts(this->_doc, YYJSON_WRITE_NOFLAG, &WIPED, &size, nullptr);
@@ -95,7 +95,7 @@ std::string xnote::vault::Doc::write(void) const
     return take(text, size);
 }
 
-std::string xnote::vault::Doc::write(const yyjson_mut_val* value)
+std::string xnote::json::Doc::write(const yyjson_mut_val* value)
 {
     std::size_t size = 0;
     char* text = yyjson_mut_val_write_opts(value, YYJSON_WRITE_NOFLAG, &WIPED, &size, nullptr);
@@ -103,15 +103,15 @@ std::string xnote::vault::Doc::write(const yyjson_mut_val* value)
     return take(text, size);
 }
 
-std::optional<std::string_view> xnote::vault::Doc::text(yyjson_mut_val* object, const std::string_view key)
+std::optional<std::string_view> xnote::json::Doc::text(yyjson_mut_val* object, const std::string_view key)
 {
-    yyjson_mut_val* value = xnote::vault::Doc::member(object, key);
+    yyjson_mut_val* value = xnote::json::Doc::member(object, key);
 
     if (!yyjson_mut_is_str(value)) return std::nullopt;
     return std::string_view(yyjson_mut_get_str(value), yyjson_mut_get_len(value));
 }
 
-void xnote::vault::Doc::set(yyjson_mut_doc* doc, yyjson_mut_val* object, const std::string_view key, yyjson_mut_val* value)
+void xnote::json::Doc::set(yyjson_mut_doc* doc, yyjson_mut_val* object, const std::string_view key, yyjson_mut_val* value)
 {
     (void)yyjson_mut_obj_remove_keyn(object, key.data(), key.size());
     (void)yyjson_mut_obj_add(object, yyjson_mut_strncpy(doc, key.data(), key.size()), value);
