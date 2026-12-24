@@ -70,7 +70,8 @@ set(OPENSSL_OPTIONS
     no-zlib
 )
 if(WIN32)
-    set(OPENSSL_CONFIGURE
+    set(OPENSSL_CONFIGURE # CC, AR, RC of the environment would get the cross prefix a second time
+        ${CMAKE_COMMAND} -E env --unset=CC --unset=CXX --unset=AR --unset=RANLIB --unset=RC
         ${PERL_PROGRAM} <SOURCE_DIR>/Configure mingw64
         --cross-compile-prefix=${MINGW_PREFIX}-
     )
@@ -252,7 +253,7 @@ if(XNOTE_DEPS_TOR)
         URL ${XNOTE_TOR_URL}
         URL_HASH SHA256=${XNOTE_TOR_SHA256}
         DOWNLOAD_DIR ${XNOTE_DEPS_DOWNLOAD_DIR}
-        DOWNLOAD_EXTRACT_TIMESTAMP OFF
+        DOWNLOAD_EXTRACT_TIMESTAMP ON # autotools: the dates of the archive keep its generated files up to date
         CONFIGURE_COMMAND <SOURCE_DIR>/configure ${TOR_HOST}
             --prefix=${XNOTE_DEPS_PREFIX}
             --enable-static-openssl --with-openssl-dir=${XNOTE_DEPS_PREFIX}
