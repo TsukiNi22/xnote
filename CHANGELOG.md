@@ -18,6 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.9.0-pre] - 2026-12-24
+### Added
+- `net`: Tor, SOCKS5 or direct route for every request, with the confirmations of protected and sensitive bases; private addresses refused
+- `net`: embedded Tor in static builds, run as a child of the core
+- `net`: web search (SearXNG, Wiktionary, Wikipedia, Openverse, Nominatim, Wayback Machine)
+- `links`: status of a link with the Internet Archive fallback, cleaned reader view without trackers
+- `osint`: built-in lookups and the external tools found on `PATH`, run without a shell, each answer with its SHA-256
+- `web`: web search, lookups, link checks and network settings use the server
+- `deps`: libcurl, lexbor, libevent and tor pinned in the static prefix
+
+### Changed
+- `build`: libcurl and lexbor are needed by every build
+
+### Fixed
+- `web`: the Profiler of a real server was never loaded from it
+- `web`: a real server showed the fixed day of the demo and simulated link states
+
 ## [v1.8.0-pre] - 2026-12-24
 ### Added
 - `transfer`: export of a base in the formats of its mode (xnote, JSON, encrypted backup, Markdown, HTML, PDF, Obsidian, KeePass, Bitwarden, 1Password, Proton Pass, CSV, GraphML, GEXF, AI compact), as a plain file, zip, 7z, tar.gz or tar.zst, with AES-256 or a sealed file when a passphrase is given

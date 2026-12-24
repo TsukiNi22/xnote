@@ -29,6 +29,7 @@ File Description:
     #include "../../api/routes/CompleteRoutes.hpp"       // xnote::api::CompleteRoutes
     #include "../../api/routes/ProfilerRoutes.hpp"       // xnote::api::ProfilerRoutes
     #include "../../api/routes/TransferRoutes.hpp"       // xnote::api::TransferRoutes
+    #include "../../api/routes/NetworkRoutes.hpp"        // xnote::api::NetworkRoutes
     #include "../../api/routes/HistoryRoutes.hpp"        // xnote::api::HistoryRoutes
     #include "../../api/routes/TablesRoutes.hpp"         // xnote::api::TablesRoutes
     #include "../../api/routes/SearchRoutes.hpp"         // xnote::api::SearchRoutes
@@ -37,9 +38,12 @@ File Description:
     #include "../../api/routes/VaultRoutes.hpp"          // xnote::api::VaultRoutes
     #include "../../install/wizard/Wizard.hpp"           // xnote::install::Wizard
     #include "../../install/wizard/Roles.hpp"            // xnote::install::Roles
+    #include "../../net/http/CurlClient.hpp"             // xnote::net::http::CurlClient
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
+    #include "../../net/tor/TorService.hpp"              // xnote::net::tor::TorService
     #include "../../server/Server.hpp"                   // xnote::server::Server
     #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
+    #include "../../osint/Tools.hpp"                     // xnote::osint::ToolRunner
     #include "../../guard/Guard.hpp"                     // xnote::guard::Guard
     #include "../../api/ApiType.hpp"                     // xnote::api::SessionInfo
     #include "../base/OpenBase.hpp"                      // xnote::core::OpenBase
@@ -80,6 +84,10 @@ class Wiring {
         std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
         std::unique_ptr<xnote::api::VaultRoutes> vaultRoutes; // secrets, audit and generator of the Vault
         std::unique_ptr<xnote::api::TransferRoutes> transferRoutes; // export, import and migration
+        xnote::net::http::CurlClient httpClient; // every outgoing request
+        std::unique_ptr<xnote::net::tor::TorService> tor; // started at the first request of a base on the Tor route
+        std::unique_ptr<xnote::osint::ToolRunner> toolRunner; // the external OSINT tools
+        std::unique_ptr<xnote::api::NetworkRoutes> networkRoutes; // after what it uses: it ends before
         std::unique_ptr<xnote::api::ProfilerRoutes> profilerRoutes; // go to, answers, sheet and text tool of the Profiler
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job

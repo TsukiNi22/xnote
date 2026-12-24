@@ -118,7 +118,7 @@ std::vector<std::string> xnote::api::HistoryTools::csv(const std::string& text, 
 
 void xnote::api::HistoryTools::checkKind(const std::string& kind)
 {
-    static const std::vector<std::string> reserved = {"search", "complete", "blobs", "export", "osint", "graph", "trash", "purge", "settings", "palette"};
+    static const std::vector<std::string> reserved = {"search", "complete", "blobs", "export", "osint", "graph", "trash", "purge", "settings", "palette", "network"};
     bool valid = !kind.empty() && kind.size() <= 32;
 
     for (const char c: kind)

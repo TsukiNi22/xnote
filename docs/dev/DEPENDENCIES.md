@@ -39,7 +39,7 @@ Versions are minimums. Each task that vendors one pins the exact release and its
 | [xz / liblzma](https://tukaani.org/xz/) | 7z (LZMA2) | 0BSD (5.6+) | >= 5.6.3 | superbuild |
 | [libarchive](https://libarchive.org) | zip (with AES-256), tar.gz, tar.zst, 7z without password | BSD-2-Clause | >= 3.7.7 | superbuild |
 | [libcurl](https://curl.se) | link checks, previews, Internet Archive, web search (SOCKS5h) | curl (MIT-style) | >= 8.10 | superbuild |
-| [tor](https://torproject.org) (`libtor.a`, `tor_api.h`) | embedded Tor, the default route | BSD-3-Clause (+ bundled permissive) | 0.4.8.x | superbuild |
+| [tor](https://torproject.org) (`libtor.a`, `tor_api.h`) | embedded Tor, the default route | BSD-3-Clause (+ bundled permissive) | 0.4.9.x (0.4.9.18) | superbuild |
 | [libevent](https://libevent.org) | required by tor | BSD-3-Clause | 2.1.12 | superbuild |
 | [lexbor](https://github.com/lexbor/lexbor) | HTML parse for reader view and tracker filter | Apache-2.0 | >= 2.4 | superbuild |
 | [pugixml](https://pugixml.org) | KeePass `.kdbx` XML, GraphML, GEXF | MIT | >= 1.14 | vendored |

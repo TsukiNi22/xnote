@@ -5,12 +5,14 @@ if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
 endif()
 project(${TARGET} LANGUAGES C)
 
-# Static deps superbuild: zlib, OpenSSL, zstd, xz, libarchive and libharu, static only, installed into XNOTE_DEPS_PREFIX
+# Static deps superbuild: zlib, OpenSSL, zstd, xz, libarchive, libharu, curl, lexbor, libevent and Tor, static only,
+# installed into XNOTE_DEPS_PREFIX
 # Driven by scripts/deps.sh [linux|mingw|all], never by the app configure (network only here)
 
 # =========================
 # Options
 # =========================
+option(XNOTE_DEPS_TOR "Build libevent and libtor (XNOTE_WITH_TOR)" ON)
 set(XNOTE_DEPS_JOBS 2 CACHE STRING "Parallel jobs of each dependency build (low RAM machine: 2 at most)")
 set(XNOTE_DEPS_DOWNLOAD_DIR "$ENV{HOME}/.cache/xnote-deps/downloads" CACHE PATH "Tarballs kept between builds")
 
@@ -97,7 +99,7 @@ ExternalProject_Add(openssl
 )
 
 # =========================
-# Common CMake options (zstd, xz, libarchive, libharu)
+# Common CMake options (every CMake dependency)
 # =========================
 set(COMMON_CMAKE_ARGS
     -DCMAKE_INSTALL_PREFIX=${XNOTE_DEPS_PREFIX}
@@ -195,3 +197,73 @@ xnote_dep(libharu LIBHARU libarchive
         -DLIBHPDF_EXAMPLES=OFF
         -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON # no picture in the PDF export
 )
+
+# =========================
+# curl and lexbor
+# =========================
+# HTTP and HTTPS with the SOCKS and HTTP proxies, nothing else of the system is picked up
+set(CURL_OPTIONS
+    -DHTTP_ONLY=ON
+    -DBUILD_CURL_EXE=OFF
+    -DCURL_USE_LIBPSL=OFF
+    -DCURL_USE_LIBSSH2=OFF
+    -DUSE_NGHTTP2=OFF
+    -DUSE_LIBIDN2=OFF
+    -DCURL_BROTLI=OFF
+    -DCURL_ZSTD=OFF
+    -DCURL_ZLIB=ON
+    -DOPENSSL_ROOT_DIR=${XNOTE_DEPS_PREFIX}
+    -DOPENSSL_USE_STATIC_LIBS=ON
+)
+if(WIN32)
+    list(APPEND CURL_OPTIONS -DCURL_USE_SCHANNEL=ON -DCURL_USE_OPENSSL=OFF) # the certificates of the system
+else()
+    list(APPEND CURL_OPTIONS -DCURL_USE_OPENSSL=ON)
+endif()
+xnote_dep(curl CURL libharu
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS} ${CURL_OPTIONS}
+)
+xnote_dep(lexbor LEXBOR curl
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS}
+        -DLEXBOR_BUILD_SHARED=OFF
+        -DLEXBOR_BUILD_STATIC=ON
+)
+
+# =========================
+# libevent and Tor
+# =========================
+# The Tor client only (no relay, no directory authority): libtor.a and its public header
+if(XNOTE_DEPS_TOR)
+    xnote_dep(libevent LIBEVENT lexbor
+        CMAKE_ARGS ${COMMON_CMAKE_ARGS}
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+            -DEVENT__LIBRARY_TYPE=STATIC
+            -DEVENT__DISABLE_OPENSSL=ON
+            -DEVENT__DISABLE_BENCHMARK=ON
+            -DEVENT__DISABLE_REGRESS=ON
+            -DEVENT__DISABLE_SAMPLES=ON
+            -DEVENT__DISABLE_TESTS=ON
+    )
+    set(TOR_HOST "")
+    if(CMAKE_TOOLCHAIN_FILE)
+        set(TOR_HOST --host=${MINGW_PREFIX})
+    endif()
+    ExternalProject_Add(tor
+        URL ${XNOTE_TOR_URL}
+        URL_HASH SHA256=${XNOTE_TOR_SHA256}
+        DOWNLOAD_DIR ${XNOTE_DEPS_DOWNLOAD_DIR}
+        DOWNLOAD_EXTRACT_TIMESTAMP OFF
+        CONFIGURE_COMMAND <SOURCE_DIR>/configure ${TOR_HOST}
+            --prefix=${XNOTE_DEPS_PREFIX}
+            --enable-static-openssl --with-openssl-dir=${XNOTE_DEPS_PREFIX}
+            --enable-static-libevent --with-libevent-dir=${XNOTE_DEPS_PREFIX}
+            --enable-static-zlib --with-zlib-dir=${XNOTE_DEPS_PREFIX}
+            --disable-module-relay --disable-module-dirauth --disable-unittests --disable-tool-name-check
+            --disable-seccomp --disable-libscrypt ac_cv_lib_cap_cap_init=no
+            --disable-asciidoc --disable-manpage --disable-html-manual --disable-systemd --disable-lzma --disable-zstd
+        BUILD_COMMAND ${MAKE_PROGRAM} -j${XNOTE_DEPS_JOBS} libtor.a
+        INSTALL_COMMAND ${CMAKE_COMMAND} -E copy <BINARY_DIR>/libtor.a ${XNOTE_DEPS_PREFIX}/lib/libtor.a
+        COMMAND ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/src/feature/api/tor_api.h ${XNOTE_DEPS_PREFIX}/include/tor_api.h
+        DEPENDS libevent # one dependency at a time (low RAM)
+    )
+endif()

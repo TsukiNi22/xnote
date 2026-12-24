@@ -13,12 +13,18 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
+#include "xnote/net/tor/Embedded.hpp" // xnote::net::tor::runEmbedded
 #include "xnote/core/app/App.hpp"
+
+#include <string_view>
 #include <exception>
 #include <iostream>
 
 _cold int main(int argc, char* argv[])
 {
+    // the Tor client this binary carries, run by itself as a child process
+    if (argc > 1 && std::string_view(argv[1]) == "--internal-tor") return xnote::net::tor::runEmbedded(argc, argv); // xstyle: ignore LU-ARGS (the options are those of tor)
+
     // Init core class ...
     xnote::core::App core;
 

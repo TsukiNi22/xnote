@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
     set(CMAKE_C_COMPILER clang) # C of the vendored code (third_party/)
 endif()
-project(${TARGET} VERSION 1.8.0 LANGUAGES C CXX)
+project(${TARGET} VERSION 1.9.0 LANGUAGES C CXX)
 
 # =========================
 # Options
@@ -83,7 +83,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Moderne compilation -fPIE
 set(LIBUTILS_VERSION 5.0.0) # Minimal libutils (its own major only: 5.x, Windows packages mingw64-libutils*)
 include(${CMAKE_SOURCE_DIR}/cmake/deps/superbuild/use.cmake) # XNOTE_STATIC_DEPS: before libutils finds OpenSSL
 find_package(utils ${LIBUTILS_VERSION} CONFIG REQUIRED) # Check utils dependencies existance
-find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design) # Paths, processes, desktop, design tokens
+find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design net) # Paths, processes, desktop, design tokens, addresses
 find_package(PkgConfig REQUIRED)
 find_package(Python3 REQUIRED) # Used for the special dependencie
 find_program(CCACHE_PROGRAM ccache) # Used for cache during compilation
@@ -192,6 +192,9 @@ set(XNOTE_DEPS
     md4c
     archive
     hpdf
+    curl
+    lexbor
+    tor
 )
 foreach(dep ${XNOTE_DEPS})
     include(${CMAKE_SOURCE_DIR}/cmake/deps/${dep}.cmake)
@@ -308,7 +311,7 @@ add_custom_target(package_release
 foreach(target ${COMPILED_TARGETS})
     target_include_directories(${target} PRIVATE ${GENERATED_EXCEPTION_DIR})
     add_dependencies(${target} generated_external_exception_header)
-    target_link_libraries(${target} PRIVATE x::app x::design)
+    target_link_libraries(${target} PRIVATE x::app x::design x::net)
     target_compile_definitions(${target} PRIVATE XNOTE_VERSION="${PROJECT_VERSION}") # --version, --licenses, GET /session
     foreach(dep ${XNOTE_DEPS})
         target_link_libraries(${target} PRIVATE xnote::${dep})

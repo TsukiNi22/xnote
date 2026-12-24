@@ -1,0 +1,52 @@
+{
+    "errors": [
+        {
+            "code": "NetInvalidUrl",
+            "message": "This address is not valid",
+            "info": "Only http and https addresses without user information",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NetBlockedAddress",
+            "message": "This address points at this computer or its network",
+            "info": "The pages and services of the local network are not fetched",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NetRequestFailed",
+            "message": "The request did not succeed",
+            "info": "The message names the service or the status, never a key",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NetTorUnavailable",
+            "message": "Tor is not available",
+            "info": "No Tor in this build and none on PATH, or it did not connect in time",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NetConfirmationRequired",
+            "message": "This needs a confirmation",
+            "info": "A direct request of a protected base, the scripts of the viewed pages",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "NetDisabled",
+            "message": "This is turned off",
+            "info": "Network use of a sensitive base not enabled, a source turned off, a vault base",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "OsintInvalidSeed",
+            "message": "This starting point is not valid",
+            "info": "The seed does not match its type or the source does not take it",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "OsintToolMissing",
+            "message": "This tool cannot run",
+            "info": "Not installed, no API key, or unable to follow the route",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

@@ -16,7 +16,7 @@ One binary per OS, `xnote` (ELF) and `xnote.exe` (PE). The launch context picks 
 | base launcher | `--bases-dir`, a base given on the command line, or a base in the `bases` folder next to the binary | picker (or the single base), then the app |
 | `serve` | `xnote serve [--lan \| --tailscale \| --bind <addr>]` | the server only, no window |
 | `--tty` | forced, or no window backend with a terminal | terminal UI on the same services |
-| internal | `xnote --internal-tor <fd>` | the embedded Tor, a child of the core |
+| internal | `xnote --internal-tor <tor options>` | the embedded Tor, a child of the core |
 
 ```text
 xnote (core)  HTTP 127.0.0.1:<random port>, services, open bases, workers
@@ -580,7 +580,9 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 | `POST /b/{b}/blobs`, `GET /b/{b}/blobs/{id}` | upload (streamed); download with `Range` |
 | `POST /b/{b}/export` | the exported file, built in memory ([api/M8.md](api/M8.md)) |
 | `POST /import/inspect`, `POST /import/run` | detect, list contents, conflicts; run (one JSON line, then the file) |
-| `POST /links/check`, `/links/preview`, `/links/reader` | link status, preview card, cleaned page |
+| `GET`, `PUT /b/{b}/network` | route, sources and state of Tor ([api/M9.md](api/M9.md)) |
+| `POST /b/{b}/links/check`, `/b/{b}/links/reader` | link status, cleaned page |
+| `POST /b/{b}/websearch` | search of one tab |
 | `GET /b/{b}/osint/tools`, `POST /b/{b}/osint/run` | catalogue with detection; run |
 | `POST /vault/generate` | passwords, passphrases, SSH keys, hashes, tokens |
 | `GET`, `PUT /settings` | app and base settings, with the install lock rules |

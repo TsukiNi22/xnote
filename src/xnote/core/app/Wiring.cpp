@@ -25,6 +25,7 @@ File Description:
 #include "xnote/install/Levels.hpp"
 #include "xnote/core/app/Front.hpp"
 #include "xnote/storage/Base.hpp"
+#include <x/app/paths/Paths.hpp>
 #include <filesystem>
 #include <cstdlib>
 #include <string>
@@ -169,6 +170,11 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->vaultRoutes->install(this->server.getRouter());
     this->transferRoutes = std::make_unique<xnote::api::TransferRoutes>(this->api);
     this->transferRoutes->install(this->server.getRouter());
+    // entry guards stay in the cache of the user: no data of a base is written there
+    this->tor = std::make_unique<xnote::net::tor::TorService>(x::app::Paths("xnote").cache() / "tor");
+    this->toolRunner = std::make_unique<xnote::osint::ToolRunner>(x::app::Paths("xnote").runtime() / "osint");
+    this->networkRoutes = std::make_unique<xnote::api::NetworkRoutes>(this->api, this->httpClient, *this->tor, *this->toolRunner);
+    this->networkRoutes->install(this->server.getRouter());
     this->profilerRoutes = std::make_unique<xnote::api::ProfilerRoutes>(this->api);
     this->profilerRoutes->install(this->server.getRouter());
     this->historyRoutes = std::make_unique<xnote::api::HistoryRoutes>(this->api);

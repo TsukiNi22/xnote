@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# Static deps of xnote (zlib, OpenSSL, zstd, xz, libarchive, libharu): built once by cmake/deps/superbuild into ~/.cache/xnote-deps/<triplet>
+# Static deps of xnote (zlib, OpenSSL, zstd, xz, libarchive, libharu, curl, lexbor, libevent, Tor): built once by cmake/deps/superbuild into ~/.cache/xnote-deps/<triplet>
 # Usage: scripts/deps.sh [linux|mingw|all]   (default: linux)
 #   XNOTE_DEPS_ROOT   root of the prefixes (default: ~/.cache/xnote-deps)
 #   XNOTE_DEPS_JOBS   parallel jobs of each build (default: 2)
@@ -54,7 +54,7 @@ build_target() {
         -DXNOTE_DEPS_DOWNLOAD_DIR="${deps_root}/downloads" \
         -DXNOTE_DEPS_JOBS="$jobs" >&2 || fail "${triplet}: superbuild configure failed"
     nice -n 19 cmake --build "$build_dir" >&2 || fail "${triplet}: superbuild build failed (log above)"
-    for library in libcrypto.a libssl.a libzstd.a liblzma.a libarchive.a libhpdf.a; do
+    for library in libcrypto.a libssl.a libzstd.a liblzma.a libarchive.a libhpdf.a libcurl.a liblexbor_static.a libevent.a libtor.a; do
         [[ -f "${prefix}/lib/${library}" ]] || fail "${triplet}: no ${library} in ${prefix}/lib"
     done
 

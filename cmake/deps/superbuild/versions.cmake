@@ -30,3 +30,23 @@ set(XNOTE_LIBARCHIVE_SHA256 eee4c0cd98fd69ca77fa1d8aaca8fc5ecbb93551f3f577ab4fa8
 set(XNOTE_LIBHARU_VERSION 2.4.6)
 set(XNOTE_LIBHARU_URL "https://github.com/libharu/libharu/archive/refs/tags/v${XNOTE_LIBHARU_VERSION}.tar.gz")
 set(XNOTE_LIBHARU_SHA256 ec8f327520d1d354ce58b5d2af75b64f380cddc522437c169463b39760921348)
+
+# curl (curl license): every outgoing request
+set(XNOTE_CURL_VERSION 8.24.0)
+set(XNOTE_CURL_URL "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-${XNOTE_CURL_VERSION}.tar.xz")
+set(XNOTE_CURL_SHA256 fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174)
+
+# lexbor (Apache-2.0): HTML of the cleaned reader
+set(XNOTE_LEXBOR_VERSION 3.0.0)
+set(XNOTE_LEXBOR_URL "https://github.com/lexbor/lexbor/archive/refs/tags/v${XNOTE_LEXBOR_VERSION}.tar.gz")
+set(XNOTE_LEXBOR_SHA256 eafaa79ef9871f0bbb1978eda8677d184f7ecdcaa203d7cd25b3f86e32c014c2)
+
+# libevent (BSD-3-Clause): the Tor client
+set(XNOTE_LIBEVENT_VERSION 2.1.12-stable)
+set(XNOTE_LIBEVENT_URL "https://github.com/libevent/libevent/releases/download/release-${XNOTE_LIBEVENT_VERSION}/libevent-${XNOTE_LIBEVENT_VERSION}.tar.gz")
+set(XNOTE_LIBEVENT_SHA256 92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb)
+
+# Tor (BSD-3-Clause): libtor linked in the binary, XNOTE_WITH_TOR
+set(XNOTE_TOR_VERSION 0.4.9.18)
+set(XNOTE_TOR_URL "https://dist.torproject.org/tor-${XNOTE_TOR_VERSION}.tar.gz")
+set(XNOTE_TOR_SHA256 d40321e3b9fadd8783e2c9d1606586592f2c65184b1c6e81d1fbe3fd586cdc59)

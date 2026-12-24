@@ -5,6 +5,8 @@
                              finalUrl, snapshot: {stamp, date, url} | null, checked (ISO date), href (the address to use)}
      XN.links.best(url) -> check(url).href      XN.links.fixture(url, {state, snapshot: stamp | null, title, finalUrl, ms})
    A dead link (404 gone, dead domain) with an Internet Archive snapshot is "archived": the snapshot address is used and copied.
+   On a real server (XN.store.isLive) nothing is simulated: an address is "unknown" until the user asks for a check
+   (links.recheck, set by views/app/net/00-live.js).
    The card opens on hover and on focus; Tab or ArrowDown enter it, Esc closes it. It is a child of <body>: never clipped. */
 (function () {
     "use strict";
@@ -16,7 +18,7 @@
     const OPEN_MS = 350;
     const CLOSE_MS = 200;
     const ARCHIVE = /^https?:\/\/web\.archive\.(?:org|example)\/web\/(\d{4,14})[a-z_]*\/(.+)$/i;
-    const TAG_KIND = { ok: "ok", redirect: "accent", slow: "warn", gone: "danger", dead: "danger", archived: "warn" };
+    const TAG_KIND = { ok: "ok", redirect: "accent", slow: "warn", gone: "danger", dead: "danger", archived: "warn", unknown: "accent" };
     const CODE = { ok: 200, redirect: 301, slow: 200, gone: 404, dead: 0 };
     const fixtures = {};
     let current = null; // the open card: {anchor, root, el, close()}
@@ -82,18 +84,19 @@
     function buildCard(info, opts, id) {
         const shot = info.snapshot;
         const rows = [
-            row(XN.t("link.checked"), XN.i18n.date(info.checked)),
-            shot ? row(XN.t("link.snapshot"), XN.i18n.date(shot.date)) : null,
+            info.checked ? row(XN.t("link.checked"), XN.i18n.date(info.checked)) : null,
+            shot && shot.date ? row(XN.t("link.snapshot"), XN.i18n.date(shot.date)) : null,
             row(XN.t("link.url"), info.url, info.url),
             info.finalUrl ? row(XN.t("link.final"), info.finalUrl, info.finalUrl) : null,
             shot && shot.url !== info.url ? row(XN.t("link.archive_url"), shot.url, shot.url) : null,
         ];
         const replace = opts.onReplace && info.status === "archived" && shot.url !== info.url
             ? h("button.btn.sm", { type: "button", onclick: function () { close(); opts.onReplace(shot.url); } }, XN.icon("archive"), XN.t("link.use_archive")) : null;
+        const recheck = links.recheck ? h("button.btn.sm", { type: "button", onclick: function () { close(); links.recheck(info.url); } }, XN.icon("globe"), XN.t("link.check_now")) : null;
         return h("div.xl-card", { id: id, role: "dialog", "aria-label": XN.t("link.preview", { url: info.url }) },
             h("div.xl-head", stateTag(info), h("b.xl-title", opts.title || info.title)),
-            h("p.xl-desc", describe(info)), rows, replace,
-            h("div.xl-foot", h("span", XN.t("link.simulated")), h("span", XN.t("link.hint"))));
+            h("p.xl-desc", describe(info)), rows, replace, recheck,
+            h("div.xl-foot", links.recheck ? null : h("span", XN.t("link.simulated")), h("span", XN.t("link.hint"))));
     }
     function close() {
         if (!current) { return; }
@@ -176,7 +179,7 @@
         let hover = null;
         const anchor = h("a.xl-a", { role: "link", tabindex: "0", "data-url": info.url, "data-href": info.href, "aria-expanded": "false", "aria-haspopup": "dialog",
             "aria-label": label + " (" + XN.t("link.state." + info.status) + ")" }, XN.icon(info.status === "archived" ? "archive" : "external"), h("span.xl-text", label));
-        const tag = opts.tag === false || (opts.quietOk && info.status === "ok") ? null : stateTag(info);
+        const tag = opts.tag === false || (opts.quietOk && (info.status === "ok" || info.status === "unknown")) ? null : stateTag(info);
         const root = h("span.xl", anchor, tag);
 
         function follow(ev) {

@@ -11,7 +11,7 @@
     const pr = (XN.profiler = XN.profiler || {});
     const lk = (pr.lookups = {});
 
-    const TODAY = "2026-12-02";
+    function today() { return XN.util.today(); } // the demo day, the real one on a real server
     const SITES = ["forum.example", "photos.example", "blog.example", "video.example", "market.example", "chat.example", "devlog.example", "maps.example", "music.example", "recipes.example"];
     const SUBS = ["www", "mail", "vpn", "portal", "dev", "files", "staging", "status"];
     /* default entity field and entity type of each kind of finding (the label keys are pr.key.<key> and pr.lk.kind.<kind>) */
@@ -200,13 +200,16 @@
         return { tool: toolId, seedType: seedType, seed: seed, rows: rows, raw: raw, fingerprint: XN.net.fingerprint(raw) };
     };
 
+    /* ask(tool, seedType, seed, done): the answer of one tool, null when it failed; a real server replaces it */
+    lk.ask = function (toolId, seedType, seed, done) { done(lk.answer(toolId, seedType, seed)); };
+
     /* ---------- the findings inbox (d.findings) ---------- */
     function nextId(list, prefix) { let n = list.length + 1; while (list.some(function (x) { return x.id === prefix + n; })) { n += 1; } return prefix + n; }
     function addFinding(d, ans, row0, runId, date) {
         const dup = d.findings.some(function (f) { return f.tool === ans.tool && f.seed === ans.seed && JSON.stringify(f.value) === JSON.stringify(row0.value); });
         if (dup) { return null; }
         const f = { id: nextId(d.findings, "f"), runId: runId || "", seedType: ans.seedType, seed: ans.seed, tool: ans.tool, kind: row0.kind, key: row0.key, value: row0.value, name: row0.name || "", url: row0.url || "", note: row0.note || "", entityType: row0.entityType, rel: row0.rel,
-            date: date || TODAY, fingerprint: ans.fingerprint, raw: ans.raw, keepRaw: false, status: "new", target: null, sourceId: "" };
+            date: date || today(), fingerprint: ans.fingerprint, raw: ans.raw, keepRaw: false, status: "new", target: null, sourceId: "" };
         d.findings.push(f);
         return f;
     }
@@ -256,17 +259,19 @@
                 handle = timer(function () { step(i, tick + 1); }, Math.round(lk.delayOf(id, opts.seed) / TICKS));
                 return;
             }
-            const ans = lk.answer(id, opts.seedType, opts.seed);
-            let n = 0;
-            ans.rows.forEach(function (x) { if (addFinding(d, ans, x, opts.runId || "", TODAY)) { n += 1; } });
-            st.pct = 100;
-            st.status = "done";
-            st.found = n;
-            state.found += n;
-            state.done.push(id);
-            if (hooks.onProgress) { hooks.onProgress(id, 100, state); }
-            if (hooks.onTool) { hooks.onTool(id, n, state); }
-            handle = timer(function () { step(i + 1, 0); }, 120);
+            lk.ask(id, opts.seedType, opts.seed, function (ans) {
+                if (state.status !== "running") { return; }
+                let n = 0;
+                if (ans) { ans.rows.forEach(function (x) { if (addFinding(d, ans, x, opts.runId || "", today())) { n += 1; } }); }
+                st.pct = 100;
+                st.status = ans ? "done" : "error";
+                st.found = n;
+                state.found += n;
+                if (ans) { state.done.push(id); }
+                if (hooks.onProgress) { hooks.onProgress(id, 100, state); }
+                if (hooks.onTool) { hooks.onTool(id, n, state); }
+                handle = timer(function () { step(i + 1, 0); }, 120);
+            });
         }
         handle = timer(function () { step(0, 0); }, 150);
         return {
@@ -274,7 +279,7 @@
             cancel: function () {
                 if (state.status !== "running") { return; }
                 clear(handle);
-                Object.keys(state.tools).forEach(function (id) { if (state.tools[id].status !== "done") { state.tools[id].status = "cancelled"; } });
+                Object.keys(state.tools).forEach(function (id) { if (state.tools[id].status === "wait" || state.tools[id].status === "run") { state.tools[id].status = "cancelled"; } });
                 finish("cancelled");
             },
         };
@@ -293,7 +298,7 @@
                 url: f.url, file: "", size: 0, site: tool ? tool.host : "", sha256: f.fingerprint, reader: { en: lines, fr: lines }, archive: null, blocked: 0, lookupKey: key, author: author };
             d.sources.push(s);
         }
-        if (keepRaw && !s.archive) { s.archive = { date: TODAY, blocked: 0, sha256: f.fingerprint }; }
+        if (keepRaw && !s.archive) { s.archive = { date: today(), blocked: 0, sha256: f.fingerprint }; }
         return s;
     }
     function uniqueEntityId(d, base) { let id = base; let n = 2; while (d.entities.some(function (e) { return e.id === id; })) { id = base + "-" + n; n += 1; } return id; }
@@ -311,19 +316,19 @@
         const e = o.entityId ? d.entities.filter(function (x) { return x.id === o.entityId; })[0] : null;
         if (mode === "field") {
             if (!e) { return { ok: false, error: "entity" }; }
-            e.attrs.push({ key: o.key || f.key, value: f.value, date: TODAY, author: author, source: src.id });
+            e.attrs.push({ key: o.key || f.key, value: f.value, date: today(), author: author, source: src.id });
             mark(f, "field", { entityId: e.id }, src.id);
             return { ok: true, entityId: e.id, sourceId: src.id };
         }
         if (mode === "entity") {
             const name = (o.name || f.name || txt(f.value, "en")).trim();
             const type = o.entityType || f.entityType || "account";
-            const ne = { id: uniqueEntityId(d, slug(type + "-" + name)), type: type, name: name, aliases: [], tags: ["lookup"], summary: bi("Added from a lookup (to verify).", "Ajoutée depuis une recherche (à vérifier)."), attrs: [{ key: o.key || f.key, value: f.value, date: TODAY, author: author, source: src.id }] };
+            const ne = { id: uniqueEntityId(d, slug(type + "-" + name)), type: type, name: name, aliases: [], tags: ["lookup"], summary: bi("Added from a lookup (to verify).", "Ajoutée depuis une recherche (à vérifier)."), attrs: [{ key: o.key || f.key, value: f.value, date: today(), author: author, source: src.id }] };
             d.entities.push(ne);
             const out = { ok: true, entityId: ne.id, sourceId: src.id };
             const to = o.linkTo ? d.entities.filter(function (x) { return x.id === o.linkTo; })[0] : null;
             if (to) {
-                const rel = { id: nextId(d.relations, "r"), from: to.id, to: ne.id, type: o.relType || f.rel || "uses", since: TODAY, source: src.id };
+                const rel = { id: nextId(d.relations, "r"), from: to.id, to: ne.id, type: o.relType || f.rel || "uses", since: today(), source: src.id };
                 d.relations.push(rel);
                 out.relationId = rel.id;
             }
@@ -332,7 +337,7 @@
         }
         const to2 = o.linkTo ? d.entities.filter(function (x) { return x.id === o.linkTo; })[0] : null;
         if (!e || !to2 || e.id === to2.id) { return { ok: false, error: "entity" }; }
-        const rel2 = { id: nextId(d.relations, "r"), from: e.id, to: to2.id, type: o.relType || f.rel || "uses", since: TODAY, source: src.id, note: typeof f.value === "string" ? f.value : bi(f.value.en, f.value.fr) };
+        const rel2 = { id: nextId(d.relations, "r"), from: e.id, to: to2.id, type: o.relType || f.rel || "uses", since: today(), source: src.id, note: typeof f.value === "string" ? f.value : bi(f.value.en, f.value.fr) };
         d.relations.push(rel2);
         mark(f, "relation", { entityId: e.id, linkTo: to2.id, relationId: rel2.id }, src.id);
         return { ok: true, entityId: e.id, relationId: rel2.id, sourceId: src.id };

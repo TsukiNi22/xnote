@@ -137,8 +137,9 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 ### Scroll (`11a-scroll.js`)
 - Automatic on redraw, reload and Back. `XN.scroll.around(viewId, draw)`, `XN.scroll.keep(selector, fn)`, `XN.scroll.snapshot()`; attributes `data-scroll-key` (inner scroll box), `data-scroll-top` (links that start at the top).
 
-### Link (`11b-link.js`, simulated)
+### Link (`11b-link.js`; simulated in the demo only)
 - `XN.ui.link(url, {label, title, tag: false, quietOk, onReplace(archiveUrl)})`: no `href`, status tag (ok, redirect, slow, gone, dead, archived), preview card on hover / focus (Tab or ArrowDown enter it).
+- On a real server (`views/app/net/00-live.js`) an address is `unknown` until "Check now" (`XN.links.recheck(url)`); web search, lookups and network settings use the routes of [api/M9.md](api/M9.md).
 - `XN.links.check(url)`, `XN.links.best(url)` (archive address for a dead link with a snapshot), `XN.links.fixture(url, {state, snapshot, title, finalUrl, ms})`.
 
 ### Content languages (`11c-content.js`)
