@@ -68,6 +68,11 @@
             vault.zero(bytes);
         });
     };
+    /* fn() as soon as the note is readable: at once when it is already in the page */
+    vault.withNote = function (e, fn, failed) {
+        if (!e.noteRemote || remoteNotes.has(e)) { fn(); return; }
+        vault.loadNote(e).then(fn, failed);
+    };
     /* the stored value of the note: a string, or {en, fr} for the demo data; "" without a note */
     function noteValue(e) {
         if (e.noteRemote) { return remoteNotes.get(e) || ""; }
