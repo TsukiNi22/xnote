@@ -17,6 +17,8 @@ File Description:
 ##  Tests of the second launch: the lock, the record, the proof and the contact with a running copy
 \**************************************************************/
 
+#define _Platform
+#include <utils/utils.hpp>
 #include "xnote/core/app/Handoff.hpp"
 #include "xnote/server/Server.hpp"
 #include "tools/TempDir.hpp"

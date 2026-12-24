@@ -22,6 +22,9 @@ File Description:
 #include "xnote/net/tor/Embedded.hpp"
 
 #ifdef XNOTE_WITH_TOR
+    #ifdef _WIN32
+        #include <winsock2.h> // SOCKET, used by tor_api.h without including it
+    #endif
     extern "C" { // the header of Tor has no guard of its own
     #include <tor_api.h> // tor_main_configuration_*, tor_run_main
     }

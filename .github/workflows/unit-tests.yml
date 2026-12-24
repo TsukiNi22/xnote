@@ -36,7 +36,7 @@ jobs:
         run: |
           set -e
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
-          cmake --build build --parallel "$(nproc)"
+          cmake --build build --parallel "$(nproc)" -- -k # every error of one run
         timeout-minutes: 30
 
       - name: Show ccache stats
@@ -64,7 +64,7 @@ jobs:
         run: |
           set -e
           cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Asan -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
-          cmake --build build-asan --parallel "$(nproc)"
+          cmake --build build-asan --parallel "$(nproc)" -- -k # every error of one run
         timeout-minutes: 40
 
       - name: Run unit-tests (Asan)
@@ -110,7 +110,7 @@ jobs:
         run: |
           set -e
           cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
-          cmake --build build --parallel "$(nproc)"
+          cmake --build build --parallel "$(nproc)" -- -k # every error of one run
         timeout-minutes: 40
 
       - name: Show ccache stats
