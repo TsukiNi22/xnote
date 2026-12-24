@@ -433,6 +433,16 @@ check("settings filter: finds by label and keyword in both languages, Enter jump
     assert.strictEqual(env.XN.router.current.params[0], "author");
     assert.ok(env.one(".app-hit"), "the setting is marked");
 });
+check("server mode: its limits are on screen before a mode is picked", function () {
+    [["en", /plain HTTP/, /constant time/, /pairing from succeeding/], ["fr", /HTTP simple/, /temps constant/, /association/]].forEach(function (row) {
+        const env = fresh(row[0]);
+        env.go("#/app/settings/server");
+        const box = env.one(".app-srv-limits");
+        assert.ok(box, row[0]);
+        row.slice(1).forEach(function (pattern) { assert.ok(pattern.test(box.textContent), row[0] + " " + pattern); });
+    });
+});
+
 check("settings filter: every entry has its strings and its section", function () {
     const env = fresh("fr");
     const app = env.XN.app;

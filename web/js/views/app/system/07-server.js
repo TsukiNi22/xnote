@@ -61,6 +61,13 @@
     /* the host of the "other" mode: an IPv4 address or a host name, checked while typing */
     function validHost(v) { return /^(\d{1,3}\.){3}\d{1,3}$/.test(v) ? v.split(".").every(function (n) { return Number(n) <= 255; }) : /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v); }
 
+    /* what server mode does not protect (audit/SECURITY.md): on screen before it is turned on, in this view and in the live one
+       (07b-server-live.js, which holds the strings) */
+    app.serverLimits = function () {
+        return h("div.callout.warn.app-srv-limits", h("b", XN.t("web.srv.limits_title")),
+            h("ul", ["http", "timing", "pairing"].map(function (limit) { return h("li", XN.t("web.srv.limit_" + limit)); })));
+    };
+
     app.sections.server = function (ctx, base, set) {
         const srv = set.server;
         const flags = app.baseFlags(base);
@@ -81,7 +88,7 @@
         }
         const panels = [XN.ui.panel({ title: XN.t("app.srv.title"), icon: "globe", footer: on ? [XN.ui.dot("ok", XN.t("app.srv.running")), h("code.grow", address(srv)), XN.ui.copyButton(address(srv), XN.t("app.srv.address"))] : [XN.ui.dot("", XN.t("app.srv.stopped"))] },
             h("div.stack-l",
-                h("p.muted", XN.t("app.srv.lead")), modeTiles,
+                h("p.muted", XN.t("app.srv.lead")), app.serverLimits(), modeTiles,
                 on && srv.mode !== "localhost" ? h("div.callout.warn", h("b", XN.t("app.srv.discouraged")), h("p", XN.t("app.srv.discouraged_text")), flags.sensitive ? h("p", h("b", XN.t("app.srv.sensitive_warn"))) : null) : null,
                 hostField ? hostField.el : null))];
         if (on) {

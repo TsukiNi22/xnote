@@ -9,8 +9,8 @@
     const app = XN.app;
 
     XN.i18n.register({
-        en: { "web.srv.loading": "Loading…", "web.srv.renew": "New code", "web.srv.apply": "Listen on this address", "web.srv.none": "No address on this kind of network.", "web.srv.remote": "Change the server mode on the computer that runs xnote." },
-        fr: { "web.srv.loading": "Chargement…", "web.srv.renew": "Nouveau code", "web.srv.apply": "Écouter sur cette adresse", "web.srv.none": "Aucune adresse sur ce type de réseau.", "web.srv.remote": "Changez le mode serveur sur l'ordinateur qui exécute xnote." },
+        en: { "web.srv.loading": "Loading…", "web.srv.limits_title": "What server mode does not protect", "web.srv.limit_http": "The page travels over plain HTTP: an active attacker on the network can serve a changed one and read your pairing code. Use Tailscale on a network you do not trust.", "web.srv.limit_timing": "The cryptography of the page does not run in constant time.", "web.srv.limit_pairing": "Another device of the network can keep a pairing from succeeding.", "web.srv.renew": "New code", "web.srv.apply": "Listen on this address", "web.srv.none": "No address on this kind of network.", "web.srv.remote": "Change the server mode on the computer that runs xnote." },
+        fr: { "web.srv.loading": "Chargement…", "web.srv.limits_title": "Ce que le mode serveur ne protège pas", "web.srv.limit_http": "La page voyage en HTTP simple : un attaquant actif sur le réseau peut en servir une modifiée et lire votre code d'association. Utilisez Tailscale sur un réseau peu sûr.", "web.srv.limit_timing": "La cryptographie de la page ne s'exécute pas en temps constant.", "web.srv.limit_pairing": "Un autre appareil du réseau peut empêcher une association d'aboutir.", "web.srv.renew": "Nouveau code", "web.srv.apply": "Écouter sur cette adresse", "web.srv.none": "Aucune adresse sur ce type de réseau.", "web.srv.remote": "Changez le mode serveur sur l'ordinateur qui exécute xnote." },
     });
 
     if (!XN.store.isLive) { return; }
@@ -57,6 +57,7 @@
             footer: server.enabled ? [XN.ui.dot("ok", XN.t("app.srv.running")), h("code.grow", server.url), XN.ui.copyButton(server.url, XN.t("app.srv.address"))] : [XN.ui.dot("", XN.t("app.srv.stopped"))] },
             h("div.stack-l",
                 h("p.muted", XN.t("app.srv.lead")),
+                app.serverLimits(),
                 tiles,
                 current === "other" ? h("div.callout.warn", XN.t("app.srv.discouraged_text")) : null,
                 asked ? h("div.cluster", XN.ui.field(XN.t("app.srv.host"), input, { help: XN.t("app.srv.host_help"), required: true }),

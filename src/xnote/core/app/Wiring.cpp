@@ -231,6 +231,10 @@ void xnote::core::Wiring::serveRemote_(void)
     listener->getPairing().setAnnounce([listener](const std::string_view code) {
         std::cout << xnote::server::e2e::invite_text(listener->getUrl(), code, xnote::tty::is_terminal()) << std::flush;
     });
+    // before it listens: what server mode does not protect (audit/SECURITY.md)
+    std::cout << "server mode: the page travels over plain HTTP, an active attacker on the network can read the pairing code "
+        "(use --tailscale on a network you do not trust); the cryptography of the page is not constant time; "
+        "another device of the network can keep a pairing from succeeding" << std::endl;
     this->remoteRoutes->enable(this->_options.reach, this->_options.bind, this->_options.port);
 }
 
