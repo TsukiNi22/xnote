@@ -6,12 +6,13 @@ set(SRC_WINDOW
     # Choice of the backend, Chromium-like --app
     src/xnote/window/Window.cpp
     src/xnote/window/Chromium.cpp
+    # Web address given to the system
+    src/xnote/window/OpenUrl.cpp
 )
 
 # Platform files: one per system, same functions
 if(WIN32)
     list(APPEND SRC_WINDOW
-        src/xnote/window/windows/OpenUrl.cpp
         src/xnote/window/windows/ChildProcess.cpp
         src/xnote/window/windows/ProfileRoot.cpp
         src/xnote/window/windows/Candidates.cpp
@@ -20,7 +21,6 @@ if(WIN32)
     )
 else()
     list(APPEND SRC_WINDOW
-        src/xnote/window/linux/OpenUrl.cpp
         src/xnote/window/linux/ChildProcess.cpp
         src/xnote/window/linux/ProfileRoot.cpp
         src/xnote/window/linux/Candidates.cpp

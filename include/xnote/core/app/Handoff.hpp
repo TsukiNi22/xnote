@@ -126,7 +126,6 @@ _cold void unlock_file(const std::intptr_t handle) noexcept;
 _cold _nodiscard bool private_file(const std::filesystem::path& path);
 // The file is closed to the others (0600): no-op where the folder already is
 _cold void restrict_file(const std::filesystem::path& path);
-_cold _nodiscard long current_pid(void);
 _cold _nodiscard std::string user_tag(void); // the uid on Linux (names the /tmp folder), empty on Windows
 
 } // namespace end

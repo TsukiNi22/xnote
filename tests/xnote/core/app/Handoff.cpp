@@ -205,7 +205,7 @@ TEST(Handoff, ASecondLaunchRaisesTheWindowOfTheRunningCopy) {
 
     EXPECT_TRUE(answer.reached);
     EXPECT_TRUE(answer.focused);
-    EXPECT_EQ(answer.pid, xnote::core::current_pid());
+    EXPECT_EQ(answer.pid, utils::platform::getpid());
     EXPECT_EQ(running.raised, 1);
 }
 

@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 
 #define _Attribute
+#define _Platform
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureMemory.hpp"
 #include "xnote/crypto/SecureBuffer.hpp"
@@ -183,7 +184,7 @@ bool xnote::core::Handoff::publish(const std::uint16_t port)
 
         if (!out) return false;
         xnote::core::restrict_file(temporary); // closed before the token is written
-        out << "port=" << port << "\ntoken=" << this->_token << "\npid=" << xnote::core::current_pid() << "\n";
+        out << "port=" << port << "\ntoken=" << this->_token << "\npid=" << utils::platform::getpid() << "\n";
         out.flush();
         if (!out) return false;
     }

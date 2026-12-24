@@ -18,7 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release] (empty)
+## [pre-release]
+### Added
+- `tty`: a terminal that closes (SIGHUP) stops xnote cleanly, with the wipe of the sensitive bases
+
+### Changed
+- xnote is built on [libx](https://github.com/TsukiNi22/libx) 0.7: folders of the program and of the user, the opening of a web address and the colors of the terminal interface (the light theme now has the colors of the web one) come from it; building needs the `libx` package
 
 ## [v1.5.1-pre] - 2026-12-23
 ### Changed

@@ -63,11 +63,6 @@ void xnote::core::restrict_file(const std::filesystem::path& path) // xstyle: ig
     (void)path; // the ACL of the folder is the user's
 }
 
-long xnote::core::current_pid(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
-{
-    return static_cast<long>(GetCurrentProcessId());
-}
-
 std::string xnote::core::user_tag(void)
 {
     return {};

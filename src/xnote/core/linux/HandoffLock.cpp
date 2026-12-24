@@ -72,11 +72,6 @@ void xnote::core::restrict_file(const std::filesystem::path& path) // xstyle: ig
     (void)::chmod(path.c_str(), 0600);
 }
 
-long xnote::core::current_pid(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
-{
-    return static_cast<long>(::getpid());
-}
-
 std::string xnote::core::user_tag(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
     return std::to_string(static_cast<long>(::geteuid()));

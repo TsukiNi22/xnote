@@ -101,10 +101,11 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `python3` | `>= 3.8` | `python3` | `python3` | `python` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
+| `libx` (app, design) | `0.7.x` | `libx` | `libx-dev` | `libx` |
 | OpenSSL (dev builds; the release packages embed it) | `>= 3.2` (Argon2id) | `openssl-devel` | `libssl-dev` | `openssl` |
 | zlib (only with the static deps) | `>= 1.2.13` | `zlib-devel` | `zlib1g-dev` | `zlib` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
-| MinGW-w64 (Windows only) | GCC `>= 13` | `mingw64-gcc-c++ mingw64-libutils` | `g++-mingw-w64-x86-64` + libutils built for MinGW | — |
+| MinGW-w64 (Windows only) | GCC `>= 13` | `mingw64-gcc-c++ mingw64-libutils mingw64-libx` | `g++-mingw-w64-x86-64` + libutils and libx built for MinGW | — |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
 
 > [!TIP]

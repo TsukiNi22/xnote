@@ -36,7 +36,7 @@ namespace xnote::window { // namespace start
 // Only http:// and https:// addresses of URL characters (no space, quote or control character): WindowInvalidUrl
 _cold _nodiscard bool valid_url(const std::string_view url);
 
-// xdg-open on Linux, ShellExecuteW on Windows: the browser is not a child of xnote and stays open when xnote stops
+// x::app::open_url (xdg-open, ShellExecuteW): the browser is not a child of xnote and stays open when xnote stops
 // Throws WindowInvalidUrl (valid_url) or WindowOpenFailed; returns once the system took the request
 _cold void open_url(const std::string& url);
 

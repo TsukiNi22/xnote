@@ -54,6 +54,7 @@ void xnote::core::install_stop_signals(void)
             std::cerr << "The console events (close, logoff) will not stop xnote cleanly: the handler was refused\n";
     #else
         std::signal(SIGPIPE, SIG_IGN);
+        if (std::signal(SIGHUP, signal_handler) == SIG_IGN) std::signal(SIGHUP, SIG_IGN); // the terminal closed: stop and wipe, unless ignored (nohup)
     #endif
 }
 
@@ -61,6 +62,9 @@ void xnote::core::restore_stop_signals(void) noexcept
 {
     std::signal(SIGINT, SIG_DFL);
     std::signal(SIGTERM, SIG_DFL);
+    #ifndef _WIN32
+        if (std::signal(SIGHUP, SIG_DFL) == SIG_IGN) std::signal(SIGHUP, SIG_IGN);
+    #endif
     #ifdef _WIN32
         const BOOL removed = SetConsoleCtrlHandler(console_handler, FALSE);
 

@@ -25,10 +25,11 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>   // _cold, _nodiscard
-    #include "../CoreType.hpp"   // xnote::core::Options
-    #include <filesystem>        // std::filesystem::path
-    #include <vector>            // std::vector
+    #include <utils/utils.hpp>       // _cold, _nodiscard
+    #include "../CoreType.hpp"       // xnote::core::Options
+    #include <x/app/paths/Paths.hpp> // x::app::executable_path
+    #include <filesystem>            // std::filesystem::path
+    #include <vector>                // std::vector
 
 namespace xnote::core { // namespace start
 
@@ -36,7 +37,7 @@ namespace xnote::core { // namespace start
 /* FUNCTION */
 
 // The folder of the running binary (empty when the system does not tell)
-_cold _nodiscard std::filesystem::path program_folder(void);
+_cold _nodiscard inline std::filesystem::path program_folder(void) {return x::app::executable_path().parent_path();};
 
 // The roots of the BaseCatalog, the first one is the install folder where new bases are created: --bases-dir, else the
 // `bases` folder next to the binary when it exists (a portable install), else the user data folder (XDG_DATA_HOME/xnote/bases,

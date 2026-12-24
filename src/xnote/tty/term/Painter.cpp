@@ -21,6 +21,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/tty/term/Painter.hpp"
 #include "xnote/tty/term/Text.hpp"
+#include <x/design/colors.hpp>
+#include <functional>
 #include <algorithm>
 
 using xnote::tty::Style;
@@ -30,14 +32,30 @@ static constexpr char32_t ROUND[] = {U'╭', U'╮', U'╰', U'╯', U'─', U'�
 static constexpr char32_t DOUBLE[] = {U'╔', U'╗', U'╚', U'╝', U'═', U'║'};
 static constexpr char32_t ARROW = U''; // powerline segment arrow
 
-static constexpr xnote::tty::Palette DARK = {0x0b0d0f, 0xd5dadd, 0x8d969d, 0x5e676e, 0x2a3035, 0x161a1d, 0x1d2226, 0x191d20, 0x3ddc97, 0x14302a, 0x07130d, 0xf0a742, 0xf2625f, 0x3ddc97, 0x3b8eea};
-static constexpr xnote::tty::Palette LIGHT = {0xfbfaf7, 0x1b1e20, 0x62676b, 0x8a8e91, 0xd3cec4, 0xf2f0eb, 0xebe8e1, 0xe8e5de, 0x0a7c55, 0xe0eee7, 0xffffff, 0x9a5d00, 0xc2342f, 0x0f7a4f, 0x2472c8};
 static constexpr xnote::tty::Palette PHOSPHOR = {0x050a07, 0x3ddc97, 0x2ea876, 0x1c6b4a, 0x1c6b4a, 0x07130d, 0x0c1f15, 0x0a1a11, 0x9bffc8, 0x0f3322, 0x050a07, 0xf0a742, 0xf2625f, 0x3ddc97, 0x7fe8c0};
+
+// The colors of xsuite (libx design tokens); a light terminal has its page as surface and the sidebar as head
+static xnote::tty::Palette xsuite_palette(const x::design::Scheme scheme)
+{
+    using x::design::Color;
+    const std::function<std::uint32_t(const x::design::Rgb)> pack = [](const x::design::Rgb rgb) {
+        return (static_cast<std::uint32_t>(rgb.r) << 16) | (static_cast<std::uint32_t>(rgb.g) << 8) | static_cast<std::uint32_t>(rgb.b);
+    };
+    const std::function<std::uint32_t(const Color)> of = [&](const Color name) {return pack(x::design::color(scheme, name));};
+    const bool dark = scheme == x::design::Scheme::Dark;
+
+    return {
+        of(Color::TerminalBg), of(Color::TerminalFg), of(Color::Muted), of(Color::Line), of(Color::Border),
+        of(dark ? Color::Surface : Color::Bg), of(Color::CodeBg), of(dark ? Color::SurfaceHead : Color::Sidebar),
+        of(Color::Accent), of(Color::AccentSoft), of(Color::AccentText), of(Color::Warn), of(Color::Danger), of(Color::Ok),
+        pack(x::design::terminal_color(scheme, 4)), // info: the blue of the terminal colors
+    };
+}
 
 xnote::tty::Palette xnote::tty::Painter::palette(const xnote::tty::Style style, const bool dark)
 {
     if (style == Style::Phosphor) return PHOSPHOR;
-    return dark ? DARK : LIGHT;
+    return xsuite_palette(dark ? x::design::Scheme::Dark : x::design::Scheme::Light);
 }
 
 const char* xnote::tty::Painter::styleName(const xnote::tty::Style style)

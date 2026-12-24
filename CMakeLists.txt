@@ -83,6 +83,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Moderne compilation -fPIE
 set(LIBUTILS_VERSION 5.0.0) # Minimal libutils (its own major only: 5.x, Windows packages mingw64-libutils*)
 include(${CMAKE_SOURCE_DIR}/cmake/deps/superbuild/use.cmake) # XNOTE_STATIC_DEPS: before libutils finds OpenSSL
 find_package(utils ${LIBUTILS_VERSION} CONFIG REQUIRED) # Check utils dependencies existance
+find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design) # Paths, processes, desktop, design tokens
 find_package(PkgConfig REQUIRED)
 find_package(Python3 REQUIRED) # Used for the special dependencie
 find_program(CCACHE_PROGRAM ccache) # Used for cache during compilation
@@ -301,6 +302,7 @@ add_custom_target(package_release
 foreach(target ${COMPILED_TARGETS})
     target_include_directories(${target} PRIVATE ${GENERATED_EXCEPTION_DIR})
     add_dependencies(${target} generated_external_exception_header)
+    target_link_libraries(${target} PRIVATE x::app x::design)
     target_compile_definitions(${target} PRIVATE XNOTE_VERSION="${PROJECT_VERSION}") # --version, --licenses, GET /session
     foreach(dep ${XNOTE_DEPS})
         target_link_libraries(${target} PRIVATE xnote::${dep})
