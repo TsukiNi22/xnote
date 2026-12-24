@@ -51,6 +51,7 @@ class Errors {
         // ---------- Pre-Function -------- //
         _cold _nodiscard static xnote::api::Failure describe(const utils::exception::IException& e); // 5xx: no detail (nothing internal leaves the process)
         _cold _nodiscard static xnote::server::Response response(const int status, const std::string_view code, const std::string_view message, const std::string_view infoJson = {});
+        _cold _nodiscard static xnote::server::Response missingRight(const xnote::server::Right right); // 403 of a paired device, says where to allow it
         _cold _nodiscard static xnote::server::Response fromCurrent(void); // inside a catch block: libutils exception, std::exception or anything
 
         // ------------ Function ---------- //

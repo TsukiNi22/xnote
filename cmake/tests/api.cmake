@@ -8,6 +8,7 @@ set(TESTS_API
     xnote/api/routes/Bases.cpp
     xnote/api/routes/Install.cpp
     xnote/api/routes/NetworkRoutes.cpp
+    xnote/api/routes/RemoteRoutes.cpp
     xnote/api/routes/NotebookRoutes.cpp
     xnote/api/routes/Blobs.cpp
     xnote/api/routes/TablesRoutes.cpp

@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs`: user pages of the Vault, the Profiler, import / export, the network and the server / MCP modes (EN, FR); third-party notices of every linked library; `audit/SECURITY.md`
 
 ### Security
-- `server`: a paired device can no longer install a base on the host, launch what the wizard wrote, scan its folders, or enable the MCP server and read its token
+- `server`: a paired device does not lower the protection by itself. Running tools on the host (OSINT programs, install jobs) and making the network route or its sources less private need a right given on the host, device by device, off by default; a right taken back kills the running tool
+- `server`: a paired device can never scan the folders of the host, enable the MCP server or read its token
 - `server`: a paired device can no longer choose the SearXNG address (a local service of the host could be reached through it)
 - `vault`: value completion no longer returns the fields of entries (TOTP seed, hidden note)
 - `net`: `allowLocal` covers the called host only, not its redirects; `localhost.`, percent encoded and numeric hosts no longer pass as remote

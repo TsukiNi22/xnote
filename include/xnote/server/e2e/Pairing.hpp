@@ -29,6 +29,7 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>               // _cold, _hot, _nodiscard
     #include "../../crypto/SecureBuffer.hpp" // xnote::crypto::SecureBuffer
+    #include "../ServerType.hpp"             // xnote::server::Right, Rights
     #include "Envelope.hpp"                  // xnote::server::e2e::LinkKeys, Replay
     #include "Pake.hpp"                      // xnote::server::e2e::Point
     #include <string_view>                   // std::string_view
@@ -61,6 +62,7 @@ struct Device {
     std::string name; // given by the device, shown as text only
     std::int64_t since = 0; // unix seconds
     std::int64_t seen = 0;
+    xnote::server::Rights rights; // given on this computer only
 };
 
 // The server side of CPace, sent back to pair/start
@@ -70,7 +72,7 @@ struct Offer {
     std::string tag; // Tb: proves the server knows the code
 };
 
-// A paired device and its keys; `lock` guards replay and seen
+// A paired device and its keys; `lock` guards replay, seen and rights
 struct Link {
     xnote::server::e2e::Device device;
     xnote::server::e2e::LinkKeys keys;
@@ -94,6 +96,7 @@ class Pairing {
         std::size_t _attempts = 0;
         std::vector<Pending> _pending;
         std::vector<std::shared_ptr<xnote::server::e2e::Link>> _links;
+        xnote::server::Rights _next; // of the next paired device, chosen on the pairing screen
         std::function<void(const std::string_view code)> _announce; // the terminal of xnote
         mutable std::mutex _lock;
 
@@ -109,6 +112,12 @@ class Pairing {
         /* pairing */
         _cold _nodiscard xnote::server::e2e::Offer start(const std::string_view sid, const xnote::server::e2e::Point& share, const std::string_view name); // ServerDeviceLimit, ServerPairingFailed
         _cold void finish(const std::string_view id, const std::string_view tag); // ServerPairingFailed; a new code after a success
+
+        /* rights */
+        _cold _nodiscard bool setRights(const std::string_view id, const xnote::server::Rights& rights); // false: unknown device
+        _cold void setNextRights(const xnote::server::Rights& rights); // used once, by the next pairing
+        _cold _nodiscard xnote::server::Rights getNextRights(void) const;
+        _hot _nodiscard bool allows(const std::shared_ptr<xnote::server::e2e::Link>& link, const xnote::server::Right right) const; // false once revoked
 
         /* devices */
         _hot _nodiscard std::shared_ptr<xnote::server::e2e::Link> find(const std::string_view id) const; // nullptr: unknown or revoked

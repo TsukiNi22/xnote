@@ -200,6 +200,15 @@ xnote::server::Response xnote::api::Errors::response(const int status, const std
     return response;
 }
 
+xnote::server::Response xnote::api::Errors::missingRight(const xnote::server::Right right)
+{
+    const bool tools = right == xnote::server::Right::Tools;
+
+    return xnote::api::Errors::response(403, tools ? "server.right_tools" : "server.right_route",
+        std::string("not allowed for this device: on the computer that runs xnote, allow it to ") + (tools ? "run tools" : "change the network route")
+            + " in Settings > Server > paired devices");
+}
+
 xnote::server::Response xnote::api::Errors::fromCurrent(void)
 {
     try {

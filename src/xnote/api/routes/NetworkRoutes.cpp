@@ -190,6 +190,9 @@ Response xnote::api::NetworkRoutes::store_(const Request& request) const
     }
     const net::Settings after = net::readSettings(merged->write());
 
+    // a paired device lowers the protection only with the right given on this computer
+    if (net::lowers(target.settings, after) && !xnote::server::allows(request, xnote::server::Right::Route))
+        return Errors::missingRight(xnote::server::Right::Route);
     net::checkChange(target.settings, after, target.level, net::Confirm{Doc::flag(body.root(), "confirm"), Doc::flag(body.root(), "confirmAgain")});
     const std::optional<xnote::storage::Record> record = target.store->get(KIND, ID);
 
@@ -258,13 +261,23 @@ Response xnote::api::NetworkRoutes::run_(const Request& request) const
 {
     const Target target = this->target_(request.params.at("b"));
     const Doc body = body_of(request);
-    osint::LookupRequest run{text(body, "tool"), text(body, "seedType"), text(body, "seed"), "", ""};
+    osint::LookupRequest run{text(body, "tool"), text(body, "seedType"), text(body, "seed"), "", "", {}};
+    const bool external = !osint::isLookup(run.tool); // a program of this computer
     const bool offline = run.tool == "libphonenumber"; // nothing is sent: no route, no confirmation
 
+    // losing the right also stops a tool which runs
+    if (external) run.stopped = [&request]() {return !xnote::server::allows(request, xnote::server::Right::Tools);};
+    if (run.stopped && run.stopped()) return Errors::missingRight(xnote::server::Right::Tools);
     if (!offline) run.proxy = this->open_(target, run.tool, Doc::flag(body.root(), "confirm"));
     if (run.tool == "hibp") run.key = target.settings.hibpKey;
-    const osint::Answer result = osint::isLookup(run.tool) ? osint::lookup(this->_client, run) : this->_tools.run(run);
+    osint::Answer result;
 
+    try {
+        result = external ? this->_tools.run(run) : osint::lookup(this->_client, run);
+    } catch (const utils::exception::IException&) {
+        if (run.stopped && run.stopped()) return Errors::missingRight(xnote::server::Right::Tools);
+        throw;
+    }
     return answer(member("tool", result.tool) + "," + member("seedType", result.seedType) + "," + member("seed", result.seed)
         + ",\"rows\":" + rows_of(result.rows) + "," + member("raw", result.raw) + "," + member("fingerprint", result.fingerprint));
 }

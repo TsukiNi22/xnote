@@ -25,6 +25,8 @@ File Description:
 #include "xnote/core/json/Doc.hpp" // xnote::json::Doc
 #include "xnote/net/Route.hpp"
 #include "xnote/net/Url.hpp"       // xnote::net::parseUrl
+#include <functional>              // std::function
+#include <algorithm>               // std::any_of, std::find
 #include <yyjson.h>                // yyjson_mut_*
 
 using utils::exception::ExternalCode;
@@ -97,6 +99,21 @@ std::string net::writeSettings(const net::Settings& settings, const bool keys)
     for (const std::string& id: settings.disabled)
         yyjson_mut_arr_add_strcpy(raw, disabled, id.c_str());
     return doc->write();
+}
+
+bool net::lowers(const net::Settings& before, const net::Settings& after)
+{
+    // the more private a route, the higher
+    const std::function<int(const net::Route)> rank = [](const net::Route route) {
+        if (route == net::Route::Direct) return 0;
+        return route == net::Route::Socks ? 1 : 2;
+    };
+
+    if (rank(after.route) < rank(before.route) || after.socks != before.socks) return true;
+    if ((after.scripts && !before.scripts) || (after.lookups && !before.lookups)) return true;
+    return std::any_of(before.disabled.begin(), before.disabled.end(), [&after](const std::string& source) {
+        return std::find(after.disabled.begin(), after.disabled.end(), source) == after.disabled.end();
+    });
 }
 
 void net::checkChange(const net::Settings& before, const net::Settings& after, const int level, const net::Confirm& confirm)

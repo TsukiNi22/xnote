@@ -67,6 +67,9 @@ _cold _nodiscard xnote::net::Settings readSettings(const std::string_view json);
 _cold _nodiscard std::string writeSettings(const xnote::net::Settings& settings, const bool keys); // keys false: hibpKey as a flag
 // level: encrypted (1) + sensitive (2). Throws NetConfirmationRequired when the change needs confirmations it lacks
 _cold void checkChange(const xnote::net::Settings& before, const xnote::net::Settings& after, const int level, const xnote::net::Confirm& confirm);
+// true when `after` protects less than `before`: a less private route, another SOCKS5 address, scripts or lookups
+// turned on, a source turned on again. What a paired device needs the right for
+_cold _nodiscard bool lowers(const xnote::net::Settings& before, const xnote::net::Settings& after);
 // Before every request: NetDisabled (sensitive base not enabled), NetConfirmationRequired (direct run of a protected base)
 _cold void checkRun(const xnote::net::Settings& settings, const int level, const xnote::net::Confirm& confirm);
 

@@ -27,7 +27,9 @@ File Description:
 #include <x/app/process/Command.hpp> // x::app::run_command, CommandOptions
 #include <x/app/doctor/Doctor.hpp> // x::app::find_program
 #include <system_error>            // std::error_code
-#include <algorithm>               // std::find_if, std::replace
+#include <algorithm>               // std::find_if, std::replace, std::min
+#include <chrono>                  // std::chrono::steady_clock
+#include <thread>                  // std::this_thread::sleep_for
 #include <random>                  // std::random_device
 #include <array>                   // std::array
 
@@ -246,11 +248,23 @@ osint::Answer osint::ToolRunner::run(const osint::LookupRequest& request) const
         args.insert(args.begin(), {"-C", scratch.path().string(), "TMPDIR=" + scratch.path().string(), command});
         command = "env";
     #endif
-    const x::app::CommandResult result = x::app::run_command(command, args, options);
+    const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + options.timeout;
+    x::app::Command child(command, args, options); // killed when this leaves before its end
+    std::string output;
+    std::string chunk;
+    bool open = true;
 
-    if (result.timedOut) throw ErrorException(ExternalCode::NetRequestFailed, request.tool + " did not end in time");
-    if (result.code != 0 && result.output.empty()) throw ErrorException(ExternalCode::NetRequestFailed, request.tool + " failed");
-    osint::Answer answer{request.tool, request.seedType, request.seed, osint::toolRows(request.tool, result.output, request.seed), result.output, ""};
+    // the output can be closed before the end of the program: both are waited for
+    while (open || child.running()) {
+        if (std::chrono::steady_clock::now() >= deadline) throw ErrorException(ExternalCode::NetRequestFailed, request.tool + " did not end in time");
+        if (request.stopped && request.stopped()) throw ErrorException(ExternalCode::NetRequestFailed, request.tool + " was stopped");
+        if (open) open = child.read(chunk, std::chrono::milliseconds(100));
+        else std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        output.append(chunk, 0, std::min(chunk.size(), options.limit - output.size()));
+        chunk.clear();
+    }
+    if (child.wait() != 0 && output.empty()) throw ErrorException(ExternalCode::NetRequestFailed, request.tool + " failed");
+    osint::Answer answer{request.tool, request.seedType, request.seed, osint::toolRows(request.tool, output, request.seed), output, ""};
 
     answer.fingerprint = xnote::net::sha256Hex(answer.raw);
     return answer;

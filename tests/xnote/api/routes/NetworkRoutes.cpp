@@ -115,6 +115,57 @@ TEST_F(NetworkRoutesTest, APairedDeviceDoesNotChooseTheSearxInstance) {
     EXPECT_EQ(this->_router.dispatch(request).status, 200);
 }
 
+TEST_F(NetworkRoutesTest, APairedDeviceLowersNothingWithoutTheRight) {
+    this->open();
+
+    xnote::server::Request request;
+
+    request.method = Method::Put;
+    request.path = "/api/v1/b/main/network";
+    request.remote = true; // no right
+    // a socks address is part of the route: the device does not choose it
+    for (const char* body: {R"({"route":"direct","confirm":true})", R"({"socks":"socks5h://192.0.2.1:1080"})", R"({"route":"socks"})", R"({"scripts":true})", R"({"lookups":true})"}) {
+        request.body = body;
+
+        const Response response = this->_router.dispatch(request);
+
+        EXPECT_EQ(response.status, 403) << body;
+        EXPECT_TRUE(has(response, "server.right_route")) << body;
+    }
+    EXPECT_TRUE(has(this->call(Method::Get, "network"), "\"route\":\"tor\""));
+    // towards a more private route: allowed
+    EXPECT_EQ(this->call(Method::Put, "network", R"({"route":"direct","confirm":true,"disabled":["whois"]})").status, 200);
+    request.body = R"({"route":"tor"})";
+    EXPECT_EQ(this->_router.dispatch(request).status, 200);
+    request.body = R"({"disabled":[]})"; // a source turned on again
+    EXPECT_EQ(this->_router.dispatch(request).status, 403);
+    // with the right
+    request.granted = [](const xnote::server::Right right) {return right == xnote::server::Right::Route;};
+    request.body = R"({"route":"direct","confirm":true,"disabled":[]})";
+    EXPECT_EQ(this->_router.dispatch(request).status, 200);
+}
+
+TEST_F(NetworkRoutesTest, APairedDeviceRunsNoToolWithoutTheRight) {
+    this->open();
+
+    xnote::server::Request request;
+    bool allowed = false;
+
+    request.method = Method::Post;
+    request.path = "/api/v1/b/main/osint/run";
+    request.body = R"({"tool":"whois","seedType":"domain","seed":"example.org"})";
+    request.remote = true;
+    request.granted = [&allowed](const xnote::server::Right) {return allowed;};
+
+    const Response response = this->_router.dispatch(request);
+
+    EXPECT_EQ(response.status, 403);
+    EXPECT_TRUE(has(response, "server.right_tools"));
+    EXPECT_EQ(this->_proxy.started, 0); // refused before anything starts
+    allowed = true;
+    EXPECT_EQ(this->_router.dispatch(request).status, 200);
+}
+
 TEST_F(NetworkRoutesTest, KeyNeverSentBack) {
     this->open();
     EXPECT_EQ(this->call(Method::Put, "network", R"({"hibpKey":"fake-key"})").status, 200);

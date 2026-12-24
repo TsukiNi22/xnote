@@ -32,6 +32,7 @@ File Description:
     #include "xnote/net/http/IClient.hpp" // xnote::net::http::IClient
     #include "xnote/osint/Answer.hpp"     // xnote::osint::Answer, Seed
     #include <string_view>                // std::string_view
+    #include <functional>                 // std::function
     #include <string>                     // std::string
     #include <vector>                     // std::vector
 
@@ -45,6 +46,7 @@ struct LookupRequest {
     std::string seed;
     std::string proxy; // of the route
     std::string key; // of the service, empty for none; sent in a header only
+    std::function<bool()> stopped = {}; // of a tool: true ends it, empty: never
 };
 
 //----------------------------------------------------------------//

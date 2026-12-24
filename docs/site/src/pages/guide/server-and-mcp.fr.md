@@ -12,7 +12,9 @@ keywords = "server lan tailscale phone pairing qr mcp ai assistant inbox serveur
 xnote serve --lan        # ou --tailscale, ou --bind <adresse>
 ```
 
-xnote affiche un code court (et un QR code dans le terminal). L'appareil ouvre l'adresse, saisit le code, et tout ce qui passe entre eux est chiffré dans la page (appairage CPace puis XChaCha20-Poly1305), sans certificat. 8 appareils au plus ; ils sont listés et révocables dans les réglages. La page est effacée quand le serveur ne répond plus. L'installation d'une base et son lancement restent sur l'ordinateur lui-même.
+xnote affiche un code court (et un QR code dans le terminal). L'appareil ouvre l'adresse, saisit le code, et tout ce qui passe entre eux est chiffré dans la page (appairage CPace puis XChaCha20-Poly1305), sans certificat. 8 appareils au plus ; ils sont listés et révocables dans les réglages. La page est effacée quand le serveur ne répond plus.
+
+Un appareil ne baisse pas votre protection de lui-même : lancer des outils sur cet ordinateur (programmes OSINT, installation et lancement d'une base) et rendre la route réseau moins privée (Tor, puis SOCKS5, puis directe) sont refusés tant que vous ne l'autorisez pas, appareil par appareil, dans Réglages > Serveur sur l'ordinateur qui exécute xnote (ou sur l'écran d'association pour le prochain appareil). Les deux droits sont désactivés par défaut, et en retirer un arrête l'outil qu'il faisait tourner.
 
 > [!WARNING]
 > La page elle-même voyage en HTTP simple : qui contrôle le réseau pourrait en servir une modifiée. Sur un réseau peu sûr, utilisez `--tailscale`. Les requêtes et fichiers de plus de 16 Mio sont refusés dans ce mode.

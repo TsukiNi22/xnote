@@ -53,6 +53,7 @@ class RemoteRoutes {
         _cold _nodiscard xnote::server::Response settings_(const xnote::server::Request& request);
         _cold _nodiscard xnote::server::Response update_(const xnote::server::Request& request);
         _cold _nodiscard xnote::server::Response devices_(const xnote::server::Request& request);
+        _cold _nodiscard xnote::server::Response rights_(const xnote::server::Request& request); // of one device, from this computer only
         _cold _nodiscard xnote::server::Response revoke_(const xnote::server::Request& request);
 
     public:

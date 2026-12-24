@@ -49,6 +49,17 @@ enum class Method: std::uint8_t {
 //----------------------------------------------------------------//
 /* STRUCT */
 
+// What a paired device does only when the user allowed it on this computer (audit/SECURITY.md)
+enum class Right {
+    Tools, // run external tools and install jobs on this computer
+    Route // lower the protection of the network route and sources of a base
+};
+
+struct Rights { // none by default
+    bool tools = false;
+    bool route = false;
+};
+
 // Independent of the HTTP library: the api handlers are tested without a socket
 struct Request {
     xnote::server::Method method = xnote::server::Method::Get;
@@ -60,8 +71,15 @@ struct Request {
     std::function<void(const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer)> stream; // POST /api/v1/b/{b}/blobs only: reads the body piece by piece into the consumer (cpp-httplib ContentReader; an exception of the consumer stops the read and is thrown again here); Request::body stays empty; empty elsewhere
     bool ai = false; // made by an MCP tool, never set from the network: its writes are tagged `ai` in the history
     bool remote = false; // came through the sealed tunnel of a paired device
+    std::function<bool(const xnote::server::Right right)> granted; // of that device, read live: empty refuses
     std::shared_ptr<xnote::crypto::SecureBuffer> secret; // POST /api/v1/bases and POST /api/v1/bases/{b}/unlock: the raw body, streamed straight in (no std::string copy); nullptr elsewhere
 };
+
+// The one check of the device rights: everything is allowed to this computer itself
+inline bool allows(const xnote::server::Request& request, const xnote::server::Right right)
+{
+    return !request.remote || (request.granted && request.granted(right));
+}
 
 // A body that is not built in memory (GET /api/v1/b/{b}/blobs/{id}): the server answers with a content provider of `length` bytes
 // (Content-Length) and cpp-httplib applies the Range header, 206 and 416 itself; `read` is called for each window and gives

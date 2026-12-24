@@ -12,7 +12,9 @@ keywords = "server lan tailscale phone pairing qr mcp ai assistant inbox serveur
 xnote serve --lan        # or --tailscale, or --bind <address>
 ```
 
-xnote shows a short code (and a QR code in the terminal). The device opens the address, types the code, and everything between them is encrypted inside the page (CPace pairing, then XChaCha20-Poly1305), without a certificate. At most 8 devices; they are listed and revocable in the settings. The page is wiped when the server stops answering. Installing a base and launching what was installed stay on the computer itself.
+xnote shows a short code (and a QR code in the terminal). The device opens the address, types the code, and everything between them is encrypted inside the page (CPace pairing, then XChaCha20-Poly1305), without a certificate. At most 8 devices; they are listed and revocable in the settings. The page is wiped when the server stops answering.
+
+A device does not lower your protection by itself: running tools on this computer (OSINT programs, installing and launching a base) and making the network route less private (Tor, then SOCKS5, then direct) are refused until you allow it, device by device, in Settings > Server on the computer that runs xnote (or on the pairing screen for the next device). Both rights are off by default, and taking one back stops the tool it was running.
 
 > [!WARNING]
 > The page itself travels over plain HTTP: someone who controls the network could serve a changed one. Use `--tailscale` on a network you do not trust. Requests and files over 16 MiB are refused in this mode.

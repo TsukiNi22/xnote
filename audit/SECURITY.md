@@ -5,13 +5,28 @@ measures below run with the final check.
 
 | Surface | Looked at | Result |
 | ------- | --------- | ------ |
-| Server mode: what a paired device reaches | routes dispatched by the tunnel | install, job launch, the scan of host folders, the MCP server and its token, the SearXNG address were reachable: now 403 `server.local_only` |
+| Server mode: what a paired device reaches | routes dispatched by the tunnel | install, job launch, the scan of host folders, the MCP server and its token, the SearXNG address were reachable: now 403 (install and launch: `server.right_tools` until the right is given) |
 | Vault: secrets on read paths | records, revisions, revert, conflicts, search, completion, graph, events | value completion returned masked fields (TOTP seed, hidden note): now refused for entries |
 | Server mode: pairing and frames | CPace draft vectors, one try per pairing, replay window | as designed, limits below |
 | Outgoing requests | redirects, local addresses, protocols | 5 redirects at most, each checked like the first call; local addresses refused at socket level, `allowLocal` covers the called host only; http(s) only |
 | Imported archives | entry names | `container::safeName` on zip, tar and 7z |
 | Imported archives: cost | counts, sizes, key derivations | 7z stream count, header size and keys per archive, and the KDBX Argon2 work, are now capped |
 | Parsers | import, 7z, URL, base64, sealed frames, text rules | mutation tests `ImportFuzz`, `InputFuzz`, `RequestFuzz` (fixed seeds) |
+
+## Rights of a paired device
+
+Given device by device on the computer that runs xnote (Settings > Server: the device list, and the pairing screen for
+the next one). Off by default, never set through the tunnel or by the AI, forgotten with the device.
+
+| Right | Without it | With it |
+| ----- | ---------- | ------- |
+| Run tools on this PC | 403 `server.right_tools` on the OSINT programs, the install wizard and the launch of what it wrote | allowed |
+| Change the network route | 403 `server.right_route` on a less private route (Tor, then SOCKS5, then direct), another SOCKS5 address, scripts or lookups turned on, a source turned on again | allowed |
+
+Towards a more private setting needs no right. Refused whatever the rights: the scan of host folders, the MCP server and
+its token, the choice of the SearXNG address (it may be a local one), the rights themselves. A right taken back applies
+at once and a running OSINT program of that device is killed (the process xnote started). An install already running
+is not interrupted: stopping it halfway would leave a broken base.
 
 ## Known limits, kept on purpose or still open
 
@@ -21,9 +36,8 @@ The first four are shown on the server screen and by `serve --lan | --tailscale 
   No certificate warning was asked for; use Tailscale on an untrusted network.
 - The page computes CPace with its own Elligator2 map over the field of `noble-curves`; `BigInt` is not constant time.
 - A host of the network can keep starting pairings: the code is renewed every 5 starts (denial of pairing only).
-- A paired device acts as the user: it reads and writes the unlocked bases, changes their settings and network route
-  and runs their lookups (OSINT tools) on the computer. Refused: what acts on the computer outside a base, and the
-  choice of the SearXNG address (it may be a local one).
+- A paired device acts as the user on the data: it reads and writes the unlocked bases, changes their settings and
+  sends their lookups and web searches. It never lowers the protection by itself (see "Rights of a paired device").
 - Imports and blobs over 16 MiB are refused through the tunnel; no `Range` requests there.
 - Profiler text rules of the user are regular expressions: a pathological one can be slow.
 - Record data passes through `std::string` outside the secret fields, which stay in `SecureBuffer`.

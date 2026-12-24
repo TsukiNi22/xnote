@@ -22,8 +22,15 @@ File Description:
 #include "xnote/osint/Tools.hpp"
 #include "xnote/api/Support.hpp"
 #include <gtest/gtest.h>
+#include <filesystem>
+#include <cstdlib>
+#include <fstream>
+#include <chrono>
 #include <string>
 #include <vector>
+#if !defined(_WIN32)
+    #include <unistd.h>
+#endif
 
 using utils::exception::ExternalCode;
 using tests::api::expectCode;
@@ -72,3 +79,30 @@ TEST(OsintTools, RowsOfTheOutput) {
     ASSERT_EQ(records.size(), 1U);
     EXPECT_EQ(records[0].value, "A 192.0.2.1");
 }
+
+/* ------------------------------- Running -------------------------------- */
+
+#if !defined(_WIN32)
+    TEST(OsintTools, ARunningToolStopsWhenTold) {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("xnote-test-tool-" + std::to_string(::getpid()));
+        const std::string before = std::getenv("PATH") == nullptr ? "" : std::getenv("PATH");
+
+        std::filesystem::create_directories(folder);
+        std::ofstream(folder / "whois") << "#!/bin/sh\nexec sleep 30\n";
+        std::filesystem::permissions(folder / "whois", std::filesystem::perms::owner_all);
+        (void)::setenv("PATH", (folder.string() + ":" + before).c_str(), 1);
+
+        const osint::ToolRunner runner(folder);
+        osint::LookupRequest request{"whois", "domain", "example.org", "", ""};
+        int asked = 0;
+
+        request.stopped = [&asked]() {return ++asked > 2;}; // the right goes while it runs
+
+        const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+
+        expectCode([&]() { (void)runner.run(request); }, ExternalCode::NetRequestFailed);
+        EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(10));
+        (void)::setenv("PATH", before.c_str(), 1);
+        std::filesystem::remove_all(folder);
+    }
+#endif

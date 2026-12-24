@@ -234,7 +234,8 @@ void xnote::core::Wiring::serveRemote_(void)
     // before it listens: what server mode does not protect (audit/SECURITY.md)
     std::cout << "server mode: the page travels over plain HTTP, an active attacker on the network can read the pairing code "
         "(use --tailscale on a network you do not trust); the cryptography of the page is not constant time; "
-        "another device of the network can keep a pairing from succeeding; a paired device acts as you on the unlocked bases" << std::endl;
+        "another device of the network can keep a pairing from succeeding; a paired device acts as you on the unlocked bases "
+        "(it runs tools here or lowers the network route only if you allow it in Settings > Server)" << std::endl;
     this->remoteRoutes->enable(this->_options.reach, this->_options.bind, this->_options.port);
 }
 

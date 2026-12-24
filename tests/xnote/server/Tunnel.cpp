@@ -25,6 +25,7 @@ File Description:
 #include "xnote/crypto/Random.hpp"
 #include "tools/ExpectCode.hpp"
 #include <gtest/gtest.h>
+#include <functional>
 #include <httplib.h>
 #include <optional>
 #include <cstdint>
@@ -201,6 +202,60 @@ TEST(Tunnel, WhatActsOnTheHostIsRefusedToADevice) {
         EXPECT_NE(answer.find("\"status\":403"), std::string::npos) << method << " " << path;
         EXPECT_EQ(answer.find("|remote"), std::string::npos) << method << " " << path; // never dispatched
     }
+}
+
+TEST(Tunnel, TheRightsOfADeviceAreReadLive) {
+    e2e::Pairing pairing;
+    std::function<bool(const xnote::server::Right)> granted;
+    const e2e::Tunnel tunnel(pairing, {}, [&granted](xnote::server::Request& request) {
+        granted = request.granted;
+        return echo(request);
+    });
+    Client client(pairing.getCode());
+
+    pair(pairing, client);
+
+    const std::function<std::string(const std::string&, const std::string&)> send = [&](const std::string& method, const std::string& path) {
+        return client.answer(tunnel.exchange(client.id, client.request(method, path, "{}")));
+    };
+
+    EXPECT_NE(send("POST", "/api/v1/install").find("server.right_tools"), std::string::npos); // none by default
+    EXPECT_FALSE(pairing.list().front().rights.tools);
+    EXPECT_FALSE(pairing.list().front().rights.route);
+    EXPECT_TRUE(pairing.setRights(client.id, {true, false}));
+    EXPECT_FALSE(pairing.setRights("0000000000000000", {true, true}));
+    EXPECT_NE(send("POST", "/api/v1/jobs/j1/launch").find("\"status\":200"), std::string::npos);
+    ASSERT_TRUE(granted);
+    EXPECT_TRUE(granted(xnote::server::Right::Tools));
+    EXPECT_FALSE(granted(xnote::server::Right::Route));
+    // whatever the rights: never a device
+    EXPECT_NE(send("PUT", "/api/v1/devices/" + client.id).find("server.local_only"), std::string::npos);
+    EXPECT_NE(send("GET", "/api/v1/mcp").find("server.local_only"), std::string::npos);
+    EXPECT_NE(send("POST", "/api/v1/bases/scan").find("server.local_only"), std::string::npos);
+    EXPECT_TRUE(pairing.setRights(client.id, {false, false}));
+    EXPECT_FALSE(granted(xnote::server::Right::Tools)); // taken back at once
+    EXPECT_TRUE(pairing.setRights(client.id, {true, true}));
+    EXPECT_TRUE(pairing.remove(client.id));
+    EXPECT_FALSE(granted(xnote::server::Right::Tools)); // nothing left to a revoked device
+}
+
+TEST(Pairing, TheRightsChosenForTheNextDeviceAreUsedOnce) {
+    e2e::Pairing pairing;
+
+    pairing.setNextRights({false, true});
+
+    Client first(pairing.getCode());
+
+    pair(pairing, first);
+
+    Client second(pairing.getCode());
+
+    pair(pairing, second);
+    ASSERT_EQ(pairing.list().size(), 2U);
+    EXPECT_TRUE(pairing.list().front().rights.route);
+    EXPECT_FALSE(pairing.list().front().rights.tools);
+    EXPECT_FALSE(pairing.list().back().rights.route);
+    EXPECT_FALSE(pairing.getNextRights().route);
 }
 
 TEST(Tunnel, EventsAreSealedAndStopAtRevocation) {

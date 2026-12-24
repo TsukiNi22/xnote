@@ -124,13 +124,21 @@ xnote::server::Request request_of(const Head& head)
     return request;
 }
 
-// what writes, runs or listens on this computer outside a base: the install wizard, the launch of what it wrote,
-// the scan of its folders and the MCP server with its token
+// never a device, whatever its rights: the scan of the folders of this computer, the rights themselves and the MCP
+// server with its token
 bool host_only(const xnote::server::Request& request)
 {
     if (request.path == "/api/v1/mcp") return true; // even read: it holds the token
     if (request.method == xnote::server::Method::Get) return false;
-    return request.path.starts_with("/api/v1/install") || request.path.starts_with("/api/v1/jobs/") || request.path == "/api/v1/bases/scan";
+    if (request.method == xnote::server::Method::Put && request.path.starts_with("/api/v1/devices/")) return true;
+    return request.path == "/api/v1/bases/scan";
+}
+
+// the install wizard and the launch of what it wrote act on this computer: the right to run tools
+bool runs_job(const xnote::server::Request& request)
+{
+    if (request.method == xnote::server::Method::Get) return false;
+    return request.path.starts_with("/api/v1/install") || request.path.starts_with("/api/v1/jobs/");
 }
 
 xnote::server::Response too_large(void)
@@ -206,6 +214,9 @@ std::string xnote::server::e2e::Tunnel::exchange(const std::string_view id, cons
         link->device.seen = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     }
     xnote::server::Request request = request_of(head);
+
+    request.granted = [&pairing = this->_pairing, link](const xnote::server::Right right) {return pairing.allows(link, right);};
+
     const bool post = request.method == xnote::server::Method::Post;
     const bool secret = post && std::regex_match(request.path, secrets);
     const bool imported = request.path.starts_with("/api/v1/import/");
@@ -214,6 +225,8 @@ std::string xnote::server::e2e::Tunnel::exchange(const std::string_view id, cons
 
     if (host_only(request)) {
         response = xnote::api::Errors::response(403, "server.local_only", "only from this computer");
+    } else if (runs_job(request) && !xnote::server::allows(request, xnote::server::Right::Tools)) {
+        response = xnote::api::Errors::missingRight(xnote::server::Right::Tools);
     } else if (post && std::regex_match(request.path, upload)) {
         request.stream = [body](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
             consumer(xnote::server::e2e::as_bytes(body));

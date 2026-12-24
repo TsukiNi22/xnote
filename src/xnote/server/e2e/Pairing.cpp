@@ -175,6 +175,7 @@ void xnote::server::e2e::Pairing::finish(const std::string_view id, const std::s
     if (this->_links.size() >= xnote::server::e2e::DEVICE_MAX) throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerDeviceLimit);
     pending.link->device.since = now_seconds();
     pending.link->device.seen = pending.link->device.since;
+    pending.link->device.rights = std::exchange(this->_next, {});
     this->_links.push_back(pending.link);
     this->renew_();
 }
@@ -186,6 +187,46 @@ std::shared_ptr<xnote::server::e2e::Link> xnote::server::e2e::Pairing::find(cons
     for (const std::shared_ptr<xnote::server::e2e::Link>& link: this->_links)
         if (link->device.id == id) return link;
     return nullptr;
+}
+
+bool xnote::server::e2e::Pairing::setRights(const std::string_view id, const xnote::server::Rights& rights)
+{
+    const std::lock_guard<std::mutex> lock(this->_lock);
+
+    for (const std::shared_ptr<xnote::server::e2e::Link>& link: this->_links) {
+        if (link->device.id != id) continue;
+
+        const std::lock_guard<std::mutex> guard(link->lock);
+
+        link->device.rights = rights;
+        return true;
+    }
+    return false;
+}
+
+void xnote::server::e2e::Pairing::setNextRights(const xnote::server::Rights& rights)
+{
+    const std::lock_guard<std::mutex> lock(this->_lock);
+
+    this->_next = rights;
+}
+
+xnote::server::Rights xnote::server::e2e::Pairing::getNextRights(void) const
+{
+    const std::lock_guard<std::mutex> lock(this->_lock);
+
+    return this->_next;
+}
+
+bool xnote::server::e2e::Pairing::allows(const std::shared_ptr<xnote::server::e2e::Link>& link, const xnote::server::Right right) const
+{
+    const std::lock_guard<std::mutex> lock(this->_lock);
+
+    if (std::find(this->_links.begin(), this->_links.end(), link) == this->_links.end()) return false;
+
+    const std::lock_guard<std::mutex> guard(link->lock);
+
+    return right == xnote::server::Right::Tools ? link->device.rights.tools : link->device.rights.route;
 }
 
 std::vector<xnote::server::e2e::Device> xnote::server::e2e::Pairing::list(void) const
