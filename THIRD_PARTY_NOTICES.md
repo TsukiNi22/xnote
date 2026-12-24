@@ -37,7 +37,7 @@ license; `xnote --licenses` lists the ones linked into the binary.
 
 ## c2dmp
 
-Copyright (c) 2026 Tsukini.
+Copyright (c) 2026 TsukiNi.
 
 c2dmp, from libutils, is licensed to xnote under the MIT license by its author, for use within xnote only.
 This grant does not extend to any other project or use.
@@ -46,7 +46,7 @@ Outside xnote, c2dmp stays under the Creative Commons Attribution-NonCommercial-
 
 ## libutils
 
-Copyright (c) 2026 Tsukini. MIT license: <https://github.com/TsukiNi22/libutils/blob/main/LICENSE>.
+Copyright (c) 2026 TsukiNi. MIT license: <https://github.com/TsukiNi22/libutils/blob/main/LICENSE>.
 
 ## OpenSSL
 
