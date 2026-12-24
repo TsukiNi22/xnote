@@ -200,6 +200,19 @@ check("edits are signed with the default author of the app settings", function (
     assert.strictEqual(e.updatedBy, "mira");
     XN.state.set({ "author.default": "Anonymous" });
 });
+check("on a paired device the auto-lock delay is only shortened", function () {
+    const choices = function () {
+        env.go("#/vault/home");
+        env.go("#/vault/security");
+        const select = env.all("select", env.root).filter(function (s) { return s.getAttribute("aria-label") === "Lock after"; })[0];
+        return env.all("option", select).filter(function (o) { return o.disabled; }).map(function (o) { return String(o.value); });
+    };
+    assert.deepStrictEqual(choices(), []);
+    XN.remote = { active: true };
+    assert.deepStrictEqual(choices(), ["900", "0"]);
+    assert.ok(env.text().indexOf("can only be shortened") >= 0);
+    delete XN.remote;
+});
 check("the entry search is the shared matcher: it forgives a typo and keeps the chosen order", function () {
     const entries = vault().data().entries;
     const found = XN.search.filter(entries, "routre", { fields: ["title"], keepOrder: true });

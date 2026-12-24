@@ -209,6 +209,12 @@ xnote::server::Response xnote::api::Errors::missingRight(const xnote::server::Ri
             + " in Settings > Server > paired devices");
 }
 
+xnote::server::Response xnote::api::Errors::protectionHostOnly(void)
+{
+    return xnote::api::Errors::response(403, "server.protection_host_only",
+        "not allowed from a paired device: it would lower the protection of a base, do it on the computer that runs xnote");
+}
+
 xnote::server::Response xnote::api::Errors::fromCurrent(void)
 {
     try {

@@ -39,7 +39,7 @@
             const clipSel = h("select", { "aria-label": t("vault.sec.clip"), onchange: function (ev) { vault.settings.clipSeconds = Number(ev.target.value); ctx.refresh(); } },
                 vault.CLIP_CHOICES.map(function (n) { return h("option", { value: n, selected: vault.settings.clipSeconds === n }, t("vault.seconds", { n: n })); }));
             const lockSel = h("select", { "aria-label": t("vault.sec.lock"), onchange: function (ev) { vault.settings.lockSeconds = Number(ev.target.value); vault.touch(); ctx.refresh(); } },
-                vault.LOCK_CHOICES.map(function (n) { return h("option", { value: n, selected: vault.settings.lockSeconds === n }, n === 0 ? t("vault.sec.lock_never") : (n < 120 ? t("vault.seconds", { n: n }) : t("vault.minutes", { n: n / 60 }))); }));
+                vault.LOCK_CHOICES.map(function (n) { return h("option", { value: n, selected: vault.settings.lockSeconds === n, disabled: vault.lockRefused(n) }, n === 0 ? t("vault.sec.lock_never") : (n < 120 ? t("vault.seconds", { n: n }) : t("vault.minutes", { n: n / 60 }))); }));
             const idle = h("span.num");
             function paintIdle() {
                 const left = vault.idleLeft();
@@ -65,7 +65,7 @@
                     return { title: e.title, icon: vault.typeIcon(e.type), href: vault.href(id), meta: t("vault.seconds", { n: vault.entryClip[id] }) };
                 }), { dense: true })) : h("p.small.muted", t("vault.sec.no_overrides"))));
             const lockPanel = ui.panel({ title: t("vault.sec.lock_title"), icon: "lock" },
-                h("div.stack-l", ui.field(t("vault.sec.lock"), lockSel, { help: t("vault.sec.lock_text") }), ui.props([{ k: t("vault.sec.idle_left"), v: idle }])));
+                h("div.stack-l", ui.field(t("vault.sec.lock"), lockSel, { help: t("vault.sec.lock_text") + (vault.lockRefused(0) ? " " + t("vault.sec.lock_paired") : "") }), ui.props([{ k: t("vault.sec.idle_left"), v: idle }])));
             const bufPanel = ui.panel({ title: t("vault.sec.buffers_title"), icon: "database" }, h("div.stack-l", h("p.small.muted", t("vault.sec.buffers_text")),
                 ui.props([{ k: t("vault.sec.buf_alive"), v: bufAlive }, { k: t("vault.sec.buf_zeroed"), v: bufZero }, { k: t("vault.sec.buf_copies"), v: copies }, { k: t("vault.sec.buf_sealed"), v: String(vault.stats.sealed) }]),
                 h("p.small.muted", t("vault.sec.no_storage"))));

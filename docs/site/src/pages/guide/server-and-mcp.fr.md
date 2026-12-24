@@ -16,6 +16,8 @@ xnote affiche un code court (et un QR code dans le terminal). L'appareil ouvre l
 
 Un appareil ne baisse pas votre protection de lui-même : lancer des outils sur cet ordinateur (programmes OSINT, installation et lancement d'une base) et rendre la route réseau moins privée (Tor, puis SOCKS5, puis directe) sont refusés tant que vous ne l'autorisez pas, appareil par appareil, dans Réglages > Serveur sur l'ordinateur qui exécute xnote (ou sur l'écran d'association pour le prochain appareil). Les deux droits sont désactivés par défaut, et en retirer un arrête l'outil qu'il faisait tourner.
 
+La protection d'une base ne se baisse que sur l'ordinateur : un appareil associé ne peut ni augmenter la limite d'autodestruction ni la retirer, ni déplacer le contenu d'une base vers une base moins protégée, et son écran Coffre ne propose pas de verrouillage automatique plus long. Rendre une base plus stricte ou verrouiller plus tôt reste possible depuis l'appareil.
+
 > [!WARNING]
 > La page elle-même voyage en HTTP simple : qui contrôle le réseau pourrait en servir une modifiée. Sur un réseau peu sûr, utilisez `--tailscale`. Les requêtes et fichiers de plus de 16 Mio sont refusés dans ce mode.
 

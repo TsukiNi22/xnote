@@ -21,6 +21,10 @@
     /* ---------- Settings, statistics, clock ---------- */
     vault.CLIP_CHOICES = [10, 20, 30, 60, 120];
     vault.LOCK_CHOICES = [30, 60, 120, 300, 900, 0];
+    /* a paired device may shorten the delay, never make it longer than the default or turn it off */
+    vault.lockRefused = function (seconds) {
+        return !!(XN.remote && XN.remote.active) && (seconds === 0 || seconds > 300);
+    };
     vault.settings = { clipSeconds: 30, lockSeconds: 300 };
     vault.entryClip = {}; // per-entry clipboard delay (seconds), overrides the setting
     vault.stats = { zeroed: 0, alive: 0, copies: 0, sealed: 0 };

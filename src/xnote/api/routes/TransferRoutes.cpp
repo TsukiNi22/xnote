@@ -155,7 +155,7 @@ transfer::Base xnote::api::TransferRoutes::base_(const std::string& id, const bo
 
     if (!this->_api.find(id, info, store)) throw ErrorException(ExternalCode::ApiBaseNotFound);
     if (write && info.readOnly) throw ErrorException(ExternalCode::StorageReadOnly);
-    return {info.mode, info.displayName.empty() ? info.alias : info.displayName, store, this->_api.blobsOf(id), info.level >= 2};
+    return {info.mode, info.displayName.empty() ? info.alias : info.displayName, store, this->_api.blobsOf(id), info.level >= 2, info.level};
 }
 
 Response xnote::api::TransferRoutes::export_(const Request& request) const
@@ -247,6 +247,9 @@ Response xnote::api::TransferRoutes::migrate_(const Request& request) const
     const transfer::Base source = this->base_(body.text("from"), false);
     const transfer::Base target = this->base_(body.text("to"), true);
     migration::Request wanted;
+
+    // A bit of protection of the source the target has not: the data would end less protected than the user chose
+    if (request.remote && (source.level & ~target.level) != 0) return xnote::api::Errors::protectionHostOnly();
 
     if (this->_api.installFolder().empty()) throw ErrorException(ExternalCode::TransferFailure, "no folder for the backup: nothing is migrated");
     wanted.password = body.password();

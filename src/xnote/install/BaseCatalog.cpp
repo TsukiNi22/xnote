@@ -42,7 +42,6 @@ File Description:
 #define XNOTE_ID_ATTEMPTS 64 // random ids tried before giving up
 #define XNOTE_NAME_MAX 128 // bytes of a name or an owner
 #define XNOTE_FAILURES_MAX 50 // self-destruct threshold at most
-#define XNOTE_FAILURES_DEFAULT 5 // self-destruct threshold by default
 
 namespace fs = std::filesystem;
 using utils::exception::ErrorException;

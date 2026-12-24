@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - `server`: a paired device does not lower the protection by itself. Running tools on the host (OSINT programs, install jobs) and making the network route or its sources less private need a right given on the host, device by device, off by default; a right taken back kills the running tool
+- `server`: a paired device never lowers the protection of a base: no higher self-destruct limit or none, no migration to a less protected base (403 `server.protection_host_only`); its Vault page offers no longer auto-lock; its heartbeat keeps nothing unlocked
 - `server`: a paired device can never scan the folders of the host, enable the MCP server or read its token
 - `server`: a paired device can no longer choose the SearXNG address (a local service of the host could be reached through it)
 - `vault`: value completion no longer returns the fields of entries (TOTP seed, hidden note)

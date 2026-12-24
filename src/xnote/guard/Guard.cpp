@@ -296,11 +296,12 @@ void xnote::guard::Guard::install(xnote::server::Router& router)
     router.add(xnote::server::Method::Post, "/api/v1/panic", [this](const xnote::server::Request& request) {return this->panicRoute(request);});
 }
 
-xnote::server::Response xnote::guard::Guard::heartbeatRoute(_unused const xnote::server::Request& request)
+xnote::server::Response xnote::guard::Guard::heartbeatRoute(const xnote::server::Request& request)
 {
     xnote::server::Response response;
 
-    this->beat();
+    // The page watched is the one of this computer: the worker of a paired device beats with nobody in front of it
+    if (!request.remote) this->beat();
     response.body = xnote::api::Json::data("{\"ttl\":" + std::to_string(this->_config.heartbeatTtl.count()) + "}", 0);
     return response;
 }

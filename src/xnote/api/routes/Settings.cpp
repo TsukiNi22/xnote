@@ -138,6 +138,14 @@ std::string settings_json(const bool main, const xnote::install::BaseEntry& entr
         + ",\"lockReason\":" + (reason.empty() ? std::string("null") : xnote::api::Json::escape(reason)) + "}";
 }
 
+// 0 = no self-destruct: removing it, or allowing more failures, protects less (a limit not known is the default one)
+bool weaker_limit(const int now, const int next)
+{
+    const int current = now < 0 ? XNOTE_FAILURES_DEFAULT : now;
+
+    return current != 0 && (next == 0 || next > current);
+}
+
 }
 
 xnote::server::Response xnote::api::Api::getSettings_(const xnote::server::Request& request) const
@@ -170,6 +178,11 @@ xnote::server::Response xnote::api::Api::putSettings_(const xnote::server::Reque
     }
     if (!change.alias && !change.displayName && !change.maxFailures) throw ErrorException(ExternalCode::ApiBadRequest, "nothing to change");
     if (this->_install.role == xnote::install::AppRole::Main) throw ErrorException(ExternalCode::InstallSettingsLocked);
+    if (request.remote && change.maxFailures) {
+        const xnote::install::BaseEntry before = this->_catalog->find(id);
+
+        if (before.kind == "sealed" && weaker_limit(before.maxFailures, *change.maxFailures)) return xnote::api::Errors::protectionHostOnly();
+    }
     const xnote::install::BaseEntry entry = this->_catalog->setListing(id, change);
     xnote::server::Response response;
 

@@ -45,6 +45,7 @@ struct Base {
     xnote::api::IRecordStore* store = nullptr;
     xnote::storage::blobs::BlobService* blobs = nullptr; // none: no attachment
     bool sensitive = false;
+    int level = 0; // protection level (XNOTE_LEVEL_* bits), 0 = open
 };
 
 struct Selection {

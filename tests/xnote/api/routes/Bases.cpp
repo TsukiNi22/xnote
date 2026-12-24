@@ -19,6 +19,7 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/api/routes/TransferRoutes.hpp"
 #include "xnote/install/BaseCatalog.hpp"
 #include "xnote/install/FakeOpener.hpp"
 #include "xnote/server/ServerType.hpp"
@@ -70,13 +71,14 @@ class BasesTest: public ::testing::Test {
             this->_api.install(this->_router);
         }
 
-        xnote::server::Response call(const Method method, const std::string& target, const std::string& body = "")
+        xnote::server::Response call(const Method method, const std::string& target, const std::string& body = "", const bool remote = false)
         {
             xnote::server::Request request;
 
             request.method = method;
             request.path = target;
-            if (method == Method::Post && (target == "/api/v1/bases" || target.ends_with("/unlock"))) { // the server streams these bodies into a SecureBuffer
+            request.remote = remote; // sent by a paired device, through the tunnel
+            if (method == Method::Post && (target == "/api/v1/bases" || target.ends_with("/unlock") || target == "/api/v1/migration/run")) { // the server streams these bodies into a SecureBuffer
                 request.secret = std::make_shared<xnote::crypto::SecureBuffer>(xnote::crypto::SecureBuffer::from({reinterpret_cast<const std::uint8_t*>(body.data()), body.size()}));
             } else request.body = body;
             return this->_router.dispatch(request);
@@ -546,4 +548,39 @@ TEST_F(BasesTest, TheObserverHearsTheOpenedAndTheLockedBases) {
 TEST_F(BasesTest, AnObserverThatThrowsDoesNotStopTheRequest) {
     this->_api.setObserver([](const std::string&, const bool) {throw utils::exception::ErrorException(utils::exception::InternalCode::Undefined, "guard failure");});
     EXPECT_EQ(this->unlock(PASS).status, 200);
+}
+
+/* ------------------------------- paired device ------------------------------- */
+
+TEST_F(BasesTest, APairedDeviceNeverAllowsMoreFailuresOnABase) {
+    const std::string settings = "/api/v1/bases/b-aaaaaaaaaaaa/settings";
+    const std::function<int(const std::string&, const bool)> limit = [this, &settings](const std::string& body, const bool remote) {return this->call(Method::Put, settings, body, remote).status;};
+
+    ASSERT_EQ(this->unlock(PASS).status, 200);
+    const xnote::server::Response refused = this->call(Method::Put, settings, R"({"maxFailures":0})", true);
+
+    EXPECT_EQ(refused.status, 403);
+    EXPECT_TRUE(has(refused, "server.protection_host_only"));
+    EXPECT_EQ(limit(R"({"maxFailures":6})", true), 403); // the default is 5
+    EXPECT_EQ(this->_opener.listings, 0);
+    EXPECT_EQ(limit(R"({"maxFailures":3})", true), 200);
+    EXPECT_EQ(limit(R"({"maxFailures":3})", true), 200);
+    EXPECT_EQ(limit(R"({"maxFailures":5})", true), 403);
+    EXPECT_EQ(limit(R"({"maxFailures":0})", false), 200); // the computer decides
+    EXPECT_EQ(limit(R"({"maxFailures":10})", true), 200); // from none, any limit protects more
+    EXPECT_EQ(limit(R"({"alias":"Heron"})", true), 200);
+}
+
+TEST_F(BasesTest, APairedDeviceMovesNothingToALessProtectedBase) {
+    xnote::api::TransferRoutes transfer(this->_api);
+    const std::string move = R"({"from":"b-aaaaaaaaaaaa","to":"notes","confirm":true,"confirmAgain":true})";
+
+    transfer.install(this->_router);
+    ASSERT_EQ(this->unlock(PASS).status, 200);
+    ASSERT_EQ(this->call(Method::Post, "/api/v1/bases/notes/open").status, 200);
+    const xnote::server::Response refused = this->call(Method::Post, "/api/v1/migration/run", move, true);
+
+    EXPECT_EQ(refused.status, 403);
+    EXPECT_TRUE(has(refused, "server.protection_host_only"));
+    EXPECT_FALSE(has(this->call(Method::Post, "/api/v1/migration/run", move), "server.protection_host_only"));
 }

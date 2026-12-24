@@ -19,6 +19,7 @@ File Description:
 
 #include "xnote/server/ServerType.hpp"
 #include "xnote/guard/GuardType.hpp"
+#include "xnote/server/Router.hpp"
 #include "xnote/guard/Guard.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>
@@ -188,6 +189,25 @@ TEST_F(GuardTest, BeatsKeepTheBaseAlive) {
     guard->opened("b-1", "/media/key/b-1", true);
     this->run(*guard, 300s);
     EXPECT_FALSE(guard->wiped());
+}
+
+TEST_F(GuardTest, ABeatOfAPairedDeviceKeepsNothingAlive) {
+    std::unique_ptr<xnote::guard::Guard> guard = this->make();
+    xnote::server::Router router;
+    xnote::server::Request request;
+
+    guard->install(router);
+    request.method = xnote::server::Method::Post;
+    request.path = "/api/v1/heartbeat";
+    request.remote = true;
+    guard->opened("b-1", "/media/key/b-1", true);
+    for (int beat = 0; beat < 4; beat++) {
+        this->_world.advance(5s);
+        EXPECT_EQ(router.dispatch(request).status, 200);
+        guard->tick();
+    }
+    EXPECT_TRUE(guard->wiped());
+    EXPECT_EQ(guard->reason(), Reason::Heartbeat);
 }
 
 TEST_F(GuardTest, AnotherUnlockCountsAsABeat) {

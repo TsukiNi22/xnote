@@ -46,6 +46,8 @@ namespace xnote::install { // namespace start
 #define XNOTE_LEVEL_SENSITIVE 2  // sensitive only (nothing to unlock)
 #define XNOTE_LEVEL_RESTRICTED 3 // encrypted and sensitive
 
+#define XNOTE_FAILURES_DEFAULT 5 // self-destruct threshold of a sealed base by default
+
 //----------------------------------------------------------------//
 /* ENUM */
 

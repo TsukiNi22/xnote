@@ -16,6 +16,8 @@ xnote shows a short code (and a QR code in the terminal). The device opens the a
 
 A device does not lower your protection by itself: running tools on this computer (OSINT programs, installing and launching a base) and making the network route less private (Tor, then SOCKS5, then direct) are refused until you allow it, device by device, in Settings > Server on the computer that runs xnote (or on the pairing screen for the next device). Both rights are off by default, and taking one back stops the tool it was running.
 
+The protection of a base is lowered on the computer only: a paired device cannot raise the self-destruct limit or remove it, nor move the content of a base to a less protected one, and its Vault screen offers no longer auto-lock. Making a base stricter or locking sooner stays possible from the device.
+
 > [!WARNING]
 > The page itself travels over plain HTTP: someone who controls the network could serve a changed one. Use `--tailscale` on a network you do not trust. Requests and files over 16 MiB are refused in this mode.
 

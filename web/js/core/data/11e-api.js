@@ -15,7 +15,7 @@
     const XN = window.XN;
     const BASE = "/api/v1"; // Prefix of every route
     const EVENT_TYPES = ["change", "job", "table", "lock", "wipe", "heartbeat"]; // Names of the SSE events
-    const DENIED = { "server.right_tools": "web.srv.denied_tools", "server.right_route": "web.srv.denied_route" }; // strings: 07b-server-live.js
+    const DENIED = { "server.right_tools": "web.srv.denied_tools", "server.right_route": "web.srv.denied_route", "server.protection_host_only": "web.srv.denied_protection" }; // strings: 07b-server-live.js
     const api = (XN.api = { BASE: BASE });
     let transport = null;
 

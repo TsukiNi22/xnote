@@ -25,8 +25,21 @@ the next one). Off by default, never set through the tunnel or by the AI, forgot
 
 Towards a more private setting needs no right. Refused whatever the rights: the scan of host folders, the MCP server and
 its token, the choice of the SearXNG address (it may be a local one), the rights themselves. A right taken back applies
-at once and a running OSINT program of that device is killed (the process xnote started). An install already running
-is not interrupted: stopping it halfway would leave a broken base.
+at once and a running OSINT program of that device is killed (the process xnote started).
+
+Taking a right back does not cut an install job already running: a half-done install is worse than a finished one.
+
+### The protection of a base
+
+Lowered on the computer only, no right gives it to a paired device (403 `server.protection_host_only`):
+
+- a higher self-destruct limit (failed passphrases) on a sealed base, or none; a lower one is allowed
+- a migration whose target lacks a protection bit of the source (encrypted, sensitive)
+
+The idle auto-wipe delay has no setting a device reaches (15 minutes, fixed). The auto-lock delay of the Vault screen
+lives in the page: on a paired device the page offers no delay longer than the default and no "Never", which the server
+cannot enforce. The page heartbeat of a paired device does not count: the "server lost" wipe watches the page of the
+computer. Its other requests are activity and put the idle wipe off, like any use of xnote.
 
 ## Known limits, kept on purpose or still open
 

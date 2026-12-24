@@ -64,4 +64,12 @@ function change(env, box) { box.checked = true; box.dispatchEvent({ type: "chang
             }
         }
     });
+    await check("a protection a paired device may not lower: said in the language of the page", async function () {
+        for (const row of [["en", /computer that runs xnote/], ["fr", /l'ordinateur qui exécute xnote/]]) {
+            const env = await open(row[0], false, []);
+            env.XN.api.use({ name: "fake", request: function () { return Promise.resolve({ status: 403, body: { error: { code: "server.protection_host_only", message: "raw" } } }); } });
+            const err = await env.XN.api.put("/bases/main/settings", { maxFailures: 0 }).then(function () { return null; }, function (e) { return e; });
+            assert.ok(err && row[1].test(err.message), err && err.message);
+        }
+    });
 })();
