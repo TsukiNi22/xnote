@@ -9,6 +9,8 @@ Copied unchanged at a pinned version; each folder keeps its license. Each target
 | `httplib` | 0.69.0 | `httplib.h`, `httplib.cc` | MIT | [cpp-httplib v0.69.0](https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.69.0.tar.gz) (`b3c60c5bc4c86dfa5b84281229d31c5ac975bc1b99707104fa912f9982e342f1`) |
 | `blake3` | 1.8.9 | `c/blake3{,_dispatch,_portable}.c`, `blake3{,_impl}.h` (portable C) | CC0-1.0 or Apache-2.0 | [BLAKE3 1.8.9](https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/1.8.9.tar.gz) (`e5c4e4cc0cf38530aa34ed9db3579e0bcfb8a130029f724196a7e8ec9be69748`) |
 | `bcrypt_pbkdf` | OpenSSH V_10_6_P2 | `openbsd-compat/bcrypt_pbkdf.c`, `blowfish.c`, `blf.h` | ISC, BSD-3-Clause | [openssh-portable V_10_6_P2](https://github.com/openssh/openssh-portable/archive/refs/tags/V_10_6_P2.tar.gz) (`c93873149687f9c80226dced4a4588ad7d0ad1bcd0b3220b0bb155ac836e8719`) |
+| `pugixml` | 1.16 | `src/pugixml.{cpp,hpp}`, `pugiconfig.hpp` | MIT | [pugixml 1.16](https://github.com/zeux/pugixml/releases/download/v1.16/pugixml-1.16.tar.gz) (`4cee1ca4aad395170f4c7a07824f3bdd41f28316c6e1e1090a1425b278ec0b4b`) |
+| `md4c` | 0.6.0 | `src/md4c{,-html}.{c,h}`, `entity.{c,h}` | MIT | [md4c 0.6.0](https://github.com/mity/md4c/archive/refs/tags/v0.6.0.tar.gz) (`4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70`) |
 
 - `bcrypt_pbkdf`: `includes.h`, `crypto_api.h` and `bcrypt_pbkdf.h` next to the copies are xnote's (the portability
   layer OpenSSH gives them), not upstream.

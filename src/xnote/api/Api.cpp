@@ -189,6 +189,15 @@ std::uint64_t xnote::api::Api::sweepBlobs(const std::string& id) const
     return it->second.blobs->sweep().blobs;
 }
 
+xnote::storage::blobs::BlobService* xnote::api::Api::blobsOf(const std::string& id) const
+{
+    std::shared_lock<std::shared_mutex> lock(this->_lock);
+    const auto it = this->_bases.find(id);
+
+    if (it == this->_bases.end() || it->second.info.locked) return nullptr;
+    return it->second.blobs;
+}
+
 bool xnote::api::Api::find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const
 {
     std::shared_lock<std::shared_mutex> lock(this->_lock);

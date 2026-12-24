@@ -28,6 +28,7 @@ File Description:
     #include <utils/utils.hpp>                           // _cold, _nodiscard
     #include "../../api/routes/CompleteRoutes.hpp"       // xnote::api::CompleteRoutes
     #include "../../api/routes/ProfilerRoutes.hpp"       // xnote::api::ProfilerRoutes
+    #include "../../api/routes/TransferRoutes.hpp"       // xnote::api::TransferRoutes
     #include "../../api/routes/HistoryRoutes.hpp"        // xnote::api::HistoryRoutes
     #include "../../api/routes/TablesRoutes.hpp"         // xnote::api::TablesRoutes
     #include "../../api/routes/SearchRoutes.hpp"         // xnote::api::SearchRoutes
@@ -78,6 +79,7 @@ class Wiring {
         std::unique_ptr<xnote::api::TablesRoutes> tablesRoutes; // the query of the rows and the column routes
         std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
         std::unique_ptr<xnote::api::VaultRoutes> vaultRoutes; // secrets, audit and generator of the Vault
+        std::unique_ptr<xnote::api::TransferRoutes> transferRoutes; // export, import and migration
         std::unique_ptr<xnote::api::ProfilerRoutes> profilerRoutes; // go to, answers, sheet and text tool of the Profiler
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job

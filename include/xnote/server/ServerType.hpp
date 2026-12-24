@@ -84,6 +84,7 @@ struct ServerConfig {
     std::size_t maxBody = 8 << 20; // bytes of a request body (413 above; blobs get their own route)
     std::uint64_t maxBlobBody = 4ULL << 30; // bytes of the body of POST /api/v1/b/{b}/blobs (413 above); httplib's own limit is raised to it, the other routes keep maxBody through Content-Length (a chunked body is refused there)
     std::size_t maxSecretBody = 16 << 10; // bytes of a body streamed into Request::secret (413 above)
+    std::size_t maxImportBody = 256 << 20; // bytes of a file to import, streamed into Request::secret
     std::size_t workers = 8; // handler threads: the SSE streams hold some of them
     std::size_t maxStreams = 3; // open /events streams at once (503 above)
     std::chrono::seconds ticketTtl = std::chrono::seconds(30); // life of a launch ticket

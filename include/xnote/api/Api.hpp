@@ -151,6 +151,7 @@ class Api {
         _cold void removeBase(const std::string& id);
         _cold _nodiscard std::uint64_t sweepBlobs(const std::string& id) const; // the blob sweep of an unlocked base (rows removed; 0 without blobs), the registry held shared so a lock waits for it
         _cold _nodiscard std::vector<xnote::api::Api::Listed> listed(void) const; // every base in the order of GET /bases, with the store of the unlocked ones (a snapshot: a lock may come after it)
+        _cold _nodiscard xnote::storage::blobs::BlobService* blobsOf(const std::string& id) const; // the blob service of an unlocked base, else nullptr
         _cold _nodiscard bool find(const std::string& id, xnote::api::BaseInfo& info, xnote::api::IRecordStore*& store) const; // an unlocked base of the registry (the terminal UI joins one the web UI unlocked); false when it is not there
         _cold void endJobs(void); // joins the wizard job when one is running (the core calls it before the opener ends)
         _cold void setPublisher(xnote::api::Publisher publisher); // call before addBase
@@ -160,6 +161,7 @@ class Api {
 
         // ------------ Function ---------- //
         /* setter */
+        _cold _nodiscard inline const std::filesystem::path& installFolder(void) const               {return this->_install.folder;}; // empty without install context
         _cold inline void setInstall(const xnote::api::InstallContext& install)                      {this->_install = install;}; // before install
         _cold inline void setSession(const xnote::api::SessionInfo& session)                         {this->_session = session;}; // before install
         _cold inline void setCatalog(xnote::install::BaseCatalog& catalog)                           {this->_catalog = &catalog;}; // before install: /bases lists its bases, unlock and lock go through it

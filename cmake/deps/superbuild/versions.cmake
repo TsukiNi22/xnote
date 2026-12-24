@@ -10,3 +10,23 @@ set(XNOTE_ZLIB_SHA256 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a91
 set(XNOTE_OPENSSL_VERSION 3.5.10)
 set(XNOTE_OPENSSL_URL "https://github.com/openssl/openssl/releases/download/openssl-${XNOTE_OPENSSL_VERSION}/openssl-${XNOTE_OPENSSL_VERSION}.tar.gz")
 set(XNOTE_OPENSSL_SHA256 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03)
+
+# zstd (BSD-3-Clause): tar.zst containers
+set(XNOTE_ZSTD_VERSION 1.6.0)
+set(XNOTE_ZSTD_URL "https://github.com/facebook/zstd/releases/download/v${XNOTE_ZSTD_VERSION}/zstd-${XNOTE_ZSTD_VERSION}.tar.gz")
+set(XNOTE_ZSTD_SHA256 2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8)
+
+# xz / liblzma (0BSD): LZMA2 of the 7z containers
+set(XNOTE_XZ_VERSION 5.8.5)
+set(XNOTE_XZ_URL "https://github.com/tukaani-project/xz/releases/download/v${XNOTE_XZ_VERSION}/xz-${XNOTE_XZ_VERSION}.tar.gz")
+set(XNOTE_XZ_SHA256 7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789)
+
+# libarchive (BSD-2-Clause): zip, 7z and tar containers
+set(XNOTE_LIBARCHIVE_VERSION 3.8.12)
+set(XNOTE_LIBARCHIVE_URL "https://github.com/libarchive/libarchive/releases/download/v${XNOTE_LIBARCHIVE_VERSION}/libarchive-${XNOTE_LIBARCHIVE_VERSION}.tar.xz")
+set(XNOTE_LIBARCHIVE_SHA256 eee4c0cd98fd69ca77fa1d8aaca8fc5ecbb93551f3f577ab4fa81cee86faa950)
+
+# libharu (Zlib/libpng): PDF export
+set(XNOTE_LIBHARU_VERSION 2.4.6)
+set(XNOTE_LIBHARU_URL "https://github.com/libharu/libharu/archive/refs/tags/v${XNOTE_LIBHARU_VERSION}.tar.gz")
+set(XNOTE_LIBHARU_SHA256 ec8f327520d1d354ce58b5d2af75b64f380cddc522437c169463b39760921348)

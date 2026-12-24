@@ -5,7 +5,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
 endif()
 project(${TARGET} LANGUAGES C)
 
-# Static deps superbuild: zlib then OpenSSL, static only, installed into XNOTE_DEPS_PREFIX
+# Static deps superbuild: zlib, OpenSSL, zstd, xz, libarchive and libharu, static only, installed into XNOTE_DEPS_PREFIX
 # Driven by scripts/deps.sh [linux|mingw|all], never by the app configure (network only here)
 
 # =========================
@@ -94,4 +94,104 @@ ExternalProject_Add(openssl
     BUILD_COMMAND ${MAKE_PROGRAM} -j${XNOTE_DEPS_JOBS} build_libs
     INSTALL_COMMAND ${MAKE_PROGRAM} install_dev
     DEPENDS zlib # one dependency at a time (low RAM)
+)
+
+# =========================
+# Common CMake options (zstd, xz, libarchive, libharu)
+# =========================
+set(COMMON_CMAKE_ARGS
+    -DCMAKE_INSTALL_PREFIX=${XNOTE_DEPS_PREFIX}
+    -DCMAKE_INSTALL_LIBDIR=lib
+    -DCMAKE_PREFIX_PATH=${XNOTE_DEPS_PREFIX}
+    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON # linked into the PIE executable
+    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+    -DBUILD_SHARED_LIBS=OFF
+    -DBUILD_TESTING=OFF
+)
+if(CMAKE_TOOLCHAIN_FILE)
+    list(APPEND COMMON_CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DCMAKE_FIND_ROOT_PATH=${XNOTE_DEPS_PREFIX})
+endif()
+
+# One pinned CMake dependency: xnote_dep(<name> <KEY of versions.cmake> <dependency before it> [ExternalProject args])
+function(xnote_dep name key after)
+    ExternalProject_Add(${name}
+        URL ${XNOTE_${key}_URL}
+        URL_HASH SHA256=${XNOTE_${key}_SHA256}
+        DOWNLOAD_DIR ${XNOTE_DEPS_DOWNLOAD_DIR}
+        DOWNLOAD_EXTRACT_TIMESTAMP OFF
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --parallel ${XNOTE_DEPS_JOBS}
+        INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>
+        DEPENDS ${after} # one dependency at a time (low RAM)
+        ${ARGN}
+    )
+endfunction()
+
+# =========================
+# zstd and xz
+# =========================
+xnote_dep(zstd ZSTD openssl
+    SOURCE_SUBDIR build/cmake
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS}
+        -DZSTD_BUILD_PROGRAMS=OFF
+        -DZSTD_BUILD_SHARED=OFF
+        -DZSTD_BUILD_STATIC=ON
+        -DZSTD_BUILD_TESTS=OFF
+)
+xnote_dep(xz XZ zstd
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS}
+        -DXZ_NLS=OFF
+        -DXZ_DOC=OFF
+        -DXZ_TOOL_XZ=OFF
+        -DXZ_TOOL_XZDEC=OFF
+        -DXZ_TOOL_LZMADEC=OFF
+        -DXZ_TOOL_LZMAINFO=OFF
+        -DXZ_TOOL_SCRIPTS=OFF
+)
+
+# =========================
+# libarchive
+# =========================
+# Deflate, LZMA, zstd and AES-256 (OpenSSL, on Windows too) only: nothing else of the system is picked up
+set(LIBARCHIVE_OPTIONS
+    -DENABLE_OPENSSL=ON
+    -DENABLE_ZLIB=ON
+    -DENABLE_LZMA=ON
+    -DENABLE_ZSTD=ON
+    -DENABLE_CNG=OFF
+    -DENABLE_ACL=OFF
+    -DENABLE_XATTR=OFF
+    -DENABLE_ICONV=OFF
+    -DENABLE_BZip2=OFF
+    -DENABLE_LZ4=OFF
+    -DENABLE_LZO=OFF
+    -DENABLE_LIBB2=OFF
+    -DENABLE_LIBXML2=OFF
+    -DENABLE_EXPAT=OFF
+    -DENABLE_PCREPOSIX=OFF
+    -DENABLE_PCRE2POSIX=OFF
+    -DENABLE_NETTLE=OFF
+    -DENABLE_MBEDTLS=OFF
+    -DENABLE_TAR=OFF
+    -DENABLE_CPIO=OFF
+    -DENABLE_CAT=OFF
+    -DENABLE_UNZIP=OFF
+    -DENABLE_TEST=OFF
+    -DOPENSSL_ROOT_DIR=${XNOTE_DEPS_PREFIX}
+    -DOPENSSL_USE_STATIC_LIBS=ON
+)
+if(WIN32)
+    list(APPEND LIBARCHIVE_OPTIONS "-DCMAKE_C_FLAGS=-DLZMA_API_STATIC") # liblzma.a, not its dll
+endif()
+xnote_dep(libarchive LIBARCHIVE xz
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS} ${LIBARCHIVE_OPTIONS}
+)
+
+# =========================
+# libharu
+# =========================
+xnote_dep(libharu LIBHARU libarchive
+    CMAKE_ARGS ${COMMON_CMAKE_ARGS}
+        -DLIBHPDF_EXAMPLES=OFF
+        -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON # no picture in the PDF export
 )

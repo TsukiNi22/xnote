@@ -49,7 +49,7 @@ jobs:
           path: /github/home/.cache/xnote-deps/${{ matrix.triplet }}
           key: xnote-deps-${{ matrix.triplet }}-${{ matrix.image }}-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
 
-      - name: Build static deps (zlib, OpenSSL)
+      - name: Build static deps
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           XNOTE_DEPS_JOBS: 4
@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           PREFIX="/github/home/.cache/xnote-deps/${{ matrix.triplet }}"
-          for file in xnote-deps.stamp lib/libcrypto.a lib/libssl.a include/openssl/opensslv.h include/zlib.h; do
+          for file in xnote-deps.stamp lib/libcrypto.a lib/libssl.a lib/libzstd.a lib/liblzma.a lib/libarchive.a lib/libhpdf.a include/openssl/opensslv.h include/zlib.h; do
             if [ ! -f "$PREFIX/$file" ]; then
               echo "::error title=Static deps::$file missing in $PREFIX"
               exit 1

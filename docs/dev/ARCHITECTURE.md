@@ -47,7 +47,7 @@ xnote (core)  HTTP 127.0.0.1:<random port>, services, open bases, workers
 | net | `xnote::net` | route (Tor / direct), embedded Tor, HTTP client, proxy rules | `Process`, `Pipe` | tor, libevent, libcurl |
 | links | `xnote::links` | status, preview, Internet Archive fallback, cleaned reader, tracker filter | - | lexbor, libcurl |
 | osint | `xnote::osint` | tool catalogue, `PATH` detection, runner, findings | `Process`, `Pipe`, `Poll` | - |
-| transfer | `xnote::transfer` | containers and data formats, import detection | `Base64Codec` | libarchive, liblzma, pugixml, md4c, libharu |
+| transfer | `xnote::transfer` | containers and data formats, import detection | `Base64Codec` | libarchive, liblzma, zstd, pugixml, md4c, libharu |
 | mcp | `xnote::mcp` | JSON-RPC server, 5 modes, author and `ai` tag, inbox, call log | - | yyjson |
 | migration | `xnote::migration` | change matrix, backup, dry run, apply | - | - |
 | install | `xnote::install` | wizard, role detection, binary copy, picker, aliases, settings lock | - | - |
@@ -578,8 +578,8 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 | `GET /search?from=` | search across the unlocked bases the window may see (M5) |
 | `GET /b/{b}/graph` | nodes, edges, categories, counts |
 | `POST /b/{b}/blobs`, `GET /b/{b}/blobs/{id}` | upload (streamed); download with `Range` |
-| `POST /b/{b}/export`, `GET /jobs/{j}`, `GET /jobs/{j}/file` | export job, progress, result |
-| `POST /import/inspect`, `POST /import/run` | detect, list contents, conflicts; run |
+| `POST /b/{b}/export` | the exported file, built in memory ([api/M8.md](api/M8.md)) |
+| `POST /import/inspect`, `POST /import/run` | detect, list contents, conflicts; run (one JSON line, then the file) |
 | `POST /links/check`, `/links/preview`, `/links/reader` | link status, preview card, cleaned page |
 | `GET /b/{b}/osint/tools`, `POST /b/{b}/osint/run` | catalogue with detection; run |
 | `POST /vault/generate` | passwords, passphrases, SSH keys, hashes, tokens |

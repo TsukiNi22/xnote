@@ -22,7 +22,11 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/core/Licenses.hpp"
 #include <openssl/crypto.h>
+#include <archive.h>
 #include <ostream>
+#include <hpdf.h>
+#include <lzma.h>
+#include <zlib.h>
 #include <vector>
 
 #ifndef XNOTE_VERSION
@@ -32,6 +36,7 @@ File Description:
 const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
 {
     // Linked in the binary (the versions of the vendored code are checked by the tests)
+    static const char* zstd = archive_libzstd_version(); // null when libarchive is built without it
     static const std::vector<xnote::core::ThirdParty> list = {
         {"libutils", utils::version.substr(1), "MIT", "https://github.com/TsukiNi22/libutils"},
         {"OpenSSL", OpenSSL_version(OPENSSL_VERSION_STRING), "Apache-2.0", "https://www.openssl.org"},
@@ -39,6 +44,13 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"yyjson", "0.13.0", "MIT", "https://github.com/ibireme/yyjson"},
         {"BLAKE3", "1.8.9", "CC0-1.0 OR Apache-2.0", "https://github.com/BLAKE3-team/BLAKE3"},
         {"bcrypt_pbkdf (OpenSSH portable)", "10.6p2", "ISC and BSD-3-Clause", "https://github.com/openssh/openssh-portable"},
+        {"pugixml", "1.16", "MIT", "https://pugixml.org"},
+        {"md4c", "0.6.0", "MIT", "https://github.com/mity/md4c"},
+        {"zlib", zlibVersion(), "Zlib", "https://zlib.net"},
+        {"libarchive", ARCHIVE_VERSION_ONLY_STRING, "BSD-2-Clause", "https://libarchive.org"},
+        {"liblzma (XZ Utils)", lzma_version_string(), "0BSD", "https://tukaani.org/xz/"},
+        {"zstd", zstd != nullptr ? zstd : "-", "BSD-3-Clause", "https://github.com/facebook/zstd"},
+        {"libharu", HPDF_VERSION_TEXT, "Zlib", "https://github.com/libharu/libharu"},
         {"cpp-httplib", "0.69.0", "MIT", "https://github.com/yhirose/cpp-httplib"},
         {"WebView2 SDK", "1.0.4314.35", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2"}, // the header, and WebView2Loader.dll shipped beside xnote.exe (Windows)
         {"PDF.js", "6.5.438", "Apache-2.0", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs, in the embedded web pack

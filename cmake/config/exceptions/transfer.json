@@ -1,0 +1,46 @@
+{
+    "errors": [
+        {
+            "code": "TransferUnsupported",
+            "message": "This format is not supported",
+            "info": "The message names the format or the container",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TransferInvalidFile",
+            "message": "The file is not valid for this format",
+            "info": "The message names the part and the rule, never a value",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TransferPasswordRequired",
+            "message": "A password is required",
+            "info": "An encrypted file, or a sensitive base exported with readable data",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TransferWrongPassword",
+            "message": "The password is wrong or the file was modified",
+            "info": "The check of the encrypted content failed",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TransferConfirmationRequired",
+            "message": "This export or migration needs its confirmations",
+            "info": "Clear Vault data and lossy migrations are confirmed twice",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "TransferFailure",
+            "message": "The archive or document library failed",
+            "info": "The message names the step",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "MigrationImpossible",
+            "message": "This migration is not possible",
+            "info": "The message explains why",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

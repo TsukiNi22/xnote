@@ -298,6 +298,7 @@
     XN.views.register("app.transfer", {
         titleKey: "app.nav.transfer", icon: "archive", section: "app", order: 30, nav: true,
         render: function (ctx) {
+            if (XN.store.isLive) { return app.liveTransfer(ctx); }
             const inst = app.install();
             const tab = ctx.params[0] === "import" ? "import" : "export";
             if (!ctx.local.imp) {

@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.8.0-pre] - 2026-12-24
+### Added
+- `transfer`: export of a base in the formats of its mode (xnote, JSON, encrypted backup, Markdown, HTML, PDF, Obsidian, KeePass, Bitwarden, 1Password, Proton Pass, CSV, GraphML, GEXF, AI compact), as a plain file, zip, 7z, tar.gz or tar.zst, with AES-256 or a sealed file when a passphrase is given
+- `transfer`: import with detection of the archive and of the format, preview of the conflicts, keep / replace / rename
+- `migration`: change of mode between two bases with its warnings, its confirmations and an encrypted backup taken first
+- `web`: the Import / export view works on the bases of the server
+- `deps`: pugixml and md4c vendored; zstd, liblzma, libarchive and libharu pinned in the static prefix
+
+### Changed
+- `build`: zlib, libarchive, liblzma and libharu are needed by every build
+
 ## [v1.7.0-pre] - 2026-12-24
 ### Added
 - `profiler`: entities, relations, events and sources with their checks; each attribute value keeps the date and the author of its last change

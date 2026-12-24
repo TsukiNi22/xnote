@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# Static deps of xnote (zlib, OpenSSL): built once by cmake/deps/superbuild into ~/.cache/xnote-deps/<triplet>
+# Static deps of xnote (zlib, OpenSSL, zstd, xz, libarchive, libharu): built once by cmake/deps/superbuild into ~/.cache/xnote-deps/<triplet>
 # Usage: scripts/deps.sh [linux|mingw|all]   (default: linux)
 #   XNOTE_DEPS_ROOT   root of the prefixes (default: ~/.cache/xnote-deps)
 #   XNOTE_DEPS_JOBS   parallel jobs of each build (default: 2)
@@ -47,14 +47,16 @@ build_target() {
     fi
 
     # Fresh prefix (an old or half built one is never mixed with the new build)
-    log "${triplet}: building zlib and OpenSSL into ${prefix} (${jobs} jobs)"
+    log "${triplet}: building the static deps into ${prefix} (${jobs} jobs)"
     rm -rf -- "$prefix" "$build_dir"
     nice -n 19 cmake -S "$superbuild_dir" -B "$build_dir" "${toolchain[@]}" \
         -DXNOTE_DEPS_PREFIX="$prefix" \
         -DXNOTE_DEPS_DOWNLOAD_DIR="${deps_root}/downloads" \
         -DXNOTE_DEPS_JOBS="$jobs" >&2 || fail "${triplet}: superbuild configure failed"
     nice -n 19 cmake --build "$build_dir" >&2 || fail "${triplet}: superbuild build failed (log above)"
-    [[ -f "${prefix}/lib/libcrypto.a" && -f "${prefix}/lib/libssl.a" ]] || fail "${triplet}: no static OpenSSL in ${prefix}/lib"
+    for library in libcrypto.a libssl.a libzstd.a liblzma.a libarchive.a libhpdf.a; do
+        [[ -f "${prefix}/lib/${library}" ]] || fail "${triplet}: no ${library} in ${prefix}/lib"
+    done
 
     # Stamp last: the prefix is used only once complete
     echo "$key" > "$stamp"

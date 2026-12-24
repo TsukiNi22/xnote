@@ -20,11 +20,14 @@ File Description:
 #include "xnote/core/Licenses.hpp"
 #include <gtest/gtest.h>
 #include <string_view>
+#include <pugixml.hpp>
+#include <md4c-html.h>
 #include <algorithm>
 #include <sqlite3.h>
 #include <httplib.h>
 #include <yyjson.h>
 #include <blake3.h>
+#include <string>
 
 // Version written in the --licenses list
 static std::string_view listedVersion(const std::string_view name)
@@ -61,6 +64,23 @@ TEST(ThirdParty, SqliteFts5AndSerialize) {
     EXPECT_GT(size, 0);
     sqlite3_free(bytes);
     EXPECT_EQ(sqlite3_close(db), SQLITE_OK);
+}
+
+/* ------------------------------- Exports ------------------------------- */
+
+TEST(ThirdParty, PugixmlVersion) {
+    EXPECT_EQ(PUGIXML_VERSION, 1160);
+    EXPECT_EQ(listedVersion("pugixml"), "1.16");
+}
+
+TEST(ThirdParty, Md4cRendersWithoutRawHtml) {
+    std::string html;
+    const std::string_view markdown = "**fake** <script>alert(1)</script>";
+    void (*append)(const MD_CHAR*, MD_SIZE, void*) = [](const MD_CHAR* text, MD_SIZE size, void* out) {static_cast<std::string*>(out)->append(text, size);};
+
+    ASSERT_EQ(md_html(markdown.data(), markdown.size(), append, &html, MD_FLAG_NOHTML, 0), 0);
+    EXPECT_NE(html.find("<strong>fake</strong>"), std::string::npos);
+    EXPECT_EQ(html.find("<script>"), std::string::npos);
 }
 
 /* ------------------------------- yyjson ------------------------------- */

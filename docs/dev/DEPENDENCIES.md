@@ -78,12 +78,17 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
   (`cmake/package/webview2_loader.cmake`). The configure downloads the pinned NuGet package `Microsoft.Web.WebView2`
   1.0.4314.35 (network) and checks its SHA-256 (`90778deb...944edc4`); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy
   of the DLL instead, with no download.
-- zlib is a system package (`zlib-devel`, `mingw64-zlib`) only with `XNOTE_STATIC_DEPS`; other builds do not need it.
+- zlib, libarchive, liblzma, zstd and libharu are needed by every build (import / export): without
+  `XNOTE_STATIC_DEPS`, the system `zlib-devel`, `libarchive-devel` (>= 3.7.7), `xz-devel` (>= 5.6) and `libharu-devel`.
 
 | Pinned | Version | SHA-256 of the tarball |
 |---|---|---|
 | zlib | 1.4 | `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584` |
 | OpenSSL | 3.5.10 | `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03` |
+| zstd | 1.6.0 | `2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8` |
+| xz (liblzma) | 5.8.5 | `7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789` |
+| libarchive | 3.8.12 | `eee4c0cd98fd69ca77fa1d8aaca8fc5ecbb93551f3f577ab4fa81cee86faa950` |
+| libharu | 2.4.6 | `ec8f327520d1d354ce58b5d2af75b64f380cddc522437c169463b39760921348` |
 
 | Superbuild | Linux | MinGW-w64 |
 |---|---|---|
@@ -94,7 +99,7 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
 | libevent | CMake `EVENT__LIBRARY_TYPE=STATIC`, OpenSSL off | same |
 | tor | `./configure --enable-static-openssl --enable-static-libevent --enable-static-zlib --disable-asciidoc`, keep `libtor.a` | `--host=x86_64-w64-mingw32`, as tor-browser-build does |
 | lexbor | CMake `LEXBOR_BUILD_SHARED=OFF` | same |
-| libharu | CMake `BUILD_SHARED_LIBS=OFF`, zlib from the prefix | same |
+| libharu | CMake `BUILD_SHARED_LIBS=OFF`, PNG off, zlib from the prefix | same |
 
 - OpenSSL options: `no-shared no-apps no-docs no-tests no-legacy no-module no-dso no-autoload-config no-zlib`: static
   libraries only, no loadable provider or engine, and no `openssl.cnf` read at start (a config file never changes the

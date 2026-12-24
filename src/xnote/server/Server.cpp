@@ -50,9 +50,10 @@ const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
 const char* const BLOB_UPLOAD = R"(/api/v1/b/[^/]+/blobs)"; // POST: a raw body of up to maxBlobBody bytes, streamed to the blob service
-const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install|vault/generate))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
+const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install|vault/generate|b/[^/]+/export|import/(inspect|run)|migration/run))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
 const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
 const char* const HASH_UPLOAD = "/api/v1/vault/hash"; // POST: a raw body to hash, a non simple content type as the others
+constexpr std::string_view IMPORT_ROUTES = "/api/v1/import/"; // POST: a JSON line then the bytes of the file, its own limit
 constexpr std::size_t MAX_HASH_BODY = 64ULL << 20;
 constexpr std::size_t STACK_SCRUB = 32 << 10; // bytes of stack zeroed after a secret body was read (httplib reads into a 16 KiB stack buffer)
 
@@ -213,9 +214,11 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
         const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
 
         if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
-        const bool hashed = req.path == HASH_UPLOAD; // the input of the Vault hash tab: raw bytes, its own limit
+        const bool imported = req.path.starts_with(IMPORT_ROUTES);
+        const bool hashed = imported || req.path == HASH_UPLOAD; // raw bytes (Vault hash tab, import), their own limit
+        const std::size_t limit = imported ? config.maxImportBody : hashed ? MAX_HASH_BODY : config.maxBody;
 
-        if (length > (hashed ? MAX_HASH_BODY : config.maxBody)) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
+        if (length > limit) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
         if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != (hashed ? "application/octet-stream" : "application/json"))
             return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
     } else if (req.has_header("Transfer-Encoding") && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json") {
@@ -373,11 +376,13 @@ void xnote::server::Server::start(void)
     // Before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
     http.Post(SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
         const std::shared_ptr<xnote::crypto::SecureBuffer> secret = std::make_shared<xnote::crypto::SecureBuffer>();
-        const std::size_t limit = this->_config.maxSecretBody;
+        const bool imported = req.path.starts_with(IMPORT_ROUTES);
+        const std::size_t limit = imported ? this->_config.maxImportBody : this->_config.maxSecretBody;
         bool tooLarge = false;
         bool read = false;
 
-        secret->reserve(limit); // no move to bigger pages while reading: one copy only
+        // no move to bigger pages while reading: one copy only (the length of an import is checked against the limit before)
+        secret->reserve(imported ? std::min<std::size_t>(req.get_header_value_u64("Content-Length"), limit) : limit);
         read = reader([&secret, &tooLarge, limit](const char* data, const std::size_t size) {
             if (secret->size() + size > limit) {
                 tooLarge = true;
