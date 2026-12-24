@@ -3,7 +3,7 @@
 > [!TIP]
 > Documentation [TsukiNi22/xnote](https://tsukini22.github.io/xnote/docs/): getting started, the local server, the API, the storage and the interactive project graph.
 
-Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine, in the clear or in a sealed (encrypted) file. This is a pre-release: the Notebook works end to end, in its own window or in the terminal; the other modes only show demo data for now ([roadmap](docs/dev/ROADMAP.md)).
+Local notebook app (Notebook, Profiler and Vault in one binary) whose data stays in a folder on your machine, in the clear or in a sealed (encrypted) file. This is a pre-release: the three modes work, in their own window, in the terminal (Notebook) or from a paired device; see the [roadmap](docs/dev/ROADMAP.md).
 
 C++20 executable built with CMake, `clang++`, ccache and [libutils](https://github.com/TsukiNi22/libutils); the exception codes are generated from JSON.
 Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_template): Linux and Windows (MinGW-w64 cross compilation) builds, RPM / DEB / Arch (pacman) packages and the libutils workflows.
