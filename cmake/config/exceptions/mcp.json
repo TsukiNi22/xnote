@@ -1,0 +1,16 @@
+{
+    "errors": [
+        {
+            "code": "McpInboxFull",
+            "message": "The inbox is full",
+            "info": "Accept or refuse some proposals first",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "McpToolFailed",
+            "message": "The tool did not succeed",
+            "info": "The message is the answer given to the AI",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

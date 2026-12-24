@@ -37,6 +37,7 @@ File Description:
     #include "../../api/routes/GraphRoutes.hpp"          // xnote::api::GraphRoutes
     #include "../../api/routes/VaultRoutes.hpp"          // xnote::api::VaultRoutes
     #include "../../install/wizard/Wizard.hpp"           // xnote::install::Wizard
+    #include "../../api/routes/McpRoutes.hpp"            // xnote::api::McpRoutes
     #include "../../install/wizard/Roles.hpp"            // xnote::install::Roles
     #include "../../net/http/CurlClient.hpp"             // xnote::net::http::CurlClient
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
@@ -89,6 +90,7 @@ class Wiring {
         std::unique_ptr<xnote::osint::ToolRunner> toolRunner; // the external OSINT tools
         std::unique_ptr<xnote::api::NetworkRoutes> networkRoutes; // after what it uses: it ends before
         std::unique_ptr<xnote::api::ProfilerRoutes> profilerRoutes; // go to, answers, sheet and text tool of the Profiler
+        std::unique_ptr<xnote::api::McpRoutes> mcpRoutes; // the second listener, off until asked
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job
         std::unique_ptr<xnote::api::CompleteRoutes> completeRoutes; // completion, related, classify, palette recents, cross-base search

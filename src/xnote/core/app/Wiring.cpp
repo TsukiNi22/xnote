@@ -90,6 +90,7 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     steps.close = std::move(stop);
     // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
     steps.zero = [this]() {
+        if (this->mcpRoutes) this->mcpRoutes->stop(); // no AI call while the bases are zeroed
         this->api.wipeAll();
         if (this->completeRoutes) this->completeRoutes->clear(); // the palette recents of the wiped bases
     };
@@ -186,6 +187,9 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->searchRoutes->install(this->server.getRouter());
     this->completeRoutes = std::make_unique<xnote::api::CompleteRoutes>(this->api);
     this->completeRoutes->install(this->server.getRouter());
+    this->mcpRoutes = std::make_unique<xnote::api::McpRoutes>(this->api);
+    this->mcpRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
+    this->mcpRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 

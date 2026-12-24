@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.10.0-pre] - 2026-12-24
+### Added
+- `mcp`: MCP server on a second loopback listener, off until enabled, new bearer token at each start, web pages refused
+- `mcp`: five modes (`read`, `append`, `propose`, `full-propose`, `full`), log of the AI calls, inbox of proposals applied only on the user's accept
+- `history`: the writes of an AI are tagged `ai` with the author name of the settings
+- `web`: MCP settings, log and inbox use the server
+
 ## [v1.9.0-pre] - 2026-12-24
 ### Added
 - `net`: Tor, SOCKS5 or direct route for every request, with the confirmations of protected and sensitive bases; private addresses refused

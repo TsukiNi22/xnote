@@ -86,6 +86,13 @@ CREATE TABLE blobs (
 
 // 3 (M5, search): the contentless FTS5 index (one row per record and language), its rows, the vocabulary with its phonetic
 // key and trigrams, kept by triggers on records through the SQL functions of xnote::search::Functions (docs/dev/api/M5-5A.md).
+// MCP (M10): the call log and the proposals waiting for the user
+constexpr std::string_view MIGRATION_4 = R"sql(
+CREATE TABLE mcp_log (id INTEGER PRIMARY KEY, date INTEGER NOT NULL, tool TEXT NOT NULL, args TEXT NOT NULL, mode TEXT NOT NULL, result TEXT NOT NULL, note TEXT NOT NULL);
+CREATE TABLE inbox (id INTEGER PRIMARY KEY, date INTEGER NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('create', 'edit')), page TEXT NOT NULL,
+    title TEXT NOT NULL, rev INTEGER NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, tags TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending');
+)sql";
+
 // A trigger may not write an FTS5 table while trusted_schema is OFF: the triggers write search_queue, which
 // xnote::search::Index::flush moves into search and search_grams (in order) before every search and after the writes
 constexpr std::string_view MIGRATION_3_TABLES = R"sql(
@@ -190,6 +197,7 @@ const std::vector<std::string_view>& xnote::storage::Schema::getMigrations(void)
         MIGRATION_1,
         MIGRATION_2,
         migration_3(),
+        MIGRATION_4,
     };
 
     return migrations;

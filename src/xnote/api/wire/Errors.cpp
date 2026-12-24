@@ -108,6 +108,8 @@ const Row ROWS[] = {
     {utils::exception::ExternalCode::ProfilerInvalidRequest, 400, "profiler.invalid_request"},
     {utils::exception::ExternalCode::ProfilerUnsupported, 404, "profiler.unsupported"},
     {utils::exception::ExternalCode::ProfilerEntityNotFound, 404, "profiler.entity_not_found"},
+    {utils::exception::ExternalCode::McpInboxFull, 409, "mcp.inbox_full"},
+    {utils::exception::ExternalCode::McpToolFailed, 400, "mcp.tool_failed"},
     {utils::exception::ExternalCode::SearchInvalidQuery, 400, "search.invalid_query"},
     {utils::exception::ExternalCode::SearchInvalidCursor, 400, "search.invalid_cursor"},
     {utils::exception::ExternalCode::SearchRebuildBusy, 409, "search.rebuild_busy"},

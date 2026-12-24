@@ -113,7 +113,8 @@ xnote::storage::Author author_of(const xnote::server::Request& request, const xn
         if (name->size() > XNOTE_AUTHOR_MAX) xnote::api::Wire::badRequest("author is too long");
         author.name = *name;
     }
-    return author; // the UI is never an AI: the MCP listener sets the flag
+    author.ai = request.ai; // the UI is never an AI: only the MCP tools set the flag
+    return author;
 }
 
 // The data to store by the rules of the base mode; previous is empty for a new record

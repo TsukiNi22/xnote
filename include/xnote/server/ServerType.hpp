@@ -58,6 +58,7 @@ struct Request {
     std::unordered_map<std::string, std::string> headers; // names in lower case
     std::string body; // empty for the routes of a secret body (secret below)
     std::function<void(const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer)> stream; // POST /api/v1/b/{b}/blobs only: reads the body piece by piece into the consumer (cpp-httplib ContentReader; an exception of the consumer stops the read and is thrown again here); Request::body stays empty; empty elsewhere
+    bool ai = false; // made by an MCP tool, never set from the network: its writes are tagged `ai` in the history
     std::shared_ptr<xnote::crypto::SecureBuffer> secret; // POST /api/v1/bases and POST /api/v1/bases/{b}/unlock: the raw body, streamed straight in (no std::string copy); nullptr elsewhere
 };
 
