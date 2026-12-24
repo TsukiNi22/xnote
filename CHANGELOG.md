@@ -26,7 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs`: user pages of the Vault, the Profiler, import / export, the network and the server / MCP modes (EN, FR); third-party notices of every linked library; `audit/SECURITY.md`
 
 ### Security
-- `server`: a paired device can no longer install a base on the host or launch what the wizard wrote
+- `server`: a paired device can no longer install a base on the host, launch what the wizard wrote, scan its folders, or enable the MCP server and read its token
+- `vault`: value completion no longer returns the fields of entries (TOTP seed, hidden note)
+- `net`: `allowLocal` covers the called host only, not its redirects; `localhost.`, percent encoded and numeric hosts no longer pass as remote
+- `transfer`: 7z and KDBX imports are bounded (items, header size, key derivations, Argon2 work)
+- `server`: the limits of server mode are shown before it is turned on (web screen and `serve`)
 
 ---
 

@@ -5,13 +5,17 @@ measures below run with the final check.
 
 | Surface | Looked at | Result |
 | ------- | --------- | ------ |
-| Server mode: what a paired device reaches | routes dispatched by the tunnel | install and job launch were reachable: now 403 `server.local_only` |
+| Server mode: what a paired device reaches | routes dispatched by the tunnel | install, job launch, the scan of host folders, the MCP server and its token were reachable: now 403 `server.local_only` |
+| Vault: secrets on read paths | records, revisions, revert, conflicts, search, completion, graph, events | value completion returned masked fields (TOTP seed, hidden note): now refused for entries |
 | Server mode: pairing and frames | CPace draft vectors, one try per pairing, replay window | as designed, limits below |
-| Outgoing requests | redirects, local addresses, protocols | redirects not followed, local addresses refused at socket level, http(s) only |
+| Outgoing requests | redirects, local addresses, protocols | 5 redirects at most, each checked like the first call; local addresses refused at socket level, `allowLocal` covers the called host only; http(s) only |
 | Imported archives | entry names | `container::safeName` on zip, tar and 7z |
+| Imported archives: cost | counts, sizes, key derivations | 7z stream count, header size and keys per archive, and the KDBX Argon2 work, are now capped |
 | Parsers | import, 7z, URL, base64, sealed frames, text rules | mutation tests `ImportFuzz`, `InputFuzz`, `RequestFuzz` (fixed seeds) |
 
 ## Known limits, kept on purpose or still open
+
+The first three are shown on the server screen and by `serve --lan | --tailscale | --bind` before it listens.
 
 - Server mode travels over plain HTTP: an active attacker on the network can serve a changed page and read the code.
   No certificate warning was asked for; use Tailscale on an untrusted network.
