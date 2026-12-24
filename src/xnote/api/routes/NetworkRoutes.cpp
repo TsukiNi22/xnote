@@ -176,6 +176,9 @@ Response xnote::api::NetworkRoutes::store_(const Request& request) const
     xnote::storage::Author author;
 
     if (target.readOnly) throw ErrorException(ExternalCode::StorageReadOnly);
+    // the SearXNG instance is the one address which may be local: a paired device does not choose it
+    if (request.remote && Doc::member(body.root(), "searxng") != nullptr && text(body, "searxng") != target.settings.searxng)
+        return Errors::response(403, "server.local_only", "only from this computer");
     // what the body does not name is kept
     std::optional<Doc> merged = Doc::parse(net::writeSettings(target.settings, true));
 

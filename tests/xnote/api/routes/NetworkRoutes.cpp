@@ -100,6 +100,21 @@ TEST_F(NetworkRoutesTest, DirectRouteNeedsTheConfirmation) {
     EXPECT_TRUE(has(this->call(Method::Get, "network"), "\"route\":\"direct\""));
 }
 
+TEST_F(NetworkRoutesTest, APairedDeviceDoesNotChooseTheSearxInstance) {
+    this->open();
+
+    xnote::server::Request request;
+
+    request.method = Method::Put;
+    request.path = "/api/v1/b/main/network";
+    request.remote = true;
+    request.body = R"({"searxng":"http://127.0.0.1:9/"})";
+    EXPECT_EQ(this->_router.dispatch(request).status, 403);
+    EXPECT_FALSE(has(this->call(Method::Get, "network"), "127.0.0.1:9/"));
+    request.body = R"({"searxng":""})"; // unchanged: the other settings stay reachable
+    EXPECT_EQ(this->_router.dispatch(request).status, 200);
+}
+
 TEST_F(NetworkRoutesTest, KeyNeverSentBack) {
     this->open();
     EXPECT_EQ(this->call(Method::Put, "network", R"({"hibpKey":"fake-key"})").status, 200);

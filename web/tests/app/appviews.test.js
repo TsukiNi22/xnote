@@ -434,7 +434,7 @@ check("settings filter: finds by label and keyword in both languages, Enter jump
     assert.ok(env.one(".app-hit"), "the setting is marked");
 });
 check("server mode: its limits are on screen before a mode is picked", function () {
-    [["en", /plain HTTP/, /constant time/, /pairing from succeeding/], ["fr", /HTTP simple/, /temps constant/, /association/]].forEach(function (row) {
+    [["en", /plain HTTP/, /constant time/, /pairing from succeeding/, /acts as you/], ["fr", /HTTP simple/, /temps constant/, /association/, /comme vous/]].forEach(function (row) {
         const env = fresh(row[0]);
         env.go("#/app/settings/server");
         const box = env.one(".app-srv-limits");

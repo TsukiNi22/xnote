@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - `server`: a paired device can no longer install a base on the host, launch what the wizard wrote, scan its folders, or enable the MCP server and read its token
+- `server`: a paired device can no longer choose the SearXNG address (a local service of the host could be reached through it)
 - `vault`: value completion no longer returns the fields of entries (TOTP seed, hidden note)
 - `net`: `allowLocal` covers the called host only, not its redirects; `localhost.`, percent encoded and numeric hosts no longer pass as remote
 - `transfer`: 7z and KDBX imports are bounded (items, header size, key derivations, Argon2 work)

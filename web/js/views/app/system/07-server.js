@@ -65,7 +65,7 @@
        (07b-server-live.js, which holds the strings) */
     app.serverLimits = function () {
         return h("div.callout.warn.app-srv-limits", h("b", XN.t("web.srv.limits_title")),
-            h("ul", ["http", "timing", "pairing"].map(function (limit) { return h("li", XN.t("web.srv.limit_" + limit)); })));
+            h("ul", ["http", "timing", "pairing", "device"].map(function (limit) { return h("li", XN.t("web.srv.limit_" + limit)); })));
     };
 
     app.sections.server = function (ctx, base, set) {
