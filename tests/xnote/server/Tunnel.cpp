@@ -192,11 +192,14 @@ TEST(Tunnel, WhatActsOnTheHostIsRefusedToADevice) {
     Client client(pairing.getCode());
 
     pair(pairing, client);
-    for (const std::string path: {"/api/v1/install", "/api/v1/install/check", "/api/v1/jobs/j1/launch"}) {
-        const std::string answer = client.answer(tunnel.exchange(client.id, client.request("POST", path, "{}")));
+    const std::pair<std::string, std::string> refused[] = {{"POST", "/api/v1/install"}, {"POST", "/api/v1/install/check"},
+        {"POST", "/api/v1/jobs/j1/launch"}, {"POST", "/api/v1/bases/scan"}, {"GET", "/api/v1/mcp"}, {"PUT", "/api/v1/mcp"}};
 
-        EXPECT_NE(answer.find("\"status\":403"), std::string::npos) << path;
-        EXPECT_EQ(answer.find("|remote"), std::string::npos) << path; // never dispatched
+    for (const auto& [method, path]: refused) {
+        const std::string answer = client.answer(tunnel.exchange(client.id, client.request(method, path, method == "GET" ? "" : "{}")));
+
+        EXPECT_NE(answer.find("\"status\":403"), std::string::npos) << method << " " << path;
+        EXPECT_EQ(answer.find("|remote"), std::string::npos) << method << " " << path; // never dispatched
     }
 }
 

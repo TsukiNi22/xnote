@@ -10,11 +10,11 @@
 
     XN.i18n.register({
         en: {
-            "web.mcp.loading": "Loading…", "web.mcp.token": "Token", "web.mcp.token_note": "A new one at each start. Give it to the AI client only (Authorization: Bearer).",
+            "web.mcp.loading": "Loading…", "web.mcp.local_only": "The MCP server is set up on the computer that runs xnote, not from a paired device.", "web.mcp.token": "Token", "web.mcp.token_note": "A new one at each start. Give it to the AI client only (Authorization: Bearer).",
             "web.mcp.start": "Start", "web.mcp.restart": "Restart with these settings", "web.mcp.stop": "Stop", "web.mcp.reload": "Refresh", "web.mcp.port": "Port (empty: any free one)",
         },
         fr: {
-            "web.mcp.loading": "Chargement…", "web.mcp.token": "Jeton", "web.mcp.token_note": "Un nouveau à chaque démarrage. À donner au seul client IA (Authorization: Bearer).",
+            "web.mcp.loading": "Chargement…", "web.mcp.local_only": "Le serveur MCP se règle sur l'ordinateur qui exécute xnote, pas depuis un appareil associé.", "web.mcp.token": "Jeton", "web.mcp.token_note": "Un nouveau à chaque démarrage. À donner au seul client IA (Authorization: Bearer).",
             "web.mcp.start": "Démarrer", "web.mcp.restart": "Redémarrer avec ces réglages", "web.mcp.stop": "Arrêter", "web.mcp.reload": "Actualiser", "web.mcp.port": "Port (vide : un port libre)",
         },
     });
@@ -33,9 +33,14 @@
         XN.store.load("notebook").then(function () {
             const base = XN.store.baseId("notebook");
             if (!base) { throw new Error(XN.t("web.live.no_base")); }
-            return Promise.all([XN.api.get("/mcp"), XN.api.get("/mcp/log", { base: base }), XN.api.get("/mcp/inbox", { base: base })]).then(function (res) {
+            // a paired device does not reach the MCP server of the computer: the log and the inbox stay
+            const server = XN.api.get("/mcp").catch(function (err) {
+                if (XN.api.isError(err, "server.local_only")) { return { data: null }; }
+                throw err;
+            });
+            return Promise.all([server, XN.api.get("/mcp/log", { base: base }), XN.api.get("/mcp/inbox", { base: base })]).then(function (res) {
                 data = { base: base, state: res[0].data, log: res[1].data, inbox: res[2].data };
-                if (data.state.enabled || !form.author) { form.mode = data.state.mode || "read"; form.author = data.state.author || "AI"; }
+                if (data.state && (data.state.enabled || !form.author)) { form.mode = data.state.mode || "read"; form.author = data.state.author || "AI"; }
                 loading = false;
                 ctx.refresh();
             });
@@ -57,6 +62,7 @@
 
     function setup(ctx) {
         const state = data.state;
+        if (!state) { return h("div.callout", XN.t("web.mcp.local_only")); }
         const mode = h("select", { "aria-label": XN.t("app.mcp.col.mode"), onchange: function (ev) { form.mode = ev.target.value; ctx.refresh(); } },
             app.MCP_MODES.map(function (m) { return h("option", { value: m.id }, m.id); }));
         mode.value = form.mode;

@@ -124,11 +124,13 @@ xnote::server::Request request_of(const Head& head)
     return request;
 }
 
-// what writes or runs on this computer outside a base: the install wizard and the launch of what it wrote
+// what writes, runs or listens on this computer outside a base: the install wizard, the launch of what it wrote,
+// the scan of its folders and the MCP server with its token
 bool host_only(const xnote::server::Request& request)
 {
+    if (request.path == "/api/v1/mcp") return true; // even read: it holds the token
     if (request.method == xnote::server::Method::Get) return false;
-    return request.path.starts_with("/api/v1/install") || request.path.starts_with("/api/v1/jobs/");
+    return request.path.starts_with("/api/v1/install") || request.path.starts_with("/api/v1/jobs/") || request.path == "/api/v1/bases/scan";
 }
 
 xnote::server::Response too_large(void)
