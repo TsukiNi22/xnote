@@ -46,16 +46,17 @@ TEST(NetUrl, Ipv6KeepsItsBrackets) {
 }
 
 TEST(NetUrl, RefusedAddresses) {
-    for (const char* text: {"", "example.org", "ftp://example.org", "file:///etc/hosts", "http://user@example.org/", "http://", "http://example.org:x/", "http://exa mple.org/", "http://example.org\\@other.example/"})
+    for (const char* text: {"", "example.org", "ftp://example.org", "file:///etc/hosts", "http://user@example.org/", "http://", "http://example.org:x/", "http://exa mple.org/", "http://example.org\\@other.example/", "http://%6cocalhost/"})
         EXPECT_FALSE(xnote::net::parseUrl(text).has_value()) << text;
 }
 
 /* ------------------------------- Hosts ------------------------------- */
 
 TEST(NetUrl, LocalHosts) {
-    for (const char* host: {"localhost", "printer.local", "127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.0.1", "::1", "0.0.0.0", "127.1"})
+    for (const char* host: {"localhost", "printer.local", "127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.0.1", "::1", "0.0.0.0", "127.1",
+            "localhost.", "printer.local.", "0x7f000001", "0177.0.0.1", "2130706433"})
         EXPECT_TRUE(xnote::net::isLocalHost(host)) << host;
-    for (const char* host: {"example.org", "192.0.2.1", "2001:db8::1"})
+    for (const char* host: {"example.org", "example.org.", "0x.example.org", "192.0.2.1", "2001:db8::1"})
         EXPECT_FALSE(xnote::net::isLocalHost(host)) << host;
 }
 

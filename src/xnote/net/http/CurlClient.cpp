@@ -102,13 +102,16 @@ http::Reply http::CurlClient::send(const http::Call& call, const std::string& pr
     http::Reply reply;
 
     reply.url = call.url;
+    std::string first; // host of the call: the only one allowLocal covers, a redirect never goes inside
     while (true) {
         const std::optional<net::Url> url = net::parseUrl(reply.url);
 
         if (!url) throw ErrorException(ExternalCode::NetInvalidUrl);
+        if (first.empty()) first = url->host;
         const bool local = net::isLocalHost(url->host);
+        const bool allowed = call.allowLocal && url->host == first;
 
-        if (local && !call.allowLocal) throw ErrorException(ExternalCode::NetBlockedAddress);
+        if (local && !allowed) throw ErrorException(ExternalCode::NetBlockedAddress);
         this->wait_(url->host, call.spacing);
         const std::unique_ptr<CURL, void (*)(CURL*)> easy(curl_easy_init(), curl_easy_cleanup);
         const std::string target = net::textOf(*url);
@@ -136,7 +139,7 @@ http::Reply http::CurlClient::send(const http::Call& call, const std::string& pr
         curl_easy_setopt(easy.get(), CURLOPT_WRITEFUNCTION, receive);
         curl_easy_setopt(easy.get(), CURLOPT_WRITEDATA, &sink);
         if (call.head) curl_easy_setopt(easy.get(), CURLOPT_NOBODY, 1L);
-        if (proxy.empty() && !call.allowLocal) {
+        if (proxy.empty() && !allowed) {
             curl_easy_setopt(easy.get(), CURLOPT_OPENSOCKETFUNCTION, open_socket);
             curl_easy_setopt(easy.get(), CURLOPT_OPENSOCKETDATA, &blocked);
         }

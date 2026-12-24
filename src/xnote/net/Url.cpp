@@ -43,7 +43,8 @@ std::optional<xnote::net::Url> xnote::net::parseUrl(const std::string_view text)
     const std::size_t end = rest.find_first_of("/?");
     std::string_view authority = rest.substr(0, end);
 
-    if (authority.empty() || authority.find('@') != std::string_view::npos) return std::nullopt;
+    // '%': libcurl would decode it, the host read here would not be the host reached
+    if (authority.empty() || authority.find_first_of("@%") != std::string_view::npos) return std::nullopt;
     std::string_view port;
 
     if (authority.front() == '[') {
@@ -84,13 +85,21 @@ std::string xnote::net::textOf(const xnote::net::Url& url)
     return out;
 }
 
-bool xnote::net::isLocalHost(const std::string_view host)
+bool xnote::net::isLocalHost(std::string_view host)
 {
-    if (host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") || host.ends_with(".internal")) return true;
+    if (host.ends_with('.')) host.remove_suffix(1); // "localhost." is the same name
+    if (host.empty() || host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") || host.ends_with(".internal")) return true;
     const std::optional<x::net::IpAddress> address = x::net::IpAddress::parse(host);
 
-    // A name made of digits and dots which is no plain IPv4 (127.1, 0x7f.0.0.1) is refused as local
-    if (!address) return host.find_first_not_of("0123456789.x") == std::string_view::npos;
+    if (!address) {
+        // A host which ends in a number is read as an IPv4 by libcurl (127.1, 0x7f000001, 0177.0.0.1): refused as local
+        const std::string_view last = host.substr(host.rfind('.') + 1);
+        const bool hex = last.starts_with("0x") || last.starts_with("0X");
+        const bool number = hex ? last.find_first_not_of("0123456789abcdefABCDEF", 2) == std::string_view::npos
+            : last.find_first_not_of("0123456789") == std::string_view::npos;
+
+        return number || host.find(':') != std::string_view::npos;
+    }
     return address->isAny() || address->isLoopback() || address->isLocal() || address->isTailnet();
 }
 
