@@ -115,6 +115,13 @@ set(SRC # xstyle: ignore CMAKE-UNREGISTERED (the module sources are listed in cm
     src/xnote/main.cpp
 )
 
+# Windows: icon, version and manifest (UTF-8 code page: arguments and paths with accents) of xnote.exe
+if(WIN32)
+    enable_language(RC)
+    configure_file(${CMAKE_SOURCE_DIR}/packaging/windows/xnote.rc.in ${CMAKE_BINARY_DIR}/xnote.rc @ONLY)
+    list(APPEND SRC ${CMAKE_BINARY_DIR}/xnote.rc)
+endif()
+
 # Modules (docs/dev/ARCHITECTURE.md): one list per module in cmake/sources/<module>.cmake (SRC_<MODULE>)
 set(XNOTE_MODULES
     core

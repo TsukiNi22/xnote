@@ -45,6 +45,9 @@ foreach(module ${XNOTE_MODULES})
 endforeach()
 include(${CMAKE_SOURCE_DIR}/cmake/tests/e2e.cmake)
 list(APPEND SRC ${TESTS_E2E})
+if(WIN32)
+    list(APPEND SRC ${CMAKE_BINARY_DIR}/xnote.rc) # the code page of xnote.exe (arguments and paths with accents)
+endif()
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 
 # =========================
