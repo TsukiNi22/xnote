@@ -18,11 +18,11 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/guard/System.hpp"
 #include <filesystem>
-#include <windows.h>
 #include <optional>
 #include <cstdint>
 #include <chrono>

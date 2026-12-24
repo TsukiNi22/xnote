@@ -110,7 +110,7 @@ std::uint64_t xnote::storage::sealed::File::size(void) const
 void xnote::storage::sealed::File::replace(const std::filesystem::path& from, const std::filesystem::path& to)
 {
     if (::rename(from.c_str(), to.c_str()) != 0) _unlikely
-        this->fail_(to, "cannot replace");
+        File::fail_(to, "cannot replace");
 }
 
 void xnote::storage::sealed::File::syncFolder(const std::filesystem::path& folder) noexcept

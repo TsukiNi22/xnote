@@ -39,8 +39,8 @@ namespace xnote::window { // namespace start
 class ChildProcess final {
     private:
         std::atomic<long> _pid = -1; // Linux pid, -1 when not running (wait and terminate may run on two threads)
-        void* _handle = nullptr; // Windows: process handle (the Job handle follows it)
-        void* _job = nullptr; // Windows: Job object
+        _unused void* _handle = nullptr; // Windows: process handle (the Job handle follows it)
+        _unused void* _job = nullptr; // Windows: Job object
 
     public:
         // ---------- Pre-Function -------- //

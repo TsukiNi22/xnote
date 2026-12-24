@@ -40,7 +40,7 @@ constexpr std::size_t IO_STEP = 1 << 30; // largest read or write of one call
 // StorageIo with the file name and the system message
 void xnote::storage::sealed::File::fail_(const std::filesystem::path& path, const char* what)
 {
-    const std::string reason = this->reason_(); // first: the next calls may change the system error
+    const std::string reason = File::reason_(); // first: the next calls may change the system error
 
     throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, std::string(what) + " " + path.filename().string() + ": " + reason);
 }

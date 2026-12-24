@@ -126,7 +126,7 @@ void xnote::storage::sealed::File::replace(const std::filesystem::path& from, co
 
         // A reader without FILE_SHARE_DELETE (an antivirus, an indexer, a backup) holds the file for a moment
         if (attempt >= REPLACE_TRIES || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION)) _unlikely
-            this->fail_(to, "cannot replace");
+            File::fail_(to, "cannot replace");
         Sleep(REPLACE_WAIT_MS * attempt);
     }
 }

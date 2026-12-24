@@ -14,7 +14,7 @@ File Name:
 ##  @file Drives.cpp
 
 File Description:
-##  Removable volumes on Linux: mountinfo, /sys/block/*/removable and the media roots
+##  Removable volumes on Linux: mountinfo, /sys/block/<disk>/removable and the media roots
 \**************************************************************/
 
 #define _Attribute

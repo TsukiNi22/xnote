@@ -19,12 +19,12 @@ File Description:
 
 // xstyle: ignore-file LU-ANSI (the terminal escapes are the subject of this file)
 
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (before libutils, its _unused macro breaks winioctl.h)
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/tty/ITerminal.hpp"
 #include <functional>
-#include <windows.h>
 #include <algorithm>
 #include <cstdlib>
 #include <string>

@@ -17,11 +17,11 @@ File Description:
 ##  Handoff of the second launch on Windows: the private folder, the lock, the file
 \**************************************************************/
 
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/core/app/Handoff.hpp"
 #include <system_error>
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <cstdlib>
 #include <string>
 

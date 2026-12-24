@@ -19,12 +19,12 @@ File Description:
 ##  Addresses of the interfaces (GetAdaptersAddresses)
 \**************************************************************/
 
+#include <winsock2.h> // xstyle: ignore CPP-INCLUDE-ORDER (before libutils, its _unused macro breaks winioctl.h)
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xnote/server/e2e/Interfaces.hpp"
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <iphlpapi.h>
 #include <cstddef>
 #include <cstdint>
 #include <string>

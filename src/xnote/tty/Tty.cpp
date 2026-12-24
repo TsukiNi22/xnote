@@ -38,8 +38,6 @@ using xnote::tty::KeyCode;
 using xnote::tty::Screen;
 using xnote::tty::Tone;
 
-static constexpr int MIN_COLS = 40;
-static constexpr int MIN_ROWS = 10;
 static constexpr std::size_t PASSPHRASE_MAX = 1024; // bytes
 static constexpr int READ_SLICE_MS = 100; // the loop wakes at this rhythm to look at a wipe, a stop or a resize
 static constexpr int ESCAPE_WAIT_MS = 30; // a lone ESC is a key when nothing follows within this
