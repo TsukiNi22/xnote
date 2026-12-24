@@ -33,9 +33,12 @@ make tests                                # Debug + BUILD_TESTS=ON, then ctest
 Cross compiled from Linux with MinGW-w64 (`mingw64-gcc-c++ mingw64-libutils` on Fedora):
 
 ```bash "Terminal"
-cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
-cmake --build build-windows --parallel $(nproc)   # ./xnote.exe at the root
+scripts/deps.sh all
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON && cmake --build build --target xnote --parallel 2   # Linux ./xnote
+cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON -DXNOTE_PAYLOAD="$PWD/xnote"
+cmake --build build-windows --target xnote --parallel 2   # ./xnote.exe at the root
 WINEPATH=/usr/x86_64-w64-mingw32/sys-root/mingw/bin wine ./xnote.exe --help
+scripts/bundle_windows.sh --build build-windows --payload xnote   # dist/xnote-windows-x64.zip, --installer for the setup
 ```
 
 The Windows packages need `WebView2Loader.dll`: the configure downloads the pinned NuGet package `Microsoft.Web.WebView2` (network, SHA-256 checked); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy instead.
@@ -46,7 +49,8 @@ The Windows packages need `WebView2Loader.dll`: the configure downloads the pinn
 |---|---|
 | `src/xnote/` | sources by module: `core` (`App`, command line, run loop), `storage`, `server`, `api`, `notebook`, `ui`, `window` |
 | `include/xnote/` | headers; `exception/` is generated from `cmake/config/exceptions/` |
-| `tests/xnote/` | unit tests (GoogleTest) |
+| `tests/xnote/` | unit tests (GoogleTest), one folder per module |
+| `web/` | the UI: `js/core/<domain>/`, `js/views/<mode>/<domain>/`, node tests in `tests/<mode>/` |
 | `cmake/` | exception codes, packaging (CPack, Arch), MinGW-w64 toolchain |
 | `docs/site/` | sources of this site (Markdown + `gen/`) |
 

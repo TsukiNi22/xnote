@@ -16,7 +16,7 @@ One binary per OS, `xnote` (ELF) and `xnote.exe` (PE). The launch context picks 
 | base launcher | `--bases-dir`, a base given on the command line, or a base in the `bases` folder next to the binary | picker (or the single base), then the app |
 | `serve` | `xnote serve [--lan \| --tailscale \| --bind <addr>]` | the server only, no window |
 | `--tty` | forced, or no window backend with a terminal | terminal UI on the same services |
-| internal | `xnote --internal-tor <fd>` | the embedded Tor, a child of the core |
+| internal | `xnote --internal-tor <tor options>` | the embedded Tor, a child of the core |
 
 ```text
 xnote (core)  HTTP 127.0.0.1:<random port>, services, open bases, workers
@@ -47,7 +47,7 @@ xnote (core)  HTTP 127.0.0.1:<random port>, services, open bases, workers
 | net | `xnote::net` | route (Tor / direct), embedded Tor, HTTP client, proxy rules | `Process`, `Pipe` | tor, libevent, libcurl |
 | links | `xnote::links` | status, preview, Internet Archive fallback, cleaned reader, tracker filter | - | lexbor, libcurl |
 | osint | `xnote::osint` | tool catalogue, `PATH` detection, runner, findings | `Process`, `Pipe`, `Poll` | - |
-| transfer | `xnote::transfer` | containers and data formats, import detection | `Base64Codec` | libarchive, liblzma, pugixml, md4c, libharu |
+| transfer | `xnote::transfer` | containers and data formats, import detection | `Base64Codec` | libarchive, liblzma, zstd, pugixml, md4c, libharu |
 | mcp | `xnote::mcp` | JSON-RPC server, 5 modes, author and `ai` tag, inbox, call log | - | yyjson |
 | migration | `xnote::migration` | change matrix, backup, dry run, apply | - | - |
 | install | `xnote::install` | wizard, role detection, binary copy, picker, aliases, settings lock | - | - |
@@ -67,6 +67,15 @@ src/xnote/<module>/*.cpp            implementation; src/xnote/main.cpp builds co
 src/xnote/window/{linux,windows}/    platform backends, selected in CMake (SRC_WINDOWS / SRC_LINUX)
 tests/xnote/<module>/*.cpp          GTest, one file per class or close group
 tests/fixtures/                     fake data only: *.example, 192.0.2.0/24, 555 numbers
+
+A large module has one sub-folder per domain, the same in include/, src/ and tests/:
+  api/{routes,wire}                 HTTP handlers per resource / JSON and error answers
+  core/{app,base}                   the run and its front-ends / opening and listing the bases
+  notebook/{content,demo,tables}    pages and links / demo and starter data / tables
+  tty/{editor,term}                 text editors / keys, grid and painting
+web/js/core/<domain>                base, ui, viewers, search, content, data, shell, strings
+web/js/views/<mode>/<domain>        the screens of a mode by domain (the file numbers keep the load order)
+web/tests/<mode>/                   node tests, one folder per mode plus core/ and app/
 cmake/sources/<module>.cmake        SRC_<MODULE> list of the module (explicit, no GLOB)
 cmake/tests/<module>.cmake          test sources of the module
 cmake/config/exceptions/<module>.json  error codes of the module (libutils-exception)
@@ -476,8 +485,9 @@ content or which blob a record uses. A duress base lists the blobs of both regio
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store` (unless the answer sets its own, as the assets do).
 - The ticket is 32 random bytes (hex), compared in constant time, and dies on its first use, right or wrong. `GET /?ticket=`
   answers 302 to `/` with the cookie (`xn_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`).
-- Server mode (LAN / Tailscale): after CPace pairing, every body is `{"e2e": "<base64 nonce + ciphertext>"}`;
-  `XN.api` wraps and unwraps, the routes stay the same.
+- Server mode (LAN / Tailscale): a second listener apart from the loopback one, which gives nothing but the page until
+  CPace pairing; then every request (method, path, query, body), answer and event goes through one sealed tunnel, the
+  routes inside stay the same (`docs/dev/api/M10.md`).
 
 ### Conventions
 - Success: `{"data": ..., "rev": <n>}`. Error: HTTP status and `{"error": {"code": "storage.conflict", "message": ..., "info": ...}}`.
@@ -569,9 +579,11 @@ The web relies only on the HTTP status and on `storage.conflict` (409).
 | `GET /search?from=` | search across the unlocked bases the window may see (M5) |
 | `GET /b/{b}/graph` | nodes, edges, categories, counts |
 | `POST /b/{b}/blobs`, `GET /b/{b}/blobs/{id}` | upload (streamed); download with `Range` |
-| `POST /b/{b}/export`, `GET /jobs/{j}`, `GET /jobs/{j}/file` | export job, progress, result |
-| `POST /import/inspect`, `POST /import/run` | detect, list contents, conflicts; run |
-| `POST /links/check`, `/links/preview`, `/links/reader` | link status, preview card, cleaned page |
+| `POST /b/{b}/export` | the exported file, built in memory ([api/M8.md](api/M8.md)) |
+| `POST /import/inspect`, `POST /import/run` | detect, list contents, conflicts; run (one JSON line, then the file) |
+| `GET`, `PUT /b/{b}/network` | route, sources and state of Tor ([api/M9.md](api/M9.md)) |
+| `POST /b/{b}/links/check`, `/b/{b}/links/reader` | link status, cleaned page |
+| `POST /b/{b}/websearch` | search of one tab |
 | `GET /b/{b}/osint/tools`, `POST /b/{b}/osint/run` | catalogue with detection; run |
 | `POST /vault/generate` | passwords, passphrases, SSH keys, hashes, tokens |
 | `GET`, `PUT /settings` | app and base settings, with the install lock rules |
@@ -941,7 +953,7 @@ Every write gets the given `author` and the `ai` tag in `revisions`.
 ## 8. Web UI: from `poc/` to `web/`
 1. Task 1.C copies `poc/` of branch `poc` to `web/` on `main`, with its node tests; `SPEC.md` and `ARCHITECTURE.md`
    go to `docs/dev/SPEC.md` and `docs/dev/UI.md`.
-2. `XN.api` wraps `fetch` (cookie, JSON, errors, E2E hook). `XN.store` caches each kind, filled by the API and
+2. `XN.api` wraps `fetch` (cookie, JSON, errors; server mode: `XN.remote` seals it). `XN.store` caches each kind, filled by the API and
    updated by `/events`.
 3. `XN.data.get(mode)` keeps its synchronous contract on `XN.store`. The router awaits `XN.store.load(mode)` before a
    render, so the views change little.
@@ -960,7 +972,7 @@ bytes with `Content-Encoding: gzip`. Debug builds take `--web-dir web` to serve 
 ## 9. Platforms
 | Point | Linux | Windows |
 |---|---|---|
-| link | static except glibc (`-static-libstdc++ -static-libgcc`, static deps) | fully static (`-static`) |
+| link | releases: static except glibc (`XNOTE_PORTABLE` + static deps, `scripts/portable.sh`) | fully static (`-static`) |
 | window | WebKitGTK 4.1 / 6.0 by `dlopen`, ephemeral context | WebView2 (webview), InPrivate mode |
 | window chain | `window::Window.hpp`: `--window auto` = webview, Chromium-like `--app`, default browser (never when `sensitive`: `IWindow::leavesTraces`), else none (`serve` / `--tty`). Candidates: `window/linux/Candidates.cpp`, `window/windows/Candidates.cpp` | same |
 | Chromium `--app` | `Chromium.hpp`: `RamProfile` under `profile_root()`, argument array without shell, `ChildProcess` tied to the core | same, profile refused for a sensitive base |

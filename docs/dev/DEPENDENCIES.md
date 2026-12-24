@@ -39,7 +39,7 @@ Versions are minimums. Each task that vendors one pins the exact release and its
 | [xz / liblzma](https://tukaani.org/xz/) | 7z (LZMA2) | 0BSD (5.6+) | >= 5.6.3 | superbuild |
 | [libarchive](https://libarchive.org) | zip (with AES-256), tar.gz, tar.zst, 7z without password | BSD-2-Clause | >= 3.7.7 | superbuild |
 | [libcurl](https://curl.se) | link checks, previews, Internet Archive, web search (SOCKS5h) | curl (MIT-style) | >= 8.10 | superbuild |
-| [tor](https://torproject.org) (`libtor.a`, `tor_api.h`) | embedded Tor, the default route | BSD-3-Clause (+ bundled permissive) | 0.4.8.x | superbuild |
+| [tor](https://torproject.org) (`libtor.a`, `tor_api.h`) | embedded Tor, the default route | BSD-3-Clause (+ bundled permissive) | 0.4.9.x (0.4.9.18) | superbuild |
 | [libevent](https://libevent.org) | required by tor | BSD-3-Clause | 2.1.12 | superbuild |
 | [lexbor](https://github.com/lexbor/lexbor) | HTML parse for reader view and tracker filter | Apache-2.0 | >= 2.4 | superbuild |
 | [pugixml](https://pugixml.org) | KeePass `.kdbx` XML, GraphML, GEXF | MIT | >= 1.14 | vendored |
@@ -78,12 +78,17 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
   (`cmake/package/webview2_loader.cmake`). The configure downloads the pinned NuGet package `Microsoft.Web.WebView2`
   1.0.4314.35 (network) and checks its SHA-256 (`90778deb...944edc4`); `-DXNOTE_WEBVIEW2_LOADER=<path>` uses a local copy
   of the DLL instead, with no download.
-- zlib is a system package (`zlib-devel`, `mingw64-zlib`) only with `XNOTE_STATIC_DEPS`; other builds do not need it.
+- zlib, libarchive, liblzma, zstd and libharu are needed by every build (import / export): without
+  `XNOTE_STATIC_DEPS`, the system `zlib-devel`, `libarchive-devel` (>= 3.7.7), `xz-devel` (>= 5.6) and `libharu-devel`.
 
 | Pinned | Version | SHA-256 of the tarball |
 |---|---|---|
 | zlib | 1.4 | `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584` |
 | OpenSSL | 3.5.10 | `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03` |
+| zstd | 1.6.0 | `2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8` |
+| xz (liblzma) | 5.8.5 | `7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789` |
+| libarchive | 3.8.12 | `eee4c0cd98fd69ca77fa1d8aaca8fc5ecbb93551f3f577ab4fa81cee86faa950` |
+| libharu | 2.4.6 | `ec8f327520d1d354ce58b5d2af75b64f380cddc522437c169463b39760921348` |
 
 | Superbuild | Linux | MinGW-w64 |
 |---|---|---|
@@ -94,7 +99,7 @@ browsers, the OSINT tools. Loading a system library at run time adds no license 
 | libevent | CMake `EVENT__LIBRARY_TYPE=STATIC`, OpenSSL off | same |
 | tor | `./configure --enable-static-openssl --enable-static-libevent --enable-static-zlib --disable-asciidoc`, keep `libtor.a` | `--host=x86_64-w64-mingw32`, as tor-browser-build does |
 | lexbor | CMake `LEXBOR_BUILD_SHARED=OFF` | same |
-| libharu | CMake `BUILD_SHARED_LIBS=OFF`, zlib from the prefix | same |
+| libharu | CMake `BUILD_SHARED_LIBS=OFF`, PNG off, zlib from the prefix | same |
 
 - OpenSSL options: `no-shared no-apps no-docs no-tests no-legacy no-module no-dso no-autoload-config no-zlib`: static
   libraries only, no loadable provider or engine, and no `openssl.cnf` read at start (a config file never changes the

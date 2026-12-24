@@ -43,7 +43,7 @@ same time.
 - Cover the default state, each public method, edge cases, exact exception codes, threads (with timeouts), wipe paths.
 - A test that shows a bug stays failing and is reported.
 - No network in unit tests; a local fake server when needed.
-- Web: `node --test --test-concurrency=1 "web/tests/*.test.js"` for every change of `web/` (Node 22 needs the quoted glob).
+- Web: `node --test --test-concurrency=1 "web/tests/**/*.test.js"` for every change of `web/` (Node 22 needs the quoted glob).
 - Windows: a task touching platform code, the window, processes, files or sockets builds the MinGW target too. Its
   tests run under wine before the last push.
 

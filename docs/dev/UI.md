@@ -14,7 +14,7 @@ web/
   demo/                   fake data of a mode (<mode>.js), fake-api.js (the backend of file:// pages and node tests)
   js/views/<mode>/        00-model.js? 01-strings.js, 02-*.js ... one file per screen
   tests/                  search.test.js (engine), layout.test.js (primitives, shell, tty), check.test.js (syntax, EN = FR strings, index.html),
-                          csp.test.js, api.test.js, store.test.js; run all: node --test --test-concurrency=1 "web/tests/*.test.js"
+                          csp.test.js, api.test.js, store.test.js; run all: node --test --test-concurrency=1 "web/tests/**/*.test.js"
 ```
 
 Parallel sessions only ADD files plus ONE line per file in their own block of `index.html`.
@@ -67,7 +67,7 @@ A view must not keep its own copy of the language or theme: `refresh()` is calle
 | `XN.md.render/mount/strip/links`, `XN.hl.highlight(code, lang)`, `XN.viewers.*` | Markdown with `[[links]]`, code highlighter, media viewers (image, gif, video, audio, pdf, 3d, reader) |
 | `XN.util.*` | `today()` (fixed demo day 2026-12-02), `esc`, `iso`, `addDays`, `diffDays`, `debounce`, `uid`, `slug`, `rng(seed)`, `groupBy`, `byId`, `copyText` ... |
 
-### Search engine (`js/core/10-search.js`, DOM-free, tested by `tests/search.test.js`)
+### Search engine (`js/core/search/10-search.js`, DOM-free, tested by `tests/search.test.js`)
 
 Per-field BM25-like score (title 3, alias 2.5, tags 2, subtitle 1.5, heading 1.5, body 1); accent and case folding;
 typo tolerance (Damerau-Levenshtein behind a trigram index); French phonetic key; glued words ("sensorcalibration");
@@ -137,8 +137,9 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 ### Scroll (`11a-scroll.js`)
 - Automatic on redraw, reload and Back. `XN.scroll.around(viewId, draw)`, `XN.scroll.keep(selector, fn)`, `XN.scroll.snapshot()`; attributes `data-scroll-key` (inner scroll box), `data-scroll-top` (links that start at the top).
 
-### Link (`11b-link.js`, simulated)
+### Link (`11b-link.js`; simulated in the demo only)
 - `XN.ui.link(url, {label, title, tag: false, quietOk, onReplace(archiveUrl)})`: no `href`, status tag (ok, redirect, slow, gone, dead, archived), preview card on hover / focus (Tab or ArrowDown enter it).
+- On a real server (`views/app/net/00-live.js`) an address is `unknown` until "Check now" (`XN.links.recheck(url)`); web search, lookups and network settings use the routes of [api/M9.md](api/M9.md).
 - `XN.links.check(url)`, `XN.links.best(url)` (archive address for a dead link with a snapshot), `XN.links.fixture(url, {state, snapshot, title, finalUrl, ms})`.
 
 ### Content languages (`11c-content.js`)
@@ -152,8 +153,8 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 The data of the Notebook comes from the server; the other modes still read their demo data.
 - `XN.api.request(method, path, {body, rev, query})` (and `get`, `post`, `put`, `patch`, `del`) calls `/api/v1` and gives the
   envelope `{status, data, rev, next}`. A refused call rejects with an `XN.api.Error` (`status`, `code`, `message`, `info`;
-  `status` 0 and `net.unreachable` when the server does not answer). `rev` becomes `If-Match`. `XN.api.setE2E({seal, open})`
-  wraps every body in `{"e2e": text}` (server mode). `XN.api.use(transport)` picks who talks: `XN.api.fetchTransport()` (the real
+  `status` 0 and `net.unreachable` when the server does not answer). `rev` becomes `If-Match`. In server mode `XN.remote`
+  (`core/data/11k-e2e.js`) seals what `fetch` carries and takes over the upload and the events. `XN.api.use(transport)` picks who talks: `XN.api.fetchTransport()` (the real
   server: `fetch` with the window cookie, `EventSource` on `/events`) or the fake backend.
 - `XN.store` keeps one array per kind in the data set `XN.data.get(mode)` and sends what the views change. The views edit the
   records in place and call `XN.bus.emit("data", {mode})` (`nb.touch()`); the store compares each record with the last state the
@@ -296,7 +297,7 @@ Row search of the tables, the table export and the wiki backlinks of table relat
 
 ## Layout and ergonomics guide
 
-Build every screen from these primitives (`js/core/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
+Build every screen from these primitives (`js/core/ui/06a-ui-layout.js`, styles in `css/layout.css`); do not write a new card / toolbar / table.
 The older helpers (`ui.card`, `ui.field(label, control)`, `ui.modal`, `ui.toast`...) keep working.
 
 | Need | Primitive | Signature |
@@ -387,7 +388,7 @@ ui.confirmDanger(t("x.del"), t("x.del.text"), doDelete, t("x.del.go"));
 | File | Content |
 |---|---|
 | `demo/notebook.js` | "Harbour Notes": 23 pages (broken links and an orphan on purpose), 12 journal days, 15 tasks, events, 15 media, 10 bookmarks, 8 snippets, 6 templates, 3 tables |
-| `demo/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
+| `demo/profiler.js` | "Case Blue Heron": 30 entities (person, org, place, account, email, phone, domain, ip; 29 in the file + 1 added by `js/views/profiler/lib/00-extra-data.js`), 41 relations (40 + 1), 40 timeline events, 14 sources (verified / probable / rumor), attribute history with author |
 | `demo/vault.js` | "Personal Vault": 26 entries (accounts, TOTP, API keys, documents, SSH / GPG keys, recovery phrase, cards, Wi-Fi, secure notes); every secret is a placeholder |
 
 ## Status (phase 1)
