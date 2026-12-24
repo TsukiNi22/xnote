@@ -82,7 +82,7 @@ jobs:
           fi
           echo "✓ $(find packages -type f | wc -l) package(s) to attach (run: ${RUN_ID:-none})"
 
-      - name: Raw binaries (xnote, xnote.exe)
+      - name: Raw binaries (xnote, xnote.exe), Windows zip and installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -94,6 +94,7 @@ jobs:
           if [ -n "$RUN_ID" ]; then
             gh run download "$RUN_ID" --name payload-windows --dir raw/windows || true
             gh run download "$RUN_ID" --name portable-linux --dir raw/portable || true
+            gh run download "$RUN_ID" --name windows-release-files --dir assets || true # zip and setup.exe, smoke tested
           fi
           if [ -f raw/windows/xnote.exe ]; then cp raw/windows/xnote.exe assets/xnote.exe; fi
           # Only the portable build is published raw: the other ones need the libraries of the CI image

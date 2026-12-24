@@ -374,6 +374,30 @@ jobs:
           [ "$PACKAGE_DEV" = "ON" ] && check "$DEV" "$DEV-*-win64-headers.@ext@"
           check "$BASE" "$BASE-*-win64.@ext@"
 
+      - name: Get libx (its DLL collector and install.ps1)
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.7.0
+          path: .libx
+
+      - name: Bundle the Windows zip and installer
+        run: |
+          set -euo pipefail
+          for tool in zip unzip; do command -v "$tool" > /dev/null || dnf install -y "$tool"; done
+          command -v makensis > /dev/null || dnf install -y mingw32-nsis
+          scripts/bundle_windows.sh --payload "$PWD/payload/xnote" --build "$PWD/build" --installer
+
+      - name: Upload the zip and the installer (tested by smoke-windows, attached to the release)
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-release-files # not compiled-packages*: never published on the package mirror
+          path: |
+            dist/xnote-windows-x64.zip
+            dist/xnote-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload compiled packages
         uses: actions/upload-artifact@v6
         with:
@@ -383,10 +407,74 @@ jobs:
             build/*.deb
           retention-days: 1
 
+  # The release files on a real Windows, without any MinGW file: a failure fails the run, so nothing is released
+  smoke-windows:
+    needs: [build-packages-windows]
+    runs-on: windows-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download the zip and the installer
+        uses: actions/download-artifact@v7
+        with:
+          name: windows-release-files
+          path: dist
+
+      - name: Portable zip (folder with spaces and accents), then silent install and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Run([string]$Program, [string[]]$Arguments) {
+              & $Program @Arguments
+              if ($LASTEXITCODE -ne 0) { throw "$Program $Arguments : exit $LASTEXITCODE" }
+          }
+
+          # Portable: version, help, licences, then the demo base served on the loopback
+          $folder = Join-Path $env:RUNNER_TEMP "xnote été test"
+          Expand-Archive dist\xnote-windows-x64.zip $folder
+          $program = Join-Path $folder "xnote-windows-x64\xnote.exe"
+          Run $program @("--version")
+          Run $program @("--help")
+          Run $program @("--licenses")
+          $log = Join-Path $env:RUNNER_TEMP "xnote.log"
+          $app = Start-Process $program -ArgumentList "--demo", "--window", "none" -PassThru -NoNewWindow -RedirectStandardOutput $log
+          try {
+              $url = $null
+              foreach ($try in 1..60) {
+                  Start-Sleep -Seconds 1
+                  if (Test-Path $log) { $url = [regex]::Match((Get-Content -Raw $log) + "", "http://127\.0\.0\.1:\d+/\?ticket=[0-9A-Za-z_-]+").Value }
+                  if ($url) { break }
+                  if ($app.HasExited) { throw "xnote ended: exit $($app.ExitCode)" }
+              }
+              if (-not $url) { throw "no launch URL printed" }
+              $page = Invoke-WebRequest $url -SessionVariable session -UseBasicParsing
+              if ($page.StatusCode -ne 200) { throw "page: $($page.StatusCode)" }
+              $base = ([uri]$url).GetLeftPart([System.UriPartial]::Authority)
+              $answer = Invoke-WebRequest "$base/api/v1/session" -WebSession $session -UseBasicParsing
+              if ($answer.StatusCode -ne 200) { throw "session: $($answer.StatusCode)" }
+          } finally {
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+
+          # Installer: silent install, run, silent uninstall, nothing left
+          $setup = Start-Process dist\xnote-windows-x64-setup.exe -ArgumentList "/S" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "setup: exit $($setup.ExitCode)" }
+          $installed = Join-Path $env:ProgramFiles "xnote"
+          Run (Join-Path $installed "xnote.exe") @("--version")
+          Start-Process (Join-Path $installed "uninstall.exe") -ArgumentList "/S" -Wait
+          $left = @($installed, "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\xnote", "HKLM:\Software\xnote",
+              (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\xnote"))
+          foreach ($try in 1..30) {
+              if (-not ($left | Where-Object { Test-Path $_ })) { break }
+              Start-Sleep -Seconds 1
+          }
+          $left = @($left | Where-Object { Test-Path $_ })
+          if ($left) { throw "left after the uninstall: $($left -join ', ')" }
+
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
   sync-online-packages:
-    needs: [build-packages, build-packages-windows]
-    if: needs.build-packages.result == 'success' && needs.build-packages-windows.result == 'success'
+    needs: [build-packages, build-packages-windows, smoke-windows]
+    if: needs.build-packages.result == 'success' && needs.build-packages-windows.result == 'success' && needs.smoke-windows.result == 'success'
     permissions:
       contents: write
 

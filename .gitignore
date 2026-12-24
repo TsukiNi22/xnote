@@ -49,3 +49,7 @@ _CPack_Packages/
 # Build
 /build-windows
 ## End of project outputs
+
+# Windows release files (scripts/bundle_windows.sh) and the libx checkout of the CI
+/dist/
+/.libx/
