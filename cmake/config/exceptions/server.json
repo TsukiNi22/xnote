@@ -9,7 +9,7 @@
         {
             "code": "ServerNotLoopback",
             "message": "The server only listens on the loopback address",
-            "info": "Other addresses come with the server mode",
+            "info": "The other addresses are those of the server mode",
             "restrictions": ["Fatal", "Error", "Warning"]
         },
         {
@@ -72,6 +72,34 @@
         {
             "code": "ServerInternal",
             "message": "Internal server error",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerNoAddress",
+            "message": "No address for the server mode",
+            "info": "No network of this kind is up",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerPairingFailed",
+            "message": "Pairing refused",
+            "info": "Wrong or expired code",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerDeviceLimit",
+            "message": "Too many paired devices",
+            "info": "Revoke one first",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerUnknownDevice",
+            "message": "This device is not paired",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "ServerBadFrame",
+            "message": "The sealed request was refused",
             "restrictions": ["Fatal", "Error", "Warning"]
         }
     ]

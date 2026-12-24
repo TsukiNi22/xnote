@@ -33,6 +33,7 @@ File Description:
     #include "../../api/routes/HistoryRoutes.hpp"        // xnote::api::HistoryRoutes
     #include "../../api/routes/TablesRoutes.hpp"         // xnote::api::TablesRoutes
     #include "../../api/routes/SearchRoutes.hpp"         // xnote::api::SearchRoutes
+    #include "../../api/routes/RemoteRoutes.hpp"         // xnote::api::RemoteRoutes
     #include "../../install/wizard/Targets.hpp"          // xnote::install::Targets
     #include "../../api/routes/GraphRoutes.hpp"          // xnote::api::GraphRoutes
     #include "../../api/routes/VaultRoutes.hpp"          // xnote::api::VaultRoutes
@@ -42,6 +43,7 @@ File Description:
     #include "../../net/http/CurlClient.hpp"             // xnote::net::http::CurlClient
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
     #include "../../net/tor/TorService.hpp"              // xnote::net::tor::TorService
+    #include "../../server/e2e/Remote.hpp"               // xnote::server::e2e::Remote
     #include "../../server/Server.hpp"                   // xnote::server::Server
     #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
     #include "../../osint/Tools.hpp"                     // xnote::osint::ToolRunner
@@ -67,9 +69,13 @@ class Wiring {
         const xnote::core::Options& _options;
         bool _sealedGiven = false; // the base of the command line is a sealed one
 
+        // ---------- Pre-Function -------- //
+        _cold void serveRemote_(void); // the server mode asked on the command line, after the start
+
     public:
         xnote::ui::Assets assets;
         xnote::server::Server server;
+        std::unique_ptr<xnote::server::e2e::Remote> remote; // the listener of the server mode, off until asked; stopped by the destructor before the routes end
         xnote::api::Api api;
         xnote::core::BaseOpener opener;
         xnote::install::RoleFacts facts;
@@ -91,6 +97,7 @@ class Wiring {
         std::unique_ptr<xnote::api::NetworkRoutes> networkRoutes; // after what it uses: it ends before
         std::unique_ptr<xnote::api::ProfilerRoutes> profilerRoutes; // go to, answers, sheet and text tool of the Profiler
         std::unique_ptr<xnote::api::McpRoutes> mcpRoutes; // the second listener, off until asked
+        std::unique_ptr<xnote::api::RemoteRoutes> remoteRoutes; // server mode and paired devices
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job
         std::unique_ptr<xnote::api::CompleteRoutes> completeRoutes; // completion, related, classify, palette recents, cross-base search
@@ -111,7 +118,7 @@ class Wiring {
         Wiring(Wiring&& other) = delete;
 
         // ----------- Destructor --------- //
-        ~Wiring() = default;
+        ~Wiring(); // the listener of the server mode first: it dispatches into the routes
 };
 
 } // namespace end

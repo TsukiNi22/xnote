@@ -48,6 +48,8 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"bcrypt_pbkdf (OpenSSH portable)", "10.6p2", "ISC and BSD-3-Clause", "https://github.com/openssh/openssh-portable"},
         {"pugixml", "1.16", "MIT", "https://pugixml.org"},
         {"md4c", "0.6.0", "MIT", "https://github.com/mity/md4c"},
+        {"Monocypher", "4.0.3", "CC0-1.0 OR BSD-2-Clause", "https://monocypher.org"},
+        {"QR Code generator", "1.8.0", "MIT", "https://github.com/nayuki/QR-Code-generator"},
         {"zlib", zlibVersion(), "Zlib", "https://zlib.net"},
         {"libarchive", ARCHIVE_VERSION_ONLY_STRING, "BSD-2-Clause", "https://libarchive.org"},
         {"liblzma (XZ Utils)", lzma_version_string(), "0BSD", "https://tukaani.org/xz/"},
@@ -63,6 +65,8 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"WebView2 SDK", "1.0.4314.35", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2"}, // the header, and WebView2Loader.dll shipped beside xnote.exe (Windows)
         {"PDF.js", "6.5.438", "Apache-2.0", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs, in the embedded web pack
         {"PDF.js standard fonts (Foxit, Liberation Sans)", "6.5.438", "Foxit license, Liberation license (GPLv2 with the font exception)", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs/standard_fonts
+        {"noble-curves", "1.9.7", "MIT", "https://github.com/paulmillr/noble-curves"}, // web/vendor/noble, in the embedded web pack
+        {"noble-ciphers", "1.3.0", "MIT", "https://github.com/paulmillr/noble-ciphers"}, // web/vendor/noble, in the embedded web pack
         {"three.js", "0.187.0", "MIT", "https://threejs.org"}, // web/vendor/three, in the embedded web pack
     };
     return list;

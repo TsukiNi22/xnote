@@ -4,4 +4,6 @@ set(TESTS_SERVER
     xnote/server/Access.cpp
     xnote/server/EventHub.cpp
     xnote/server/Server.cpp
+    xnote/server/Pake.cpp
+    xnote/server/Tunnel.cpp
 )

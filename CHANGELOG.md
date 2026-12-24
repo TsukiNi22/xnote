@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v1.10.0-pre] - 2026-12-24
 ### Added
+- `server`: server mode on a LAN, Tailscale or given address (`serve --lan | --tailscale | --bind`), a listener apart from the loopback one
+- `server`: CPace pairing with a short code (QR code in the terminal), one sealed XChaCha20-Poly1305 tunnel, at most 8 devices, revocable
+- `web`: pairing screen, requests, uploads, events and media through the tunnel, page wiped when the server is lost; settings of the server use the server
 - `mcp`: MCP server on a second loopback listener, off until enabled, new bearer token at each start, web pages refused
 - `mcp`: five modes (`read`, `append`, `propose`, `full-propose`, `full`), log of the AI calls, inbox of proposals applied only on the user's accept
 - `history`: the writes of an AI are tagged `ai` with the author name of the settings

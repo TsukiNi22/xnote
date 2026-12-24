@@ -161,6 +161,11 @@ const Row ROWS[] = {
     {utils::exception::ExternalCode::ServerMethodNotAllowed, 405, "server.method_not_allowed"},
     {utils::exception::ExternalCode::ServerTooManyStreams, 503, "server.too_many_streams"},
     {utils::exception::ExternalCode::ServerInternal, 500, "server.internal"},
+    {utils::exception::ExternalCode::ServerNoAddress, 503, "server.no_address"},
+    {utils::exception::ExternalCode::ServerPairingFailed, 403, "server.pairing_failed"},
+    {utils::exception::ExternalCode::ServerDeviceLimit, 403, "server.device_limit"},
+    {utils::exception::ExternalCode::ServerUnknownDevice, 401, "server.unknown_device"},
+    {utils::exception::ExternalCode::ServerBadFrame, 400, "server.bad_frame"},
 };
 
 } // namespace

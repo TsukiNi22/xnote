@@ -51,6 +51,8 @@ struct Options {
     std::optional<std::filesystem::path> basesDir; // install folder: where the picker looks for bases and creates the new ones (none = see install_roots)
     std::optional<std::uint32_t> heartbeatTtl; // seconds without a heartbeat of the page before a sensitive base is wiped (none = 20)
     std::uint16_t port = 0; // port of the local server, 0 = random free port
+    std::string reach; // xnote serve: "lan", "tailscale" or "other" = the server mode too (empty = loopback only)
+    std::string bind; // the address of --bind
     std::string windowChoice = "auto"; // --window: auto, webview, app, browser or none (validated at the parsing, read by window::parse_choice)
     bool noWindow = false; // print the address instead of opening a window (the same as --window none)
     bool demo = false; // open a generated base of fake data

@@ -4,7 +4,7 @@
      XN.api.Error: Error with status (0 = no answer), code ("storage.conflict", "storage.read_only", "net.unreachable"...), message, info
      XN.api.use(transport), XN.api.transport(): who really talks (fetch to the server, or the fake backend of demo/)
        transport = { name, request({method, path, headers, body}) -> Promise<{status, body}>, events(onEvent) -> close() }
-     XN.api.setE2E({seal(text) -> Promise<text>, open(text) -> Promise<text>}) | null: server mode, every body is {"e2e": text}
+     server mode: XN.remote (11k-e2e.js) seals what goes through fetch(), and carries the upload and the events of this transport
      XN.api.events(onEvent) -> close(): the SSE stream (/events) as onEvent({type, data})
      XN.api.upload(path, file, {onProgress(sent, total), signal}) -> Promise<{status, data, rev}>: the binary variant (M4, POST /b/{b}/blobs):
        the raw bytes of a File, Content-Type of the file, no JSON wrap, progress; the same error mapping. transport.upload does it
@@ -17,7 +17,6 @@
     const EVENT_TYPES = ["change", "job", "table", "lock", "wipe", "heartbeat"]; // Names of the SSE events
     const api = (XN.api = { BASE: BASE });
     let transport = null;
-    let e2e = null;
 
     /* ---------- Error ---------- */
     function ApiError(status, code, message, info) {
@@ -34,8 +33,6 @@
     /* ---------- Transport ---------- */
     api.use = function (next) { transport = next || null; };
     api.transport = function () { return transport; };
-    api.setE2E = function (hook) { e2e = hook || null; };
-    api.e2e = function () { return e2e; };
 
     /* ?a=1&b=2 ; an array repeats its key (filter=...&filter=...), an empty value is left out */
     function queryString(query) {
@@ -65,15 +62,7 @@
         if (opts.rev !== undefined && opts.rev !== null) { headers["If-Match"] = String(opts.rev); }
         const url = BASE + path + queryString(opts.query);
         return Promise.resolve().then(function () {
-            if (opts.body === undefined || !e2e) { return opts.body; }
-            return e2e.seal(JSON.stringify(opts.body)).then(function (sealed) { return { e2e: sealed }; });
-        }).then(function (payload) {
-            return transport.request({ method: method, path: url, headers: headers, body: payload });
-        }, function (err) { throw ApiError(0, "net.e2e", "Sealing failed: " + (err && err.message)); }).then(function (res) {
-            if (e2e && res.body && typeof res.body.e2e === "string") {
-                return e2e.open(res.body.e2e).then(function (text) { return { status: res.status, body: JSON.parse(text) }; });
-            }
-            return res;
+            return transport.request({ method: method, path: url, headers: headers, body: opts.body });
         }).then(answer, function (err) {
             if (api.isError(err)) { throw err; }
             throw ApiError(0, "net.unreachable", err && err.message ? err.message : "The server does not answer");
@@ -88,7 +77,7 @@
     /* a browser gives no type to the 3D files (.glb .gltf .obj .stl): the server, which has no magic number for the text ones, needs it declared */
     const BY_NAME = { glb: "model/gltf-binary", gltf: "model/gltf+json", obj: "model/obj", stl: "model/stl" };
     api.typeOfName = function (name) { const m = /\.([a-z0-9]+)$/i.exec(name || ""); return (m && BY_NAME[m[1].toLowerCase()]) || "application/octet-stream"; };
-    /* the binary variant: no JSON, no E2E (server mode wraps it later), the file is streamed by the browser */
+    /* the binary variant: no JSON, the file is streamed by the browser (server mode: read whole and sealed) */
     api.upload = function (path, file, opts) {
         opts = opts || {};
         if (!transport || typeof transport.upload !== "function") { return Promise.reject(ApiError(0, "net.no_transport", "No API transport")); }
@@ -123,6 +112,7 @@
             },
             /* XMLHttpRequest, not fetch: only it reports the upload progress; the file is sent as it is (no multipart) */
             upload: function (req) {
+                if (XN.remote && XN.remote.active) { return XN.remote.upload(req); }
                 return new Promise(function (resolve, reject) {
                     const xhr = new XMLHttpRequest();
                     xhr.open(req.method, req.path, true);
@@ -141,6 +131,7 @@
                 });
             },
             events: function (onEvent) {
+                if (XN.remote && XN.remote.active) { return XN.remote.events(onEvent); }
                 if (typeof EventSource !== "function") { return function () {}; }
                 const source = new EventSource(BASE + "/events");
                 EVENT_TYPES.forEach(function (type) {

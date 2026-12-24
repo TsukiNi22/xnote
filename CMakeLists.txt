@@ -190,6 +190,8 @@ set(XNOTE_DEPS
     bcrypt_pbkdf
     pugixml
     md4c
+    monocypher
+    qrcodegen
     archive
     hpdf
     curl
@@ -316,6 +318,9 @@ foreach(target ${COMPILED_TARGETS})
     foreach(dep ${XNOTE_DEPS})
         target_link_libraries(${target} PRIVATE xnote::${dep})
     endforeach()
+    if(WIN32)
+        target_link_libraries(${target} PRIVATE iphlpapi) # addresses of the server mode
+    endif()
 endforeach()
 if(XNOTE_PACKAGE_LIB)
     target_link_libraries(${TARGET_LIB} PUBLIC utils::utils) # The users of the library need libutils too

@@ -45,13 +45,9 @@ File Description:
 
 namespace {
 
-const char* const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
-const char* const BLOB_UPLOAD = R"(/api/v1/b/[^/]+/blobs)"; // POST: a raw body of up to maxBlobBody bytes, streamed to the blob service
-const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install|vault/generate|b/[^/]+/export|import/(inspect|run)|migration/run))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
-const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
 const char* const HASH_UPLOAD = "/api/v1/vault/hash"; // POST: a raw body to hash, a non simple content type as the others
 constexpr std::string_view IMPORT_ROUTES = "/api/v1/import/"; // POST: a JSON line then the bytes of the file, its own limit
 constexpr std::size_t MAX_HASH_BODY = 64ULL << 20;
@@ -87,7 +83,7 @@ std::string media_type(const std::string& header)
 
 bool is_blob_upload(const httplib::Request& req)
 {
-    static const std::regex pattern(BLOB_UPLOAD);
+    static const std::regex pattern(xnote::server::BLOB_UPLOAD);
 
     return req.method == "POST" && std::regex_match(req.path, pattern);
 }
@@ -170,7 +166,7 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
         res.status = 200;
         res.set_header("Cache-Control", "no-store");
         res.set_header("Clear-Site-Data", "\"cache\", \"storage\"");
-        res.set_content(NEUTRAL_PAGE, "text/html; charset=utf-8");
+        res.set_content(xnote::server::NEUTRAL_PAGE, "text/html; charset=utf-8");
         return false;
     }
     if (!known) {
@@ -280,6 +276,12 @@ xnote::server::Server::~Server() noexcept
     this->stop();
 }
 
+void xnote::server::Server::publish(const std::string_view type, const std::string_view json)
+{
+    this->_hub.publish(type, json);
+    if (this->_mirror) this->_mirror(type, json);
+}
+
 xnote::server::Response xnote::server::Server::serve_(xnote::server::Request& request) const
 {
     try {
@@ -322,7 +324,7 @@ void xnote::server::Server::start(void)
     });
     http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
         (void)req;
-        if (!res.has_header("Content-Security-Policy")) res.set_header("Content-Security-Policy", CSP); // a blob answer sets a stricter one
+        if (!res.has_header("Content-Security-Policy")) res.set_header("Content-Security-Policy", xnote::server::CONTENT_POLICY); // a blob answer sets a stricter one
         res.set_header("X-Content-Type-Options", "nosniff");
         res.set_header("X-Frame-Options", "DENY");
         res.set_header("Referrer-Policy", "no-referrer");
@@ -350,7 +352,7 @@ void xnote::server::Server::start(void)
         stream(this->_hub, req, res);
     });
     // The upload of a blob: the body goes piece by piece to the handler (Request::stream), never whole in memory
-    http.Post(BLOB_UPLOAD, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+    http.Post(xnote::server::BLOB_UPLOAD, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
         xnote::server::Request request = convert(req);
 
         request.stream = [&reader](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
@@ -374,7 +376,7 @@ void xnote::server::Server::start(void)
         if (response.status >= 400) res.set_header("Connection", "close"); // the body may be half read: the connection is not reused
     });
     // Before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
-    http.Post(SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+    http.Post(xnote::server::SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
         const std::shared_ptr<xnote::crypto::SecureBuffer> secret = std::make_shared<xnote::crypto::SecureBuffer>();
         const bool imported = req.path.starts_with(IMPORT_ROUTES);
         const std::size_t limit = imported ? this->_config.maxImportBody : this->_config.maxSecretBody;

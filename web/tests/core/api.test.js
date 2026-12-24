@@ -1,6 +1,6 @@
 /* XN.api test (node, no dependency): node web/tests/core/api.test.js
    The JSON client against the fake backend of demo/fake-api.js: envelopes, If-Match, errors mapped to XN.api.Error, no answer,
-   the E2E hook of the server mode, cursor lists, the SSE stream. */
+   cursor lists, the SSE stream (the server mode: remote.test.js). */
 "use strict";
 
 const assert = require("assert");
@@ -154,29 +154,6 @@ check("no answer from the server: net.unreachable (status 0); no transport: net.
         t.api.use(null);
         return rejected(t.api.get("/session"));
     }).then(function (e) { assert.strictEqual(e.code, "net.no_transport"); });
-});
-
-check("server mode: every body is {e2e: text}, wrapped and unwrapped by XN.api, the routes stay the same", function () {
-    const hook = {
-        seal: function (text) { return Promise.resolve("sealed:" + Buffer.from(text).toString("base64")); },
-        open: function (text) { return Promise.resolve(Buffer.from(text.slice(7), "base64").toString()); },
-    };
-    const t = setup({ e2e: hook });
-    const seen = [];
-    const inner = t.server.transport.request;
-    t.api.use({ name: "spy", request: function (req) { seen.push(req.body); return inner(req).then(function (res) { seen.push(res.body); return res; }); }, events: t.server.transport.events });
-    t.api.setE2E(hook);
-    return t.api.post("/b/notebook/snippets", { author: "A", id: "sn-e2e", data: { title: "secret title" } }).then(function (res) {
-        assert.strictEqual(res.data.data.title, "secret title");
-        assert.strictEqual(Object.keys(seen[0]).join(), "e2e");
-        assert.strictEqual(Object.keys(seen[1]).join(), "e2e");
-        assert.ok(seen[0].e2e.indexOf("secret") < 0, "the title is not in clear in the request");
-        assert.strictEqual(t.server.records("notebook", "snippets").filter(function (r) { return r.id === "sn-e2e"; }).length, 1);
-        return t.api.get("/b/notebook/snippets/sn-e2e");
-    }).then(function (res) {
-        assert.strictEqual(res.data.data.title, "secret title");
-        t.api.setE2E(null);
-    });
 });
 
 check("the event stream gives {type, data} and can be closed", function () {

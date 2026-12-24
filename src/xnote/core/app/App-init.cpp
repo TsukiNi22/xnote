@@ -76,6 +76,13 @@ _nodiscard static std::optional<std::string> basesDirParsingHook(const std::stri
     return std::nullopt;
 }
 
+// Address of --bind: an IPv4 literal (checked whole when the listener starts)
+_nodiscard static std::optional<std::string> bindParsingHook(const std::string& option)
+{
+    if (option.empty() || option.find_first_not_of("0123456789.") != std::string::npos) return "Invalid address, an IPv4 address is expected, but got: " + option;
+    return std::nullopt;
+}
+
 // Base folder: any word that is not a flag nor the serve command, resolved when the base opens
 _nodiscard static std::optional<std::string> baseParsingHook(const std::string& option)
 {
@@ -97,6 +104,9 @@ void xnote::core::App::init(const int argc, const char* const argv[])
     parser.setFlag("no-window", {"", "", "no-window", ""}, {}, "Print the address instead of opening a window");
     parser.setFlag("window", {"", "", "window", ""}, {{"backend", true, windowParsingHook}}, "Window backend auto|webview|app|browser|none (default: auto)");
     parser.setFlag("port", {"p", "", "port", ""}, {{"port", true, portParsingHook}}, "Port of the local server (default: 0 = random)");
+    parser.setFlag("lan", {"", "", "lan", ""}, {}, "serve: also listen on the private network address, for paired devices");
+    parser.setFlag("tailscale", {"", "", "tailscale", ""}, {}, "serve: also listen on the Tailscale address, for paired devices");
+    parser.setFlag("bind", {"", "", "bind", ""}, {{"address", true, bindParsingHook}}, "serve: also listen on this IPv4 address, for paired devices (discouraged)");
     parser.setFlag("web-dir", {"", "", "web-dir", ""}, {{"folder", true, utils::arguments::defaultDirectoryParsingHook}}, "Serve the UI from this folder instead of the embedded one");
     parser.setFlag("bases-dir", {"", "", "bases-dir", ""}, {{"folder", true, basesDirParsingHook}}, "Install folder of the picker (default: bases next to the binary, else the user data folder)");
     parser.setFlag("heartbeat-ttl", {"", "", "heartbeat-ttl", ""}, {{"seconds", true, heartbeatParsingHook}}, "Seconds without a page heartbeat before a sensitive base is wiped (default: 20)");
@@ -132,13 +142,16 @@ void xnote::core::App::init(const int argc, const char* const argv[])
             {"serve", true},
             {"base", false},
             {"port", false},
+            {"lan", false},
+            {"tailscale", false},
+            {"bind", false},
             {"web-dir", false},
             {"bases-dir", false},
             {"heartbeat-ttl", false},
             {"demo", false},
             {"verbose", false},
         },
-        "xnote serve [base]: run the local server only"
+        "xnote serve [base]: run the local server only, --lan or --tailscale to reach it from a paired device"
     );
 
     // Only one usage can match: serve is never a base folder
@@ -155,7 +168,12 @@ void xnote::core::App::init(const int argc, const char* const argv[])
         else if (id == "no-window") this->_options.noWindow = true;
         else if (id == "window")    this->_options.windowChoice = value;
         else if (id == "port")      this->_options.port = static_cast<std::uint16_t>(std::stoul(value));
-        else if (id == "web-dir")   this->_options.webDir = std::filesystem::path(value);
+        else if (id == "lan")       this->_options.reach = "lan";
+        else if (id == "tailscale") this->_options.reach = "tailscale";
+        else if (id == "bind") {
+            this->_options.reach = "other";
+            this->_options.bind = value;
+        } else if (id == "web-dir")   this->_options.webDir = std::filesystem::path(value);
         else if (id == "bases-dir") this->_options.basesDir = std::filesystem::path(value);
         else if (id == "heartbeat-ttl") this->_options.heartbeatTtl = static_cast<std::uint32_t>(std::stoul(value));
         else if (id == "demo")      this->_options.demo = true;

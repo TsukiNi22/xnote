@@ -59,6 +59,7 @@ struct Request {
     std::string body; // empty for the routes of a secret body (secret below)
     std::function<void(const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer)> stream; // POST /api/v1/b/{b}/blobs only: reads the body piece by piece into the consumer (cpp-httplib ContentReader; an exception of the consumer stops the read and is thrown again here); Request::body stays empty; empty elsewhere
     bool ai = false; // made by an MCP tool, never set from the network: its writes are tagged `ai` in the history
+    bool remote = false; // came through the sealed tunnel of a paired device
     std::shared_ptr<xnote::crypto::SecureBuffer> secret; // POST /api/v1/bases and POST /api/v1/bases/{b}/unlock: the raw body, streamed straight in (no std::string copy); nullptr elsewhere
 };
 
@@ -80,7 +81,7 @@ struct Response {
 };
 
 struct ServerConfig {
-    std::string host = "127.0.0.1"; // loopback only until the server mode (milestone M10)
+    std::string host = "127.0.0.1"; // loopback only: the server mode has its own listener (server/e2e)
     std::uint16_t port = 0; // 0 = random free port
     std::size_t maxBody = 8 << 20; // bytes of a request body (413 above; blobs get their own route)
     std::uint64_t maxBlobBody = 4ULL << 30; // bytes of the body of POST /api/v1/b/{b}/blobs (413 above); httplib's own limit is raised to it, the other routes keep maxBody through Content-Length (a chunked body is refused there)
@@ -90,6 +91,15 @@ struct ServerConfig {
     std::size_t maxStreams = 3; // open /events streams at once (503 above)
     std::chrono::seconds ticketTtl = std::chrono::seconds(30); // life of a launch ticket
 };
+
+//----------------------------------------------------------------//
+/* DEFINE */
+
+// Shared by the loopback listener and the one of the server mode
+inline constexpr const char* CONTENT_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+inline constexpr const char* NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n"; // what a wiped page becomes
+inline constexpr const char* BLOB_UPLOAD = R"(/api/v1/b/[^/]+/blobs)"; // POST: a raw body of up to maxBlobBody bytes, streamed to the blob service
+inline constexpr const char* SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install|vault/generate|b/[^/]+/export|import/(inspect|run)|migration/run))"; // POST bodies holding a passphrase: only ever in a SecureBuffer
 
 //----------------------------------------------------------------//
 /* TYPEDEF */

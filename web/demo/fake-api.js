@@ -1,6 +1,6 @@
 /* xnote - FAKE BACKEND of the JSON API, in memory: the same routes, envelopes, revisions and errors as the server
    (docs/dev/ARCHITECTURE.md, section 6: the contract), so the UI and its node tests run without the server (file:// page, ?api=fake, tests).
-     const server = XN.fakeApi.create({ notebook: dataSet }, { e2e: {seal, open} });
+     const server = XN.fakeApi.create({ notebook: dataSet });
      server.transport                          what XN.api.use() takes
      server.records(base, kind) / server.rev(base, kind, id)   what the "server" holds (tests)
      server.external(base, kind, id, data|null, author)        a change made elsewhere (MCP, another device): data null deletes it
@@ -35,7 +35,7 @@
 
     fakeApi.create = function (sets, opts) {
         opts = opts || {};
-        const server = { log: [], readOnly: false, e2e: opts.e2e || null, role: opts.role || "owner", appRole: opts.appRole || (opts.role === "main" ? "main" : "launcher"), windowKind: opts.windowKind || null,
+        const server = { log: [], readOnly: false, role: opts.role || "owner", appRole: opts.appRole || (opts.role === "main" ? "main" : "launcher"), windowKind: opts.windowKind || null,
             revoked: false, beats: 0, autoJobs: true, binaries: { linux: true, windows: true }, launched: [], installed: [], found: [], failJob: null };
         const bases = {}; // id -> {info, kinds: {kind: [{id, rev, created, updated, data}]}}
         const listeners = [];
@@ -495,18 +495,11 @@
 
         /* ---------- Transport ---------- */
         function handle(req) {
-            let body = req.body;
-            const wrapped = server.e2e && body && typeof body.e2e === "string";
+            const body = req.body;
             return Promise.resolve().then(function () {
-                if (wrapped) { return server.e2e.open(body.e2e).then(function (text) { body = JSON.parse(text); }); }
-                return null;
-            }).then(function () {
                 server.log.push({ method: req.method, path: req.path, ifMatch: req.headers["If-Match"], body: body === undefined ? undefined : clone(body) });
                 if (failure) { const f = failure; failure = null; return fail(f.status, f.code, f.message); }
                 return route({ method: req.method, path: req.path, headers: req.headers, body: body });
-            }).then(function (res) {
-                if (!server.e2e) { return res; }
-                return server.e2e.seal(JSON.stringify(res.body)).then(function (sealed) { return { status: res.status, body: { e2e: sealed } }; });
             });
         }
         server.transport = {

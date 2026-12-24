@@ -19,14 +19,17 @@ File Description:
 
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/server/e2e/Invite.hpp"
 #include "xnote/core/app/Signals.hpp"
 #include "xnote/core/app/Wiring.hpp"
 #include "xnote/core/base/Roots.hpp"
 #include "xnote/install/Levels.hpp"
 #include "xnote/core/app/Front.hpp"
+#include "xnote/tty/ITerminal.hpp"
 #include "xnote/storage/Base.hpp"
 #include <x/app/paths/Paths.hpp>
 #include <filesystem>
+#include <iostream>
 #include <cstdlib>
 #include <string>
 
@@ -86,7 +89,10 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
 
     // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
     steps.announce = [this]() {this->server.publish("wipe", "{}");};
-    steps.revoke = [this]() {this->server.revoke();};
+    steps.revoke = [this]() {
+        this->server.revoke();
+        this->remote->revoke();
+    };
     steps.close = std::move(stop);
     // zero: every unlocked sealed or sensitive base of the catalog, without a final save; lock: one of them, saved first (the idle lock)
     steps.zero = [this]() {
@@ -120,6 +126,11 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     this->server.setFallback([this](const xnote::server::Request& request) {return this->assets.serve(request);});
     this->guard->setOnSensitive([this]() {this->assets.setNoStore();});
     this->server.setObserver([this](const xnote::server::Request& request) {this->guard->observe(request);});
+
+    // The server mode: its own listener, the pairing and the tunnel; a tunnelled request is a request of this server
+    this->remote = std::make_unique<xnote::server::e2e::Remote>(xnote::server::ServerConfig{}, [this](xnote::server::Request& request) {return this->server.handle(request);});
+    this->remote->setAssets([this](const xnote::server::Request& request) {return this->assets.serve(request);}); // not observed: an unpaired device keeps nothing alive
+    this->server.setMirror([this](const std::string_view type, const std::string_view json) {this->remote->publish(type, json);});
 
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
     this->session.version = XNOTE_VERSION;
@@ -190,16 +201,42 @@ void xnote::core::Wiring::mount(const std::string& windowKind, const std::string
     this->mcpRoutes = std::make_unique<xnote::api::McpRoutes>(this->api);
     this->mcpRoutes->setPublisher([this](const std::string_view type, const std::string_view json) {this->server.publish(type, json);});
     this->mcpRoutes->install(this->server.getRouter());
+    this->remoteRoutes = std::make_unique<xnote::api::RemoteRoutes>(*this->remote);
+    this->remoteRoutes->install(this->server.getRouter());
     this->guard->install(this->server.getRouter());
 }
 
 xnote::core::Service xnote::core::Wiring::service(void)
 {
     return {
-        [this]() {this->server.start(); this->guard->start();},
+        [this]() {
+            this->server.start();
+            this->guard->start();
+            if (!this->_options.reach.empty()) this->serveRemote_();
+        },
         [this]() {return this->server.getLaunchUrl();},
-        [this]() {this->guard->stop(); this->server.stop();},
+        [this]() {
+            this->guard->stop();
+            this->remote->stop();
+            this->server.stop();
+        },
     };
+}
+
+// xnote serve --lan, --tailscale or --bind: the code is shown here, at the start and each time it changes
+void xnote::core::Wiring::serveRemote_(void)
+{
+    xnote::server::e2e::Remote* listener = this->remote.get();
+
+    listener->getPairing().setAnnounce([listener](const std::string_view code) {
+        std::cout << xnote::server::e2e::invite_text(listener->getUrl(), code, xnote::tty::is_terminal()) << std::flush;
+    });
+    this->remoteRoutes->enable(this->_options.reach, this->_options.bind, this->_options.port);
+}
+
+xnote::core::Wiring::~Wiring()
+{
+    if (this->remote) this->remote->stop();
 }
 
 void xnote::core::Wiring::finish(void)

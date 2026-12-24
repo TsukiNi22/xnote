@@ -5,7 +5,6 @@
     "use strict";
 
     const XN = window.XN;
-    if (!XN.store.isLive) { return; }
     const h = XN.h;
     const app = XN.app;
 
@@ -19,6 +18,8 @@
             "web.mcp.start": "Démarrer", "web.mcp.restart": "Redémarrer avec ces réglages", "web.mcp.stop": "Arrêter", "web.mcp.reload": "Actualiser", "web.mcp.port": "Port (vide : un port libre)",
         },
     });
+
+    if (!XN.store.isLive) { return; }
 
     let data = null; // { base, state, log, inbox } once loaded
     let loading = false;

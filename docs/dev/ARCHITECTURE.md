@@ -485,8 +485,9 @@ content or which blob a record uses. A duress base lists the blobs of both regio
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store` (unless the answer sets its own, as the assets do).
 - The ticket is 32 random bytes (hex), compared in constant time, and dies on its first use, right or wrong. `GET /?ticket=`
   answers 302 to `/` with the cookie (`xn_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`).
-- Server mode (LAN / Tailscale): after CPace pairing, every body is `{"e2e": "<base64 nonce + ciphertext>"}`;
-  `XN.api` wraps and unwraps, the routes stay the same.
+- Server mode (LAN / Tailscale): a second listener apart from the loopback one, which gives nothing but the page until
+  CPace pairing; then every request (method, path, query, body), answer and event goes through one sealed tunnel, the
+  routes inside stay the same (`docs/dev/api/M10.md`).
 
 ### Conventions
 - Success: `{"data": ..., "rev": <n>}`. Error: HTTP status and `{"error": {"code": "storage.conflict", "message": ..., "info": ...}}`.
@@ -952,7 +953,7 @@ Every write gets the given `author` and the `ai` tag in `revisions`.
 ## 8. Web UI: from `poc/` to `web/`
 1. Task 1.C copies `poc/` of branch `poc` to `web/` on `main`, with its node tests; `SPEC.md` and `ARCHITECTURE.md`
    go to `docs/dev/SPEC.md` and `docs/dev/UI.md`.
-2. `XN.api` wraps `fetch` (cookie, JSON, errors, E2E hook). `XN.store` caches each kind, filled by the API and
+2. `XN.api` wraps `fetch` (cookie, JSON, errors; server mode: `XN.remote` seals it). `XN.store` caches each kind, filled by the API and
    updated by `/events`.
 3. `XN.data.get(mode)` keeps its synchronous contract on `XN.store`. The router awaits `XN.store.load(mode)` before a
    render, so the views change little.

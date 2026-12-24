@@ -19,6 +19,7 @@ File Description:
 
 #include "xnote/core/Licenses.hpp"
 #include <gtest/gtest.h>
+#include <qrcodegen.hpp>
 #include <string_view>
 #include <pugixml.hpp>
 #include <md4c-html.h>
@@ -112,4 +113,18 @@ TEST(ThirdParty, HttplibVersion) {
 TEST(ThirdParty, Blake3Version) {
     EXPECT_STREQ(blake3_version(), "1.8.9");
     EXPECT_EQ(listedVersion("BLAKE3"), blake3_version());
+}
+
+/* ------------------------------- Server mode ------------------------------- */
+
+// Monocypher has no version macro: the crypto itself is checked against its vectors (xnote/server/Pake.cpp)
+TEST(ThirdParty, ServerModeVersions) {
+    EXPECT_EQ(listedVersion("Monocypher"), "4.0.3");
+    EXPECT_EQ(listedVersion("QR Code generator"), "1.8.0");
+    EXPECT_EQ(listedVersion("noble-curves"), "1.9.7");
+    EXPECT_EQ(listedVersion("noble-ciphers"), "1.3.0");
+}
+
+TEST(ThirdParty, QrCodeEncodes) {
+    EXPECT_GE(qrcodegen::QrCode::encodeText("http://192.0.2.7:8080/#pair=ABCDEF23", qrcodegen::QrCode::Ecc::LOW).getSize(), 21);
 }

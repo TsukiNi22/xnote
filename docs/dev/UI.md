@@ -153,8 +153,8 @@ All in `js/core/`, styles of these widgets in `css/shared.css`. Use them instead
 The data of the Notebook comes from the server; the other modes still read their demo data.
 - `XN.api.request(method, path, {body, rev, query})` (and `get`, `post`, `put`, `patch`, `del`) calls `/api/v1` and gives the
   envelope `{status, data, rev, next}`. A refused call rejects with an `XN.api.Error` (`status`, `code`, `message`, `info`;
-  `status` 0 and `net.unreachable` when the server does not answer). `rev` becomes `If-Match`. `XN.api.setE2E({seal, open})`
-  wraps every body in `{"e2e": text}` (server mode). `XN.api.use(transport)` picks who talks: `XN.api.fetchTransport()` (the real
+  `status` 0 and `net.unreachable` when the server does not answer). `rev` becomes `If-Match`. In server mode `XN.remote`
+  (`core/data/11k-e2e.js`) seals what `fetch` carries and takes over the upload and the events. `XN.api.use(transport)` picks who talks: `XN.api.fetchTransport()` (the real
   server: `fetch` with the window cookie, `EventSource` on `/events`) or the fake backend.
 - `XN.store` keeps one array per kind in the data set `XN.data.get(mode)` and sends what the views change. The views edit the
   records in place and call `XN.bus.emit("data", {mode})` (`nb.touch()`); the store compares each record with the last state the

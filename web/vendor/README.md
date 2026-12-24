@@ -53,7 +53,20 @@ import map (an inline script, refused by the CSP). In each of these files that o
 - Give the viewer the bytes of `GET /api/v1/b/{b}/blobs/{id}` (`fetch`, then an `ArrayBuffer`): never a `data:` or a cross-origin URL.
 - The decoded pages and meshes live in the page, out of reach of xnote's zeroing: the reload on lock is the mitigation.
 
+## noble (server mode: pairing and end-to-end encryption in the page)
+
+| Library | Version | License | Source (release asset, unchanged) | SHA-256 |
+|---|---|---|---|---|
+| noble-curves | 1.9.7 | MIT (`noble/LICENSE-curves`) | https://github.com/paulmillr/noble-curves/releases/download/1.9.7/noble-curves.js | `7b61d17b926c59f0a25fde8cea36a1e399b217786d6a8e4e6e00e5033cc7a48e` |
+| noble-ciphers | 1.3.0 | MIT (`noble/LICENSE-ciphers`) | https://github.com/paulmillr/noble-ciphers/releases/download/1.3.0/noble-ciphers.js | `c12a82647dfacb28a4e544e8c3b3dbe50c387efea13aa9a139fb3da40d92aabe` |
+
+| File | SHA-256 |
+|---|---|
+| `noble/LICENSE-ciphers` | `f36671a5487c9c5050efacb58011c37c24c55a889803cb036cf9d9a6347c1e2d` |
+| `noble/LICENSE-curves` | `4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec` |
+| `noble/noble-ciphers.js` | `c12a82647dfacb28a4e544e8c3b3dbe50c387efea13aa9a139fb3da40d92aabe` |
+| `noble/noble-curves.js` | `7b61d17b926c59f0a25fde8cea36a1e399b217786d6a8e4e6e00e5033cc7a48e` |
+
 ## Update
 Download the new tarball into an empty folder, unpack it, copy the same files, redo the one change, recompute the table
 (`web/tests/vendor.test.js` fails until this page and the files agree), and update `THIRD_PARTY_NOTICES.md` through the release task.
-
