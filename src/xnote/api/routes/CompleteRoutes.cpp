@@ -29,6 +29,7 @@ File Description:
 #include "xnote/search/complete/Merge.hpp"
 #include "xnote/storage/BaseWorker.hpp"
 #include "xnote/storage/Repository.hpp"
+#include "xnote/vault/entry/Entry.hpp"
 #include "xnote/api/IWorkerAccess.hpp"
 #include "xnote/search/SearchType.hpp"
 #include "xnote/api/wire/Errors.hpp"
@@ -191,6 +192,8 @@ xnote::server::Response xnote::api::CompleteRoutes::complete_(const xnote::serve
     if (*field == xnote::search::complete::Field::Value) {
         if (kinds.size() != 1) HistoryTools::badRequest("kinds: exactly one kind for value");
         value.kind = kinds.front();
+        // the values of a path are read as stored: the masked fields of a vault entry would come out
+        if (xnote::vault::entry::applies(target.info.mode, value.kind)) HistoryTools::badRequest("value: not for the entries of a vault");
         value.path = xnote::search::complete::Complete::path(HistoryTools::query(request, "prop"));
         value.table = HistoryTools::query(request, "table");
         if (value.path.empty()) HistoryTools::badRequest("prop: a dot path of 1 to 4 names");

@@ -378,6 +378,23 @@ TEST_P(CompleteRoutesTest, TheCompletion) {
     EXPECT_EQ(this->call(Method::Get, "/b/nope/complete?q=a").status, 404);
 }
 
+TEST_P(CompleteRoutesTest, NoValueOfAVaultEntry) {
+    xnote::api::BaseInfo safe;
+
+    safe.id = "safe";
+    safe.name = "Accounts example";
+    safe.mode = "vault";
+    this->_api.addBase(safe, *this->_otherStore);
+    (void)this->_otherStore->create("entries", "mail", "{\"type\":\"account\",\"title\":\"Example mail\",\"notes\":\"hidden-note\",\"noteHidden\":true,\"totp\":{\"secret\":\"GEZDGNBVGY3TQOJQ\"}}", this->_me);
+    for (const std::string prop: {"totp.secret", "notes", "title"}) {
+        const xnote::server::Response response = this->call(Method::Get, "/b/safe/complete?field=value&kinds=entries&prop=" + prop);
+
+        EXPECT_EQ(response.status, 400) << prop;
+        EXPECT_FALSE(has(response.body, "GEZDGNBVGY3TQOJQ")) << response.body;
+        EXPECT_FALSE(has(response.body, "hidden-note")) << response.body;
+    }
+}
+
 TEST_P(CompleteRoutesTest, RelatedAndClassify) {
     const xnote::server::Response related = this->call(Method::Get, "/b/main/search/related?kind=pages&id=p1");
 
