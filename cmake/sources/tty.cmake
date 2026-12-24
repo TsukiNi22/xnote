@@ -25,12 +25,12 @@ set(SRC_TTY
 # Platform files: one per system, same functions
 if(WIN32)
     list(APPEND SRC_TTY
-        src/xnote/tty/windows/Terminal.cpp
-        src/xnote/tty/windows/Editor.cpp
+        src/xnote/tty/platform/windows/Terminal.cpp
+        src/xnote/tty/platform/windows/Editor.cpp
     )
 else()
     list(APPEND SRC_TTY
-        src/xnote/tty/linux/Terminal.cpp
-        src/xnote/tty/linux/Editor.cpp
+        src/xnote/tty/platform/linux/Terminal.cpp
+        src/xnote/tty/platform/linux/Editor.cpp
     )
 endif()

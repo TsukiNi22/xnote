@@ -17,12 +17,12 @@ set(SRC_CRYPTO
 # Platform files: one per system, same functions (page lock, process hardening)
 if(WIN32)
     list(APPEND SRC_CRYPTO
-        src/xnote/crypto/windows/PageLock.cpp
-        src/xnote/crypto/windows/Hardening.cpp
+        src/xnote/crypto/platform/windows/PageLock.cpp
+        src/xnote/crypto/platform/windows/Hardening.cpp
     )
 else()
     list(APPEND SRC_CRYPTO
-        src/xnote/crypto/linux/PageLock.cpp
-        src/xnote/crypto/linux/Hardening.cpp
+        src/xnote/crypto/platform/linux/PageLock.cpp
+        src/xnote/crypto/platform/linux/Hardening.cpp
     )
 endif()

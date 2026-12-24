@@ -243,11 +243,7 @@ osint::Answer osint::ToolRunner::run(const osint::LookupRequest& request) const
     options.limit = OUTPUT_MAX;
     const Scratch scratch(this->_folder);
     std::string command = program->string();
-    #if !defined(_WIN32)
-        // env gives the child its folder and its TMPDIR
-        args.insert(args.begin(), {"-C", scratch.path().string(), "TMPDIR=" + scratch.path().string(), command});
-        command = "env";
-    #endif
+    osint::run_in_folder(command, args, scratch.path());
     const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + options.timeout;
     x::app::Command child(command, args, options); // killed when this leaves before its end
     std::string output;

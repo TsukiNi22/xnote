@@ -71,8 +71,9 @@ xnote::install::TargetsConfig targets_of(const xnote::install::RoleFacts& facts)
 
 /* ------------------------------- Wiring ------------------------------- */
 
-xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<void(void)> stop):
+xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr<xnote::server::IAssets> pages, std::function<void(void)> stop):
     _options(options),
+    assets(std::move(pages)),
     server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = options.port}),
     facts(facts_of(options)),
     role(xnote::install::Roles::detect(this->facts, this->opener)),
@@ -85,7 +86,8 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     xnote::guard::GuardConfig config;
 
     // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
-    if (options.webDir.has_value()) this->assets.setWebDir(*options.webDir);
+    if (this->assets == nullptr) throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "no web UI given to the run");
+    if (options.webDir.has_value()) this->assets->setWebDir(*options.webDir);
 
     // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
     steps.announce = [this]() {this->server.publish("wipe", "{}");};
@@ -123,13 +125,13 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::function<v
     this->guard = std::make_unique<xnote::guard::Guard>(config, std::move(steps), xnote::guard::Sources{});
 
     // The web UI answers every GET that is not an API route (one handler, not one route per file)
-    this->server.setFallback([this](const xnote::server::Request& request) {return this->assets.serve(request);});
-    this->guard->setOnSensitive([this]() {this->assets.setNoStore();});
+    this->server.setFallback([this](const xnote::server::Request& request) {return this->assets->serve(request);});
+    this->guard->setOnSensitive([this]() {this->assets->setNoStore();});
     this->server.setObserver([this](const xnote::server::Request& request) {this->guard->observe(request);});
 
     // The server mode: its own listener, the pairing and the tunnel; a tunnelled request is a request of this server
     this->remote = std::make_unique<xnote::server::e2e::Remote>(xnote::server::ServerConfig{}, [this](xnote::server::Request& request) {return this->server.handle(request);});
-    this->remote->setAssets([this](const xnote::server::Request& request) {return this->assets.serve(request);}); // not observed: an unpaired device keeps nothing alive
+    this->remote->setAssets([this](const xnote::server::Request& request) {return this->assets->serve(request);}); // not observed: an unpaired device keeps nothing alive
     this->server.setMirror([this](const std::string_view type, const std::string_view json) {this->remote->publish(type, json);});
 
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream

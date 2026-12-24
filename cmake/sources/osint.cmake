@@ -6,3 +6,10 @@ set(SRC_OSINT
     src/xnote/osint/Parsers.cpp
     src/xnote/osint/Tools.cpp
 )
+
+# Platform files: one per system, same functions
+if(WIN32)
+    list(APPEND SRC_OSINT src/xnote/osint/platform/windows/Folder.cpp)
+else()
+    list(APPEND SRC_OSINT src/xnote/osint/platform/linux/Folder.cpp)
+endif()

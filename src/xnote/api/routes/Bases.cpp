@@ -244,7 +244,7 @@ xnote::server::Response xnote::api::Api::lockBase_(const xnote::server::Request&
     if (this->_catalog == nullptr) throw ErrorException(ExternalCode::ServerNotFound);
     const std::string id = request.params.at("b");
 
-    this->_catalog->find(id); // ApiBaseNotFound, InstallBaseDestroyed
+    (void)this->_catalog->find(id); // ApiBaseNotFound, InstallBaseDestroyed
     this->lockBase(id);
     xnote::api::BaseInfo info = to_info(this->_catalog->find(id));
     xnote::server::Response response = base_response(info, 200);

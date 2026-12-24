@@ -48,7 +48,7 @@ class IRecordStore {
         _cold virtual void setListener(std::function<void(const xnote::storage::Change&)> listener) = 0; // after each committed write, on any thread
 
         // ------------ Function ---------- //
-        _hot _nodiscard virtual std::vector<xnote::storage::Edge> getBacklinks(const xnote::storage::Ref& to) const {return {};}; // the edges that point at this record (none for a store that keeps no edges)
+        _hot _nodiscard virtual std::vector<xnote::storage::Edge> getBacklinks(_unused const xnote::storage::Ref& to) const {return {};}; // the edges that point at this record (none for a store that keeps no edges)
 
         // ------------ Operator ---------- //
         IRecordStore& operator=(const IRecordStore& other) = delete;

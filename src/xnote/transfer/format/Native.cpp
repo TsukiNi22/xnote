@@ -266,10 +266,3 @@ Dataset xnote::transfer::format::native::readJson(const std::string_view text)
     }
     return dataset;
 }
-
-bool xnote::transfer::format::native::isJson(const std::string_view text)
-{
-    const std::optional<Doc> doc = Doc::parse(text);
-
-    return doc && Doc::text(doc->root(), "format").value_or("") == "xnote";
-}

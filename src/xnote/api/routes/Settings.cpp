@@ -86,7 +86,7 @@ xnote::server::Response xnote::api::Api::scanBases_(const xnote::server::Request
         const std::optional<std::string> path = xnote::api::BasesBody::optString(json, "path");
 
         if (path) {
-            const fs::path folder = xnote::install::Targets::normalize(fs::u8path(*path));
+            const fs::path folder = xnote::install::Targets::normalize(fs::path(std::u8string(path->begin(), path->end())));
 
             if (!fs::is_directory(folder, error)) throw ErrorException(ExternalCode::InstallInvalidTarget, "not a folder");
             places = {folder, folder / "bases"};

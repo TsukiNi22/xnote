@@ -43,6 +43,7 @@ File Description:
     #include "../../net/http/CurlClient.hpp"             // xnote::net::http::CurlClient
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
     #include "../../net/tor/TorService.hpp"              // xnote::net::tor::TorService
+    #include "../../server/IAssets.hpp"               // xnote::server::IAssets
     #include "../../server/e2e/Remote.hpp"               // xnote::server::e2e::Remote
     #include "../../server/Server.hpp"                   // xnote::server::Server
     #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
@@ -50,7 +51,6 @@ File Description:
     #include "../../guard/Guard.hpp"                     // xnote::guard::Guard
     #include "../../api/ApiType.hpp"                     // xnote::api::SessionInfo
     #include "../base/OpenBase.hpp"                      // xnote::core::OpenBase
-    #include "../../ui/Assets.hpp"                       // xnote::ui::Assets
     #include "../../api/Api.hpp"                         // xnote::api::Api
     #include "../CoreType.hpp"                           // xnote::core::Options, Service
     #include <functional>                                // std::function
@@ -73,7 +73,7 @@ class Wiring {
         _cold void serveRemote_(void); // the server mode asked on the command line, after the start
 
     public:
-        xnote::ui::Assets assets;
+        const std::shared_ptr<xnote::server::IAssets> assets; // the web UI, given by the application
         xnote::server::Server server;
         std::unique_ptr<xnote::server::e2e::Remote> remote; // the listener of the server mode, off until asked; stopped by the destructor before the routes end
         xnote::api::Api api;
@@ -113,7 +113,7 @@ class Wiring {
         Wiring& operator=(Wiring&& other) = delete;
 
         // ---------- Constructor --------- //
-        Wiring(const xnote::core::Options& options, std::function<void(void)> stop);
+        Wiring(const xnote::core::Options& options, std::shared_ptr<xnote::server::IAssets> pages, std::function<void(void)> stop); // pages: not null (InvalidArgument)
         Wiring(const Wiring& other) = delete;
         Wiring(Wiring&& other) = delete;
 

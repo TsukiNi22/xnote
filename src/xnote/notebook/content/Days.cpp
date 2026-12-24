@@ -19,6 +19,7 @@ File Description:
 \**************************************************************/
 
 #include "xnote/notebook/content/Days.hpp"
+#include <x/app/system.hpp>
 #include <string_view>
 #include <cstdint>
 #include <cstdio>
@@ -74,14 +75,9 @@ std::string xnote::notebook::Days::week(const std::string_view date)
 std::string xnote::notebook::Days::clock(void)
 {
     const std::time_t now = std::time(nullptr);
-    std::tm local{};
+    const std::tm local = x::app::local_time(now); // thread safe on every system
     char text[8] = {0};
 
-    #ifdef _WIN32
-        localtime_s(&local, &now);
-    #else
-        localtime_r(&now, &local);
-    #endif
     (void)std::strftime(text, sizeof(text), "%H:%M", &local);
     return text;
 }

@@ -22,7 +22,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureBuffer.hpp"
-#include "xnote/api/wire/Errors.hpp"
+#include "xnote/server/Listen.hpp"
+#include "xnote/server/wire/Errors.hpp"
 #include "xnote/server/Server.hpp"
 #include <string_view>
 #include <functional>
@@ -139,7 +140,7 @@ xnote::server::Request convert(const httplib::Request& req)
 // false = refuse: res is filled
 bool refuse(httplib::Response& res, const int status, const std::string_view code, const std::string_view message)
 {
-    reply(res, xnote::api::Errors::response(status, code, message));
+    reply(res, xnote::server::Errors::response(status, code, message));
     return false;
 }
 
@@ -230,7 +231,7 @@ void stream(xnote::server::EventHub& hub, const httplib::Request& req, httplib::
     const std::function<bool(void)> closed = req.is_connection_closed;
 
     if (!events) {
-        reply(res, xnote::api::Errors::response(503, "server.too_many_streams", "too many open event streams"));
+        reply(res, xnote::server::Errors::response(503, "server.too_many_streams", "too many open event streams"));
         return;
     }
     res.set_header("Cache-Control", "no-store");
@@ -290,7 +291,7 @@ xnote::server::Response xnote::server::Server::serve_(xnote::server::Request& re
             return this->_fallback(request);
         return this->_router.dispatch(request);
     } catch (...) {
-        return xnote::api::Errors::fromCurrent();
+        return xnote::server::Errors::fromCurrent();
     }
 }
 
@@ -313,11 +314,7 @@ void xnote::server::Server::start(void)
     http.set_tcp_nodelay(true);
     http.set_socket_options([](socket_t sock) {
         // never SO_REUSEPORT (the httplib default): another process of the user could share the port and read the requests
-        #ifdef _WIN32
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
-        #else
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
-        #endif
+        httplib::set_socket_opt(sock, SOL_SOCKET, xnote::server::listen_option(), 1);
     });
     http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
         return check(this->_access, this->_config, this->_handoff, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
@@ -335,17 +332,17 @@ void xnote::server::Server::start(void)
     http.set_error_handler([](const httplib::Request& req, httplib::Response& res) { // httplib's own refusals (limits, bad syntax)
         (void)req;
         if (!res.body.empty()) return;
-        if (res.status == 413) reply(res, xnote::api::Errors::response(413, "server.payload_too_large", "the request body is too large"));
-        else if (res.status == 416) reply(res, xnote::api::Errors::response(416, "storage.blob_range", "the range is outside the blob"));
-        else if (res.status < 500) reply(res, xnote::api::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
-        else reply(res, xnote::api::Errors::response(res.status, "server.internal", "internal error"));
+        if (res.status == 413) reply(res, xnote::server::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+        else if (res.status == 416) reply(res, xnote::server::Errors::response(416, "storage.blob_range", "the range is outside the blob"));
+        else if (res.status < 500) reply(res, xnote::server::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
+        else reply(res, xnote::server::Errors::response(res.status, "server.internal", "internal error"));
     });
     http.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr error) {
         (void)req;
         try {
             std::rethrow_exception(error);
         } catch (...) {
-            reply(res, xnote::api::Errors::fromCurrent());
+            reply(res, xnote::server::Errors::fromCurrent());
         }
     });
     http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
@@ -395,11 +392,11 @@ void xnote::server::Server::start(void)
         });
         scrub_stack();
         if (tooLarge) {
-            reply(res, xnote::api::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+            reply(res, xnote::server::Errors::response(413, "server.payload_too_large", "the request body is too large"));
             return;
         }
         if (!read) {
-            reply(res, xnote::api::Errors::response(400, "api.bad_request", "the request body could not be read"));
+            reply(res, xnote::server::Errors::response(400, "api.bad_request", "the request body could not be read"));
             return;
         }
         xnote::server::Request request = convert(req);

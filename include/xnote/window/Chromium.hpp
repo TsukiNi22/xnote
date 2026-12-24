@@ -39,8 +39,12 @@ namespace xnote::window { // namespace start
 /* FUNCTION */
 
 // Root of the RAM profiles. Linux: $XDG_RUNTIME_DIR (a tmpfs), else /dev/shm. Windows: the temp folder (a disk), refused (WindowProfileRefused) when sensitive.
-// WindowProfileFailed when no usable folder exists. Defined by window/linux/ProfileRoot.cpp or window/windows/ProfileRoot.cpp
+// WindowProfileFailed when no usable folder exists. Defined by window/platform/<os>/ProfileRoot.cpp
 _cold _nodiscard std::filesystem::path profile_root(const bool sensitive);
+
+// Separator of the folders of the PATH, and whether a regular file can be started (Linux: an execute bit). Per system
+_cold _nodiscard char path_separator(void) noexcept;
+_cold _nodiscard bool is_executable(const std::filesystem::file_status& status) noexcept;
 
 // The first of these names found in the PATH (Linux: chromium, chromium-browser, google-chrome, brave-browser...; Windows: given by 3.B, Edge first); empty: none
 _cold _nodiscard std::filesystem::path find_executable(const std::vector<std::string>& names, const std::string_view pathList);

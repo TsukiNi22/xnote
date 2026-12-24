@@ -49,9 +49,5 @@ std::string xnote::tty::editor_command(void)
 
         if (value != nullptr && value[0] != '\0') return value;
     }
-    #ifdef _WIN32
-        return "notepad";
-    #else
-        return "vi";
-    #endif
+    return xnote::tty::default_editor();
 }

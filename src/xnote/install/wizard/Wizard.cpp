@@ -18,17 +18,12 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#ifdef _WIN32
-    #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
-    #include <io.h>
-#else
-    #include <unistd.h>
-    #include <fcntl.h>
-#endif
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/install/wizard/Platform.hpp"
 #include "xnote/install/wizard/Wizard.hpp"
+#include "xnote/storage/sealed/File.hpp"
 #include "xnote/install/BaseCatalog.hpp"
 #include "xnote/install/Levels.hpp"
 #include <system_error>
@@ -50,19 +45,6 @@ using utils::exception::ExternalCode;
 /* ------------------------------- helpers ------------------------------- */
 
 namespace {
-
-void sync_folder(const fs::path& folder)
-{
-    #ifndef _WIN32
-        const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-
-        if (fd < 0) return;
-        (void)::fsync(fd);
-        (void)::close(fd);
-    #else
-        (void)folder; // a rename is flushed with its file
-    #endif
-}
 
 [[noreturn]] void io_error(void)
 {
@@ -163,11 +145,7 @@ fs::path xnote::install::Wizard::copy_(const fs::path& from, const fs::path& to,
         fs::remove(to, error); // a link or a file: the link itself, never its target
     }
     fs::remove(part, error);
-    #ifdef _WIN32
-        std::FILE* out = std::fopen(part.string().c_str(), "wb");
-    #else
-        std::FILE* out = std::fopen(part.c_str(), "wbx"); // exclusive: never through a link
-    #endif
+    std::FILE* out = xnote::install::open_new_file(part);
     std::FILE* in = std::fopen(from.string().c_str(), "rb");
 
     if (out == nullptr || in == nullptr) {
@@ -182,11 +160,7 @@ fs::path xnote::install::Wizard::copy_(const fs::path& from, const fs::path& to,
     for (std::size_t got = std::fread(buffer.data(), 1, buffer.size(), in); got > 0 && !failed; got = std::fread(buffer.data(), 1, buffer.size(), in))
         failed = std::fwrite(buffer.data(), 1, got, out) != got;
     failed = failed || std::ferror(in) != 0 || std::fflush(out) != 0;
-    #ifdef _WIN32
-        failed = failed || _commit(_fileno(out)) != 0;
-    #else
-        failed = failed || ::fsync(::fileno(out)) != 0;
-    #endif
+    failed = failed || !xnote::install::commit_file(out);
     failed = (std::fclose(out) != 0) || failed;
     (void)std::fclose(in);
     if (failed) {
@@ -199,7 +173,7 @@ fs::path xnote::install::Wizard::copy_(const fs::path& from, const fs::path& to,
         fs::remove(part, error);
         io_error();
     }
-    sync_folder(to.parent_path());
+    xnote::storage::sealed::File::syncFolder(to.parent_path());
     return to;
 }
 
@@ -273,14 +247,10 @@ xnote::install::WizardResult xnote::install::Wizard::run(const xnote::install::W
             result.folder = "bases/" + opened.entry.id;
         }
         tell("sync", 90);
-        sync_folder(plan.target / "bases");
-        sync_folder(plan.target);
+        xnote::storage::sealed::File::syncFolder(plan.target / "bases");
+        xnote::storage::sealed::File::syncFolder(plan.target);
         for (const xnote::install::BinaryResult& binary: result.binaries) {
-            #ifdef _WIN32
-                const bool running = binary.os == "windows";
-            #else
-                const bool running = binary.os == "linux";
-            #endif
+            const bool running = binary.os == xnote::install::host_os();
             if (running || result.launch.empty()) result.launch = binary.path;
         }
         written.keep();

@@ -4,6 +4,8 @@ set(TESTS_SERVER
     xnote/server/Access.cpp
     xnote/server/EventHub.cpp
     xnote/server/Server.cpp
+    xnote/server/wire/Errors.cpp
+    xnote/server/wire/Json.cpp
     xnote/server/Pake.cpp
     xnote/server/Tunnel.cpp
     xnote/server/InputFuzz.cpp

@@ -184,18 +184,6 @@ void xnote::storage::blobs::BlobStore::sweep(const std::set<std::string>& known)
         (void)xnote::storage::blobs::BlobFile::erase(file, this->_overwrite);
 }
 
-xnote::crypto::SecureBuffer xnote::storage::blobs::BlobStore::blobKey(const std::string_view id) const
-{
-    std::shared_lock lock(this->_lock);
-
-    if (this->_closed.load()) _unlikely
-        throw utils::exception::ErrorException(ExternalCode::StorageBaseClosed, "the base is closed");
-    if (!this->_sealed) return {};
-    const std::string label = std::string(xnote::storage::blobs::LABEL_BLOB) + std::string(id);
-
-    return xnote::crypto::kdf::hkdf(this->_root, {}, bytes_of(label));
-}
-
 void xnote::storage::blobs::BlobStore::close(void) noexcept
 {
     this->_closed.store(true); // running uploads and reads see it at their next piece

@@ -110,8 +110,8 @@ Sessions: Opus 1 does 2.F then 2.B; Opus 2 does 2.A then 2.D. Sonnet 1 does 2.C,
 ## M3: windows, install, TTY (`v1.3.0-pre`)
 | Task | Does | Owns | Needs | Model |
 |---|---|---|---|---|
-| 3.A | Linux window: WebKitGTK 4.1 / 6.0 by `dlopen`, ephemeral context; Chromium-like `--app` with a RAM profile | `window/linux/`, `window/Chromium.*` | M1 | Sonnet |
-| 3.B | Windows window: webview + WebView2 InPrivate, Edge `--app` fallback, Job object | `window/windows/` | M1 | Sonnet |
+| 3.A | Linux window: WebKitGTK 4.1 / 6.0 by `dlopen`, ephemeral context; Chromium-like `--app` with a RAM profile | `window/platform/linux/`, `window/Chromium.*` | M1 | Sonnet |
+| 3.B | Windows window: webview + WebView2 InPrivate, Edge `--app` fallback, Job object | `window/platform/windows/` | M1 | Sonnet |
 | 3.C | install wizard and roles: main app, target folder or key, both binaries, mode, level, alias, N failures, settings lock; both binaries in every package | `install/wizard/`, root CPack section, `build-packages.yml` | M2 | Sonnet |
 | 3.D | `--tty`: screens on the same services (picker, unlock, pages, search, settings), the 5 TTY styles | `tty/` | M2 | Sonnet |
 | 3.E | web: wizard, settings lock, window-specific bits | `web/**` | 3.C routes | Sonnet |

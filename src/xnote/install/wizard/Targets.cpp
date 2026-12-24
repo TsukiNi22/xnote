@@ -18,58 +18,49 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#ifdef _WIN32
-    #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
-#else
-    #include <sys/statvfs.h>
-    #include <unistd.h>
-#endif
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/install/wizard/Platform.hpp"
 #include "xnote/install/wizard/Targets.hpp"
 #include "xnote/install/Discovery.hpp"
 #include <string_view>
 #include <filesystem>
 #include <algorithm>
 #include <cstdint>
-#include <fstream>
 #include <cstddef>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #define XNOTE_MOUNT_LINES 4096 // lines of mountinfo read at most
-#define XNOTE_MOUNT_BYTES (1 << 20) // bytes of mountinfo read at most
 
 namespace fs = std::filesystem;
 using utils::exception::ErrorException;
 using utils::exception::ExternalCode;
 
+bool xnote::install::is_under(const fs::path& path, const fs::path& root)
+{
+    auto it = path.begin();
+
+    for (auto r = root.begin(); r != root.end(); ++r, ++it) {
+        if (it == path.end() || *it != *r) return false;
+    }
+    return true;
+}
+
 /* ------------------------------- helpers ------------------------------- */
 
 namespace {
-
-bool is_writable(const fs::path& path)
-{
-    #ifdef _WIN32
-        std::error_code error;
-        const fs::file_status status = fs::status(path, error);
-
-        return !error && (status.permissions() & fs::perms::owner_write) != fs::perms::none;
-    #else
-        return ::access(path.c_str(), W_OK) == 0;
-    #endif
-}
 
 // The folder itself, or its parent when it does not exist yet
 bool can_write_at(const fs::path& path)
 {
     std::error_code error;
 
-    if (fs::is_directory(path, error)) return is_writable(path);
+    if (fs::is_directory(path, error)) return xnote::install::is_writable(path);
     if (fs::exists(path, error)) return false;
-    return fs::is_directory(path.parent_path(), error) && is_writable(path.parent_path());
+    return fs::is_directory(path.parent_path(), error) && xnote::install::is_writable(path.parent_path());
 }
 
 std::size_t bases_in(const xnote::install::IBaseOpener& opener, const fs::path& folder)
@@ -84,17 +75,6 @@ std::size_t bases_in(const xnote::install::IBaseOpener& opener, const fs::path& 
     }
 }
 
-std::string read_small(const fs::path& path, const std::size_t limit)
-{
-    std::ifstream file(path, std::ios::binary);
-    std::string text(limit, '\0');
-
-    if (!file) return {};
-    file.read(text.data(), static_cast<std::streamsize>(limit));
-    text.resize(static_cast<std::size_t>(file.gcount()));
-    return text;
-}
-
 // "\040" style escapes of mountinfo
 std::string unescape(const std::string_view text)
 {
@@ -107,36 +87,6 @@ std::string unescape(const std::string_view text)
         } else out += text[i];
     }
     return out;
-}
-
-bool under(const fs::path& path, const fs::path& root)
-{
-    auto it = path.begin();
-
-    for (auto r = root.begin(); r != root.end(); ++r, ++it) {
-        if (it == path.end() || *it != *r) return false;
-    }
-    return true;
-}
-
-void fill_space(const fs::path& path, xnote::install::RemovableDrive& drive)
-{
-    #ifdef _WIN32
-        ULARGE_INTEGER free = {};
-        ULARGE_INTEGER total = {};
-
-        if (GetDiskFreeSpaceExW(path.c_str(), &free, &total, nullptr)) {
-            drive.freeBytes = free.QuadPart;
-            drive.totalBytes = total.QuadPart;
-        }
-    #else
-        struct statvfs info = {};
-
-        if (::statvfs(path.c_str(), &info) == 0) {
-            drive.freeBytes = static_cast<std::uint64_t>(info.f_bavail) * info.f_frsize;
-            drive.totalBytes = static_cast<std::uint64_t>(info.f_blocks) * info.f_frsize;
-        }
-    #endif
 }
 
 } // namespace
@@ -234,55 +184,13 @@ std::vector<xnote::install::FolderTarget> xnote::install::Targets::folders(void)
 
 std::vector<xnote::install::RemovableDrive> xnote::install::Targets::removable(void) const
 {
-    std::vector<xnote::install::RemovableDrive> drives;
+    std::vector<xnote::install::RemovableDrive> drives = this->mounted_();
 
-    #ifdef _WIN32
-        const DWORD letters = GetLogicalDrives();
-
-        for (int i = 0; i < 26; i++) {
-            if ((letters & (1u << i)) == 0) continue;
-            const std::wstring root = std::wstring(1, static_cast<wchar_t>(L'A' + i)) + L":\\";
-
-            if (GetDriveTypeW(root.c_str()) != DRIVE_REMOVABLE) continue;
-            xnote::install::RemovableDrive drive;
-            wchar_t label[MAX_PATH + 1] = {0};
-
-            drive.path = root;
-            drive.device = std::string(1, static_cast<char>('A' + i)) + ":";
-            if (GetVolumeInformationW(root.c_str(), label, MAX_PATH, nullptr, nullptr, nullptr, nullptr, 0)) drive.label = fs::path(label).string();
-            if (drive.label.empty()) drive.label = drive.device;
-            fill_space(root, drive);
-            drive.writable = can_write_at(root);
-            drive.bases = bases_in(this->_opener, fs::path(root) / "xnote" / "bases");
-            drives.push_back(std::move(drive));
-        }
-    #else
-        for (const xnote::install::MountEntry& mount: xnote::install::Targets::parseMountinfo(read_small(this->_config.mountinfo, XNOTE_MOUNT_BYTES))) {
-            const std::string block = xnote::install::Targets::blockOf(mount.device);
-            bool media = false;
-            bool flagged = false;
-
-            for (const fs::path& root: this->_config.mediaRoots)
-                media = media || (mount.path != root && under(mount.path, root));
-            if (!block.empty()) {
-                const std::string flag = read_small(this->_config.sysBlock / block / "removable", 8);
-
-                flagged = !flag.empty() && flag[0] == '1';
-            }
-            if (!media && !flagged) continue;
-            xnote::install::RemovableDrive drive;
-
-            drive.device = mount.device;
-            drive.path = mount.path;
-            drive.fs = mount.fs;
-            drive.label = mount.path.filename().string();
-            if (drive.label.empty()) drive.label = mount.device;
-            fill_space(mount.path, drive);
-            drive.writable = can_write_at(mount.path);
-            drive.bases = bases_in(this->_opener, mount.path / "xnote" / "bases");
-            drives.push_back(std::move(drive));
-        }
-    #endif
+    for (xnote::install::RemovableDrive& drive: drives) {
+        xnote::install::fill_space(drive.path, drive);
+        drive.writable = can_write_at(drive.path);
+        drive.bases = bases_in(this->_opener, drive.path / "xnote" / "bases");
+    }
     std::sort(drives.begin(), drives.end(), [](const xnote::install::RemovableDrive& a, const xnote::install::RemovableDrive& b) {return a.label < b.label;});
     return drives;
 }
@@ -290,7 +198,7 @@ std::vector<xnote::install::RemovableDrive> xnote::install::Targets::removable(v
 bool xnote::install::Targets::isRemovable(const std::filesystem::path& path) const
 {
     for (const xnote::install::RemovableDrive& drive: this->removable()) {
-        if (under(path, drive.path)) return true;
+        if (xnote::install::is_under(path, drive.path)) return true;
     }
     return false;
 }

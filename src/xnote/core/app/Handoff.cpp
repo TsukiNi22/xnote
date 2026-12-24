@@ -77,20 +77,6 @@ xnote::core::Handoff::~Handoff()
     this->release();
 }
 
-std::filesystem::path xnote::core::Handoff::runtimeFolder(void)
-{
-    #ifdef _WIN32
-        const char* local = std::getenv("LOCALAPPDATA");
-
-        return local != nullptr && local[0] != '\0' ? std::filesystem::path(local) / "xnote" / "run" : std::filesystem::path();
-    #else
-        const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-
-        if (runtime != nullptr && runtime[0] == '/') return std::filesystem::path(runtime) / "xnote";
-        return std::filesystem::path("/tmp") / ("xnote-" + xnote::core::user_tag());
-    #endif
-}
-
 std::string xnote::core::Handoff::keyOf(const std::filesystem::path& place)
 {
     std::error_code error;

@@ -8,10 +8,8 @@ set(SRC_API
     src/xnote/api/routes/Install.cpp
     src/xnote/api/routes/Settings.cpp
     src/xnote/api/WorkerStore.cpp
-    src/xnote/api/wire/Errors.cpp
     src/xnote/api/wire/Wire.cpp
     src/xnote/api/routes/Blobs.cpp
-    src/xnote/api/wire/Json.cpp
     src/xnote/api/Api.cpp
     src/xnote/api/routes/HistoryTools.cpp
     src/xnote/api/routes/GraphRoutes.cpp

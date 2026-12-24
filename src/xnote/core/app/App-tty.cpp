@@ -38,7 +38,6 @@ File Description:
 #include "xnote/tty/Strings.hpp"
 #include "xnote/guard/Guard.hpp"
 #include "xnote/api/ApiType.hpp"
-#include "xnote/ui/Assets.hpp"
 #include "xnote/tty/Tty.hpp"
 #include "xnote/api/Api.hpp"
 #include <optional>
@@ -108,7 +107,7 @@ void xnote::core::App::runTerminal_(xnote::core::Wiring& wiring, xnote::tty::ITe
     services.touch = [&guard]() {guard.touch();};
     services.beat = [&guard]() {guard.beat();}; // no page here: the loop of the UI is the heartbeat
     services.wiped = [&guard]() {return guard.wiped();};
-    services.stopped = [this]() {return xnote::core::stop_signalled();};
+    services.stopped = []() {return xnote::core::stop_signalled();};
     services.external = [](const std::string& text) {return xnote::tty::edit_external(text);};
 
     xnote::tty::Config look;

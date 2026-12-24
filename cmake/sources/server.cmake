@@ -6,6 +6,9 @@ set(SRC_SERVER
     src/xnote/server/Access.cpp
     src/xnote/server/Router.cpp
     src/xnote/server/Server.cpp
+    # Errors to responses, JSON
+    src/xnote/server/wire/Errors.cpp
+    src/xnote/server/wire/Json.cpp
     # Server mode: CPace pairing, sealed tunnel, the second listener
     src/xnote/server/e2e/Pake.cpp
     src/xnote/server/e2e/Envelope.cpp
@@ -18,10 +21,12 @@ set(SRC_SERVER
 # Platform files: one per system, same functions
 if(WIN32)
     list(APPEND SRC_SERVER
-        src/xnote/server/windows/Interfaces.cpp
+        src/xnote/server/platform/windows/Interfaces.cpp
+        src/xnote/server/platform/windows/Listen.cpp
     )
 else()
     list(APPEND SRC_SERVER
-        src/xnote/server/linux/Interfaces.cpp
+        src/xnote/server/platform/linux/Interfaces.cpp
+        src/xnote/server/platform/linux/Listen.cpp
     )
 endif()

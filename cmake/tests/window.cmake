@@ -16,8 +16,8 @@ endif()
 # Windows only (they run under wine in the MinGW build)
 if(WIN32)
     list(APPEND TESTS_WINDOW
-        xnote/window/windows/Win32.cpp
-        xnote/window/windows/ChildProcess.cpp
-        xnote/window/windows/Candidates.cpp
+        xnote/window/platform/windows/Win32.cpp
+        xnote/window/platform/windows/ChildProcess.cpp
+        xnote/window/platform/windows/Candidates.cpp
     )
 endif()

@@ -21,6 +21,7 @@ File Description:
 
 #define _Attribute
 #define _Exception
+#define _Platform                       // utils::platform, sockets
 #include <utils/utils.hpp>               // utils::exception
 #include "xnote/net/http/CurlClient.hpp"
 #include "xnote/net/Url.hpp"             // xnote::net::parseUrl, isLocalHost
@@ -29,13 +30,6 @@ File Description:
 #include <algorithm>                     // std::min
 #include <memory>                        // std::unique_ptr
 #include <thread>                        // std::this_thread
-
-#ifdef _WIN32
-    #include <ws2tcpip.h>                // sockaddr_in6
-#else
-    #include <netinet/in.h>              // sockaddr_in6
-    #include <sys/socket.h>              // socket
-#endif
 
 using utils::exception::ExternalCode;
 using utils::exception::ErrorException;

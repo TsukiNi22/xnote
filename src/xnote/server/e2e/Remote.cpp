@@ -23,8 +23,9 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/server/e2e/Remote.hpp"
-#include "xnote/api/wire/Errors.hpp"
-#include "xnote/api/wire/Json.hpp"
+#include "xnote/server/Listen.hpp"
+#include "xnote/server/wire/Errors.hpp"
+#include "xnote/server/wire/Json.hpp"
 #include "xnote/core/json/Doc.hpp"
 #include <string_view>
 #include <functional>
@@ -61,7 +62,7 @@ void reply(httplib::Response& res, const xnote::server::Response& response)
 
 bool refuse(httplib::Response& res, const int status, const std::string_view code, const std::string_view message)
 {
-    reply(res, xnote::api::Errors::response(status, code, message));
+    reply(res, xnote::server::Errors::response(status, code, message));
     return false;
 }
 
@@ -93,7 +94,7 @@ void guard(httplib::Response& res, const std::function<xnote::server::Response(v
     try {
         reply(res, route());
     } catch (...) {
-        reply(res, xnote::api::Errors::fromCurrent());
+        reply(res, xnote::server::Errors::fromCurrent());
     }
 }
 
@@ -110,7 +111,7 @@ xnote::server::Response pair_start(xnote::server::e2e::Pairing& pairing, const h
 
     const xnote::server::e2e::Offer offer = pairing.start(sid, point, name);
 
-    return json("{\"id\":" + xnote::api::Json::escape(offer.id) + ",\"share\":\"" + xnote::server::e2e::to_base64(xnote::server::e2e::as_text(offer.share))
+    return json("{\"id\":" + xnote::server::Json::escape(offer.id) + ",\"share\":\"" + xnote::server::e2e::to_base64(xnote::server::e2e::as_text(offer.share))
         + "\",\"tag\":\"" + xnote::server::e2e::to_base64(offer.tag) + "\"}");
 }
 
@@ -140,7 +141,7 @@ void stream(xnote::server::EventHub& hub, const xnote::server::e2e::Tunnel& tunn
     const std::function<bool(void)> closed = req.is_connection_closed;
 
     if (!events) {
-        reply(res, xnote::api::Errors::response(503, "server.too_many_streams", "too many open event streams"));
+        reply(res, xnote::server::Errors::response(503, "server.too_many_streams", "too many open event streams"));
         return;
     }
     res.set_header("X-Accel-Buffering", "no");
@@ -239,7 +240,7 @@ void xnote::server::e2e::Remote::routes_(void)
         try {
             stream(this->_hub, this->_tunnel, req, res);
         } catch (...) {
-            reply(res, xnote::api::Errors::fromCurrent());
+            reply(res, xnote::server::Errors::fromCurrent());
         }
     });
     http.Get(".*", [this](const httplib::Request& req, httplib::Response& res) {
@@ -247,7 +248,7 @@ void xnote::server::e2e::Remote::routes_(void)
             xnote::server::Request request; // the path only: an unpaired device reaches nothing but the files of the page
 
             request.path = req.target.substr(0, req.target.find('?'));
-            if (!this->_assets) return xnote::api::Errors::response(404, "server.not_found", "not found");
+            if (!this->_assets) return xnote::server::Errors::response(404, "server.not_found", "not found");
             return this->_assets(request);
         });
     });
@@ -268,11 +269,7 @@ void xnote::server::e2e::Remote::start(const std::string& address, const std::ui
     http.set_write_timeout(10, 0);
     http.set_tcp_nodelay(true);
     http.set_socket_options([](socket_t sock) { // never SO_REUSEPORT: another process could share the port
-        #ifdef _WIN32
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
-        #else
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
-        #endif
+        httplib::set_socket_opt(sock, SOL_SOCKET, xnote::server::listen_option(), 1);
     });
     http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
         return this->check_(req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;

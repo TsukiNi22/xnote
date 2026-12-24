@@ -23,6 +23,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/server/Access.hpp"
+#include "xnote/server/Listen.hpp"
 #include "xnote/crypto/Random.hpp"
 #include "xnote/mcp/Listener.hpp"
 #include <httplib.h>
@@ -77,11 +78,7 @@ void xnote::mcp::Listener::start(const std::uint16_t port, xnote::mcp::Handle ha
     http.set_write_timeout(10, 0);
     http.set_socket_options([](socket_t sock) {
         // never SO_REUSEPORT (the httplib default), as the app server
-        #ifdef _WIN32
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
-        #else
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
-        #endif
+        httplib::set_socket_opt(sock, SOL_SOCKET, xnote::server::listen_option(), 1);
     });
     http.Post("/mcp", [this](const httplib::Request& req, httplib::Response& res) {
         const int status = refusal(req, std::to_string(this->_port), view(this->_token));

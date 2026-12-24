@@ -138,7 +138,7 @@ void xnote::tty::Tty::submitPrompt_(void)
         if (this->_promptKind == xnote::tty::PromptKind::Scan) {
             if (text.empty()) return;
 
-            const std::vector<xnote::install::BaseEntry> found = this->_services.catalog->scan({std::filesystem::u8path(text)}); // the same service as POST /bases/scan
+            const std::vector<xnote::install::BaseEntry> found = this->_services.catalog->scan({std::filesystem::path(std::u8string(text.begin(), text.end()))}); // the same service as POST /bases/scan
 
             this->_screen = back;
             this->refresh_();

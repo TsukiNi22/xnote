@@ -41,7 +41,6 @@ _cold _nodiscard std::vector<xnote::transfer::File> write(const xnote::transfer:
 _cold _nodiscard xnote::transfer::Dataset read(const std::vector<xnote::transfer::File>& files); // TransferInvalidFile
 _cold _nodiscard xnote::transfer::File writeJson(const xnote::transfer::Dataset& dataset);
 _cold _nodiscard xnote::transfer::Dataset readJson(const std::string_view text); // TransferInvalidFile
-_cold _nodiscard bool isJson(const std::string_view text); // a JSON export of xnote
 
 } // namespace end
 #endif /* NATIVE_H */

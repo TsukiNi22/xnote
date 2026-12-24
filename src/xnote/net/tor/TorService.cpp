@@ -21,6 +21,7 @@ File Description:
 
 #define _Attribute
 #define _Exception
+#define _Platform                       // utils::platform, sockets
 #include <utils/utils.hpp>              // utils::exception
 #include "xnote/net/tor/TorService.hpp"
 #include "xnote/net/tor/Embedded.hpp"   // xnote::net::tor::isEmbedded
@@ -33,14 +34,6 @@ File Description:
 #include <thread>                       // std::this_thread
 #include <chrono>                       // std::chrono
 #include <vector>                       // std::vector
-
-#ifdef _WIN32
-    #include <process.h>                // _getpid
-    #define XNOTE_PID() _getpid()
-#else
-    #include <unistd.h>                 // getpid
-    #define XNOTE_PID() getpid()
-#endif
 
 using utils::exception::ExternalCode;
 using utils::exception::ErrorException;
@@ -129,7 +122,7 @@ void TorService::start_(void)
             std::string("--SocksPort"), std::string("127.0.0.1:auto"), std::string("--ControlPort"), std::string("127.0.0.1:auto"),
             std::string("--ControlPortWriteToFile"), port.string(), std::string("--CookieAuthentication"), std::string("1"),
             std::string("--CookieAuthFile"), cookie.string(), std::string("--DataDirectory"), this->_folder.string(),
-            std::string("--__OwningControllerProcess"), std::to_string(XNOTE_PID()), std::string("--Log"), std::string("err stderr")})
+            std::string("--__OwningControllerProcess"), std::to_string(utils::platform::getpid()), std::string("--Log"), std::string("err stderr")})
         args.push_back(arg);
     options.capture = false;
     this->_child.emplace(program, args, options);

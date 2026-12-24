@@ -22,6 +22,7 @@ File Description:
 #define _Verbose
 #include <utils/utils.hpp>
 #include "xnote/core/app/App.hpp"
+#include "xnote/ui/Assets.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
 #include <string>
@@ -270,6 +271,7 @@ TEST_F(AppTest, RunRefusesAWebDirWithoutIndex) {
     tests::tools::TempDir dir; // empty folder: no index.html
 
     initApp(app, {"--no-window", "--web-dir", dir.path().string()});
+    app.setAssets(std::make_shared<xnote::ui::Assets>());
     try {
         app.run();
         ADD_FAILURE() << "Expected an exception";

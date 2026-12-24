@@ -32,6 +32,8 @@ File Description:
     #include <functional>         // std::function
     #include <stop_token>         // std::stop_token
     #include <iostream>           // std::ostream
+    #include <utility>            // std::move
+    #include <memory>             // std::shared_ptr
     #include <mutex>              // std::mutex
 
 //----------------------------------------------------------------//
@@ -39,6 +41,10 @@ File Description:
 
 namespace xnote::window { // namespace start
 class IWindow;
+} // namespace end
+
+namespace xnote::server { // namespace start
+class IAssets;
 } // namespace end
 
 namespace xnote::tty { // namespace start
@@ -54,6 +60,7 @@ class Wiring;
 class App {
     private:
         xnote::core::Options _options;
+        std::shared_ptr<xnote::server::IAssets> _assets; // the web UI of the run
         int _exitCode = OK; // returned by main
 
         std::mutex _mutex;
@@ -74,6 +81,9 @@ class App {
         _cold void requestStop(void) noexcept; // from a signal watcher, the window, a wipe: ends the loop (thread safe)
 
         // ------------ Function ---------- //
+        /* setter */
+        _cold inline void setAssets(std::shared_ptr<xnote::server::IAssets> assets) {this->_assets = std::move(assets);}; // before run: the files of the web UI
+
         /* getter */
         _cold _nodiscard inline const xnote::core::Options& getOptions(void) const {return this->_options;};
         _cold _nodiscard inline int exit(void) const                               {return this->_exitCode;};

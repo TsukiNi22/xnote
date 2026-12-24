@@ -38,6 +38,12 @@ File Description:
 
 namespace xnote::osint { // namespace start
 //----------------------------------------------------------------//
+/* FUNCTION */
+
+// Gives the program to start its folder and its TMPDIR (Linux: through env). Windows: command and args stay as they are
+_cold void run_in_folder(std::string& command, std::vector<std::string>& args, const std::filesystem::path& folder);
+
+//----------------------------------------------------------------//
 /* STRUCT */
 
 struct ToolStatus {

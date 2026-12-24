@@ -29,9 +29,6 @@ File Description:
 #include "xnote/tty/ITerminal.hpp"
 #include "xnote/window/Window.hpp"
 #include "xnote/core/app/App.hpp"
-#ifdef _WIN32
-    #include "xnote/window/Win32.hpp"
-#endif
 #include <condition_variable>
 #include <string_view>
 #include <functional>
@@ -138,7 +135,7 @@ void xnote::core::App::runLocal_(void)
         if (claim == xnote::core::Claim::Unavailable) handoff.reset(); // no safe per-user folder: the app starts as before
     }
 
-    xnote::core::Wiring wiring(options, [this]() {this->requestStop();});
+    xnote::core::Wiring wiring(options, this->_assets, [this]() {this->requestStop();});
     xnote::window::WindowOptions windowOptions;
 
     // The window of the chain; a sensitive base is or may be opened (the picker lists sealed bases) unless the role says otherwise
@@ -165,9 +162,7 @@ void xnote::core::App::runLocal_(void)
     // Ctrl+C or a termination signal ends the loop; the handlers are removed at the end (a second Ctrl+C kills at once)
     xnote::core::clear_stop_signal();
     xnote::core::install_stop_signals();
-    #ifdef _WIN32
-        (void)xnote::window::on_console_close([this]() {this->requestStop();}); // the console closes, the user logs off, the system shuts down
-    #endif
+    xnote::core::watch_console_close([this]() {this->requestStop();}); // the console closes, the user logs off, the system shuts down
     try {
         const std::function<void(void)> published = [&wiring, &handoff]() {
             if (handoff.has_value()) (void)handoff->publish(wiring.server.getPort());
@@ -176,15 +171,11 @@ void xnote::core::App::runLocal_(void)
         if (terminal != nullptr) this->runTerminal_(wiring, *terminal, published);
         else this->loop(wiring.service(), backend.get(), std::cout, published);
     } catch (...) {
-        #ifdef _WIN32
-            (void)xnote::window::on_console_close({});
-        #endif
+        xnote::core::watch_console_close({});
         xnote::core::restore_stop_signals();
         throw;
     }
-    #ifdef _WIN32
-        (void)xnote::window::on_console_close({});
-    #endif
+    xnote::core::watch_console_close({});
     wiring.finish();
     xnote::core::restore_stop_signals();
 }

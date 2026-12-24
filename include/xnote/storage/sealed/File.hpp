@@ -27,7 +27,9 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp> // _cold, _hot, _nodiscard
     #include <filesystem>      // std::filesystem::path
-    #include <cstdint>         // std::uint8_t, std::uint64_t
+    #include <cstddef>         // std::size_t
+    #include <cstdint>         // std::intptr_t, std::uint8_t, std::uint64_t
+    #include <string>          // std::string
     #include <span>            // std::span
 
 namespace xnote::storage::sealed { // namespace start
@@ -48,11 +50,14 @@ class File {
     private:
         std::filesystem::path _path;
         std::uint64_t _end = 0; // next offset of append()
-        #ifdef _WIN32
-            void* _handle = nullptr; // HANDLE
-        #else
-            int _fd = -1;
-        #endif
+        std::intptr_t _handle = -1; // file descriptor, HANDLE on Windows; -1: closed
+
+        // ---------- Pre-Function -------- //
+        _cold void open_(const xnote::storage::sealed::Access access);
+        _hot _nodiscard std::size_t readSome_(const std::uint64_t offset, const std::span<std::uint8_t> out); // one system call, 0: end of the file
+        _hot _nodiscard std::size_t writeSome_(const std::uint64_t offset, const std::span<const std::uint8_t> bytes); // one system call, never 0
+        _cold _nodiscard static std::string reason_(void); // message of the last refused system call
+        [[noreturn]] _cold static void fail_(const std::filesystem::path& path, const char* what); // StorageIo
 
     public:
         // ---------- Pre-Function -------- //

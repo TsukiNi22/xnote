@@ -21,7 +21,7 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/api/wire/Errors.hpp"
+#include "xnote/server/wire/Errors.hpp"
 #include "xnote/server/Router.hpp"
 #include <string_view>
 #include <utility>
@@ -121,7 +121,7 @@ xnote::server::Response xnote::server::Router::dispatch(xnote::server::Request& 
     const xnote::server::Route* best = nullptr;
     std::string allowed;
 
-    if (!split_path(request.path, parts)) return xnote::api::Errors::response(404, "server.not_found", "No such route");
+    if (!split_path(request.path, parts)) return xnote::server::Errors::response(404, "server.not_found", "No such route");
     for (const xnote::server::Route& route: this->_routes) {
         bool match = route.parts.size() == parts.size();
 
@@ -136,8 +136,8 @@ xnote::server::Response xnote::server::Router::dispatch(xnote::server::Request& 
         if (best == nullptr || route.literals > best->literals) best = &route;
     }
     if (best == nullptr) {
-        if (allowed.empty()) return xnote::api::Errors::response(404, "server.not_found", "No such route");
-        xnote::server::Response response = xnote::api::Errors::response(405, "server.method_not_allowed", "Method not allowed on this route");
+        if (allowed.empty()) return xnote::server::Errors::response(404, "server.not_found", "No such route");
+        xnote::server::Response response = xnote::server::Errors::response(405, "server.method_not_allowed", "Method not allowed on this route");
 
         response.headers["Allow"] = allowed;
         return response;

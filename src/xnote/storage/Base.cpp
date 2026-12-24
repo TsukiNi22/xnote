@@ -18,9 +18,6 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#ifdef _WIN32
-    #include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
-#endif
 #define _Attribute
 #define _Exception
 #define _Platform
@@ -43,13 +40,6 @@ File Description:
 #include <string>
 #include <array>
 #include <span>
-#ifndef _WIN32
-    #include <sys/file.h>
-    #include <sys/stat.h>
-    #include <unistd.h>
-    #include <fcntl.h>
-    #include <cerrno>
-#endif
 
 #define XNOTE_FORMAT "xnote" // meta.format of every base
 #define XNOTE_BUSY_MS 5000 // wait for a reader before a write fails
@@ -493,68 +483,7 @@ bool xnote::storage::Base::load_(void)
     return version < latest;
 }
 
-void xnote::storage::Base::lock_(void)
+std::string xnote::storage::Base::lockText_(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {
-    const std::filesystem::path file = this->_folder / ".lock";
-    const std::string content = std::to_string(utils::platform::getpid()) + " " + random_token() + "\n";
-
-    #ifdef _WIN32
-        // No write sharing: a second opener gets a sharing violation; deleted when the handle closes (crash included)
-        HANDLE handle = CreateFileW(file.wstring().c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-        DWORD written = 0;
-
-        if (handle == INVALID_HANDLE_VALUE) _unlikely {
-            const DWORD code = GetLastError();
-
-            if (code == ERROR_SHARING_VIOLATION || code == ERROR_ACCESS_DENIED || code == ERROR_LOCK_VIOLATION)
-                throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseLocked, xnote::storage::sql::utf8(this->_folder));
-            throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "cannot create the lock file");
-        }
-        (void)SetEndOfFile(handle);
-        (void)WriteFile(handle, content.data(), static_cast<DWORD>(content.size()), &written, nullptr);
-        this->_lock = handle;
-    #else
-        // flock is released by the kernel when the process dies; the inode check skips a file deleted by its last owner
-        const std::string name = xnote::storage::sql::utf8(file);
-        int fd = -1;
-
-        while (true) {
-            struct stat opened = {};
-            struct stat current = {};
-
-            fd = ::open(name.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
-            if (fd < 0) _unlikely
-                throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "cannot create the lock file");
-            if (::flock(fd, LOCK_EX | LOCK_NB) != 0) _unlikely {
-                const int code = errno;
-
-                (void)utils::platform::close(fd);
-                if (code == EWOULDBLOCK)
-                    throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseLocked, xnote::storage::sql::utf8(this->_folder));
-                throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "cannot lock the lock file");
-            }
-            if (::fstat(fd, &opened) == 0 && ::stat(name.c_str(), &current) == 0 && opened.st_ino == current.st_ino && opened.st_dev == current.st_dev)
-                break; // the file at the path is the locked one
-            (void)utils::platform::close(fd); // deleted by its owner in between: take the new one
-        }
-        if (::ftruncate(fd, 0) == 0)
-            (void)utils::platform::write(fd, content.data(), content.size());
-        this->_lock = fd;
-    #endif
-}
-
-void xnote::storage::Base::unlock_(void) noexcept
-{
-    #ifdef _WIN32
-        if (!this->_lock) return;
-        (void)CloseHandle(static_cast<HANDLE>(this->_lock));
-        this->_lock = nullptr;
-    #else
-        std::error_code error;
-
-        if (this->_lock < 0) return;
-        (void)std::filesystem::remove(this->_folder / ".lock", error); // still locked: nobody takes it before the close
-        (void)utils::platform::close(this->_lock);
-        this->_lock = -1;
-    #endif
+    return std::to_string(utils::platform::getpid()) + " " + random_token() + "\n";
 }

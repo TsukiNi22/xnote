@@ -23,3 +23,16 @@ set(SRC_STORAGE
     src/xnote/storage/blobs/BlobTable.cpp
     src/xnote/storage/blobs/BlobService.cpp
 )
+
+# Platform files: one per system, same functions
+if(WIN32)
+    list(APPEND SRC_STORAGE
+        src/xnote/storage/platform/windows/SealedFileIo.cpp
+        src/xnote/storage/platform/windows/BaseLock.cpp
+    )
+else()
+    list(APPEND SRC_STORAGE
+        src/xnote/storage/platform/linux/SealedFileIo.cpp
+        src/xnote/storage/platform/linux/BaseLock.cpp
+    )
+endif()

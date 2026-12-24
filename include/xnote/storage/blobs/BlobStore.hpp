@@ -70,7 +70,6 @@ class BlobStore {
         _cold bool erase(const std::string_view id) noexcept; // the file of this id (BlobFile::erase, overwrite per _overwrite); true when gone
         _cold void sweep(const std::set<std::string>& known); // (rows are BlobService's: this is the files only) at the base's open: <id>.part files and files whose id is not in `known`, older than ORPHAN_GRACE_SECONDS (mtime). Open base: removed. Sealed base: a file is removed only when its first record opens under OUR key for that id (a file of the other region of a duress base does not, and stays); silent (no count of files is ever given: a number taken from the folder would tell a decoy holder about the other region)
         _cold void close(void) noexcept; // wipe the keys, refuse everything after
-        _cold _nodiscard xnote::crypto::SecureBuffer blobKey(const std::string_view id) const; // sealed: hkdf(blobRoot, {}, LABEL_BLOB + id), under the shared lock (StorageBaseClosed); an empty buffer on an Open base
 
         // ------------ Function ---------- //
         /* getter */

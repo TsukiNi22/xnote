@@ -22,6 +22,7 @@ File Description:
 #include "xnote/notebook/content/Check.hpp"
 #include "xnote/notebook/content/Media.hpp"
 #include "xnote/notebook/Chars.hpp"
+#include <x/app/system.hpp>
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>
@@ -712,14 +713,9 @@ std::string xnote::notebook::Check::other(const std::string_view json)
 std::string xnote::notebook::Check::today(void)
 {
     const std::time_t now = std::time(nullptr);
-    std::tm local{};
+    const std::tm local = x::app::local_time(now); // thread safe on every system
     char text[16] = {0};
 
-    #ifdef _WIN32
-        localtime_s(&local, &now);
-    #else
-        localtime_r(&now, &local);
-    #endif
     (void)std::strftime(text, sizeof(text), "%Y-%m-%d", &local);
     return text;
 }

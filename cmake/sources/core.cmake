@@ -8,7 +8,6 @@ set(SRC_CORE
     src/xnote/core/app/App.cpp
     src/xnote/core/app/App-run.cpp
     src/xnote/core/app/App-tty.cpp
-    src/xnote/core/app/Signals.cpp
     src/xnote/core/Licenses.cpp
     src/xnote/core/base/BaseStore.cpp
     src/xnote/core/base/OpenBase.cpp
@@ -24,7 +23,15 @@ set(SRC_CORE
 
 # Platform files: one per system, same functions
 if(WIN32)
-    list(APPEND SRC_CORE src/xnote/core/windows/HandoffLock.cpp)
+    list(APPEND SRC_CORE
+        src/xnote/core/platform/windows/HandoffLock.cpp
+        src/xnote/core/platform/windows/Signals.cpp
+        src/xnote/core/platform/windows/Console.cpp
+    )
 else()
-    list(APPEND SRC_CORE src/xnote/core/linux/HandoffLock.cpp)
+    list(APPEND SRC_CORE
+        src/xnote/core/platform/linux/HandoffLock.cpp
+        src/xnote/core/platform/linux/Signals.cpp
+        src/xnote/core/platform/linux/Console.cpp
+    )
 endif()

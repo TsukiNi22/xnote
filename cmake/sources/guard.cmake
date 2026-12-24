@@ -13,10 +13,10 @@ set(SRC_GUARD
 # Platform files: one per system, same functions (suspended time, screen lock, device of a folder)
 if(WIN32)
     list(APPEND SRC_GUARD
-        src/xnote/guard/windows/System.cpp
+        src/xnote/guard/platform/windows/System.cpp
     )
 else()
     list(APPEND SRC_GUARD
-        src/xnote/guard/linux/System.cpp
+        src/xnote/guard/platform/linux/System.cpp
     )
 endif()

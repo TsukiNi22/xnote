@@ -33,19 +33,14 @@ File Description:
 #include <vector>
 #include <random>
 
-#ifdef _WIN32
-    #define PATH_SEPARATOR ';'
-#else
-    #define PATH_SEPARATOR ':'
-#endif
-
 std::filesystem::path xnote::window::find_executable(const std::vector<std::string>& names, const std::string_view pathList)
 {
     std::vector<std::filesystem::path> folders;
+    const char separator = xnote::window::path_separator();
     std::size_t start = 0;
 
     while (start <= pathList.size()) {
-        std::size_t end = pathList.find(PATH_SEPARATOR, start);
+        std::size_t end = pathList.find(separator, start);
 
         if (end == std::string_view::npos) end = pathList.size();
         if (end > start) folders.emplace_back(std::string(pathList.substr(start, end - start)));
@@ -57,10 +52,7 @@ std::filesystem::path xnote::window::find_executable(const std::vector<std::stri
             const std::filesystem::path candidate = folder / name;
             const std::filesystem::file_status status = std::filesystem::status(candidate, error);
 
-            if (error || !std::filesystem::is_regular_file(status)) continue;
-            #ifndef _WIN32
-                if ((status.permissions() & (std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec)) == std::filesystem::perms::none) continue;
-            #endif
+            if (error || !std::filesystem::is_regular_file(status) || !xnote::window::is_executable(status)) continue;
             return candidate;
         }
     }

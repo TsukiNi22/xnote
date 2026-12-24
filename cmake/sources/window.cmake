@@ -13,17 +13,17 @@ set(SRC_WINDOW
 # Platform files: one per system, same functions
 if(WIN32)
     list(APPEND SRC_WINDOW
-        src/xnote/window/windows/ChildProcess.cpp
-        src/xnote/window/windows/ProfileRoot.cpp
-        src/xnote/window/windows/Candidates.cpp
-        src/xnote/window/windows/Win32.cpp
-        src/xnote/window/windows/WebView2.cpp
+        src/xnote/window/platform/windows/ChildProcess.cpp
+        src/xnote/window/platform/windows/ProfileRoot.cpp
+        src/xnote/window/platform/windows/Candidates.cpp
+        src/xnote/window/platform/windows/Win32.cpp
+        src/xnote/window/platform/windows/WebView2.cpp
     )
 else()
     list(APPEND SRC_WINDOW
-        src/xnote/window/linux/ChildProcess.cpp
-        src/xnote/window/linux/ProfileRoot.cpp
-        src/xnote/window/linux/Candidates.cpp
-        src/xnote/window/linux/WebKitGtk.cpp
+        src/xnote/window/platform/linux/ChildProcess.cpp
+        src/xnote/window/platform/linux/ProfileRoot.cpp
+        src/xnote/window/platform/linux/Candidates.cpp
+        src/xnote/window/platform/linux/WebKitGtk.cpp
     )
 endif()

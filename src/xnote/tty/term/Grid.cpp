@@ -158,14 +158,6 @@ void xnote::tty::Grid::hline(const int x, const int y, const int w, const char32
     for (int i = 0; i < w; i++) this->put(x + i, y, ch, attr);
 }
 
-void xnote::tty::Grid::recolor(const int x, const int y, const int w, const xnote::tty::Attr& attr)
-{
-    for (int i = 0; i < w; i++) {
-        if (x + i < 0 || y < 0 || x + i >= this->_cols || y >= this->_rows) continue;
-        this->_cells[static_cast<std::size_t>(y) * static_cast<std::size_t>(this->_cols) + static_cast<std::size_t>(x + i)].attr = attr;
-    }
-}
-
 std::string xnote::tty::Grid::line(const int y) const
 {
     std::string out;

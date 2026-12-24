@@ -33,7 +33,7 @@ File Description:
     #include <string_view>                // std::string_view
     #include <filesystem>                 // std::filesystem::path
     #include <optional>                   // std::optional
-    #include <cstdint>                    // std::int64_t
+    #include <cstdint>                    // std::int64_t, std::intptr_t
     #include <memory>                     // std::unique_ptr
     #include <string>                     // std::string
 
@@ -60,14 +60,11 @@ class Base {
         int _level = 0; // encrypted (1) + sensitive (2), read from the meta at open (0 when missing: M1 bases)
         std::unique_ptr<xnote::storage::sealed::SealedFile> _sealed; // the file of a sealed base, its key while unsealed
         std::int64_t _saved = 0; // total changes of the connection at the last save (sealed)
-        #ifdef _WIN32
-            void* _lock = nullptr; // HANDLE of <folder>/.lock (no write sharing)
-        #else
-            int _lock = -1; // fd of <folder>/.lock (flock)
-        #endif
+        std::intptr_t _lock = -1; // <folder>/.lock: its fd (flock), on Windows its HANDLE (no write sharing)
 
         // ---------- Pre-Function -------- //
-        void lock_(void); // take <folder>/.lock (PID and a random token), StorageBaseLocked when held
+        _cold _nodiscard static std::string lockText_(void); // what the lock file holds: PID and a random token
+        void lock_(void); // take <folder>/.lock (storage/platform/<os>/BaseLock.cpp), StorageBaseLocked when held
         void unlock_(void) noexcept; // release and delete it
         _nodiscard bool load_(void); // check the meta of the base, migrate it (backup in base.prev first); true when it migrated
 

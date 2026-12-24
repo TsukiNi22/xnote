@@ -133,7 +133,7 @@ xnote::install::WizardRequest wizard_request(const xnote::api::Json& json, const
         const std::optional<std::string> path = target.getString("path");
 
         if (!path || path->empty() || path->size() > 4096) throw ErrorException(ExternalCode::ApiBadRequest, "target.path");
-        request.target = fs::u8path(*path);
+        request.target = fs::path(std::u8string(path->begin(), path->end()));
         request.targetKind = target.getString("kind").value_or("folder");
     }
     if (os) {

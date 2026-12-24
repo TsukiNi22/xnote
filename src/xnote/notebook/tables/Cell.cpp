@@ -22,6 +22,7 @@ File Description:
 #include "xnote/notebook/content/Check.hpp"
 #include "xnote/notebook/tables/Cell.hpp"
 #include "xnote/notebook/Chars.hpp"
+#include <x/app/system.hpp>
 #include <unordered_set>
 #include <string_view>
 #include <algorithm>
@@ -349,14 +350,9 @@ bool xnote::notebook::tables::Cell::isDay(const std::string_view text)
 std::string xnote::notebook::tables::Cell::today(void)
 {
     const std::time_t now = std::time(nullptr);
-    std::tm local{};
+    const std::tm local = x::app::local_time(now); // thread safe on every system
     char buffer[16];
 
-    #ifdef _WIN32
-        localtime_s(&local, &now);
-    #else
-        localtime_r(&now, &local);
-    #endif
     std::strftime(buffer, sizeof(buffer), "%Y-%m-%d", &local);
     return buffer;
 }

@@ -27,6 +27,7 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>              // _cold, _hot, _nodiscard
     #include "xnote/server/ServerType.hpp"  // xnote::server::Request, Response
+    #include "xnote/server/IAssets.hpp"     // xnote::server::IAssets
     #include <string_view>                  // std::string_view
     #include <filesystem>                   // std::filesystem::path
     #include <optional>                     // std::optional
@@ -55,17 +56,17 @@ struct Asset {
 //----------------------------------------------------------------//
 /* CLASS */
 
-class Assets {
+class Assets: public xnote::server::IAssets {
     private:
         std::optional<std::filesystem::path> _webDir; // none = the embedded pack
         std::atomic<bool> _noStore = false; // a sensitive base was unlocked: never kept by the browser, until the app ends
 
     public:
         // ---------- Pre-Function -------- //
-        _cold void setWebDir(const std::filesystem::path& folder); // serve this folder instead of the embedded pack (Debug builds), UiWebDirInvalid without index.html
+        _cold void setWebDir(const std::filesystem::path& folder) override; // serve this folder instead of the embedded pack (Debug builds), UiWebDirInvalid without index.html
         _hot _nodiscard std::optional<xnote::ui::Asset> find(const std::string_view path) const; // "/" = /index.html, none = 404
         _cold _nodiscard std::vector<std::string> paths(void) const; // every served path, ex: /index.html (a folder is read at the call)
-        _hot _nodiscard xnote::server::Response serve(const xnote::server::Request& request) const; // GET: the asset with its ETag and cache headers, 304 on If-None-Match, 404, 405
+        _hot _nodiscard xnote::server::Response serve(const xnote::server::Request& request) const override; // GET: the asset with its ETag and cache headers, 304 on If-None-Match, 404, 405
         _cold void mount(xnote::server::Router& router) const; // GET routes of "/" and of paths(); this object must outlive the router
 
         // ------------ Function ---------- //
@@ -74,7 +75,7 @@ class Assets {
         _hot _nodiscard inline bool noStore(void) const     {return this->_noStore.load();};
 
         /* setter */
-        _cold inline void setNoStore(void) noexcept {this->_noStore.store(true);}; // once a sensitive base is unlocked (or the app was launched for one): no-store, no ETag, no 304 from now on; never undone
+        _cold inline void setNoStore(void) noexcept override {this->_noStore.store(true);}; // once a sensitive base is unlocked (or the app was launched for one): no-store, no ETag, no 304 from now on; never undone
 
         // ------------ Operator ---------- //
         Assets& operator=(const Assets& other) = delete;

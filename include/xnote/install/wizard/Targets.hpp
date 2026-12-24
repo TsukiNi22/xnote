@@ -75,6 +75,9 @@ class Targets {
     private:
         const xnote::install::IBaseOpener& _opener;
         xnote::install::TargetsConfig _config;
+
+        // ---------- Pre-Function -------- //
+        _cold _nodiscard std::vector<xnote::install::RemovableDrive> mounted_(void) const; // the removable volumes (path, device, fs, label): install/platform/<os>/Drives.cpp
     public:
         // ---------- Pre-Function -------- //
         _cold _nodiscard std::vector<xnote::install::FolderTarget> folders(void) const; // ~/xnote, ~/Documents/xnote, the user data folder

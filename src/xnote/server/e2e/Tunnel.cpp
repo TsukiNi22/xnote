@@ -23,8 +23,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/server/e2e/Tunnel.hpp"
-#include "xnote/api/wire/Errors.hpp"
-#include "xnote/api/wire/Json.hpp"
+#include "xnote/server/wire/Errors.hpp"
+#include "xnote/server/wire/Json.hpp"
 #include "xnote/core/json/Doc.hpp"
 #include <openssl/crypto.h>
 #include <string_view>
@@ -143,7 +143,7 @@ bool runs_job(const xnote::server::Request& request)
 
 xnote::server::Response too_large(void)
 {
-    return xnote::api::Errors::response(413, "server.payload_too_large", "too large for the server mode");
+    return xnote::server::Errors::response(413, "server.payload_too_large", "too large for the server mode");
 }
 
 // head line then the bytes; a streamed body is read whole, up to the limit of the tunnel
@@ -158,13 +158,13 @@ std::string flatten(const xnote::server::Response& response)
             body.append(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         });
     }
-    std::string out = "{\"status\":" + std::to_string(response.status) + ",\"type\":" + xnote::api::Json::escape(response.contentType) + ",\"headers\":{";
+    std::string out = "{\"status\":" + std::to_string(response.status) + ",\"type\":" + xnote::server::Json::escape(response.contentType) + ",\"headers\":{";
     bool first = true;
 
     for (const auto &[name, value]: response.headers) {
         if (!first) out += ',';
         first = false;
-        out += xnote::api::Json::escape(name) + ":" + xnote::api::Json::escape(value);
+        out += xnote::server::Json::escape(name) + ":" + xnote::server::Json::escape(value);
     }
     out += "}}\n";
     out += body;
@@ -224,9 +224,9 @@ std::string xnote::server::e2e::Tunnel::exchange(const std::string_view id, cons
     xnote::server::Response response;
 
     if (host_only(request)) {
-        response = xnote::api::Errors::response(403, "server.local_only", "only from this computer");
+        response = xnote::server::Errors::response(403, "server.local_only", "only from this computer");
     } else if (runs_job(request) && !xnote::server::allows(request, xnote::server::Right::Tools)) {
-        response = xnote::api::Errors::missingRight(xnote::server::Right::Tools);
+        response = xnote::server::Errors::missingRight(xnote::server::Right::Tools);
     } else if (post && std::regex_match(request.path, upload)) {
         request.stream = [body](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
             consumer(xnote::server::e2e::as_bytes(body));

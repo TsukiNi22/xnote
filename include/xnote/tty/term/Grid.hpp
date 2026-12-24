@@ -51,7 +51,6 @@ class Grid {
         _hot void fill(const int x, const int y, const int w, const int h, const xnote::tty::Attr& attr, const char32_t ch = U' ');
         _hot void hline(const int x, const int y, const int w, const char32_t ch, const xnote::tty::Attr& attr);
         _hot _nodiscard const xnote::tty::Cell& at(const int x, const int y) const;
-        _hot void recolor(const int x, const int y, const int w, const xnote::tty::Attr& attr); // keep the characters of w cells of a row, change their attribute
 
         /* output */
         _cold _nodiscard std::string line(const int y) const; // the characters of a row, no attribute, trailing spaces cut

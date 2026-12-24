@@ -37,7 +37,10 @@ namespace xnote::tty { // namespace start
 // The program and its arguments of an editor command ("code -w" gives two words); no shell is involved
 _cold _nodiscard std::vector<std::string> split_command(const std::string_view command);
 
-// The command of the user: VISUAL, else EDITOR, else vi (notepad on Windows)
+// The editor of the system when the user names none: vi (notepad on Windows)
+_cold _nodiscard std::string default_editor(void);
+
+// The command of the user: VISUAL, else EDITOR, else default_editor()
 _cold _nodiscard std::string editor_command(void);
 
 // Writes the text to a private file (0600) of the temporary folder, runs the editor on it and waits, reads the file back; the file is

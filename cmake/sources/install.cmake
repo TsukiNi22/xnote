@@ -10,3 +10,18 @@ set(SRC_INSTALL
     src/xnote/install/wizard/Wizard.cpp
     src/xnote/install/wizard/Launch.cpp
 )
+
+# Platform files: one per system, same functions
+if(WIN32)
+    list(APPEND SRC_INSTALL
+        src/xnote/install/platform/windows/Drives.cpp
+        src/xnote/install/platform/windows/Files.cpp
+        src/xnote/install/platform/windows/Launch.cpp
+    )
+else()
+    list(APPEND SRC_INSTALL
+        src/xnote/install/platform/linux/Drives.cpp
+        src/xnote/install/platform/linux/Files.cpp
+        src/xnote/install/platform/linux/Launch.cpp
+    )
+endif()
