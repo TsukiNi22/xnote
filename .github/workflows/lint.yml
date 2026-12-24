@@ -81,4 +81,4 @@ jobs:
             exit 0
           fi
           # Same exclusions as the pre-commit hook (.githooks/pre-commit), refuses a major (or worse) issue
-          xstyle --no-color --r34 -r . -e build,_deps,third_party -F major
+          xstyle --no-color --r34 -r . -e build,_deps,third_party,docs/search-index.js,docs/search-index.json -F major

@@ -98,7 +98,7 @@ jobs:
           if [ -f raw/windows/xnote.exe ]; then cp raw/windows/xnote.exe assets/xnote.exe; fi
           # Only the portable build is published raw: the other ones need the libraries of the CI image
           if [ -f raw/portable/xnote ]; then cp raw/portable/xnote assets/xnote; fi
-          echo "✓ raw binaries: $(ls assets | tr '\n' ' ')"
+          echo "✓ raw binaries: $(find assets -type f -printf '%f ')"
 
       - name: Create the GitHub release
         env:

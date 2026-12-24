@@ -166,6 +166,7 @@ install_arch_repo() {
     rm -f "$key_file"
 
     if ! grep -q '^\[xnote\]' "$PACMAN_CONF"; then
+        # shellcheck disable=SC2016 # $arch is expanded by pacman, not here
         printf '\n[xnote]\nSigLevel = Required\nServer = %s/arch/$arch\n' "$BASE_URL" \
             | $SUDO tee -a "$PACMAN_CONF" > /dev/null
     fi

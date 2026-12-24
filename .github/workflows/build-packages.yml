@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B build-payload -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
-          cmake --build build-payload --target xnote --parallel $(nproc)
+          cmake --build build-payload --target xnote --parallel "$(nproc)"
           test -f xnote.exe
         timeout-minutes: 8
 
@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B build-payload -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
-          cmake --build build-payload --target xnote --parallel $(nproc)
+          cmake --build build-payload --target xnote --parallel "$(nproc)"
           test -f xnote
         timeout-minutes: 6
 
@@ -216,8 +216,8 @@ jobs:
       - name: Build packages (Release)
         run: |
           set -e
-          cmake -S . -B build -DXNOTE_PAYLOAD=$PWD/payload/xnote.exe -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
-          cmake --build build --target package_release --parallel $(nproc)
+          cmake -S . -B build -DXNOTE_PAYLOAD="$PWD/payload/xnote.exe" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake --build build --target package_release --parallel "$(nproc)"
         timeout-minutes: 6
 
       - name: Show ccache stats
@@ -337,8 +337,8 @@ jobs:
       - name: Build packages (Release, MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_PAYLOAD=$PWD/payload/xnote -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
-          cmake --build build --target package_release --parallel $(nproc)
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_PAYLOAD="$PWD/payload/xnote" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake --build build --target package_release --parallel "$(nproc)"
         timeout-minutes: 8
 
       - name: Show ccache stats
