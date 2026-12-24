@@ -22,7 +22,9 @@ File Description:
 #include "xnote/net/tor/Embedded.hpp"
 
 #ifdef XNOTE_WITH_TOR
+    extern "C" { // the header of Tor has no guard of its own
     #include <tor_api.h> // tor_main_configuration_*, tor_run_main
+    }
     #include <vector>    // std::vector
 #endif
 

@@ -8,6 +8,7 @@
 set(XNOTE_DEPS_KEY_FILES
     CMakeLists.txt
     versions.cmake
+    patch-libevent.cmake
 )
 set(XNOTE_DEPS_HASHES "")
 foreach(file ${XNOTE_DEPS_KEY_FILES})

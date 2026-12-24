@@ -236,6 +236,7 @@ xnote_dep(lexbor LEXBOR curl
 # The Tor client only (no relay, no directory authority): libtor.a and its public header
 if(XNOTE_DEPS_TOR)
     xnote_dep(libevent LIBEVENT lexbor
+        PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR> -P ${CMAKE_CURRENT_SOURCE_DIR}/patch-libevent.cmake
         CMAKE_ARGS ${COMMON_CMAKE_ARGS}
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             -DEVENT__LIBRARY_TYPE=STATIC

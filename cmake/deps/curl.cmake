@@ -10,7 +10,7 @@ if(XNOTE_STATIC_DEPS)
     endif()
     target_include_directories(xnote_curl SYSTEM INTERFACE ${XNOTE_DEPS_PREFIX}/include)
     target_compile_definitions(xnote_curl INTERFACE CURL_STATICLIB)
-    target_link_libraries(xnote_curl INTERFACE ${CURL_STATIC_LIBRARY} xnote::openssl xnote::zlib)
+    target_link_libraries(xnote_curl INTERFACE ${CURL_STATIC_LIBRARY} OpenSSL::SSL xnote::openssl xnote::zlib) # libssl too: TLS of libcurl
     if(WIN32)
         target_link_libraries(xnote_curl INTERFACE ws2_32 crypt32 bcrypt secur32 iphlpapi)
     endif()
