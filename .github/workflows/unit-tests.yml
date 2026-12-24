@@ -19,8 +19,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: linux
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -33,9 +35,9 @@ jobs:
       - name: Build unit-tests
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
           cmake --build build --parallel "$(nproc)"
-        timeout-minutes: 6
+        timeout-minutes: 30
 
       - name: Show ccache stats
         run: ccache -s
@@ -55,15 +57,15 @@ jobs:
           # the 10 000 record tests run alone after the others: under --parallel they share the CPU with the whole suite
           ctest --output-on-failure --timeout 60 --parallel "$(nproc)" -E 'TenThousand'
           ctest --output-on-failure --timeout 300 -R 'TenThousand'
-        timeout-minutes: 8
+        timeout-minutes: 20
 
       # Same tests with the AddressSanitizer (memory errors, leaks): ./unit_tests is replaced by the Asan one
       - name: Build unit-tests (Asan)
         run: |
           set -e
-          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Asan -DBUILD_TESTS=ON
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Asan -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
           cmake --build build-asan --parallel "$(nproc)"
-        timeout-minutes: 6
+        timeout-minutes: 40
 
       - name: Run unit-tests (Asan)
         working-directory: build-asan
@@ -71,7 +73,7 @@ jobs:
           # the 10 000 record tests run alone after the others: under --parallel they share the CPU with the whole suite
           ctest --output-on-failure --timeout 60 --parallel "$(nproc)" -E 'TenThousand'
           ctest --output-on-failure --timeout 300 -R 'TenThousand'
-        timeout-minutes: 8
+        timeout-minutes: 30
 
   build-unit-tests-windows:
     runs-on: ${{ vars.RUNNER }}
@@ -91,8 +93,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y mingw64-libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: mingw
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -105,9 +109,9 @@ jobs:
       - name: Build unit-tests (MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DXNOTE_STATIC_DEPS=ON
           cmake --build build --parallel "$(nproc)"
-        timeout-minutes: 8
+        timeout-minutes: 40
 
       - name: Show ccache stats
         run: ccache -s
@@ -127,7 +131,7 @@ jobs:
           set -euo pipefail
           # A test can hang on exit when wine starts / stops its server for the parallel processes: retried once
           ctest --output-on-failure --timeout 60 --repeat until-pass:2 --parallel "$(nproc)"
-        timeout-minutes: 8
+        timeout-minutes: 30
 
   web-tests:
     runs-on: ${{ vars.RUNNER }}

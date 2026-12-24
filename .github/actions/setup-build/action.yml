@@ -1,0 +1,51 @@
+name: Setup build
+description: libx from my-universe and the static dependencies of xnote (cached), for a job in a CI image
+
+inputs:
+  target:
+    description: linux or mingw
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install libx and the build tools
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        wget -qO- https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libutils,brain,xstyle,libasmatic,libx
+        # perl and autotools: the static dependencies are built from their sources
+        tools=(perl perl-core autoconf automake libtool m4 ninja-build tar gzip xz unzip patch diffutils nasm)
+        if [ "$TARGET" = "mingw" ]; then
+          tools+=(gcc gcc-c++) # tools some dependencies build for the machine itself
+          libs=(mingw64-libx mingw64-libx-dev mingw64-libx-op mingw64-libx-db
+            mingw64-libutils-dev-pre mingw64-libutils-op-pre mingw64-libutils-db-pre)
+        else
+          libs=(libx libx-dev libx-op libx-db libx-as libutils-dev-pre libutils-op-pre libutils-db-pre)
+        fi
+        dnf install -y --refresh "${tools[@]}" "${libs[@]}"
+
+    - name: Restore the static dependencies
+      id: deps
+      uses: actions/cache/restore@v5
+      with:
+        path: /github/home/.cache/xnote-deps/${{ inputs.target == 'mingw' && 'x86_64-w64-mingw32' || 'x86_64-linux-gnu' }}
+        key: xnote-deps-${{ inputs.target }}-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
+
+    - name: Build the static dependencies
+      if: steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        XNOTE_DEPS_JOBS: 4
+      run: scripts/deps.sh "$TARGET"
+
+    # Saved at once: a later failure of the job does not throw the build away
+    - name: Save the static dependencies
+      if: steps.deps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: /github/home/.cache/xnote-deps/${{ inputs.target == 'mingw' && 'x86_64-w64-mingw32' || 'x86_64-linux-gnu' }}
+        key: ${{ steps.deps.outputs.cache-primary-key }}

@@ -25,8 +25,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: linux
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -39,9 +41,9 @@ jobs:
       - name: Build (Release)
         run: |
           set -e
-          cmake -S . -B build
+          cmake -S . -B build -DXNOTE_STATIC_DEPS=ON
           cmake --build build --target release --parallel "$(nproc)"
-        timeout-minutes: 6
+        timeout-minutes: 30
 
       - name: Show ccache stats
         run: ccache -s
@@ -82,8 +84,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y mingw64-libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: mingw
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -96,9 +100,9 @@ jobs:
       - name: Build (Release, MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_STATIC_DEPS=ON
           cmake --build build --target release --parallel "$(nproc)"
-        timeout-minutes: 8
+        timeout-minutes: 30
 
       - name: Show ccache stats
         run: ccache -s
