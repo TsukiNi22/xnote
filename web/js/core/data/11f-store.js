@@ -29,8 +29,12 @@
     const store = (XN.store = { KINDS: KINDS, SET_KEY: SET_KEY });
     /* mode -> {from(rec, item), to(rec), loaded(base), synced(base)}: the modes whose records the views hold in another shape than the server */
     const shapes = (store.shapes = {});
-    /* a real server answers (not the demo one): the Vault base is read from it too */
-    store.live = function () { KINDS.vault = ["entries"]; store.isLive = true; };
+    /* a real server answers (not the demo one): the Vault and Profiler bases are read from it too */
+    store.live = function () {
+        KINDS.vault = ["entries"];
+        KINDS.profiler = ["entities", "relations", "events", "sources", "findings"];
+        store.isLive = true;
+    };
     const states = {}; // mode -> {mode, base, set, meta, chain, queued, close}; meta[kind][id] = {rev, snap}
     const loading = {};
     const tried = {}; // mode -> a load was attempted (loadAll), whatever the result
