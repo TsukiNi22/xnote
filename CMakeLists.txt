@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
     set(CMAKE_C_COMPILER clang) # C of the vendored code (third_party/)
 endif()
-project(${TARGET} VERSION 1.10.0 LANGUAGES C CXX)
+project(${TARGET} VERSION 1.11.0 LANGUAGES C CXX)
 
 # =========================
 # Options
@@ -48,6 +48,7 @@ set(XNOTE_PAYLOAD "" CACHE FILEPATH "Binary of the other system packaged beside 
 option(XNOTE_DEV_PACKAGE "Build development package only" OFF)
 option(XNOTE_PACKAGE "Build global package" OFF)
 option(XNOTE_STABLE_RELEASE "Channel as stable release" OFF)
+option(XNOTE_PORTABLE "Linux: static libstdc++ and libgcc (scripts/portable.sh)" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
 option(BUILD_BENCH "Build the search benchmark (xnote_bench, never run by ctest)" OFF)
 
@@ -333,6 +334,9 @@ if(XNOTE_PACKAGE_BIN)
     endif()
     if(WIN32 AND NOT XNOTE_SHARED_LIB)
         target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++ -static) # standalone .exe (no MinGW runtime dll)
+    endif()
+    if(UNIX AND XNOTE_PORTABLE)
+        target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++) # only the glibc of the system is left
     endif()
 endif()
 if(TARGET ${TARGET_LIB} AND NOT XNOTE_PACKAGE_LIB)

@@ -121,6 +121,42 @@ jobs:
           path: xnote
           retention-days: 1
 
+  # Raw Linux binary of the releases: built on an old glibc (AlmaLinux 8) with everything else linked in (scripts/portable.sh)
+  # Gated until tried once: set the repository variable XNOTE_PORTABLE=true (libx 0.7.0 must be tagged on GitHub)
+  build-portable-linux:
+    if: vars.XNOTE_PORTABLE == 'true'
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: almalinux:8
+
+    steps:
+      - name: Install the toolchain
+        run: |
+          set -euo pipefail
+          dnf install -y clang gcc-toolset-14 git cmake make perl perl-IPC-Cmd perl-Time-Piece python3 pkgconf-pkg-config binutils
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Build the portable binary
+        env:
+          XNOTE_DEPS_JOBS: 4
+        run: scripts/portable.sh
+        timeout-minutes: 60
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v6
+        with:
+          name: portable-linux
+          path: xnote
+          retention-days: 1
+
   build-packages:
     needs: [build-payload-windows]
     runs-on: ${{ vars.RUNNER }}

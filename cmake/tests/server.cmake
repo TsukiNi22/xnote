@@ -6,4 +6,5 @@ set(TESTS_SERVER
     xnote/server/Server.cpp
     xnote/server/Pake.cpp
     xnote/server/Tunnel.cpp
+    xnote/server/InputFuzz.cpp
 )

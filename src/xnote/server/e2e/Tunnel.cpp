@@ -124,6 +124,13 @@ xnote::server::Request request_of(const Head& head)
     return request;
 }
 
+// what writes or runs on this computer outside a base: the install wizard and the launch of what it wrote
+bool host_only(const xnote::server::Request& request)
+{
+    if (request.method == xnote::server::Method::Get) return false;
+    return request.path.starts_with("/api/v1/install") || request.path.starts_with("/api/v1/jobs/");
+}
+
 xnote::server::Response too_large(void)
 {
     return xnote::api::Errors::response(413, "server.payload_too_large", "too large for the server mode");
@@ -203,7 +210,9 @@ std::string xnote::server::e2e::Tunnel::exchange(const std::string_view id, cons
     const std::size_t limit = imported ? this->_config.maxImportBody : secret ? this->_config.maxSecretBody : this->_config.maxBody;
     xnote::server::Response response;
 
-    if (post && std::regex_match(request.path, upload)) {
+    if (host_only(request)) {
+        response = xnote::api::Errors::response(403, "server.local_only", "only from this computer");
+    } else if (post && std::regex_match(request.path, upload)) {
         request.stream = [body](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
             consumer(xnote::server::e2e::as_bytes(body));
         };

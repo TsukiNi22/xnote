@@ -32,6 +32,12 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **History, trash and purge**: every record keeps its revisions; a version is read, diffed and reverted (a revert is a new revision), a deleted record is restored from the trash, and old revisions and the trash can be purged (a plan first, then a job with progress and a `VACUUM`; it also removes the files no record refers to and says how many).
 - **Search**: full-text search of a base in its own SQLite (FTS5), kept by triggers on every write; typo tolerant (prefix, substring, glued words, typos by c2dmp, French phonetic key), five tiers then BM25, highlights, facets by kind and tag, "did you mean" and completion of words, titles, tags, people, sections and values; related records and section / tag proposals; search across the unlocked bases a window may see (an Open base never sees a sensitive one). The command palette (`Ctrl+K`, `/`) and the search fields of the views ask the server. An upgraded base gets its index in the background: search works at once and says how far the index is.
 - **Web UI** embedded in the binary (or served from a folder with `--web-dir`), English and French, Graphite themes.
+- **Vault**: typed secrets (accounts, TOTP, API keys, SSH / GPG keys, seeds, cards, Wi-Fi, notes) on an encrypted base, revealed one at a time, with TOTP codes, a health audit and a generator (passwords, passphrases, tokens, SSH keys, hash chains).
+- **Profiler**: entities, relations, events and sources with their reliability; "go to" a date or an age, answers, a one-page sheet and a text tool.
+- **Import, export, migration**: per mode (xnote, JSON, Markdown, HTML, PDF, Obsidian, KeePass, Bitwarden, 1Password, Proton Pass, CSV, GraphML, GEXF, AI compact), in zip, 7z or tar, encrypted with a passphrase.
+- **Network**: every request direct, SOCKS5 or Tor, private addresses refused; link checks and a cleaned reader, web search and lookups.
+- **Server mode** (`serve --lan | --tailscale`): a paired device (short code, QR) uses xnote through a tunnel encrypted inside the page.
+- **MCP server**: off until enabled; five read / write / propose modes for an AI assistant, with a log and an inbox.
 - **Demo**: `--demo` opens a temporary base of fake data, deleted at exit.
 - **Bases picker**: the bases next to the binary and in the install folder are listed without being opened (alias or display name, mode, level, locked / open / read-only); a base the main application refuses is flagged.
 - **Levels**: Open (clear SQLite folder), Encrypted (sealed file, passphrase), Restricted (encrypted and sensitive: lives only in locked RAM, nothing in the browser storage, wiped on every trigger). Notebook is Open only, Vault is encrypted at least, Profiler takes any level.
@@ -55,7 +61,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Both binaries in every package**: the Linux and the Windows packages carry `xnote` and `xnote.exe` (and `WebView2Loader.dll` beside `xnote.exe`) so the wizard can copy either one (see [Packages](#packages)).
 
 > [!NOTE]
-> Not there yet: import / export, the Profiler and Vault screens, a stored terminal UI style and language. See the [roadmap](docs/dev/ROADMAP.md).
+> The portable `xnote` binary of the releases and the server mode have not been tried on real devices yet.
 
 ## Known limits
 
@@ -81,8 +87,10 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 - **Notebook is always Open**: the Notebook routes are never served on a sealed base (Vault and Profiler keep their own kinds).
 - **Fresh files**: a file nobody refers to yet stays 24 hours before a purge removes it.
 - **PDF.js**: runs without the CJK maps and the WebAssembly image decoders; decoded pages and 3D meshes stay in the page until the lock reloads it.
+- **Server mode**: the page travels over plain HTTP (an active attacker on the network could change it); requests and files over 16 MiB are refused, and large media have no seeking.
+- **MCP**: Notebook bases only.
 - **Restore of a table**: a row deleted in the same millisecond as its table comes back when the table is restored.
-- **Tables**: 20 000 rows per table; the table export waits for M8.
+- **Tables**: 20 000 rows per table.
 - **Search**: after the upgrade of a big base, the index is built in the background (about 1 ms a record): until then a search can miss records, and its answer says so with the progress. A list filter shows at most the 500 best rows; a row of another base in the palette needs that base opened first.
 
 ## Dependencies

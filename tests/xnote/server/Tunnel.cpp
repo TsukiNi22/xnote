@@ -186,6 +186,20 @@ TEST(Tunnel, ThePairingAndTheTunnelAreNotReachableFromInside) {
         tests::tools::expectCode([&]() { (void)tunnel.exchange(client.id, client.request("GET", path)); }, utils::exception::ExternalCode::ServerBadFrame);
 }
 
+TEST(Tunnel, WhatActsOnTheHostIsRefusedToADevice) {
+    e2e::Pairing pairing;
+    const e2e::Tunnel tunnel(pairing, {}, echo);
+    Client client(pairing.getCode());
+
+    pair(pairing, client);
+    for (const std::string path: {"/api/v1/install", "/api/v1/install/check", "/api/v1/jobs/j1/launch"}) {
+        const std::string answer = client.answer(tunnel.exchange(client.id, client.request("POST", path, "{}")));
+
+        EXPECT_NE(answer.find("\"status\":403"), std::string::npos) << path;
+        EXPECT_EQ(answer.find("|remote"), std::string::npos) << path; // never dispatched
+    }
+}
+
 TEST(Tunnel, EventsAreSealedAndStopAtRevocation) {
     e2e::Pairing pairing;
     const e2e::Tunnel tunnel(pairing, {}, echo);

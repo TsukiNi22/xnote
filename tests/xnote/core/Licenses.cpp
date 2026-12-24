@@ -20,6 +20,7 @@ File Description:
 #include "xnote/core/Licenses.hpp"
 #include <gtest/gtest.h>
 #include <sstream>
+#include <fstream>
 #include <string>
 #include <set>
 
@@ -66,4 +67,15 @@ TEST(Licenses, TheVendoredViewersAreListedWithTheirVersions) {
     EXPECT_NE(out.find("three.js 0.187.0 (MIT)"), std::string::npos);
     EXPECT_NE(out.find("Foxit"), std::string::npos);
     EXPECT_NE(out.find("Liberation"), std::string::npos);
+}
+
+TEST(Licenses, EveryEntryIsInTheNotices) {
+    std::ifstream file(std::string(XNOTE_SOURCE_DIR) + "/THIRD_PARTY_NOTICES.md");
+    std::ostringstream notices;
+
+    ASSERT_TRUE(file.is_open());
+    notices << file.rdbuf();
+    const std::string out = notices.str();
+    for (const xnote::core::ThirdParty& code: xnote::core::third_party())
+        EXPECT_NE(out.find(code.url), std::string::npos) << code.name;
 }

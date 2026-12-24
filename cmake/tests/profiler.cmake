@@ -5,4 +5,5 @@ set(TESTS_PROFILER
     xnote/profiler/Answer.cpp
     xnote/profiler/Text.cpp
     xnote/profiler/Routes.cpp
+    xnote/profiler/RequestFuzz.cpp
 )

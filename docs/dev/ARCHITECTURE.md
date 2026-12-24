@@ -972,7 +972,7 @@ bytes with `Content-Encoding: gzip`. Debug builds take `--web-dir web` to serve 
 ## 9. Platforms
 | Point | Linux | Windows |
 |---|---|---|
-| link | static except glibc (`-static-libstdc++ -static-libgcc`, static deps) | fully static (`-static`) |
+| link | releases: static except glibc (`XNOTE_PORTABLE` + static deps, `scripts/portable.sh`) | fully static (`-static`) |
 | window | WebKitGTK 4.1 / 6.0 by `dlopen`, ephemeral context | WebView2 (webview), InPrivate mode |
 | window chain | `window::Window.hpp`: `--window auto` = webview, Chromium-like `--app`, default browser (never when `sensitive`: `IWindow::leavesTraces`), else none (`serve` / `--tty`). Candidates: `window/linux/Candidates.cpp`, `window/windows/Candidates.cpp` | same |
 | Chromium `--app` | `Chromium.hpp`: `RamProfile` under `profile_root()`, argument array without shell, `ChildProcess` tied to the core | same, profile refused for a sensitive base |

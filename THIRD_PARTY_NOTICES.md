@@ -14,6 +14,19 @@ license; `xnote --licenses` lists the ones linked into the binary.
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | 0.69.0 | MIT | compiled in (`third_party/httplib`) |
 | [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) | 1.8.9 | CC0-1.0 or Apache-2.0 | compiled in (`third_party/blake3`) |
 | `bcrypt_pbkdf.c`, `blowfish.c` ([OpenSSH portable](https://github.com/openssh/openssh-portable)) | V_10_6_P2 | ISC, BSD-3-Clause | compiled in (`third_party/bcrypt_pbkdf`) |
+| [pugixml](https://pugixml.org) | 1.16 | MIT | compiled in (`third_party/pugixml`) |
+| [md4c](https://github.com/mity/md4c) | 0.6.0 | MIT | compiled in (`third_party/md4c`) |
+| [Monocypher](https://monocypher.org) | 4.0.3 | CC0-1.0 or BSD-2-Clause | compiled in (`third_party/monocypher`) |
+| [QR Code generator](https://github.com/nayuki/QR-Code-generator) (nayuki) | 1.8.0 | MIT | compiled in (`third_party/qrcodegen`) |
+| [libarchive](https://libarchive.org) | 3.8.12 | BSD-2-Clause | statically linked (superbuild) |
+| [XZ Utils](https://tukaani.org/xz/) (`liblzma`) | 5.8.5 | 0BSD | statically linked (superbuild) |
+| [zstd](https://github.com/facebook/zstd) | 1.6.0 | BSD-3-Clause | statically linked (superbuild) |
+| [libharu](https://github.com/libharu/libharu) | 2.4.6 | Zlib/libpng | statically linked (superbuild) |
+| [curl](https://curl.se) (`libcurl`) | 8.24.0 | curl license | statically linked (superbuild) |
+| [lexbor](https://github.com/lexbor/lexbor) | 3.0.0 | Apache-2.0 | statically linked (superbuild) |
+| [Tor](https://www.torproject.org) (`libtor`) | 0.4.9.18 | BSD-3-Clause | statically linked (superbuild, `XNOTE_WITH_TOR`) |
+| [libevent](https://libevent.org) | 2.1.12-stable | BSD-3-Clause | statically linked (superbuild, `XNOTE_WITH_TOR`) |
+| [noble-curves](https://github.com/paulmillr/noble-curves), [noble-ciphers](https://github.com/paulmillr/noble-ciphers) | 1.9.7, 1.3.0 | MIT | vendored in `web/vendor/noble` (server mode page) |
 | [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (header `WebView2.h`) | 1.0.4314.35 | BSD-3-Clause | header only, Windows window (`third_party/webview2`) |
 | `WebView2Loader.dll` (same NuGet package, `runtimes/win-x64/native/`) | 1.0.4314.35 | BSD-3-Clause | binary shipped beside `xnote.exe` in the Windows packages and in the Linux payload (the wizard copies it next to the copied `xnote.exe`); the NuGet file is pinned by SHA-256 `90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4` |
 | [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | 6.5.438 | Apache-2.0 | vendored in `web/vendor/pdfjs` (PDF viewer, worker and standard fonts), served from the app's own origin |
@@ -149,7 +162,80 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## MIT license text (libutils, yyjson, cpp-httplib, three.js)
+## Libraries of the import, export, network and server features
+
+- pugixml: Copyright (c) 2006-2026 Arseny Kapoulkine. MIT license, text below.
+- md4c: Copyright (c) 2016-2026 Martin Mitas. MIT license, text below.
+- QR Code generator: Copyright (c) Project Nayuki. MIT license, text below.
+- noble-curves, noble-ciphers: Copyright (c) 2022 Paul Miller (<https://paulmillr.com>). MIT license, text below and in
+  `web/vendor/noble`.
+- Monocypher: Copyright (c) 2017-2023 Loup Vaillant and contributors. BSD-2-Clause license, text below (also offered
+  under CC0-1.0).
+- libarchive: Copyright (c) 2003-2026 Tim Kientzle and contributors. BSD-2-Clause license, text below.
+- zstd: Copyright (c) Meta Platforms, Inc. and affiliates. BSD-3-Clause license, text below.
+- Tor: Copyright (c) 2001-2004 Roger Dingledine, 2004-2006 Roger Dingledine and Nick Mathewson, 2007-2026 The Tor
+  Project, Inc. BSD-3-Clause license, text below. Tor is a trademark of The Tor Project, Inc.; xnote is not endorsed
+  by it.
+- libevent: Copyright (c) 2000-2007 Niels Provos, 2007-2012 Niels Provos and Nick Mathewson. BSD-3-Clause license,
+  text below.
+- XZ Utils (`liblzma`): 0BSD, no notice required.
+- libharu: Copyright (c) 1999-2006 Takeshi Kanno, 2007-2026 Antony Dovgal and contributors. Zlib/libpng license:
+  <https://github.com/libharu/libharu/blob/master/LICENSE>.
+- lexbor: Copyright (c) 2018-2026 Alexander Borisov. Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>.
+
+## curl
+
+```text
+Copyright (c) 1996 - 2026, Daniel Stenberg, <daniel@haxx.se>, and many
+contributors, see the THANKS file.
+
+All rights reserved.
+
+Permission to use, copy, modify, and distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF THIRD PARTY RIGHTS. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall not
+be used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization of the copyright holder.
+```
+
+## BSD license texts (Monocypher, libarchive: 2 clauses; zstd, Tor, libevent: 3 clauses)
+
+```text
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+3. (3-clause license only) Neither the name of the copyright holder nor the
+   names of its contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## MIT license text (libutils, yyjson, cpp-httplib, three.js, pugixml, md4c, QR, noble)
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

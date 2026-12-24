@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.11.0-pre] - 2026-12-24
+### Added
+- `build`: portable Linux binary (`scripts/portable.sh`, `XNOTE_PORTABLE`): only the glibc of the system is left, checked down to 2.28
+- `ci`: raw `xnote.exe`, and the portable `xnote` once `XNOTE_PORTABLE` is set, attached to each release
+- `tests`: mutation tests of the import, URL, sealed frame and text rule parsers
+- `docs`: user pages of the Vault, the Profiler, import / export, the network and the server / MCP modes (EN, FR); third-party notices of every linked library; `audit/SECURITY.md`
+
+### Security
+- `server`: a paired device can no longer install a base on the host or launch what the wizard wrote
+
+---
+
 ## [v1.10.0-pre] - 2026-12-24
 ### Added
 - `server`: server mode on a LAN, Tailscale or given address (`serve --lan | --tailscale | --bind`), a listener apart from the loopback one
