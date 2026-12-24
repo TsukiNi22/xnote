@@ -6,7 +6,8 @@
 ;
 ; File Description:
 ;;  Windows installer of xnote (NSIS): the files of the portable zip, Start menu, Add or remove programs, uninstaller.
-;;  The uninstaller removes the files it installed, never a base: nothing is deleted recursively
+;;  The uninstaller removes the files it installed, never a base: nothing is deleted recursively. A folder that holds
+;;  something else is refused (exit 2), an update goes back to the folder of the installed copy
 ;;  makensis -DVERSION=x.y.z -DSOURCE=<unzipped folder> -DFILES=<removal list> -DOUTFILE=<setup.exe> packaging/windows/xnote.nsi
 
 Unicode true
@@ -28,11 +29,11 @@ SetCompressor /SOLID lzma
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 Name "xnote ${VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\xnote"
-InstallDirRegKey HKLM "Software\xnote" "InstallDir"
 RequestExecutionLevel admin
 BrandingText "xnote ${VERSION}"
 VIProductVersion "${VERSION}.0"
@@ -85,6 +86,14 @@ Function .onInit
     ${EndIf}
     SetRegView 64
     SetShellVarContext all
+
+    ; An update goes where the program is (InstallDirRegKey would read the 32 bits view); /D= still wins
+    ${If} $INSTDIR == "$PROGRAMFILES64\xnote"
+        ReadRegStr $0 HKLM "Software\xnote" "InstallDir"
+        ${If} $0 != ""
+            StrCpy $INSTDIR $0
+        ${EndIf}
+    ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -93,6 +102,15 @@ Function un.onInit
 FunctionEnd
 
 Section "xnote"
+    ; A folder of its own or an update: never mixed with files of something else
+    ${DirState} "$INSTDIR" $0
+    ${If} $0 == 1
+    ${AndIfNot} ${FileExists} "$INSTDIR\xnote.exe"
+        MessageBox MB_ICONSTOP "$INSTDIR is not empty: choose a folder of its own for xnote." /SD IDOK
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
+
     Call RequireClosed
     SetOutPath "$INSTDIR"
     File /r "${SOURCE}\*"

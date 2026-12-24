@@ -471,6 +471,32 @@ jobs:
           $left = @($left | Where-Object { Test-Path $_ })
           if ($left) { throw "left after the uninstall: $($left -join ', ')" }
 
+          # A folder in use is refused (exit 2): its file stays alone, nothing written in the registry
+          $other = Join-Path $env:RUNNER_TEMP "xnote-other"
+          New-Item -ItemType Directory -Force $other | Out-Null
+          Set-Content (Join-Path $other "keep.txt") "not of xnote"
+          $refused = Start-Process dist\xnote-windows-x64-setup.exe -ArgumentList "/S", "/D=$other" -Wait -PassThru
+          if ($refused.ExitCode -ne 2) { throw "setup over a folder in use: exit $($refused.ExitCode)" }
+          if (@(Get-ChildItem $other -Force).Count -ne 1 -or -not (Test-Path (Join-Path $other "keep.txt"))) { throw "the refused setup changed $other" }
+          if (Test-Path "HKLM:\Software\xnote") { throw "the refused setup wrote in the registry" }
+
+          # An update goes back to the chosen folder, a file added there stays after the uninstall
+          $custom = Join-Path $env:RUNNER_TEMP "xnote-custom"
+          foreach ($arguments in @(@("/S", "/D=$custom"), @("/S"))) {
+              $setup = Start-Process dist\xnote-windows-x64-setup.exe -ArgumentList $arguments -Wait -PassThru
+              if ($setup.ExitCode -ne 0) { throw "setup $arguments : exit $($setup.ExitCode)" }
+          }
+          if (Test-Path (Join-Path $installed "xnote.exe")) { throw "the update forgot the chosen folder" }
+          Set-Content (Join-Path $custom "keep.txt") "not of xnote"
+          Start-Process (Join-Path $custom "uninstall.exe") -ArgumentList "/S" -Wait
+          foreach ($try in 1..30) {
+              if (-not (Test-Path "HKLM:\Software\xnote")) { break }
+              Start-Sleep -Seconds 1
+          }
+          if (Test-Path "HKLM:\Software\xnote") { throw "registry left after the uninstall" }
+          $kept = @(Get-ChildItem $custom -Recurse -Force)
+          if ($kept.Count -ne 1 -or $kept[0].Name -ne "keep.txt") { throw "in $custom after the uninstall: $($kept.Name -join ', ')" }
+
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
   sync-online-packages:
     needs: [build-packages, build-packages-windows, smoke-windows]
