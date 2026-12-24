@@ -102,6 +102,11 @@ ExternalProject_Add(openssl
 # =========================
 # Common CMake options (every CMake dependency)
 # =========================
+if(WIN32)
+    set(ZLIB_STATIC_NAME libzs.a) # zlib names its MinGW static library zs
+else()
+    set(ZLIB_STATIC_NAME libz.a)
+endif()
 set(COMMON_CMAKE_ARGS
     -DCMAKE_INSTALL_PREFIX=${XNOTE_DEPS_PREFIX}
     -DCMAKE_INSTALL_LIBDIR=lib
@@ -111,6 +116,8 @@ set(COMMON_CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DBUILD_SHARED_LIBS=OFF
     -DBUILD_TESTING=OFF
+    -DZLIB_INCLUDE_DIR=${XNOTE_DEPS_PREFIX}/include # our zlib, never the one of the system (a dll on MinGW)
+    -DZLIB_LIBRARY=${XNOTE_DEPS_PREFIX}/lib/${ZLIB_STATIC_NAME}
 )
 if(CMAKE_TOOLCHAIN_FILE)
     list(APPEND COMMON_CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DCMAKE_FIND_ROOT_PATH=${XNOTE_DEPS_PREFIX})
@@ -204,7 +211,6 @@ xnote_dep(libharu LIBHARU libarchive
 # =========================
 # HTTP and HTTPS with the SOCKS and HTTP proxies, nothing else of the system is picked up
 set(CURL_OPTIONS
-    -DHTTP_ONLY=ON
     -DBUILD_CURL_EXE=OFF
     -DCURL_USE_LIBPSL=OFF
     -DCURL_USE_LIBSSH2=OFF
@@ -216,6 +222,9 @@ set(CURL_OPTIONS
     -DOPENSSL_ROOT_DIR=${XNOTE_DEPS_PREFIX}
     -DOPENSSL_USE_STATIC_LIBS=ON
 )
+foreach(protocol DICT FILE FTP GOPHER IMAP IPFS LDAP LDAPS MQTT POP3 RTSP SMTP TELNET TFTP WEBSOCKETS)
+    list(APPEND CURL_OPTIONS -DCURL_DISABLE_${protocol}=ON) # curl has no HTTP_ONLY switch any more
+endforeach()
 if(WIN32)
     list(APPEND CURL_OPTIONS -DCURL_USE_SCHANNEL=ON -DCURL_USE_OPENSSL=OFF) # the certificates of the system
 else()

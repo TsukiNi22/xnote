@@ -54,7 +54,7 @@ add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 # Dependencies
 # =========================
 target_include_directories(${TARGET} PRIVATE ../include/ ${GENERATED_EXCEPTION_DIR} .)
-target_link_libraries(${TARGET} PRIVATE utils::utils x::app x::design GTest::gtest GTest::gtest_main)
+target_link_libraries(${TARGET} PRIVATE utils::utils x::app x::design x::net GTest::gtest GTest::gtest_main)
 if(XNOTE_PACKAGE_LIB)
     target_link_libraries(${TARGET} PRIVATE ${TARGET_LIB})
 endif()
