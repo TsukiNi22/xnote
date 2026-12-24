@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v1.11.0-pre] - 2026-12-24
 ### Added
+- `windows`: release files `xnote-windows-x64.zip` and `xnote-windows-x64-setup.exe` (NSIS), tested on `windows-latest` (silent install, run, uninstall) before a release; `xnote.exe` has an icon, a version resource and a UTF-8 code page (paths and arguments with accents), its console output is UTF-8
 - `build`: portable Linux binary (`scripts/portable.sh`, `XNOTE_PORTABLE`): only the glibc of the system is left, checked down to 2.28
 - `ci`: raw `xnote.exe`, and the portable `xnote` once `XNOTE_PORTABLE` is set, attached to each release
 - `tests`: mutation tests of the import, URL, sealed frame and text rule parsers

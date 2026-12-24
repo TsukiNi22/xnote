@@ -6,6 +6,8 @@ license; `xnote --licenses` lists the ones linked into the binary.
 | Component | Version | License | How it is used |
 | --------- | ------- | ------- | -------------- |
 | [libutils](https://github.com/TsukiNi22/libutils) | >= 5.0.0 | MIT | static library |
+| [libx](https://github.com/TsukiNi22/libx) | >= 0.7.0 | MIT | static library |
+| mingw-w64 runtime and winpthreads (Windows) | Fedora image | see `licenses/` of the Windows zip | statically linked in `xnote.exe` |
 | c2dmp (`utils::algorithms::c2dmp`, in libutils) | with libutils | MIT **for xnote only** (see below) | fuzzy search, text tools |
 | [OpenSSL](https://www.openssl.org) | 3.5.10 | Apache-2.0 | statically linked in the release packages (system library in dev builds) |
 | [zlib](https://zlib.net) | 1.4 | Zlib | statically linked (superbuild) |

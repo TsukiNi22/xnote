@@ -16,6 +16,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
  - [Quick Setup - 1 (all)](#quick-setup---1-all)
  - [Quick Setup - 2 (Limited)](#quick-setup---2-limited)
  - [Usage](#usage)
+ - [Windows install](#windows-install)
  - [Windows (cross compilation)](#windows-cross-compilation)
  - [Unit tests](#unit-tests)
  - [Pre-commit hook](#pre-commit-hook)
@@ -294,15 +295,36 @@ xnote --licenses                  # third-party code and its licenses
 > [!NOTE]
 > Every new `.cpp` must be added to the `SRC` (executable only) or `SRC_SHARED` (executable and library) list of the `CMakeLists.txt` (`get_unregistered_files` lists the missing ones).
 
+## Windows install
+> x86_64, Windows 10 1903 or later. From the files of a release:
+
+- **Installer**: `xnote-windows-x64-setup.exe` (administrator; `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run). The uninstaller removes the installed files only.
+- **Portable zip**: unzip `xnote-windows-x64.zip` anywhere and run `xnote.exe`. For a per user install (PATH, Start menu; `-Uninstall` removes it): `powershell -ExecutionPolicy Bypass -File install.ps1 -Name xnote`.
+
+> [!WARNING]
+> The files are not signed: SmartScreen says *Windows protected your PC*. *More info*, then *Run anyway*.
+
+Bases, settings and tools stay in `%LOCALAPPDATA%\xnote` (and in a `bases` folder beside `xnote.exe` when there is one), an uninstall keeps them. The window needs the WebView2 runtime (part of Windows 11); else Edge `--app`, else the browser. Windows asks for the firewall at the first `serve`.
+
+Different on Windows:
+
+| Feature | On Windows |
+| ------- | ---------- |
+| Sensitive base in an Edge / Chromium `--app` window | Refused with a message (its profile would be on disk): WebView2 or `--tty` |
+| OSINT tools run by xnote | They run in the current and temp folders of xnote, not in a private one wiped after the run |
+| WebKitGTK window | Linux only (WebView2 instead) |
+
 ## Windows (cross compilation)
-> Build for Windows (x86_64) from Linux with the MinGW-w64 toolchain (libutils: `mingw64-libutils` packages in the MinGW sysroot)
+> Build for Windows (x86_64) from Linux with the MinGW-w64 toolchain (`mingw64-gcc-c++ mingw64-libutils mingw64-libx`)
 
 ```bash
-export BUILD_DIR=build-windows
-cmake -S . -B $BUILD_DIR -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
-cmake --build $BUILD_DIR --parallel $(nproc)                 # xnote.exe at the root / build-windows/libxnote.a
-cmake --build $BUILD_DIR --target package_release           # mingw64-xnote* RPM/DEB (MinGW sysroot)
-WINEPATH=/usr/x86_64-w64-mingw32/sys-root/mingw/bin wine ./xnote.exe --help
+scripts/deps.sh all          # static zlib, OpenSSL, zstd, xz, libarchive, libharu, curl, lexbor, libevent, Tor (Linux and Windows)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON               # the Linux ./xnote, carried by the Windows files
+cmake --build build --target xnote --parallel 2
+cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON -DXNOTE_PAYLOAD="$PWD/xnote"
+cmake --build build-windows --target xnote --parallel 2                                # ./xnote.exe
+scripts/bundle_windows.sh --build build-windows --payload xnote                        # dist/xnote-windows-x64.zip (+ --installer: NSIS)
+cmake --build build-windows --target package_release                                   # mingw64-xnote* RPM/DEB (MinGW sysroot)
 ```
 
 > [!NOTE]

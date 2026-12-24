@@ -26,6 +26,22 @@ sudo dnf install xnote          # or: sudo apt install xnote / sudo pacman -S xn
 
 Every package carries both the Linux and the Windows binary for the wizard. The variants of the packages are in [Packages](page:packages#packages).
 
+## Windows {#windows}
+
+x86_64, Windows 10 1903 or later, from the files of a release:
+
+| File | Use |
+|---|---|
+| `xnote-windows-x64-setup.exe` | installer (administrator): `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run |
+| `xnote-windows-x64.zip` | portable: unzip and run `xnote.exe`; `install.ps1 -Name xnote` installs it for one user (`-Uninstall` removes it) |
+
+The files are not signed: SmartScreen says *Windows protected your PC*. *More info*, then *Run anyway*. An uninstall keeps the bases, settings and tools (`%LOCALAPPDATA%\xnote`). The window needs the WebView2 runtime (part of Windows 11), else Edge `--app`, else the browser.
+
+| Different on Windows | Behaviour |
+|---|---|
+| sensitive base in an Edge / Chromium `--app` window | refused with a message: WebView2 or `--tty` |
+| OSINT tools run by xnote | they run in the current and temp folders of xnote, not in a private one |
+
 ## Build from the sources {#sources}
 
 | Needs | Version |

@@ -31,9 +31,12 @@ make tests                                # Debug + BUILD_TESTS=ON, puis ctest
 Compilé en croisé depuis Linux avec MinGW-w64 (`mingw64-gcc-c++ mingw64-libutils` sur Fedora) :
 
 ```bash "Terminal"
-cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
-cmake --build build-windows --parallel $(nproc)   # ./xnote.exe à la racine
+scripts/deps.sh all
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON && cmake --build build --target xnote --parallel 2   # Linux ./xnote
+cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON -DXNOTE_PAYLOAD="$PWD/xnote"
+cmake --build build-windows --target xnote --parallel 2   # ./xnote.exe à la racine
 WINEPATH=/usr/x86_64-w64-mingw32/sys-root/mingw/bin wine ./xnote.exe --help
+scripts/bundle_windows.sh --build build-windows --payload xnote   # dist/xnote-windows-x64.zip, --installer for the setup
 ```
 
 Les paquets Windows demandent `WebView2Loader.dll` : la configuration télécharge le paquet NuGet `Microsoft.Web.WebView2` épinglé (réseau, SHA-256 vérifié) ; `-DXNOTE_WEBVIEW2_LOADER=<chemin>` utilise une copie locale.
