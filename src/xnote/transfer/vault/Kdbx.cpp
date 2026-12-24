@@ -60,6 +60,7 @@ constexpr Uuid ARGON2D = {0xEF, 0x63, 0x6D, 0xDF, 0x8C, 0x29, 0x44, 0x4B, 0x91, 
 constexpr Uuid ARGON2ID = {0x9E, 0x29, 0x8B, 0x19, 0x56, 0xDB, 0x47, 0x73, 0xB2, 0x3D, 0xFC, 0x3E, 0xC6, 0xF0, 0xA1, 0xE6};
 constexpr std::uint64_t MEMORY_MAX = 4ULL << 30; // bytes of Argon2 a file may ask for
 constexpr std::uint64_t ROUNDS_MAX = 200000000; // AES-KDF
+constexpr std::uint64_t WORK_MAX = 128ULL << 30; // bytes times passes of Argon2: minutes, not hours
 constexpr std::size_t PLAIN_MAX = 512U << 20; // bytes once decompressed
 constexpr std::size_t BLOCK = 1U << 20;
 
@@ -225,7 +226,7 @@ SecureBuffer transform(const std::map<std::string, Bytes>& params, const SecureB
     const std::uint64_t iterations = value_of(params, "I");
     const std::uint64_t lanes = value_of(params, "P");
 
-    if (memory > MEMORY_MAX || memory < 8192 || iterations == 0 || iterations > 1000 || lanes == 0 || lanes > 64 || salt.size() < 8) bad("KDF parameters");
+    if (memory > MEMORY_MAX || memory < 8192 || iterations == 0 || iterations > 1000 || iterations > WORK_MAX / memory || lanes == 0 || lanes > 64 || salt.size() < 8) bad("KDF parameters");
     return argon2(is(ARGON2D) ? "ARGON2D" : "ARGON2ID", composite, salt, static_cast<std::uint32_t>(iterations), static_cast<std::uint32_t>(memory / 1024), static_cast<std::uint32_t>(lanes),
         static_cast<std::uint32_t>(value_of(params, "V")));
 }

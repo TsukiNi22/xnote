@@ -3,4 +3,5 @@ set(TESTS_TRANSFER
     xnote/transfer/Container.cpp
     xnote/transfer/Formats.cpp
     xnote/transfer/ImportFuzz.cpp
+    xnote/transfer/Limits.cpp
 )

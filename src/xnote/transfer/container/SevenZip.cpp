@@ -37,6 +37,8 @@ namespace {
 constexpr std::array<std::uint8_t, 6> SIGNATURE = {'7', 'z', 0xBC, 0xAF, 0x27, 0x1C};
 constexpr std::uint64_t UNPACK_MAX = 2ULL << 30;
 constexpr std::uint64_t COUNT_MAX = 100000;
+constexpr std::uint64_t HEADER_MAX = 64ULL << 20; // of a compressed header: the names of COUNT_MAX files fit
+constexpr std::size_t KEYS_MAX = 16; // couples of salt and rounds a file may ask a key for
 constexpr int CYCLES = 19; // the 7-Zip default
 constexpr int CYCLES_MAX = 24; // a file cannot ask for more work
 constexpr std::uint64_t LZMA1_ID = 0x030101;
@@ -71,6 +73,18 @@ struct StreamsInfo {
 
 [[noreturn]] void bad(const char* what)                         {throw ErrorException(ExternalCode::TransferInvalidFile, std::string("7z: ") + what);}
 std::uint32_t crc_of(const std::span<const std::uint8_t> bytes) {return lzma_crc32(bytes.data(), bytes.size(), 0);}
+
+// The keys already derived: one derivation per couple of salt and rounds
+struct Key {
+    std::vector<std::uint8_t> salt;
+    int cycles = 0;
+    SecureBuffer key;
+};
+
+struct Keys {
+    std::vector<Key> known;
+    bool refused = false; // the file asked for more than KEYS_MAX
+};
 
 // ---------------- Crypto ---------------- //
 
@@ -319,6 +333,18 @@ struct Cursor {
     }
 };
 
+const SecureBuffer& key_of(Keys& keys, const SecureBuffer& password, const std::span<const std::uint8_t> salt, const int cycles)
+{
+    for (const Key& one: keys.known)
+        if (one.cycles == cycles && std::equal(one.salt.begin(), one.salt.end(), salt.begin(), salt.end())) return one.key;
+    if (keys.known.size() >= KEYS_MAX) {
+        keys.refused = true;
+        throw ErrorException(ExternalCode::TransferUnsupported, "7z: too many keys");
+    }
+    keys.known.push_back({{salt.begin(), salt.end()}, cycles, derive(password, salt, cycles)});
+    return keys.known.back().key;
+}
+
 FolderInfo read_folder(Cursor& in)
 {
     FolderInfo folder;
@@ -395,8 +421,13 @@ StreamsInfo read_streams(Cursor& in)
     std::uint8_t next = sub ? in.byte() : static_cast<std::uint8_t>(End);
 
     if (next == NumUnpackStream) {
-        for (FolderInfo& folder: info.folders)
+        std::uint64_t files = 0; // of every folder: a small header never announces more than COUNT_MAX
+
+        for (FolderInfo& folder: info.folders) {
             folder.streams = in.count();
+            files += folder.streams;
+            if (files > COUNT_MAX) bad("too many items");
+        }
         next = in.byte();
     }
     for (const FolderInfo& folder: info.folders) {
@@ -475,7 +506,7 @@ SecureBuffer decompress(const Coder& coder, const std::span<const std::uint8_t> 
 }
 
 // The content of one folder from its packed bytes
-SecureBuffer unfold(const FolderInfo& folder, const std::span<const std::uint8_t> packed, const SecureBuffer* password)
+SecureBuffer unfold(const FolderInfo& folder, const std::span<const std::uint8_t> packed, const SecureBuffer* password, Keys& keys)
 {
     SecureBuffer data = SecureBuffer::from(packed);
     std::size_t at = 0; // the coder whose input is bound to nothing takes the packed stream
@@ -503,7 +534,7 @@ SecureBuffer unfold(const FolderInfo& folder, const std::span<const std::uint8_t
 
             if ((first & 0x3F) > CYCLES_MAX || vector.size() > iv.size()) throw ErrorException(ExternalCode::TransferUnsupported, "7z: key parameters");
             std::copy(vector.begin(), vector.end(), iv.begin());
-            data = aes(derive(*password, salt, first & 0x3F), iv, data.span(), false);
+            data = aes(key_of(keys, *password, salt, first & 0x3F), iv, data.span(), false);
             if (data.size() < size) bad("encrypted data");
             data.resize(static_cast<std::size_t>(size));
         } else if (coder.id == LZMA2_ID || coder.id == LZMA1_ID) {
@@ -528,6 +559,7 @@ SecureBuffer unfold(const FolderInfo& folder, const std::span<const std::uint8_t
 std::vector<SecureBuffer> unfold_all(const StreamsInfo& info, const std::span<const std::uint8_t> body, const SecureBuffer* password)
 {
     std::vector<SecureBuffer> out;
+    Keys keys;
     std::uint64_t at = info.packPos;
     std::uint64_t total = 0;
 
@@ -535,9 +567,9 @@ std::vector<SecureBuffer> unfold_all(const StreamsInfo& info, const std::span<co
     for (std::size_t i = 0; i < info.folders.size(); i++) {
         if (at > body.size() || info.packSizes[i] > body.size() - at) bad("truncated");
         try {
-            out.push_back(unfold(info.folders[i], body.subspan(static_cast<std::size_t>(at), static_cast<std::size_t>(info.packSizes[i])), password));
+            out.push_back(unfold(info.folders[i], body.subspan(static_cast<std::size_t>(at), static_cast<std::size_t>(info.packSizes[i])), password, keys));
         } catch (const utils::exception::IException&) {
-            if (info.folders[i].encrypted && password != nullptr && !password->empty()) throw ErrorException(ExternalCode::TransferWrongPassword, "7z: the content could not be opened");
+            if (!keys.refused && info.folders[i].encrypted && password != nullptr && !password->empty()) throw ErrorException(ExternalCode::TransferWrongPassword, "7z: the content could not be opened");
             throw;
         }
         total += out.back().size();
@@ -664,7 +696,12 @@ std::vector<xnote::transfer::File> xnote::transfer::container::sevenzip::read(co
     std::uint8_t id = in.byte();
 
     if (id == EncodedHeader) {
-        std::vector<SecureBuffer> parts = unfold_all(read_streams(in), body, password);
+        const StreamsInfo packedHeader = read_streams(in);
+
+        for (const FolderInfo& folder: packedHeader.folders)
+            for (const std::uint64_t unfolded: folder.sizes)
+                if (unfolded > HEADER_MAX || packedHeader.folders.size() != 1) bad("encoded header");
+        std::vector<SecureBuffer> parts = unfold_all(packedHeader, body, password);
 
         if (parts.size() != 1) bad("encoded header");
         decoded = std::move(parts.front());
