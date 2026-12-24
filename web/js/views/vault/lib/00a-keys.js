@@ -210,12 +210,14 @@
     K.sshWipe = function (m) { if (m) { K.wipe(m.pub); K.wipe(m.priv); K.wipe(m.check); } };
     K.sshComment = function (text) { return String(text || "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 64); };
     K.sshPublicLine = function (m, comment) {
+        if (m.server) { return m.publicLine; } // made by the server, comment included
         const tail = K.sshComment(comment);
         return K.sshInfo(m.alg).wire + " " + K.base64(m.pub) + (tail ? " " + tail : "");
     };
     function armor(body) { return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + body + "\n-----END OPENSSH PRIVATE KEY-----\n"; }
     /* the openssh-key-v1 file, without passphrase */
     K.sshPrivateText = function (m, comment) {
+        if (m.server) { return m.privateText; } // encrypted with the passphrase
         if (!m.priv) { return armor("(simulated placeholder: this browser cannot generate this key type)"); }
         const head = K.concat([m.check, m.check, m.priv, str(K.sshComment(comment))]);
         const padding = new Uint8Array((8 - head.length % 8) % 8).map(function (x, i) { return i + 1; });

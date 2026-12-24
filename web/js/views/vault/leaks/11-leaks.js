@@ -81,7 +81,7 @@
     /* the stored check of an entry: unseal, compare, zero, keep the masked verdict only */
     lk.checkEntry = function (entry) {
         const f = vault.field(entry, "password");
-        if (!f || !f.sealed) { return null; }
+        if (!f || !f.sealed) { return null; } // a value kept by the server (f.remote) is not fetched to be checked
         const bytes = vault.readField(f);
         let text = vault.decode(bytes);
         vault.zero(bytes);

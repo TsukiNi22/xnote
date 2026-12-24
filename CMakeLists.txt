@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_C_COMPILER)
     set(CMAKE_C_COMPILER clang) # C of the vendored code (third_party/)
 endif()
-project(${TARGET} VERSION 1.5.1 LANGUAGES C CXX)
+project(${TARGET} VERSION 1.6.0 LANGUAGES C CXX)
 
 # =========================
 # Options
@@ -186,6 +186,8 @@ set(XNOTE_DEPS
     httplib
     openssl
     zlib
+    blake3
+    bcrypt_pbkdf
 )
 foreach(dep ${XNOTE_DEPS})
     include(${CMAKE_SOURCE_DIR}/cmake/deps/${dep}.cmake)

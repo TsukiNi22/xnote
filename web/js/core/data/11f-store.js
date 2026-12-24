@@ -27,6 +27,10 @@
     const LOCAL = {}; // Lists of the data set that the API does not serve: kept in memory, fed by the demo data only
     const PAGE = 500; // Records asked per list request
     const store = (XN.store = { KINDS: KINDS, SET_KEY: SET_KEY });
+    /* mode -> {from(rec, item), to(rec), loaded(base), synced(base)}: the modes whose records the views hold in another shape than the server */
+    const shapes = (store.shapes = {});
+    /* a real server answers (not the demo one): the Vault base is read from it too */
+    store.live = function () { KINDS.vault = ["entries"]; };
     const states = {}; // mode -> {mode, base, set, meta, chain, queued, close}; meta[kind][id] = {rev, snap}
     const loading = {};
     const tried = {}; // mode -> a load was attempted (loadAll), whatever the result
@@ -52,8 +56,11 @@
     function fromItem(kind, item) {
         const out = ID_FIELD[kind] ? Object.assign({}, item.data) : Object.assign({ id: item.id }, item.data);
         (LISTS[kind] || []).forEach(function (key) { if (!Array.isArray(out[key])) { out[key] = []; } });
-        return out;
+        const shape = shapes[modeOf(kind)];
+        return shape ? shape.from(out, item) : out;
     }
+    /* what a write carries: the record as the server stores it */
+    function outbound(mode, kind, rec) { return shapes[mode] ? shapes[mode].to(rec) : strip(kind, rec); }
     function replaceContents(target, source) {
         Object.keys(target).forEach(function (k) { delete target[k]; });
         Object.assign(target, source);
@@ -175,6 +182,7 @@
                     set[setKey(kind)] = lists[i].map(function (item) { revs[kind][item.id] = item.rev; return fromItem(kind, item); });
                 });
                 const st = store.attach(mode, set, { base: base.id, revs: revs });
+                if (shapes[mode] && shapes[mode].loaded) { return shapes[mode].loaded(base.id).then(function () { return set; }); }
                 if (mode === "notebook" && XN.contentSync) { return XN.contentSync.load(base.id).then(function () { return set; }); } // the content languages and the author live in the base
                 return set;
             });
@@ -229,14 +237,14 @@
         const kind = op.kind;
         if (op.op === "create") {
             const snap = snapshot(kind, op.rec);
-            return api.post(path(st, kind), { author: author(), id: op.id, data: strip(kind, op.rec) }).then(function (res) {
+            return api.post(path(st, kind), { author: author(), id: op.id, data: outbound(st.mode, kind, op.rec) }).then(function (res) {
                 if (!ID_FIELD[kind] && res.data.id !== op.id) { op.rec.id = res.data.id; }
                 st.meta[kind][res.data.id] = { rev: res.data.rev, snap: snap };
             });
         }
         if (op.op === "update") {
             const snap = snapshot(kind, op.rec);
-            return api.put(path(st, kind, op.id), { author: author(), data: strip(kind, op.rec) }, st.meta[kind][op.id].rev).then(function (res) {
+            return api.put(path(st, kind, op.id), { author: author(), data: outbound(st.mode, kind, op.rec) }, st.meta[kind][op.id].rev).then(function (res) {
                 st.meta[kind][op.id] = { rev: res.data.rev, snap: snap };
             });
         }
@@ -252,7 +260,7 @@
                 if (op.op === "update" && i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
                 delete st.meta[op.kind][op.id];
                 undo = Promise.resolve();
-            } else if (conflict && op.op === "update") { undo = takeServerVersion(st, op); }
+            } else if (shapes[st.mode] || (conflict && op.op === "update")) { undo = takeServerVersion(st, op); } // a shaped record cannot be rebuilt from its snapshot
             else { restore(st, op); undo = Promise.resolve(); }
             return undo.then(function () {
                 XN.bus.emit("store-error", { mode: st.mode, kind: op.kind, id: op.id, op: op.op, code: err.code, message: err.message, conflict: conflict });
@@ -266,6 +274,7 @@
             return chain.then(function () { return run(st, op).then(function (r) { results.push(r); }); });
         }, Promise.resolve()).then(function () {
             if (results.some(function (r) { return !r.ok; })) { touched(st); }
+            if (results.length && shapes[st.mode] && shapes[st.mode].synced) { shapes[st.mode].synced(st.base); }
             return results;
         });
     }

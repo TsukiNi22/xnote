@@ -50,8 +50,10 @@ const char* const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE";
 const std::chrono::seconds HEARTBEAT(15); // a comment frame when nothing else was sent: proxies and browsers keep the stream
 const std::chrono::milliseconds SLICE(1000); // the stream checks its connection and the stop at this pace
 const char* const BLOB_UPLOAD = R"(/api/v1/b/[^/]+/blobs)"; // POST: a raw body of up to maxBlobBody bytes, streamed to the blob service
-const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
+const char* const SECRET_ROUTES = R"(/api/v1/(bases(/[^/]+/unlock)?|install|vault/generate))"; // POST bodies holding a passphrase: streamed into a SecureBuffer
 const char* const NEUTRAL_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>&#8203;</title></head><body></body></html>\n";
+const char* const HASH_UPLOAD = "/api/v1/vault/hash"; // POST: a raw body to hash, a non simple content type as the others
+constexpr std::size_t MAX_HASH_BODY = 64ULL << 20;
 constexpr std::size_t STACK_SCRUB = 32 << 10; // bytes of stack zeroed after a secret body was read (httplib reads into a 16 KiB stack buffer)
 
 // The reader of httplib copies each chunk through a stack buffer of its own frame (CPPHTTPLIB_RECV_BUFSIZ, 16 KiB), dead once
@@ -211,8 +213,10 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
         const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
 
         if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
-        if (length > config.maxBody) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
-        if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json")
+        const bool hashed = req.path == HASH_UPLOAD; // the input of the Vault hash tab: raw bytes, its own limit
+
+        if (length > (hashed ? MAX_HASH_BODY : config.maxBody)) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
+        if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != (hashed ? "application/octet-stream" : "application/json"))
             return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
     } else if (req.has_header("Transfer-Encoding") && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json") {
         return refuse(res, 415, "server.unsupported_media", "the body must be application/json");

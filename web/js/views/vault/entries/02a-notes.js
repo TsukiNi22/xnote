@@ -33,7 +33,7 @@
             shown = true;
             shownNotes.push(hide);
             vault.stats.alive += 1;
-            draw(vault.noteText(e));
+            vault.loadNote(e).then(function () { if (shown) { draw(vault.noteText(e)); } }, hide);
         }
         function hide() {
             down = null;
@@ -91,14 +91,16 @@
                 body.appendChild(e.noteHidden ? hiddenNote(e) : h("div.vault-note", vault.noteText(e)));
                 head.appendChild(XN.ui.action({ label: t("vault.note.hidden"), icon: "eyeoff", sm: true, ghost: true, pressed: !!e.noteHidden, title: t("vault.note.hidden_help"), onClick: function () {
                     hideShown();
-                    vault.saveNote(e, { hidden: !e.noteHidden });
-                    done();
+                    vault.loadNote(e).then(function () {
+                        vault.saveNote(e, { hidden: !e.noteHidden });
+                        done();
+                    });
                 } }));
-                head.appendChild(XN.ui.copyButton(null, t("vault.note.body"), function () { vault.copyBytes(L.toBytes(vault.noteText(e)), t("vault.note.body"), e.id); }));
+                head.appendChild(XN.ui.copyButton(null, t("vault.note.body"), function () { vault.loadNote(e).then(function () { vault.copyBytes(L.toBytes(vault.noteText(e)), t("vault.note.body"), e.id); }); }));
             } else {
                 body.appendChild(h("p.small.muted", t("vault.note.none")));
             }
-            const edit = XN.ui.action({ label: t(vault.hasNote(e) ? "ui.edit" : "vault.note.add"), icon: vault.hasNote(e) ? "edit" : "plus", sm: true, onClick: function () { ctx.local.noteEdit = e.id; form(); } });
+            const edit = XN.ui.action({ label: t(vault.hasNote(e) ? "ui.edit" : "vault.note.add"), icon: vault.hasNote(e) ? "edit" : "plus", sm: true, onClick: function () { ctx.local.noteEdit = e.id; vault.loadNote(e).then(form); } });
             edit.id = "vaultNoteEdit";
             head.appendChild(edit);
         }

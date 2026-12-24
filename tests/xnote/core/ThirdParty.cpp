@@ -24,6 +24,7 @@ File Description:
 #include <sqlite3.h>
 #include <httplib.h>
 #include <yyjson.h>
+#include <blake3.h>
 
 // Version written in the --licenses list
 static std::string_view listedVersion(const std::string_view name)
@@ -84,4 +85,11 @@ TEST(ThirdParty, YyjsonParse) {
 TEST(ThirdParty, HttplibVersion) {
     EXPECT_STREQ(CPPHTTPLIB_VERSION, "0.69.0");
     EXPECT_EQ(listedVersion("cpp-httplib"), CPPHTTPLIB_VERSION);
+}
+
+/* ------------------------------- BLAKE3 ------------------------------- */
+
+TEST(ThirdParty, Blake3Version) {
+    EXPECT_STREQ(blake3_version(), "1.8.9");
+    EXPECT_EQ(listedVersion("BLAKE3"), blake3_version());
 }

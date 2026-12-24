@@ -11,6 +11,7 @@
 
     function compute(entry) {
         const t = entry.totp;
+        if (t.remote) { return vault.remoteTotp(entry); } // the seed stays on the server
         return vault.withBytes(vault.readSeed(entry), function (seed) { return L.totp(seed, vault.now(), { digits: t.digits, period: t.period }); });
     }
 

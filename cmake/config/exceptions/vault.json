@@ -1,0 +1,34 @@
+{
+    "errors": [
+        {
+            "code": "VaultInvalidEntry",
+            "message": "The vault entry is not valid",
+            "info": "The message names the member and the rule, never a value",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "VaultFieldNotFound",
+            "message": "No secret with this name in the entry",
+            "info": "A field key, totp or notes",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "VaultUnsupported",
+            "message": "This base is not a Vault base",
+            "info": "Reveal, TOTP and audit exist on Vault entries only",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "VaultInvalidGenerator",
+            "message": "The generator options are not valid",
+            "info": "The message names the option and the rule",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        },
+        {
+            "code": "VaultCryptoFailure",
+            "message": "A cryptographic operation of the Vault failed",
+            "info": "OpenSSL refused it",
+            "restrictions": ["Fatal", "Error", "Warning"]
+        }
+    ]
+}

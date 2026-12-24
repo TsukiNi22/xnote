@@ -33,14 +33,23 @@
         const data = s.source === "file" ? (s.file ? s.file.bytes : null) : (s.text ? L.toBytes(s.text) : null);
         if (!s.chain && s.algo === ARGON) { s.out = { argon: true }; s.paint(); return null; }
         if (!data) { s.out = null; s.paint(); return null; }
-        return K.chain(s.chain ? s.steps : [s.algo], data).then(function (r) {
+        const steps = s.chain ? s.steps : [s.algo];
+        return (vault.base ? serverHash(steps, data) : K.chain(steps, data)).then(function (r) {
             if (turn !== s.turn) { return; }
             s.out = r;
             s.paint();
         });
     }
 
-    function hashName(id) { const name = K.hashInfo(id).name; return K.isReal(id) ? name : XN.t("vault.gk.hash.sim_name", { name: name }); }
+    /* on a real server every algorithm is computed by it (nothing simulated); the bytes go raw, never in JSON */
+    function serverHash(steps, data) {
+        const body = new Blob([data], { type: "application/octet-stream" });
+        return XN.api.upload("/vault/hash", body, { query: { steps: steps.join(","), format: "hex" } }).then(function (res) {
+            const bytes = Uint8Array.from(res.data.value.match(/../g) || [], function (x) { return parseInt(x, 16); });
+            return { bytes: bytes, simulated: false, steps: steps.map(function (id) { return { id: id }; }) };
+        });
+    }
+    function hashName(id) { const name = K.hashInfo(id).name; return vault.base || K.isReal(id) ? name : XN.t("vault.gk.hash.sim_name", { name: name }); }
     function algoSelect(label, value, onChange, withArgon) {
         const options = K.HASHES.map(function (a) { return h("option", { value: a.id, selected: value === a.id }, hashName(a.id)); });
         if (withArgon) { options.push(h("option", { value: ARGON, selected: value === ARGON }, XN.t("vault.gk.hash.argon_name"))); }

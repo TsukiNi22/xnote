@@ -18,8 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release]
+## [v1.6.0-pre] - 2026-12-24
 ### Added
+- `vault`: entries (account, TOTP, API key, document, SSH, GPG, seed, card, Wi-Fi, note) with their checks; a secret leaves the server only through reveal, never in a list, a read, a write answer or a revision
+- `vault`: TOTP codes (RFC 6238), password strength and reuse, health audit with expiry and rotation
+- `vault`: generator on the server: passwords, passphrases, tokens, SSH keys with a passphrase (Ed25519, RSA 3072 / 4096, ECDSA P-256) and hash chains (SHA-2, SHA-3, BLAKE2b, BLAKE3)
+- `web`: the Vault views read the base of the server: secrets revealed on demand, TOTP codes, audit, SSH keys and hashes
+- BLAKE3 and bcrypt_pbkdf (OpenSSH portable) in `third_party/`
 - `tty`: a terminal that closes (SIGHUP) stops xnote cleanly, with the wipe of the sensitive bases
 
 ### Changed

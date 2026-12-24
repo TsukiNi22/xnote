@@ -145,10 +145,13 @@
             const pw = vault.field(e, "password");
             const qr = vault.secret({ label: XN.t("vault.wifi.qr"), entry: e.id, copy: false, block: true,
                 read: function () {
-                    const pass = vault.readField(pw);
-                    const payload = "WIFI:T:" + (sec ? sec.value.replace(/\d/g, "") : "WPA") + ";S:" + (ssid ? ssid.value : "") + ";P:" + vault.decode(pass) + ";;";
-                    vault.zero(pass);
-                    return L.toBytes(payload);
+                    function payload(pass) {
+                        const text = "WIFI:T:" + (sec ? sec.value.replace(/\d/g, "") : "WPA") + ";S:" + (ssid ? ssid.value : "") + ";P:" + vault.decode(pass) + ";;";
+                        vault.zero(pass);
+                        return L.toBytes(text);
+                    }
+                    const got = vault.readField(pw);
+                    return got.then ? got.then(payload) : payload(got);
                 },
                 render: function (text, box) { box.appendChild(qrSvg(L.qrLike(text, 25))); },
                 mask: function () { const m = qrSvg(L.qrLike("masked-" + e.id, 25)); m.classList.add("masked"); return m; } });

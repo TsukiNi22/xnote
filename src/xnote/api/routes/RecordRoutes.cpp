@@ -21,9 +21,11 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/storage/blobs/BlobService.hpp"
+#include "xnote/api/routes/VaultRoutes.hpp"
 #include "xnote/notebook/content/Media.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/blobs/Sniff.hpp"
+#include "xnote/vault/entry/Entry.hpp"
 #include "xnote/server/ServerType.hpp"
 #include "xnote/api/IRecordStore.hpp"
 #include "xnote/api/wire/Errors.hpp"
@@ -212,7 +214,11 @@ xnote::server::Response xnote::api::Api::listRecords_(const xnote::server::Reque
     check_cursor(query.cursor);
     if (limit == 0 || limit > XNOTE_LIST_MAX) limit = XNOTE_LIST_MAX;
     query.limit = limit;
-    response.body = xnote::api::Wire::list(entry.store->list(query), fields_of(request));
+    xnote::storage::Page page = entry.store->list(query);
+
+    for (xnote::storage::Record& record: page.records)
+        record = xnote::api::VaultRoutes::shown(entry.info.mode, std::move(record));
+    response.body = xnote::api::Wire::list(page, fields_of(request));
     return response;
 }
 
@@ -232,7 +238,7 @@ xnote::server::Response xnote::api::Api::createRecord_(const xnote::server::Requ
         check_id(id);
     }
     check_media(entry.blobs, kind, *body.getRaw("data"));
-    return record_response(201, entry.store->create(kind, id, *body.getRaw("data"), author_of(request, &body)));
+    return record_response(201, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->create(kind, id, xnote::api::VaultRoutes::stored(entry.info.mode, kind, {}, *body.getRaw("data")), author_of(request, &body))));
 }
 
 xnote::server::Response xnote::api::Api::getRecord_(const xnote::server::Request& request) const
@@ -243,7 +249,7 @@ xnote::server::Response xnote::api::Api::getRecord_(const xnote::server::Request
 
     check_kind(kind);
     check_id(id);
-    return record_response(200, fetch(*entry.store, kind, id));
+    return record_response(200, xnote::api::VaultRoutes::shown(entry.info.mode, fetch(*entry.store, kind, id)));
 }
 
 xnote::server::Response xnote::api::Api::replaceRecord_(const xnote::server::Request& request) const
@@ -261,7 +267,9 @@ xnote::server::Response xnote::api::Api::replaceRecord_(const xnote::server::Req
     (void)fetch(*entry.store, kind, id);
     check_media(entry.blobs, kind, *body.getRaw("data"));
     try {
-        return record_response(200, entry.store->update(kind, id, *body.getRaw("data"), rev, author_of(request, &body)));
+        const std::string data = xnote::vault::entry::applies(entry.info.mode, kind) ? xnote::api::VaultRoutes::stored(entry.info.mode, kind, fetch(*entry.store, kind, id).data, *body.getRaw("data")) : *body.getRaw("data");
+
+        return record_response(200, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->update(kind, id, data, rev, author_of(request, &body))));
     } catch (const utils::exception::IException& e) {
         if (is_conflict(e)) return conflict(*entry.store, kind, id, e);
         throw;
@@ -283,8 +291,12 @@ xnote::server::Response xnote::api::Api::patchRecord_(const xnote::server::Reque
 
     try {
         if (current.rev != rev) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict);
-        check_media(entry.blobs, kind, xnote::api::Json::mergePatch(current.data, *body.getRaw("data")));
-        return record_response(200, entry.store->update(kind, id, xnote::api::Json::mergePatch(current.data, *body.getRaw("data")), rev, author_of(request, &body))); // the rev check of update covers a write between the read and here
+        const std::string merged = xnote::api::Json::mergePatch(current.data, *body.getRaw("data"));
+
+        check_media(entry.blobs, kind, merged);
+        const std::string data = xnote::api::VaultRoutes::stored(entry.info.mode, kind, current.data, merged);
+
+        return record_response(200, xnote::api::VaultRoutes::shown(entry.info.mode, entry.store->update(kind, id, data, rev, author_of(request, &body)))); // the rev check of update covers a write between the read and here
     } catch (const utils::exception::IException& e) {
         if (is_conflict(e)) return conflict(*entry.store, kind, id, e);
         throw;

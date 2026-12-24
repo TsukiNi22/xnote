@@ -56,15 +56,29 @@
         vault.zero(bytes);
         e.notes = null;
     }
+    /* the note asked to the server (see 03-remote.js), kept until the lock */
+    let remoteNotes = new WeakMap();
+    vault.forgetNotes = function () { remoteNotes = new WeakMap(); };
+    XN.bus.on("vault:lock", vault.forgetNotes);
+    /* Promise: the note of the entry is readable (noteText) once it resolves */
+    vault.loadNote = function (e) {
+        if (!e.noteRemote || remoteNotes.has(e)) { return Promise.resolve(); }
+        return vault.reveal(e.id, "notes").then(function (bytes) {
+            remoteNotes.set(e, vault.decode(bytes));
+            vault.zero(bytes);
+        });
+    };
     /* the stored value of the note: a string, or {en, fr} for the demo data; "" without a note */
     function noteValue(e) {
+        if (e.noteRemote) { return remoteNotes.get(e) || ""; }
         if (!e.noteSealed) { return e.notes || ""; }
         const bytes = maskBytes(e.noteSealed.sealed, e.noteSealed.salt);
         const value = JSON.parse(vault.decode(bytes));
         vault.zero(bytes);
         return value;
     }
-    vault.hasNote = function (e) { return !!(e.notes || e.noteSealed); };
+    vault.noteValue = noteValue;
+    vault.hasNote = function (e) { return !!(e.notes || e.noteSealed || e.noteRemote); };
     vault.noteText = function (e) { return String(XN.i18n.pick(noteValue(e)) || ""); };
     /* edit: {text, hidden, author}; a missing text keeps the note as it is. Returns true when something changed.
        The password age (audit, rotation) is kept apart from the "last change" of the entry. */
@@ -78,6 +92,7 @@
         e.noteHidden = hidden;
         e.notes = value || null;
         e.noteSealed = null;
+        delete e.noteRemote; // the text is here now
         if (hidden && e.notes) { sealNote(e); }
         vault.touchEntry(e, kept ? (hidden ? "note_hidden" : "note_shown") : "note", edit.author);
         return true;
@@ -124,7 +139,7 @@
         });
     };
     /* an unsealed copy of a secret field / TOTP seed: the caller owns it and must zero it */
-    vault.readField = function (field) { return maskBytes(field.sealed, field.salt); };
+    vault.readField = function (field) { return field.remote ? vault.reveal(field.entry, field.key) : maskBytes(field.sealed, field.salt); }; // remote: a Promise
     vault.readSeed = function (entry) { return maskBytes(entry.totp.sealed, entry.totp.salt); };
     vault.seal(vault.data());
 
@@ -143,7 +158,7 @@
             return { id: e.id, type: e.type, title: e.title, updated: e.secretUpdated || e.updated, expires: e.expires, rotateEvery: e.rotateEvery, pw: e._pw || null };
         });
     };
-    vault.audit = function () { return L.audit(vault.items(), XN.util.today()); };
+    vault.audit = function () { return vault.serverAudit || L.audit(vault.items(), XN.util.today()); };
     /* number in the locale of the interface (126.4 -> "126,4" in French) */
     vault.num = function (n) { return new Intl.NumberFormat(XN.i18n.locale(), { maximumFractionDigits: 1 }).format(n); };
     vault.scoreNote = function (audit) { return XN.t("vault.home.score_note", { s: audit.score, r: audit.atRisk, n: audit.checked }); };
@@ -226,6 +241,7 @@
     }
     /* copy a Uint8Array (zeroed right after) or a string; the clipboard is blanked after the entry's delay */
     vault.copyBytes = function (bytes, label, entryId) {
+        if (bytes && bytes.then) { return bytes.then(function (got) { vault.copyBytes(got, label, entryId); }, function () {}); }
         const text = vault.decode(bytes);
         vault.zero(bytes);
         doCopy(text, label, entryId);
@@ -245,9 +261,19 @@
     /* a secret row. opts: {label, read() -> Uint8Array (a fresh copy), entry (id), block, render(text, box), mask() -> Node, copy} */
     vault.secret = function (opts) {
         let bytes = null;
+        let turn = 0;
+        function keep(got) { bytes = got; vault.stats.alive += 1; return vault.decode(bytes); }
         return XN.ui.propRow({ k: opts.label, secret: true, block: opts.block, render: opts.render, mask: opts.mask,
-            reveal: function () { bytes = opts.read(); vault.stats.alive += 1; return vault.decode(bytes); },
-            onHide: function () { if (bytes) { vault.zero(bytes); bytes = null; vault.stats.alive -= 1; } },
+            reveal: function () { // read() may give a Promise: the value is asked to the server while the button is held
+                const got = opts.read();
+                if (!got || !got.then) { return keep(got); }
+                const mine = (turn += 1);
+                return got.then(function (value) {
+                    if (mine !== turn) { vault.zero(value); return ""; }
+                    return keep(value);
+                });
+            },
+            onHide: function () { turn += 1; if (bytes) { vault.zero(bytes); bytes = null; vault.stats.alive -= 1; } },
             copy: opts.copy === false ? false : function () { vault.copyBytes(opts.read(), opts.label, opts.entry); } });
     };
     /* the secret row of a sealed field of an entry */

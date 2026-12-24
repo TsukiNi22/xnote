@@ -578,5 +578,6 @@
         Object.keys(sets).forEach(function (mode) { XN.store.attach(mode, sets[mode], { base: mode }); });
     } else {
         XN.api.use(XN.api.fetchTransport());
+        XN.store.live();
     }
 })();

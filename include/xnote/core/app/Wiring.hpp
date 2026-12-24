@@ -32,6 +32,7 @@ File Description:
     #include "../../api/routes/SearchRoutes.hpp"         // xnote::api::SearchRoutes
     #include "../../install/wizard/Targets.hpp"          // xnote::install::Targets
     #include "../../api/routes/GraphRoutes.hpp"          // xnote::api::GraphRoutes
+    #include "../../api/routes/VaultRoutes.hpp"          // xnote::api::VaultRoutes
     #include "../../install/wizard/Wizard.hpp"           // xnote::install::Wizard
     #include "../../install/wizard/Roles.hpp"            // xnote::install::Roles
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
@@ -75,6 +76,7 @@ class Wiring {
         std::unique_ptr<xnote::guard::Guard> guard;
         std::unique_ptr<xnote::api::TablesRoutes> tablesRoutes; // the query of the rows and the column routes
         std::unique_ptr<xnote::api::GraphRoutes> graphRoutes; // the shared graph
+        std::unique_ptr<xnote::api::VaultRoutes> vaultRoutes; // secrets, audit and generator of the Vault
         std::unique_ptr<xnote::api::HistoryRoutes> historyRoutes; // history, revert, trash and the purge job
         std::unique_ptr<xnote::api::SearchRoutes> searchRoutes; // search, index status and the rebuild job
         std::unique_ptr<xnote::api::CompleteRoutes> completeRoutes; // completion, related, classify, palette recents, cross-base search

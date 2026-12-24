@@ -78,10 +78,13 @@
             if (open) { return; }
             open = true;
             liveSecrets.push(rec);
-            const text = r.reveal();
-            XN.clear(box);
-            box.classList.add("revealed");
-            if (r.render) { r.render(text, box); } else { box.appendChild(document.createTextNode(text)); }
+            const got = r.reveal();
+            function draw(text) {
+                XN.clear(box);
+                box.classList.add("revealed");
+                if (r.render) { r.render(text, box); } else { box.appendChild(document.createTextNode(text)); }
+            }
+            if (got && got.then) { got.then(function (text) { if (open) { draw(text); } }, function () { hide(); }); } else { draw(got); }
             hold.classList.add("on");
             hold.setAttribute("aria-pressed", "true");
         }

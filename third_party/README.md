@@ -7,7 +7,11 @@ Copied unchanged at a pinned version; each folder keeps its license. Each target
 | `sqlite` | 3.54.1 | `sqlite3.c`, `sqlite3.h` | public domain | [sqlite-amalgamation-3540100.zip](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) (`0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`) |
 | `yyjson` | 0.13.0 | `yyjson.c`, `yyjson.h` | MIT | [yyjson 0.13.0](https://github.com/ibireme/yyjson/archive/refs/tags/0.13.0.tar.gz) (`34e0f62a2bc11ab20d601e8ca1cc2b2079503aa45119a19133d89d19b94a0fae`) |
 | `httplib` | 0.69.0 | `httplib.h`, `httplib.cc` | MIT | [cpp-httplib v0.69.0](https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.69.0.tar.gz) (`b3c60c5bc4c86dfa5b84281229d31c5ac975bc1b99707104fa912f9982e342f1`) |
+| `blake3` | 1.8.9 | `c/blake3{,_dispatch,_portable}.c`, `blake3{,_impl}.h` (portable C) | CC0-1.0 or Apache-2.0 | [BLAKE3 1.8.9](https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/1.8.9.tar.gz) (`e5c4e4cc0cf38530aa34ed9db3579e0bcfb8a130029f724196a7e8ec9be69748`) |
+| `bcrypt_pbkdf` | OpenSSH V_10_6_P2 | `openbsd-compat/bcrypt_pbkdf.c`, `blowfish.c`, `blf.h` | ISC, BSD-3-Clause | [openssh-portable V_10_6_P2](https://github.com/openssh/openssh-portable/archive/refs/tags/V_10_6_P2.tar.gz) (`c93873149687f9c80226dced4a4588ad7d0ad1bcd0b3220b0bb155ac836e8719`) |
 
+- `bcrypt_pbkdf`: `includes.h`, `crypto_api.h` and `bcrypt_pbkdf.h` next to the copies are xnote's (the portability
+  layer OpenSSH gives them), not upstream.
 - SQLite: the SHA3-256 of the archive matches the one published on <https://sqlite.org/download.html>.
 - cpp-httplib: `httplib.h` and `httplib.cc` are the output of its `split.py` (one compiled copy instead of the
   whole header in each file that includes it).

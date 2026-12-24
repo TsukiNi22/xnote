@@ -37,6 +37,8 @@ const std::vector<xnote::core::ThirdParty>& xnote::core::third_party(void)
         {"OpenSSL", OpenSSL_version(OPENSSL_VERSION_STRING), "Apache-2.0", "https://www.openssl.org"},
         {"SQLite", "3.54.1", "Public domain", "https://sqlite.org"},
         {"yyjson", "0.13.0", "MIT", "https://github.com/ibireme/yyjson"},
+        {"BLAKE3", "1.8.9", "CC0-1.0 OR Apache-2.0", "https://github.com/BLAKE3-team/BLAKE3"},
+        {"bcrypt_pbkdf (OpenSSH portable)", "10.6p2", "ISC and BSD-3-Clause", "https://github.com/openssh/openssh-portable"},
         {"cpp-httplib", "0.69.0", "MIT", "https://github.com/yhirose/cpp-httplib"},
         {"WebView2 SDK", "1.0.4314.35", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2"}, // the header, and WebView2Loader.dll shipped beside xnote.exe (Windows)
         {"PDF.js", "6.5.438", "Apache-2.0", "https://github.com/mozilla/pdf.js"}, // web/vendor/pdfjs, in the embedded web pack

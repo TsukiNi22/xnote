@@ -20,21 +20,40 @@
         s.material = null;
         s.busy = false;
     }
-    vault.genWipers.push(function (st) { wipe(st.ssh); });
+    vault.genWipers.push(function (st) {
+        wipe(st.ssh);
+        if (st.ssh) { st.ssh.pass = ""; }
+    });
+
+    /* on a real server the pair is made there, the private key encrypted with the passphrase */
+    function serverPair(s) {
+        const algorithm = s.alg === "ecdsa256" ? "ecdsa-p256" : s.alg;
+        return XN.api.post("/vault/generate", { type: "ssh", algorithm: algorithm, passphrase: s.pass, comment: K.sshComment(s.comment) }).then(function (res) {
+            const none = new Uint8Array(0);
+            return { alg: s.alg, simulated: false, server: true, publicLine: res.data.public, privateText: res.data.private, print: res.data.fingerprint, pub: none, priv: none, check: none };
+        });
+    }
 
     function generate(s) {
         wipe(s);
+        s.failed = false;
+        if (vault.base && String(s.pass || "").length < 8) { s.paint(); return null; }
         s.busy = true;
         const turn = s.turn;
         s.paint();
-        return K.sshGenerate(s.alg).then(function (material) {
-            return K.sshFingerprint(material).then(function (print) {
+        return (vault.base ? serverPair(s) : K.sshGenerate(s.alg)).then(function (material) {
+            return (material.server ? Promise.resolve(material.print) : K.sshFingerprint(material)).then(function (print) {
                 if (turn !== s.turn) { K.sshWipe(material); return; }
                 s.material = material;
                 s.print = print;
                 s.busy = false;
                 s.paint();
             });
+        }, function () {
+            if (turn !== s.turn) { return; }
+            s.busy = false;
+            s.failed = true;
+            s.paint();
         });
     }
 
@@ -78,7 +97,11 @@
             XN.ui.hideSecrets();
             XN.clear(result);
             rand.paint(K.sshInfo(s.alg).bits);
-            if (!s.material) { result.appendChild(h("p.small.muted", { role: "status" }, t("vault.gk.ssh.busy"))); return; }
+            if (!s.material) {
+                const state = s.failed ? "failed" : (s.busy ? "busy" : "need");
+                result.appendChild(h("p.small.muted", { role: "status" }, t("vault.gk.ssh." + state)));
+                return;
+            }
             const m = s.material;
             result.appendChild(h("div.cluster", kit.tag(m.simulated), h("span.small.muted", K.sshInfo(m.alg).name)));
             if (m.simulated) { result.appendChild(h("div.callout.warn.small", t("vault.gk.ssh.fake"))); }
@@ -86,7 +109,7 @@
             result.appendChild(kit.output(t("vault.gk.ssh.fingerprint"), s.print));
             result.appendChild(h("dl.props", vault.secret({ label: t("vault.gk.ssh.private"), block: true, render: vault.keyRender,
                 read: function () { return L.toBytes(K.sshPrivateText(m, s.comment)); } })));
-            result.appendChild(h("p.xs.muted", t("vault.gk.ssh.nopass")));
+            result.appendChild(h("p.xs.muted", t(m.server ? "vault.gk.ssh.server" : "vault.gk.ssh.nopass")));
         };
 
         const algorithms = h("fieldset.vault-gen-set", h("legend", t("vault.gk.ssh.algorithm")), K.SSH.map(function (a) {
@@ -96,11 +119,13 @@
         const comment = h("label.field", h("span", t("vault.gk.ssh.comment")), h("input", { type: "text", value: s.comment, maxlength: "64", autocomplete: "off", spellcheck: "false", class: "mono",
             oninput: function (ev) { s.comment = ev.target.value; if (s.material) { s.paint(); } } }));
 
-        if (s.material || s.busy) { s.paint(); } else { generate(s); }
+        const passphrase = !vault.base ? null : h("label.field", h("span", t("vault.gk.ssh.pass")), h("input", { type: "password", value: s.pass || "", maxlength: "256", autocomplete: "new-password",
+            oninput: function (ev) { s.pass = ev.target.value; } }));
 
+        if (s.material || s.busy) { s.paint(); } else { generate(s); }
         return shell.page({ lead: t("vault.gk.ssh.lead"), primary: { label: t("vault.gk.ssh.copy_public"), icon: "copy", onClick: copyPublic },
             secondary: [{ label: t("vault.gen.regenerate"), icon: "refresh", onClick: function () { generate(s); } }, { label: t("vault.gen.save"), icon: "plus", ghost: true, onClick: save }] },
             h("div.cols-2.vault-gen", XN.ui.panel({ title: t("vault.gk.ssh.result"), icon: "terminal" }, result),
-                h("div.stack-l", XN.ui.panel({ title: t("vault.gen.options"), icon: "settings", class: "vault-gen-options" }, h("div.stack-l", algorithms, comment)), rand.el)));
+                h("div.stack-l", XN.ui.panel({ title: t("vault.gen.options"), icon: "settings", class: "vault-gen-options" }, h("div.stack-l", algorithms, comment, passphrase)), rand.el)));
     };
 })();

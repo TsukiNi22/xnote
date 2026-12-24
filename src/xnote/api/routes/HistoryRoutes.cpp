@@ -17,6 +17,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/api/routes/HistoryRoutes.hpp"
 #include "xnote/api/routes/HistoryTools.hpp"
+#include "xnote/api/routes/VaultRoutes.hpp"
 #include "xnote/storage/StorageType.hpp"
 #include "xnote/storage/History.hpp"
 #include "xnote/api/wire/Errors.hpp"
@@ -247,7 +248,7 @@ xnote::server::Response xnote::api::HistoryRoutes::revision_(const xnote::server
     }));
 
     if (!read.first || !read.second) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageRevisionNotFound);
-    return HistoryTools::ok(200, "{\"data\":" + revision_json(*read.first) + ",\"data\":" + (read.first->op == xnote::storage::Op::Delete ? std::string("null") : read.first->data) + "}" + ",\"rev\":" + std::to_string(read.second->rev) + "}");
+    return HistoryTools::ok(200, "{\"data\":" + revision_json(*read.first) + ",\"data\":" + (read.first->op == xnote::storage::Op::Delete ? std::string("null") : xnote::api::VaultRoutes::shownData(target.info.mode, request.params.at("kind"), read.first->data)) + "}" + ",\"rev\":" + std::to_string(read.second->rev) + "}");
 }
 
 /* ------------------------------- revert ------------------------------- */
@@ -290,11 +291,11 @@ xnote::server::Response xnote::api::HistoryRoutes::revert_(const xnote::server::
     if (current != record->rev) _unlikely
         return HistoryTools::conflict(*target.store, kind, id, utils::exception::ErrorException(utils::exception::ExternalCode::StorageConflict, "current revision " + std::to_string(record->rev)));
     if (!record->deleted && (!asked || snapshot->rev == record->rev)) // nothing to bring back
-        return HistoryTools::ok(200, Json::data(xnote::api::Wire::record(*record), record->rev));
+        return HistoryTools::ok(200, Json::data(xnote::api::Wire::record(xnote::api::VaultRoutes::shown(target.info.mode, *record)), record->rev));
     try {
         const xnote::storage::Record written = target.store->update(kind, id, snapshot->data, current, author, xnote::storage::Op::Revert);
 
-        return HistoryTools::ok(200, Json::data(xnote::api::Wire::record(written), written.rev));
+        return HistoryTools::ok(200, Json::data(xnote::api::Wire::record(xnote::api::VaultRoutes::shown(target.info.mode, written)), written.rev));
     } catch (const utils::exception::IException& e) {
         if (HistoryTools::isConflict(e)) return HistoryTools::conflict(*target.store, kind, id, e);
         throw;
