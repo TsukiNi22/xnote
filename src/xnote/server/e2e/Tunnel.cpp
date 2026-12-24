@@ -124,13 +124,13 @@ xnote::server::Request request_of(const Head& head)
     return request;
 }
 
-// never a device, whatever its rights: the scan of the folders of this computer, the rights themselves and the MCP
-// server with its token
-bool host_only(const xnote::server::Request& request)
+// never a device, whatever its rights: the scan of the folders of this computer, the rights themselves, the links of the
+// other devices and the MCP server with its token
+bool host_only(const xnote::server::Request& request, const std::string_view device)
 {
     if (request.path == "/api/v1/mcp") return true; // even read: it holds the token
     if (request.method == xnote::server::Method::Get) return false;
-    if (request.method == xnote::server::Method::Put && request.path.starts_with("/api/v1/devices/")) return true;
+    if (request.path.starts_with("/api/v1/devices/")) return request.method != xnote::server::Method::Delete || request.path != "/api/v1/devices/" + std::string(device);
     return request.path == "/api/v1/bases/scan";
 }
 
@@ -223,7 +223,7 @@ std::string xnote::server::e2e::Tunnel::exchange(const std::string_view id, cons
     const std::size_t limit = imported ? this->_config.maxImportBody : secret ? this->_config.maxSecretBody : this->_config.maxBody;
     xnote::server::Response response;
 
-    if (host_only(request)) {
+    if (host_only(request, link->device.id)) {
         response = xnote::server::Errors::response(403, "server.local_only", "only from this computer");
     } else if (runs_job(request) && !xnote::server::allows(request, xnote::server::Right::Tools)) {
         response = xnote::server::Errors::missingRight(xnote::server::Right::Tools);

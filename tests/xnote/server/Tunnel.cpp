@@ -204,6 +204,27 @@ TEST(Tunnel, WhatActsOnTheHostIsRefusedToADevice) {
     }
 }
 
+TEST(Tunnel, DeviceLinkRemoval) {
+    e2e::Pairing pairing;
+    const xnote::server::ServerConfig config;
+    const e2e::Tunnel tunnel(pairing, config, echo);
+    Client first(pairing.getCode());
+
+    pair(pairing, first);
+
+    Client second(pairing.getCode());
+
+    pair(pairing, second);
+
+    const std::string other = first.answer(tunnel.exchange(first.id, first.request("DELETE", "/api/v1/devices/" + second.id)));
+
+    EXPECT_NE(other.find("server.local_only"), std::string::npos);
+
+    const std::string own = second.answer(tunnel.exchange(second.id, second.request("DELETE", "/api/v1/devices/" + second.id)));
+
+    EXPECT_NE(own.find("\"status\":200"), std::string::npos); // what the page does as it closes
+}
+
 TEST(Tunnel, TheRightsOfADeviceAreReadLive) {
     e2e::Pairing pairing;
     std::function<bool(const xnote::server::Right)> granted;

@@ -100,11 +100,11 @@
                     { key: "seen", label: XN.t("app.srv.col.seen"), render: function (d) { return d.seen.replace("T", " ").slice(0, 16); } },
                     { key: "rights", label: XN.t("web.srv.rights"), render: function (d) { return rightsOf(ctx, d); } },
                 ],
-                actions: function (d) {
+                actions: data.server.next ? function (d) { /* from this computer only */
                     return [{ label: XN.t("app.srv.revoke"), icon: "close", danger: true, onClick: function () {
                         XN.ui.confirmDanger(XN.t("app.srv.revoke_title", { name: d.name }), XN.t("app.srv.revoke_text"), function () { send(ctx, XN.api.del("/devices/" + encodeURIComponent(d.id))); }, XN.t("app.srv.revoke"));
                     } }];
-                },
+                } : null,
             }));
     }
 
