@@ -17,7 +17,7 @@ File Description:
 ##  Start of the installed binary on Windows: a process outside the Job object of this one
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (windows.h before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>

@@ -22,8 +22,8 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/crypto/SecureBuffer.hpp"
-#include "xnote/server/Listen.hpp"
 #include "xnote/server/wire/Errors.hpp"
+#include "xnote/server/Listen.hpp"
 #include "xnote/server/Server.hpp"
 #include <string_view>
 #include <functional>
@@ -156,6 +156,43 @@ bool handoff(const std::function<std::optional<std::pair<std::string, bool>>(con
     return false;
 }
 
+// The upload of a blob: raw bytes, its own limit; the content type is checked by the blob service (sniffed). true = go on
+bool check_blob(const xnote::server::ServerConfig& config, const httplib::Request& req, httplib::Response& res)
+{
+    if (!req.has_header("Content-Length")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
+    const std::string text = req.get_header_value("Content-Length");
+    std::uint64_t length = 0;
+    const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
+
+    if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
+    if (req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
+    if (length > config.maxBlobBody) return refuse(res, 413, "storage.blob_too_large", "the blob is over 4 GiB");
+    return true;
+}
+
+// The body of every other request: its length, the limit of its route, its content type. true = go on
+bool check_body(const xnote::server::ServerConfig& config, const bool mutating, const httplib::Request& req, httplib::Response& res)
+{
+    if (mutating && req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required"); // httplib's own limit is the blob one: a body without a length would not stop at maxBody
+    if (req.has_header("Content-Length")) {
+        const std::string text = req.get_header_value("Content-Length");
+        std::size_t length = 0;
+        const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
+
+        if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
+        const bool imported = req.path.starts_with(IMPORT_ROUTES);
+        const bool hashed = imported || req.path == HASH_UPLOAD; // raw bytes (Vault hash tab, import), their own limit
+        const std::size_t limit = imported ? config.maxImportBody : hashed ? MAX_HASH_BODY : config.maxBody;
+
+        if (length > limit) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
+        if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != (hashed ? "application/octet-stream" : "application/json"))
+            return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
+    } else if (req.has_header("Transfer-Encoding") && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json") {
+        return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
+    }
+    return true;
+}
+
 // every check before the routing: Host, method, ticket, session, Origin, body limits. true = go on
 bool check(xnote::server::Access& access, const xnote::server::ServerConfig& config, const std::function<std::optional<std::pair<std::string, bool>>(const std::string_view)>& handoffHandler, const httplib::Request& req, httplib::Response& res)
 {
@@ -193,35 +230,8 @@ bool check(xnote::server::Access& access, const xnote::server::ServerConfig& con
 
         if (site != "same-origin" && site != "none") return refuse(res, 403, "server.bad_origin", "cross-site request");
     }
-    if (is_blob_upload(req)) { // raw bytes, its own limit; the content type is checked by the blob service (sniffed)
-        if (!req.has_header("Content-Length")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
-        const std::string text = req.get_header_value("Content-Length");
-        std::uint64_t length = 0;
-        const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
-
-        if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
-        if (req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required");
-        if (length > config.maxBlobBody) return refuse(res, 413, "storage.blob_too_large", "the blob is over 4 GiB");
-        return true;
-    }
-    if (mutating && req.has_header("Transfer-Encoding")) return refuse(res, 400, "api.bad_request", "Content-Length is required"); // httplib's own limit is the blob one: a body without a length would not stop at maxBody
-    if (req.has_header("Content-Length")) {
-        const std::string text = req.get_header_value("Content-Length");
-        std::size_t length = 0;
-        const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), length);
-
-        if (result.ec != std::errc() || result.ptr != text.data() + text.size()) return refuse(res, 400, "api.bad_request", "invalid Content-Length");
-        const bool imported = req.path.starts_with(IMPORT_ROUTES);
-        const bool hashed = imported || req.path == HASH_UPLOAD; // raw bytes (Vault hash tab, import), their own limit
-        const std::size_t limit = imported ? config.maxImportBody : hashed ? MAX_HASH_BODY : config.maxBody;
-
-        if (length > limit) return refuse(res, 413, "server.payload_too_large", "the request body is too large");
-        if (length > 0 && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != (hashed ? "application/octet-stream" : "application/json"))
-            return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
-    } else if (req.has_header("Transfer-Encoding") && req.method != "GET" && req.method != "DELETE" && media_type(req.get_header_value("Content-Type")) != "application/json") {
-        return refuse(res, 415, "server.unsupported_media", "the body must be application/json");
-    }
-    return true;
+    if (is_blob_upload(req)) return check_blob(config, req, res);
+    return check_body(config, mutating, req, res);
 }
 
 // GET /api/v1/events: text/event-stream until the client leaves or the server stops
@@ -262,6 +272,60 @@ void stream(xnote::server::EventHub& hub, const httplib::Request& req, httplib::
     });
 }
 
+// The threads, the limits and the socket of the transport
+void tune(httplib::Server& http, const xnote::server::ServerConfig& config)
+{
+    const std::size_t workers = config.workers;
+
+    http.new_task_queue = [workers]() {return new httplib::ThreadPool(workers);};
+    http.set_payload_max_length(static_cast<std::size_t>(std::max<std::uint64_t>(config.maxBody, config.maxBlobBody)));
+    http.set_read_timeout(10, 0);
+    http.set_write_timeout(10, 0);
+    http.set_tcp_nodelay(true);
+    http.set_socket_options([](socket_t sock) {
+        // never SO_REUSEPORT (the httplib default): another process of the user could share the port and read the requests
+        httplib::set_socket_opt(sock, SOL_SOCKET, xnote::server::listen_option(), 1);
+    });
+}
+
+// What every answer carries (the security headers), and the answers to httplib's own refusals and exceptions
+void set_answers(httplib::Server& http)
+{
+    http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
+        (void)req;
+        if (!res.has_header("Content-Security-Policy")) res.set_header("Content-Security-Policy", xnote::server::CONTENT_POLICY); // a blob answer sets a stricter one
+        res.set_header("X-Content-Type-Options", "nosniff");
+        res.set_header("X-Frame-Options", "DENY");
+        res.set_header("Referrer-Policy", "no-referrer");
+        res.set_header("Cross-Origin-Opener-Policy", "same-origin");
+        res.set_header("Cross-Origin-Resource-Policy", "same-origin");
+        if (!res.has_header("Cache-Control")) res.set_header("Cache-Control", "no-store");
+    });
+    http.set_error_handler([](const httplib::Request& req, httplib::Response& res) { // httplib's own refusals (limits, bad syntax)
+        (void)req;
+        if (!res.body.empty()) return;
+        if (res.status == 413) reply(res, xnote::server::Errors::response(413, "server.payload_too_large", "the request body is too large"));
+        else if (res.status == 416) reply(res, xnote::server::Errors::response(416, "storage.blob_range", "the range is outside the blob"));
+        else if (res.status < 500) reply(res, xnote::server::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
+        else reply(res, xnote::server::Errors::response(res.status, "server.internal", "internal error"));
+    });
+    http.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr error) {
+        (void)req;
+        try {
+            std::rethrow_exception(error);
+        } catch (...) {
+            reply(res, xnote::server::Errors::fromCurrent());
+        }
+    });
+}
+
+// The port bound (the asked one, or a random one for 0), 0 or less when it cannot be
+int bind_port(httplib::Server& http, const xnote::server::ServerConfig& config)
+{
+    if (config.port == 0) return http.bind_to_any_port(config.host);
+    return http.bind_to_port(config.host, config.port) ? config.port : -1;
+}
+
 } // namespace
 
 /* ------------------------------- Server -------------------------------- */
@@ -295,61 +359,10 @@ xnote::server::Response xnote::server::Server::serve_(xnote::server::Request& re
     }
 }
 
-void xnote::server::Server::start(void)
+// The upload of a blob: the body goes piece by piece to the handler (Request::stream), never whole in memory
+void xnote::server::Server::routeBlobUpload_(void)
 {
-    int port = 0;
-
-    if (this->_http) return; // already serving
-    if (this->_config.host != "127.0.0.1")
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerNotLoopback, "host: " + this->_config.host);
-    this->_http = std::make_unique<httplib::Server>();
-
-    httplib::Server& http = *this->_http;
-    const std::size_t workers = this->_config.workers;
-
-    http.new_task_queue = [workers]() {return new httplib::ThreadPool(workers);};
-    http.set_payload_max_length(static_cast<std::size_t>(std::max<std::uint64_t>(this->_config.maxBody, this->_config.maxBlobBody)));
-    http.set_read_timeout(10, 0);
-    http.set_write_timeout(10, 0);
-    http.set_tcp_nodelay(true);
-    http.set_socket_options([](socket_t sock) {
-        // never SO_REUSEPORT (the httplib default): another process of the user could share the port and read the requests
-        httplib::set_socket_opt(sock, SOL_SOCKET, xnote::server::listen_option(), 1);
-    });
-    http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
-        return check(this->_access, this->_config, this->_handoff, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
-    });
-    http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
-        (void)req;
-        if (!res.has_header("Content-Security-Policy")) res.set_header("Content-Security-Policy", xnote::server::CONTENT_POLICY); // a blob answer sets a stricter one
-        res.set_header("X-Content-Type-Options", "nosniff");
-        res.set_header("X-Frame-Options", "DENY");
-        res.set_header("Referrer-Policy", "no-referrer");
-        res.set_header("Cross-Origin-Opener-Policy", "same-origin");
-        res.set_header("Cross-Origin-Resource-Policy", "same-origin");
-        if (!res.has_header("Cache-Control")) res.set_header("Cache-Control", "no-store");
-    });
-    http.set_error_handler([](const httplib::Request& req, httplib::Response& res) { // httplib's own refusals (limits, bad syntax)
-        (void)req;
-        if (!res.body.empty()) return;
-        if (res.status == 413) reply(res, xnote::server::Errors::response(413, "server.payload_too_large", "the request body is too large"));
-        else if (res.status == 416) reply(res, xnote::server::Errors::response(416, "storage.blob_range", "the range is outside the blob"));
-        else if (res.status < 500) reply(res, xnote::server::Errors::response(res.status, "api.bad_request", "the request cannot be served"));
-        else reply(res, xnote::server::Errors::response(res.status, "server.internal", "internal error"));
-    });
-    http.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr error) {
-        (void)req;
-        try {
-            std::rethrow_exception(error);
-        } catch (...) {
-            reply(res, xnote::server::Errors::fromCurrent());
-        }
-    });
-    http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
-        stream(this->_hub, req, res);
-    });
-    // The upload of a blob: the body goes piece by piece to the handler (Request::stream), never whole in memory
-    http.Post(xnote::server::BLOB_UPLOAD, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+    this->_http->Post(xnote::server::BLOB_UPLOAD, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
         xnote::server::Request request = convert(req);
 
         request.stream = [&reader](const std::function<void(const std::span<const std::uint8_t> bytes)>& consumer) {
@@ -372,8 +385,12 @@ void xnote::server::Server::start(void)
         reply(res, response);
         if (response.status >= 400) res.set_header("Connection", "close"); // the body may be half read: the connection is not reused
     });
-    // Before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
-    http.Post(xnote::server::SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
+}
+
+// Registered before the generic POST: httplib tries the routes with a content reader first, req.body stays empty for them
+void xnote::server::Server::routeSecrets_(void)
+{
+    this->_http->Post(xnote::server::SECRET_ROUTES, [this](const httplib::Request& req, httplib::Response& res, const httplib::ContentReader& reader) {
         const std::shared_ptr<xnote::crypto::SecureBuffer> secret = std::make_shared<xnote::crypto::SecureBuffer>();
         const bool imported = req.path.starts_with(IMPORT_ROUTES);
         const std::size_t limit = imported ? this->_config.maxImportBody : this->_config.maxSecretBody;
@@ -404,6 +421,12 @@ void xnote::server::Server::start(void)
         request.secret = secret;
         reply(res, this->serve_(request));
     });
+}
+
+void xnote::server::Server::routeRequests_(void)
+{
+    httplib::Server& http = *this->_http;
+
     for (const std::string method: {"GET", "POST", "PUT", "PATCH", "DELETE"}) {
         const httplib::Server::Handler handler = [this](const httplib::Request& req, httplib::Response& res) {
             xnote::server::Request request = convert(req);
@@ -417,8 +440,31 @@ void xnote::server::Server::start(void)
         else if (method == "PATCH") http.Patch(".*", handler);
         else http.Delete(".*", handler);
     }
-    if (this->_config.port == 0) port = http.bind_to_any_port(this->_config.host);
-    else port = http.bind_to_port(this->_config.host, this->_config.port) ? this->_config.port : -1;
+}
+
+void xnote::server::Server::start(void)
+{
+    if (this->_http) return; // already serving
+    if (this->_config.host != "127.0.0.1")
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerNotLoopback, "host: " + this->_config.host);
+    this->_http = std::make_unique<httplib::Server>();
+
+    httplib::Server& http = *this->_http;
+
+    tune(http, this->_config);
+    http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
+        return check(this->_access, this->_config, this->_handoff, req, res) ? httplib::Server::HandlerResponse::Unhandled : httplib::Server::HandlerResponse::Handled;
+    });
+    set_answers(http);
+    http.Get("/api/v1/events", [this](const httplib::Request& req, httplib::Response& res) {
+        stream(this->_hub, req, res);
+    });
+    this->routeBlobUpload_();
+    this->routeSecrets_();
+    this->routeRequests_(); // last: the catch-all patterns
+
+    const int port = bind_port(http, this->_config);
+
     if (port <= 0) {
         this->_http.reset();
         throw utils::exception::ErrorException(utils::exception::ExternalCode::ServerBind, "host: " + this->_config.host + " port: " + std::to_string(this->_config.port));

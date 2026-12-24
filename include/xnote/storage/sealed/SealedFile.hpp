@@ -30,6 +30,7 @@ File Description:
     #include "SealedType.hpp"                // xnote::storage::sealed::Header, CreateSpec, UnlockResult, Counter
     #include <string_view>                   // std::string_view
     #include <filesystem>                    // std::filesystem::path
+    #include <optional>                      // std::optional
     #include <cstdint>                       // std::uint8_t
     #include <cstddef>                       // std::size_t
     #include <string>                        // std::string
@@ -55,6 +56,11 @@ class SealedFile {
         // ---------- Pre-Function -------- //
         void readHeader_(void); // _header from the file, every limit checked, nothing written (StorageBaseNotFound, StorageBaseInvalid, StorageSchemaTooNew)
         void writeHeader_(const std::vector<std::uint8_t>& raw); // bytes 8 to the end of the header in place, then fsync (StorageIo)
+        void countTry_(const xnote::storage::sealed::Counter& next, const int max); // the counter record written before the KDF (StorageIo only with a self-destruct)
+        _nodiscard std::optional<std::size_t> openSlot_(const xnote::crypto::SecureBuffer& kek, xnote::crypto::SecureBuffer& plain) const; // both slots tried, plain filled from the one that opens
+        _nodiscard xnote::storage::sealed::UnlockResult refuse_(xnote::storage::sealed::UnlockResult result, const std::uint32_t failures, const int max); // wrong passphrase: the tries left, destroy_ at the last one
+        void commitOpen_(xnote::crypto::SecureBuffer& kek, const xnote::crypto::SecureBuffer& key, const std::size_t opened, const bool wipe, const xnote::storage::sealed::Counter& next, const int max); // header written after a slot opened (a wipe slot resealed as a normal one), kek wiped before the write
+        void wipeCopies_(const std::size_t opened); // the other slot overwritten in base.prev and the tmp file, its blob files shredded
         void destroy_(void) noexcept; // both slots of every copy overwritten, then the files removed (the folder: the caller, after its lock)
         _nodiscard xnote::crypto::SecureBuffer readRegion_(void); // region _slot through EnvelopeReader, then N checked and the padding dropped (StorageBaseInvalid, StorageTooLarge)
     public:

@@ -45,51 +45,38 @@ static std::vector<int> numbers(const std::string_view params)
     return out;
 }
 
-// ESC [ params final  and  ESC O final; returns the bytes used, 0 = unfinished, -1 = not a sequence
-static std::size_t sequence(const std::span<const std::uint8_t> bytes, Key& key, bool& known)
+// ESC O final
+static void ss3_key(const std::uint8_t final, Key& key, bool& known)
 {
-    known = true;
-    if (bytes.size() < 2) return 0;
-    if (bytes[1] == 'O') { // SS3: F1 and the application mode arrows
-        if (bytes.size() < 3) return 0;
-        switch (bytes[2]) {
-            case 'A': key.code = KeyCode::Up; break;
-            case 'B': key.code = KeyCode::Down; break;
-            case 'C': key.code = KeyCode::Right; break;
-            case 'D': key.code = KeyCode::Left; break;
-            case 'H': key.code = KeyCode::Home; break;
-            case 'F': key.code = KeyCode::End; break;
-            case 'P': key.code = KeyCode::Help; break;
-            default: known = false; break;
-        }
-        return 3;
+    switch (final) {
+        case 'A': key.code = KeyCode::Up; break;
+        case 'B': key.code = KeyCode::Down; break;
+        case 'C': key.code = KeyCode::Right; break;
+        case 'D': key.code = KeyCode::Left; break;
+        case 'H': key.code = KeyCode::Home; break;
+        case 'F': key.code = KeyCode::End; break;
+        case 'P': key.code = KeyCode::Help; break;
+        default: known = false; break;
     }
-    // CSI: parameters 0x30..0x3F, intermediates 0x20..0x2F, final 0x40..0x7E
-    std::size_t i = 2;
+}
 
-    while (i < bytes.size() && bytes[i] >= 0x20 && bytes[i] <= 0x3F) i++;
-    if (i >= bytes.size()) return 0;
-    const std::string params(reinterpret_cast<const char*>(bytes.data()) + 2, i - 2);
-    const char final = static_cast<char>(bytes[i]);
-    const std::size_t used = i + 1;
-
-    if (!params.empty() && params[0] == '<' && (final == 'M' || final == 'm')) { // SGR mouse: <button;x;y, M press, m release
-        const std::vector<int> n = numbers(std::string_view(params).substr(1));
-
-        if (n.size() == 3 && final == 'M') {
-            key.code = KeyCode::Mouse;
-            key.button = n[0] & ~(4 | 8 | 16 | 32); // the modifier and motion bits out
-            key.x = n[1];
-            key.y = n[2];
-            if ((n[0] & 32) != 0) known = false; // a drag: not used
-        } else known = false;
-        return used;
-    }
+// SGR mouse after "<": button;x;y, M press, m release
+static void mouse_key(const std::string_view params, const char final, Key& key, bool& known)
+{
     const std::vector<int> n = numbers(params);
-    const int modifier = n.size() >= 2 && n[1] > 1 ? n[1] - 1 : 0;
 
-    key.ctrl = (modifier & 4) != 0;
-    key.alt = (modifier & 2) != 0;
+    if (n.size() == 3 && final == 'M') {
+        key.code = KeyCode::Mouse;
+        key.button = n[0] & ~(4 | 8 | 16 | 32); // the modifier and motion bits out
+        key.x = n[1];
+        key.y = n[2];
+        if ((n[0] & 32) != 0) known = false; // a drag: not used
+    } else known = false;
+}
+
+// ESC [ params final: the key of the final byte, or of the number before '~'
+static void csi_key(const char final, const std::vector<int>& n, Key& key, bool& known)
+{
     switch (final) {
         case 'A': key.code = KeyCode::Up; break;
         case 'B': key.code = KeyCode::Down; break;
@@ -112,6 +99,37 @@ static std::size_t sequence(const std::span<const std::uint8_t> bytes, Key& key,
             break;
         default: known = false; break;
     }
+}
+
+// ESC [ params final  and  ESC O final; returns the bytes used, 0 = unfinished, -1 = not a sequence
+static std::size_t sequence(const std::span<const std::uint8_t> bytes, Key& key, bool& known)
+{
+    known = true;
+    if (bytes.size() < 2) return 0;
+    if (bytes[1] == 'O') { // SS3: F1 and the application mode arrows
+        if (bytes.size() < 3) return 0;
+        ss3_key(bytes[2], key, known);
+        return 3;
+    }
+    // CSI: parameters 0x30..0x3F, intermediates 0x20..0x2F, final 0x40..0x7E
+    std::size_t i = 2;
+
+    while (i < bytes.size() && bytes[i] >= 0x20 && bytes[i] <= 0x3F) i++;
+    if (i >= bytes.size()) return 0;
+    const std::string params(reinterpret_cast<const char*>(bytes.data()) + 2, i - 2);
+    const char final = static_cast<char>(bytes[i]);
+    const std::size_t used = i + 1;
+
+    if (!params.empty() && params[0] == '<' && (final == 'M' || final == 'm')) { // SGR mouse: <button;x;y, M press, m release
+        mouse_key(std::string_view(params).substr(1), final, key, known);
+        return used;
+    }
+    const std::vector<int> n = numbers(params);
+    const int modifier = n.size() >= 2 && n[1] > 1 ? n[1] - 1 : 0;
+
+    key.ctrl = (modifier & 4) != 0;
+    key.alt = (modifier & 2) != 0;
+    csi_key(final, n, key, known);
     return used;
 }
 

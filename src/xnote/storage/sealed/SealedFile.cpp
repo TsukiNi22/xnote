@@ -355,7 +355,6 @@ xnote::storage::sealed::UnlockResult xnote::storage::sealed::SealedFile::unlock(
     xnote::crypto::SecureBuffer plain;
     xnote::crypto::SecureBuffer key;
     std::optional<std::size_t> opened;
-    std::vector<std::uint8_t> raw;
     bool wipe = false;
     int max = 0;
 
@@ -374,79 +373,22 @@ xnote::storage::sealed::UnlockResult xnote::storage::sealed::SealedFile::unlock(
 
     // 3. the try counted before the KDF (best effort when the self-destruct is off)
     next = {this->_header.counter.seq + 1, std::min<std::uint32_t>(this->_header.counter.failures, UINT32_MAX - 1) + 1};
-    raw = this->_raw;
-    put_counter(raw, next, this->_header.fileId);
-    try {
-        const std::size_t at = xnote::storage::sealed::format::counterOffset(next);
-        xnote::storage::sealed::File file(this->_folder / FILE_BASE, xnote::storage::sealed::Access::Update);
-
-        file.write(at, std::span<const std::uint8_t>(raw).subspan(at, xnote::storage::sealed::COUNTER_RECORD_SIZE));
-        file.sync();
-    } catch (const utils::exception::IException& e) {
-        if (max > 0 || !has_code(e, utils::exception::ExternalCode::StorageIo)) throw;
-    }
-    this->_raw = raw;
-    this->_header.counter = next;
+    this->countTry_(next, max);
 
     // 4. one KDF, both slots tried
     kek = xnote::crypto::kdf::argon2id(passphrase, this->_header.salt, this->_header.params);
-    for (std::size_t i = 0; i < xnote::storage::sealed::SLOT_COUNT; ++i) {
-        try {
-            xnote::crypto::SecureBuffer bytes = xnote::crypto::aead::open(kek, this->_header.slots[i], xnote::storage::sealed::format::slotAad(this->_header, i));
-
-            if (!opened && bytes.size() == xnote::storage::sealed::SLOT_PLAIN_SIZE) {
-                opened = i;
-                plain = std::move(bytes);
-            }
-        } catch (const utils::exception::IException& e) {
-            if (!has_code(e, utils::exception::ExternalCode::CryptoAuthFailed) && !has_code(e, utils::exception::ExternalCode::CryptoTruncated)) throw;
-        }
-    }
+    opened = this->openSlot_(kek, plain);
 
     // 5. no slot
-    if (!opened) {
-        result.status = xnote::storage::sealed::UnlockStatus::WrongPassphrase;
-        if (max == 0) return result;
-        result.remaining = max - static_cast<int>(std::min<std::uint32_t>(next.failures, static_cast<std::uint32_t>(max)));
-        if (*result.remaining > 0) return result;
-        this->destroy_();
-        result.status = xnote::storage::sealed::UnlockStatus::Destroyed;
-        result.remaining.reset();
-        return result;
-    }
+    if (!opened) return this->refuse_(result, next.failures, max);
 
     // 6. one write: the counter back to 0 (and the wipe), then the region
     wipe = (plain.data()[xnote::crypto::KEY_SIZE] & xnote::storage::sealed::SLOT_FLAG_WIPE) != 0;
     key = xnote::crypto::SecureBuffer::from(plain.span().first(xnote::crypto::KEY_SIZE));
     plain.clear();
     next = {next.seq + 1, 0};
-    put_counter(raw, next, this->_header.fileId);
-    if (wipe) {
-        this->_header.slots[*opened] = seal_slot(kek, key, 0, this->_header, *opened);
-        xnote::crypto::random::fill(this->_header.slots[1 - *opened]);
-        for (std::size_t i = 0; i < xnote::storage::sealed::SLOT_COUNT; ++i)
-            put_slot(raw, i, this->_header.slots[i]);
-    }
-    kek.clear();
-    put_check(raw);
-    try {
-        this->writeHeader_(raw);
-    } catch (const utils::exception::IException& e) {
-        if (max > 0 || !has_code(e, utils::exception::ExternalCode::StorageIo)) throw;
-    }
-    this->_raw = raw;
-    this->_header.counter = next;
-    this->_header.counterValid = true;
-    if (wipe) {
-        (void)overwrite_slots(this->_folder / FILE_PREVIOUS, *opened, this->_header.slots[*opened]);
-        if (!overwrite_slots(this->_folder / FILE_TMP, *opened, this->_header.slots[*opened])) {
-            std::error_code error;
-
-            (void)std::filesystem::remove(this->_folder / FILE_TMP, error); // a torn save: nothing to keep
-        }
-        this->_wiped = true;
-        xnote::storage::blobs::BlobShred::start(this->_folder); // the real region's blob files: renamed now (as fast as without any), overwritten and removed behind the answer
-    }
+    this->commitOpen_(kek, key, *opened, wipe, next, max);
+    if (wipe) this->wipeCopies_(*opened);
     this->_key = std::move(key);
     this->_slot = *opened;
     try {
@@ -514,6 +456,90 @@ void xnote::storage::sealed::SealedFile::writeHeader_(const std::vector<std::uin
 
     file.write(xnote::storage::sealed::COUNTER_OFFSET, std::span<const std::uint8_t>(raw).subspan(xnote::storage::sealed::COUNTER_OFFSET));
     file.sync();
+}
+
+void xnote::storage::sealed::SealedFile::countTry_(const xnote::storage::sealed::Counter& next, const int max)
+{
+    std::vector<std::uint8_t> raw = this->_raw;
+
+    put_counter(raw, next, this->_header.fileId);
+    try {
+        const std::size_t at = xnote::storage::sealed::format::counterOffset(next);
+        xnote::storage::sealed::File file(this->_folder / FILE_BASE, xnote::storage::sealed::Access::Update);
+
+        file.write(at, std::span<const std::uint8_t>(raw).subspan(at, xnote::storage::sealed::COUNTER_RECORD_SIZE));
+        file.sync();
+    } catch (const utils::exception::IException& e) {
+        if (max > 0 || !has_code(e, utils::exception::ExternalCode::StorageIo)) throw;
+    }
+    this->_raw = raw;
+    this->_header.counter = next;
+}
+
+std::optional<std::size_t> xnote::storage::sealed::SealedFile::openSlot_(const xnote::crypto::SecureBuffer& kek, xnote::crypto::SecureBuffer& plain) const
+{
+    std::optional<std::size_t> opened;
+
+    for (std::size_t i = 0; i < xnote::storage::sealed::SLOT_COUNT; ++i) {
+        try {
+            xnote::crypto::SecureBuffer bytes = xnote::crypto::aead::open(kek, this->_header.slots[i], xnote::storage::sealed::format::slotAad(this->_header, i));
+
+            if (!opened && bytes.size() == xnote::storage::sealed::SLOT_PLAIN_SIZE) {
+                opened = i;
+                plain = std::move(bytes);
+            }
+        } catch (const utils::exception::IException& e) {
+            if (!has_code(e, utils::exception::ExternalCode::CryptoAuthFailed) && !has_code(e, utils::exception::ExternalCode::CryptoTruncated)) throw;
+        }
+    }
+    return opened;
+}
+
+xnote::storage::sealed::UnlockResult xnote::storage::sealed::SealedFile::refuse_(xnote::storage::sealed::UnlockResult result, const std::uint32_t failures, const int max)
+{
+    result.status = xnote::storage::sealed::UnlockStatus::WrongPassphrase;
+    if (max == 0) return result;
+    result.remaining = max - static_cast<int>(std::min<std::uint32_t>(failures, static_cast<std::uint32_t>(max)));
+    if (*result.remaining > 0) return result;
+    this->destroy_();
+    result.status = xnote::storage::sealed::UnlockStatus::Destroyed;
+    result.remaining.reset();
+    return result;
+}
+
+void xnote::storage::sealed::SealedFile::commitOpen_(xnote::crypto::SecureBuffer& kek, const xnote::crypto::SecureBuffer& key, const std::size_t opened, const bool wipe, const xnote::storage::sealed::Counter& next, const int max)
+{
+    std::vector<std::uint8_t> raw = this->_raw;
+
+    put_counter(raw, next, this->_header.fileId);
+    if (wipe) {
+        this->_header.slots[opened] = seal_slot(kek, key, 0, this->_header, opened);
+        xnote::crypto::random::fill(this->_header.slots[1 - opened]);
+        for (std::size_t i = 0; i < xnote::storage::sealed::SLOT_COUNT; ++i)
+            put_slot(raw, i, this->_header.slots[i]);
+    }
+    kek.clear();
+    put_check(raw);
+    try {
+        this->writeHeader_(raw);
+    } catch (const utils::exception::IException& e) {
+        if (max > 0 || !has_code(e, utils::exception::ExternalCode::StorageIo)) throw;
+    }
+    this->_raw = raw;
+    this->_header.counter = next;
+    this->_header.counterValid = true;
+}
+
+void xnote::storage::sealed::SealedFile::wipeCopies_(const std::size_t opened)
+{
+    (void)overwrite_slots(this->_folder / FILE_PREVIOUS, opened, this->_header.slots[opened]);
+    if (!overwrite_slots(this->_folder / FILE_TMP, opened, this->_header.slots[opened])) {
+        std::error_code error;
+
+        (void)std::filesystem::remove(this->_folder / FILE_TMP, error); // a torn save: nothing to keep
+    }
+    this->_wiped = true;
+    xnote::storage::blobs::BlobShred::start(this->_folder); // the real region's blob files: renamed now (as fast as without any), overwritten and removed behind the answer
 }
 
 void xnote::storage::sealed::SealedFile::destroy_(void) noexcept

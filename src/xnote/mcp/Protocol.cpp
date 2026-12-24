@@ -21,7 +21,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xnote/api/wire/Json.hpp"
+#include "xnote/server/wire/Json.hpp"
 #include "xnote/mcp/Protocol.hpp"
 #include <yyjson.h>
 #include <cstdlib>
@@ -52,7 +52,7 @@ std::string answer(const std::string& id, const std::string& result)
 
 std::string failure(const std::string& id, const int code, const std::string_view message)
 {
-    return "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":" + std::to_string(code) + ",\"message\":" + xnote::api::Json::escape(message) + "}}";
+    return "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":" + std::to_string(code) + ",\"message\":" + xnote::server::Json::escape(message) + "}}";
 }
 
 std::string initialize(yyjson_val* params, const xnote::mcp::IToolHost& host)
@@ -63,8 +63,8 @@ std::string initialize(yyjson_val* params, const xnote::mcp::IToolHost& host)
     for (const std::string_view known: {"2025-06-18", "2025-03-26", "2024-11-05"}) {
         if (asked != nullptr && known == asked) version = known;
     }
-    return "{\"protocolVersion\":" + xnote::api::Json::escape(version) + ",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"xnote\",\"version\":" + xnote::api::Json::escape(XNOTE_VERSION)
-        + "},\"instructions\":" + xnote::api::Json::escape(host.instructions()) + "}";
+    return "{\"protocolVersion\":" + xnote::server::Json::escape(version) + ",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"xnote\",\"version\":" + xnote::server::Json::escape(XNOTE_VERSION)
+        + "},\"instructions\":" + xnote::server::Json::escape(host.instructions()) + "}";
 }
 
 std::string call(const std::string& id, yyjson_val* params, xnote::mcp::IToolHost& host)
@@ -77,7 +77,7 @@ std::string call(const std::string& id, yyjson_val* params, xnote::mcp::IToolHos
     const std::optional<xnote::mcp::Reply> reply = host.call(name, arguments == nullptr ? std::string("{}") : value_json(arguments));
 
     if (!reply) return failure(id, -32602, "Unknown tool: " + std::string(name));
-    return answer(id, "{\"content\":[{\"type\":\"text\",\"text\":" + xnote::api::Json::escape(reply->text) + "}],\"isError\":" + (reply->error ? "true" : "false") + "}");
+    return answer(id, "{\"content\":[{\"type\":\"text\",\"text\":" + xnote::server::Json::escape(reply->text) + "}],\"isError\":" + (reply->error ? "true" : "false") + "}");
 }
 
 }

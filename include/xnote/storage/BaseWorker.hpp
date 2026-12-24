@@ -69,6 +69,7 @@ class BaseWorker {
 
         // ---------- Pre-Function -------- //
         void loop_(std::stop_token stoken); // run the jobs in order, then publish the changes of each one; a sealed base saves SAVE_DELAY_MS after a write, a failed save is tried again later (backoff); the queue is emptied before the end
+        void finish_(void); // end of loop_: after wipe() the queued jobs cancelled and no save, else the last save (_sealError); then closed
         void push_(std::function<void(const bool)> job); // StorageBaseClosed once stopped
         _nodiscard static std::exception_ptr closed_(void); // StorageBaseClosed, for a cancelled job
         void publish_(void) noexcept; // the changes of the last job to the listener

@@ -21,13 +21,13 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/install/wizard/Platform.hpp"
-#include <filesystem>
-#include <string>
-#include <thread>
 #include <sys/types.h>
+#include <filesystem>
 #include <sys/wait.h>
 #include <spawn.h>
 #include <fcntl.h>
+#include <string>
+#include <thread>
 
 extern char** environ;
 

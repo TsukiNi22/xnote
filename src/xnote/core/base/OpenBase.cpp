@@ -63,6 +63,43 @@ bool is_free(const std::filesystem::path& folder)
     return std::filesystem::is_directory(folder, error) && std::filesystem::is_empty(folder, error);
 }
 
+// The starter templates of a new Notebook base
+void seed_templates(xnote::storage::BaseWorker& worker)
+{
+    (void)worker.submit([](xnote::storage::Repository& repository) {
+        xnote::notebook::RepositoryRecords records(repository);
+        xnote::notebook::Notebook notebook(records);
+
+        xnote::notebook::Starter::seed(notebook);
+        return 0;
+    }).get();
+}
+
+// Tables of older bases keep their rows inside: split once (idempotent, nothing to do on a current base)
+void split_tables(xnote::storage::BaseWorker& worker)
+{
+    if (worker.getBase().getMode() != xnote::storage::Mode::Notebook || worker.getBase().isReadOnly()) return;
+    try {
+        (void)worker.submit([](xnote::storage::Repository& repository) {
+            xnote::notebook::RepositoryRecords records(repository);
+
+            return xnote::notebook::tables::Tables(records).split();
+        }).get();
+    } catch (...) {
+    }
+}
+
+// The fake data of the demo base
+void seed_demo(xnote::storage::BaseWorker& worker)
+{
+    (void)worker.submit([](xnote::storage::Repository& repository) {
+        xnote::notebook::RepositoryRecords records(repository);
+        xnote::notebook::Notebook notebook(records);
+
+        return xnote::notebook::Demo::seed(notebook);
+    }).get();
+}
+
 } // namespace
 
 xnote::core::OpenBase::OpenBase(const xnote::core::Options& options)
@@ -109,34 +146,13 @@ void xnote::core::OpenBase::open_(const xnote::core::Options& options)
     } catch (...) {
     }
 
-    if (created) (void)this->_worker->submit([](xnote::storage::Repository& repository) {
-        xnote::notebook::RepositoryRecords records(repository);
-        xnote::notebook::Notebook notebook(records);
+    if (created) seed_templates(*this->_worker);
 
-        xnote::notebook::Starter::seed(notebook);
-        return 0;
-    }).get();
-
-    // Tables of older bases keep their rows inside: split once (idempotent, nothing to do on a current base)
-    if (!created && this->_worker->getBase().getMode() == xnote::storage::Mode::Notebook && !this->_worker->getBase().isReadOnly()) {
-        try {
-            (void)this->_worker->submit([](xnote::storage::Repository& repository) {
-                xnote::notebook::RepositoryRecords records(repository);
-
-                return xnote::notebook::tables::Tables(records).split();
-            }).get();
-        } catch (...) {
-        }
-    }
+    if (!created) split_tables(*this->_worker);
 
     // Fake data goes in before the changes are published: nobody listens yet
     if (options.demo) {
-        (void)this->_worker->submit([](xnote::storage::Repository& repository) {
-            xnote::notebook::RepositoryRecords records(repository);
-            xnote::notebook::Notebook notebook(records);
-
-            return xnote::notebook::Demo::seed(notebook);
-        }).get();
+        seed_demo(*this->_worker);
         this->_info.created = today();
     }
 

@@ -148,6 +148,101 @@ std::string failure_reason(const std::exception_ptr& error)
     }
 }
 
+// A base of a cross-base search, and its answer on the way
+struct Asked {
+    xnote::api::BaseInfo info;
+    xnote::storage::BaseWorker* worker = nullptr;
+    std::future<xnote::search::Results> answer;
+};
+
+// What the bases that answered gave
+struct Gathered {
+    std::vector<xnote::search::complete::BaseAnswer> answers;
+    std::string bases = "["; // one object per base that answered, not closed
+    std::string queryJson; // the query as the first answer read it (no answer: empty)
+    std::size_t total = 0;
+};
+
+// The base of the window: known, not refused, unlocked
+const xnote::api::Api::Listed& origin_of(const std::vector<xnote::api::Api::Listed>& listed, const std::string& from)
+{
+    const xnote::api::Api::Listed* origin = nullptr;
+
+    for (const xnote::api::Api::Listed& base: listed)
+        if (base.info.id == from) origin = &base;
+    if (origin == nullptr || origin->info.refused) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
+    if (origin->store == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
+    return *origin;
+}
+
+// One more object of the `skipped` list
+void skip_base(std::string& skipped, const xnote::api::BaseInfo& info, const std::string& reason)
+{
+    skipped += (skipped.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(info.id) + ",\"alias\":" + Json::escape(info.alias.empty() ? info.id : info.alias) + ",\"reason\":" + Json::escape(reason) + "}";
+}
+
+// The scope is `origin` first, then the order of GET /bases; every unlocked base of it is asked, the locked ones are skipped
+std::vector<Asked> ask_bases(const std::vector<xnote::api::Api::Listed>& listed, const xnote::api::Api::Listed& origin, const xnote::search::Query& query, std::string& skipped)
+{
+    std::vector<const xnote::api::Api::Listed*> scope = {&origin};
+    std::vector<Asked> asked;
+
+    for (const xnote::api::Api::Listed& base: listed)
+        if (&base != &origin && !base.info.refused && (sensitive(origin.info) || !sensitive(base.info))) scope.push_back(&base);
+    for (const xnote::api::Api::Listed* base: scope) {
+        if (base->store == nullptr) {
+            skip_base(skipped, base->info, "locked");
+            continue;
+        }
+        Asked one;
+
+        one.info = base->info;
+        one.worker = worker_of(base->store);
+        one.answer = one.worker->submit([worker = one.worker, query](xnote::storage::Repository& repository) {
+            xnote::search::Query mine = query;
+
+            if (mine.lang.empty()) mine.lang = xnote::api::SearchRoutes::baseLang(repository);
+            return xnote::search::Engine(worker->getBase()).search(mine);
+        });
+        asked.push_back(std::move(one));
+    }
+    return asked;
+}
+
+// The answers, one deadline for all of them; a base without one is skipped with the reason
+Gathered gather(std::vector<Asked>& asked, std::string& skipped)
+{
+    const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(XNOTE_WORKER_WAIT);
+    Gathered gathered;
+
+    for (Asked& one: asked) {
+        std::string reason;
+
+        if (one.answer.wait_until(deadline) != std::future_status::ready) reason = "timeout";
+        else {
+            try {
+                const xnote::search::Results results = one.answer.get();
+                xnote::search::complete::BaseAnswer answer;
+
+                if (gathered.queryJson.empty()) gathered.queryJson = xnote::api::SearchRoutes::queryJson(results);
+                answer.base = one.info.id;
+                answer.results = results.results;
+                answer.total = results.total;
+                answer.approx = results.approx;
+                answer.index = results.index;
+                gathered.total += results.total;
+                gathered.bases += (gathered.bases.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(answer.base) + ",\"total\":" + std::to_string(answer.total) + ",\"approx\":" + (answer.approx ? "true" : "false")
+                    + ",\"index\":{\"state\":" + Json::escape(answer.index.state) + ",\"pending\":" + std::to_string(answer.index.pending) + ",\"progress\":" + std::to_string(answer.index.progress) + "}}";
+                gathered.answers.push_back(std::move(answer));
+            } catch (...) {
+                reason = failure_reason(std::current_exception());
+            }
+        }
+        if (!reason.empty()) skip_base(skipped, one.info, reason);
+    }
+    return gathered;
+}
+
 xnote::server::Handler guard(const xnote::api::CompleteRoutes* self, xnote::server::Response (xnote::api::CompleteRoutes::*route)(const xnote::server::Request&) const)
 {
     return [self, route](const xnote::server::Request& request) {
@@ -322,90 +417,31 @@ xnote::server::Response xnote::api::CompleteRoutes::putRecents_(const xnote::ser
 
 xnote::server::Response xnote::api::CompleteRoutes::searchAll_(const xnote::server::Request& request) const
 {
-    struct Asked {
-        xnote::api::BaseInfo info;
-        xnote::storage::BaseWorker* worker = nullptr;
-        std::future<xnote::search::Results> answer;
-    };
     const std::string from = HistoryTools::query(request, "from");
     const std::vector<xnote::api::Api::Listed> listed = this->_api.listed();
     xnote::search::Query query;
-    std::vector<Asked> asked;
-    std::vector<xnote::search::complete::BaseAnswer> answers;
-    std::string skipped = "[";
-    std::string query_json;
-    const xnote::api::Api::Listed* origin = nullptr;
 
     if (from.empty()) HistoryTools::badRequest("from: the base of the window");
-    for (const xnote::api::Api::Listed& base: listed)
-        if (base.info.id == from) origin = &base;
-    if (origin == nullptr || origin->info.refused) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
-    if (origin->store == nullptr) throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseLocked);
+
+    const xnote::api::Api::Listed& origin = origin_of(listed, from);
+
     query.text = HistoryTools::query(request, "q");
     query.kinds = kinds_of(request);
     query.lang = lang_of(request);
     query.limit = limit_of(request, XNOTE_ALL_LIMIT_DEFAULT, XNOTE_ALL_LIMIT_MAX);
     (void)xnote::search::Engine::parse(query.text); // SearchInvalidQuery before any base is asked
 
-    // The scope, `from` first, then the order of GET /bases; every base asked at once
-    std::vector<const xnote::api::Api::Listed*> scope = {origin};
-
-    for (const xnote::api::Api::Listed& base: listed)
-        if (&base != origin && !base.info.refused && (sensitive(origin->info) || !sensitive(base.info))) scope.push_back(&base);
-    for (const xnote::api::Api::Listed* base: scope) {
-        if (base->store == nullptr) {
-            skipped += (skipped.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(base->info.id) + ",\"alias\":" + Json::escape(base->info.alias.empty() ? base->info.id : base->info.alias) + ",\"reason\":\"locked\"}";
-            continue;
-        }
-        Asked one;
-
-        one.info = base->info;
-        one.worker = worker_of(base->store);
-        one.answer = one.worker->submit([worker = one.worker, query](xnote::storage::Repository& repository) {
-            xnote::search::Query mine = query;
-
-            if (mine.lang.empty()) mine.lang = xnote::api::SearchRoutes::baseLang(repository);
-            return xnote::search::Engine(worker->getBase()).search(mine);
-        });
-        asked.push_back(std::move(one));
-    }
-    const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(XNOTE_WORKER_WAIT);
-    std::string bases = "[";
-    std::size_t total = 0;
-
-    for (Asked& one: asked) {
-        std::string reason;
-
-        if (one.answer.wait_until(deadline) != std::future_status::ready) reason = "timeout";
-        else {
-            try {
-                const xnote::search::Results results = one.answer.get();
-                xnote::search::complete::BaseAnswer answer;
-
-                if (query_json.empty()) query_json = xnote::api::SearchRoutes::queryJson(results);
-                answer.base = one.info.id;
-                answer.results = results.results;
-                answer.total = results.total;
-                answer.approx = results.approx;
-                answer.index = results.index;
-                total += results.total;
-                bases += (bases.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(answer.base) + ",\"total\":" + std::to_string(answer.total) + ",\"approx\":" + (answer.approx ? "true" : "false")
-                    + ",\"index\":{\"state\":" + Json::escape(answer.index.state) + ",\"pending\":" + std::to_string(answer.index.pending) + ",\"progress\":" + std::to_string(answer.index.progress) + "}}";
-                answers.push_back(std::move(answer));
-            } catch (...) {
-                reason = failure_reason(std::current_exception());
-            }
-        }
-        if (!reason.empty())
-            skipped += (skipped.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(one.info.id) + ",\"alias\":" + Json::escape(one.info.alias.empty() ? one.info.id : one.info.alias) + ",\"reason\":" + Json::escape(reason) + "}";
-    }
+    std::string skipped = "[";
+    std::vector<Asked> asked = ask_bases(listed, origin, query, skipped); // every base asked at once
+    const Gathered gathered = gather(asked, skipped);
+    std::string query_json = gathered.queryJson;
     std::string results = "[";
 
-    for (const xnote::search::complete::Merged& merged: xnote::search::complete::Merge::results(answers, query.limit)) {
+    for (const xnote::search::complete::Merged& merged: xnote::search::complete::Merge::results(gathered.answers, query.limit)) {
         const std::string json = xnote::api::SearchRoutes::resultJson(merged.result);
 
         results += (results.size() > 1 ? "," : "") + std::string("{\"base\":") + Json::escape(merged.base) + "," + json.substr(1);
     }
     if (query_json.empty()) query_json = "{\"words\":[],\"tags\":[],\"kinds\":" + strings_json(query.kinds) + ",\"lang\":" + Json::escape(query.lang) + ",\"partial\":false}";
-    return HistoryTools::ok(200, "{\"data\":{\"query\":" + query_json + ",\"results\":" + results + "],\"bases\":" + bases + "],\"skipped\":" + skipped + "],\"total\":" + std::to_string(total) + "},\"rev\":null}");
+    return HistoryTools::ok(200, "{\"data\":{\"query\":" + query_json + ",\"results\":" + results + "],\"bases\":" + gathered.bases + "],\"skipped\":" + skipped + "],\"total\":" + std::to_string(gathered.total) + "},\"rev\":null}");
 }

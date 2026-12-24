@@ -22,8 +22,8 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xnote/server/wire/Json.hpp"
 #include "xnote/mcp/NoteTools.hpp"
-#include "xnote/api/wire/Json.hpp"
 #include <algorithm>
 #include <yyjson.h>
 #include <chrono>
@@ -86,7 +86,7 @@ std::string array_json(const std::vector<std::string>& values)
     std::string out = "[";
 
     for (const std::string& value: values)
-        out += (out.size() == 1 ? "" : ",") + xnote::api::Json::escape(value);
+        out += (out.size() == 1 ? "" : ",") + xnote::server::Json::escape(value);
     return out + "]";
 }
 
@@ -229,7 +229,7 @@ class Run {
 
             for (const char* key: {"title", "body"}) {
                 if (complete || yyjson_is_str(yyjson_obj_get(this->_args, key)))
-                    out += std::string(out.size() == 1 ? "" : ",") + "\"" + key + "\":" + xnote::api::Json::escape(complete ? this->need_(key) : str(this->_args, key));
+                    out += std::string(out.size() == 1 ? "" : ",") + "\"" + key + "\":" + xnote::server::Json::escape(complete ? this->need_(key) : str(this->_args, key));
             }
             if (yyjson_is_arr(yyjson_obj_get(this->_args, "tags")))
                 out += std::string(out.size() == 1 ? "" : ",") + "\"tags\":" + array_json(strings(this->_args, "tags"));
@@ -238,7 +238,7 @@ class Run {
 
         std::string create(void) const
         {
-            const std::string body = "{\"data\":" + this->pageData(true) + ",\"author\":" + xnote::api::Json::escape(this->author()) + "}";
+            const std::string body = "{\"data\":" + this->pageData(true) + ",\"author\":" + xnote::server::Json::escape(this->author()) + "}";
             const Document doc = parsed(send(this->_services, xnote::server::Method::Post, this->_root + "/pages", body));
 
             return "ok id=" + str(yyjson_obj_get(yyjson_doc_get_root(doc.get()), "data"), "id") + " rev=1";
@@ -253,7 +253,7 @@ class Run {
             const std::string path = this->path_(id);
             const Document current = parsed(send(this->_services, xnote::server::Method::Get, path));
             const std::uint64_t rev = yyjson_get_uint(yyjson_obj_get(yyjson_obj_get(yyjson_doc_get_root(current.get()), "data"), "rev"));
-            const std::string body = "{\"data\":" + this->pageData(false) + ",\"author\":" + xnote::api::Json::escape(this->author()) + "}";
+            const std::string body = "{\"data\":" + this->pageData(false) + ",\"author\":" + xnote::server::Json::escape(this->author()) + "}";
             const Document doc = parsed(send(this->_services, xnote::server::Method::Patch, path, body, {}, rev));
 
             return "ok id=" + id + " rev=" + std::to_string(yyjson_get_uint(yyjson_obj_get(yyjson_doc_get_root(doc.get()), "rev")));
@@ -327,7 +327,7 @@ std::string xnote::mcp::NoteTools::list(void) const
 
     for (const Tool& tool: TOOLS) {
         if (!tool.allowed(this->_scope.mode)) continue;
-        out += std::string(out.size() == 1 ? "" : ",") + "{\"name\":\"" + std::string(tool.name) + "\",\"description\":" + xnote::api::Json::escape(tool.description) + ",\"inputSchema\":" + std::string(tool.schema) + "}";
+        out += std::string(out.size() == 1 ? "" : ",") + "{\"name\":\"" + std::string(tool.name) + "\",\"description\":" + xnote::server::Json::escape(tool.description) + ",\"inputSchema\":" + std::string(tool.schema) + "}";
     }
     return out + "]";
 }

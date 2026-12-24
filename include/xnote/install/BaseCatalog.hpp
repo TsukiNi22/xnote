@@ -62,6 +62,8 @@ class BaseCatalog {
         _cold void refresh_(void); // scan and give an id to each new folder (ids stay stable)
         _cold _nodiscard xnote::install::BaseEntry view_(const xnote::install::BaseEntry& found) const; // the entry as the listing shows it (_lock held)
         _cold _nodiscard std::set<std::string> taken_(void) const; // listing names in use (_lock held)
+        _cold _nodiscard std::string identify_(const xnote::install::CreateRequest& request, const bool sealed, const std::filesystem::path& root,
+            const std::set<std::string>& ids, const std::set<std::string>& names, xnote::install::CreateSpec& spec); // the id and the names of a new base (_createLock held)
 
     public:
         // ---------- Pre-Function -------- //

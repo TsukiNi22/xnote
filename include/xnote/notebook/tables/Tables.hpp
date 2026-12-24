@@ -27,12 +27,14 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>                          // _cold, _hot, _nodiscard
     #include "xnote/notebook/tables/TablesType.hpp"     // xnote::notebook::tables::RowQuery, RowAnswer, BulkResult
+    #include "xnote/notebook/tables/Cell.hpp"           // xnote::notebook::tables::Labels, Resolver
     #include "xnote/storage/StorageType.hpp"            // xnote::storage::Record, Author, Op
     #include "xnote/notebook/IRecords.hpp"              // xnote::notebook::IRecords
     #include <string_view>                              // std::string_view
     #include <cstdint>                                  // std::uint64_t
     #include <cstddef>                                  // std::size_t
     #include <string>                                   // std::string
+    #include <map>                                      // std::map
 
 namespace xnote::notebook::tables { // namespace start
 //----------------------------------------------------------------//
@@ -50,6 +52,12 @@ class Tables {
         _hot _nodiscard xnote::notebook::tables::Table load_(const std::string& id, xnote::storage::Record* record = nullptr) const; // a live table; StorageNotFound
         _hot void indexRow_(const xnote::storage::Record& row, const xnote::notebook::tables::Table& table); // the relation and file edges of a row
         _hot _nodiscard std::vector<xnote::storage::Record> rowsOf_(const std::string& table, const bool withDeleted) const; // every row of a table, creation order
+
+        /* type change of a column */
+        _hot _nodiscard xnote::notebook::tables::Column retyped_(const xnote::notebook::tables::Column& from, const std::string& type, const std::string& target) const; // the column with its new type; NotebookTableColumn
+        _hot _nodiscard xnote::notebook::tables::Labels cellLabels_(void) const; // the labels a converted cell takes
+        _hot _nodiscard xnote::notebook::tables::Resolver cellResolver_(void) const; // the record a converted text points at
+        _hot _nodiscard std::map<std::string, std::string> titleIndex_(const std::string& kind, const std::string& target) const; // folded title -> id of a kind of record
 
     public:
         // ---------- Pre-Function -------- //

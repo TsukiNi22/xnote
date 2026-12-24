@@ -74,6 +74,23 @@ class Written {
         }
 };
 
+// The install folder and its bases folder; only the ones created here are removed by a failed run
+void make_folders(const fs::path& target, Written& written)
+{
+    std::error_code error;
+
+    if (!fs::exists(target, error)) {
+        fs::create_directory(target, error);
+        if (error) io_error();
+        written.folder(target);
+    }
+    if (!fs::exists(target / "bases", error)) {
+        fs::create_directory(target / "bases", error);
+        if (error) io_error();
+        written.folder(target / "bases");
+    }
+}
+
 } // namespace
 
 /* ------------------------------- Wizard ------------------------------- */
@@ -177,6 +194,31 @@ fs::path xnote::install::Wizard::copy_(const fs::path& from, const fs::path& to,
     return to;
 }
 
+void xnote::install::Wizard::copyBinaries_(const xnote::install::WizardPlan& plan, const xnote::install::Payload& payload, const bool overwrite, const std::function<void(const fs::path&)>& wrote, const xnote::install::WizardProgress& tell, std::vector<xnote::install::BinaryResult>& binaries) const
+{
+    const bool both = plan.os == xnote::install::TargetOs::Both;
+    int percent = 10;
+
+    for (const bool linux: {true, false}) {
+        if ((linux && plan.os == xnote::install::TargetOs::Windows) || (!linux && plan.os == xnote::install::TargetOs::Linux)) continue;
+        const fs::path to = plan.target / (linux ? "xnote" : "xnote.exe");
+        bool skipped = false;
+
+        tell(linux ? "linux" : "windows", percent);
+        (void)this->copy_(linux ? payload.linuxBinary : payload.windowsBinary, to, overwrite, skipped);
+        if (!skipped) wrote(to);
+        binaries.push_back({linux ? "linux" : "windows", to, skipped});
+        if (!linux && !payload.windowsLoader.empty()) { // the window of xnote.exe loads it from its own folder: the copy stays one working folder
+            bool loaderSkipped = false;
+            const fs::path loader = plan.target / "WebView2Loader.dll";
+
+            (void)this->copy_(payload.windowsLoader, loader, overwrite, loaderSkipped);
+            if (!loaderSkipped) wrote(loader);
+        }
+        percent += both ? 20 : 40;
+    }
+}
+
 xnote::install::WizardResult xnote::install::Wizard::run(const xnote::install::WizardRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress, const xnote::install::WizardProgress& progress)
 {
     if (this->_running.exchange(true)) throw ErrorException(ExternalCode::InstallBusy);
@@ -198,37 +240,8 @@ xnote::install::WizardResult xnote::install::Wizard::run(const xnote::install::W
 
         result.target = plan.target;
         tell("folder", 5);
-        if (!fs::exists(plan.target, error)) {
-            fs::create_directory(plan.target, error);
-            if (error) io_error();
-            written.folder(plan.target);
-        }
-        if (!fs::exists(plan.target / "bases", error)) {
-            fs::create_directory(plan.target / "bases", error);
-            if (error) io_error();
-            written.folder(plan.target / "bases");
-        }
-        const bool both = plan.os == xnote::install::TargetOs::Both;
-        int percent = 10;
-
-        for (const bool linux: {true, false}) {
-            if ((linux && plan.os == xnote::install::TargetOs::Windows) || (!linux && plan.os == xnote::install::TargetOs::Linux)) continue;
-            const fs::path to = plan.target / (linux ? "xnote" : "xnote.exe");
-            bool skipped = false;
-
-            tell(linux ? "linux" : "windows", percent);
-            (void)this->copy_(linux ? payload.linuxBinary : payload.windowsBinary, to, request.overwriteBinaries, skipped);
-            if (!skipped) written.file(to);
-            result.binaries.push_back({linux ? "linux" : "windows", to, skipped});
-            if (!linux && !payload.windowsLoader.empty()) { // the window of xnote.exe loads it from its own folder: the copy stays one working folder
-                bool loaderSkipped = false;
-                const fs::path loader = plan.target / "WebView2Loader.dll";
-
-                (void)this->copy_(payload.windowsLoader, loader, request.overwriteBinaries, loaderSkipped);
-                if (!loaderSkipped) written.file(loader);
-            }
-            percent += both ? 20 : 40;
-        }
+        make_folders(plan.target, written);
+        this->copyBinaries_(plan, payload, request.overwriteBinaries, [&written](const fs::path& path) {written.file(path);}, tell, result.binaries);
         tell("base", 55);
         {
             xnote::install::BaseCatalog catalog(this->_opener, {plan.target / "bases"}, false, this->_dice); // never the main role: this is the one place it writes any level

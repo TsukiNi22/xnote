@@ -122,6 +122,58 @@ std::string dump(const Values& values, const std::string_view known)
     return out;
 }
 
+// ---------- Patch ---------- //
+// The new list of languages, without duplicate
+std::vector<std::string> patchedLangs(yyjson_val* langs)
+{
+    std::vector<std::string> list;
+    std::size_t index = 0;
+    std::size_t max = 0;
+    yyjson_val* item = nullptr;
+
+    if (!yyjson_is_arr(langs)) invalid("content.langs", "must be a list of language codes");
+    yyjson_arr_foreach(langs, index, max, item) {
+        const std::string lang = yyjson_is_str(item) ? std::string(yyjson_get_str(item), yyjson_get_len(item)) : std::string();
+
+        if (!xnote::notebook::Check::isLang(lang)) invalid("content.langs", "every item must be a language code");
+        if (std::find(list.begin(), list.end(), lang) == list.end()) list.push_back(lang);
+    }
+    if (list.empty() || list.size() > maxLangs) invalid("content.langs", "from 1 to 16 languages");
+    return list;
+}
+
+// The `content` member of a patch over the values
+void mergeContent(yyjson_val* content, Values& values)
+{
+    if (!yyjson_is_obj(content)) invalid("content", "must be an object");
+    yyjson_val* langs = yyjson_obj_get(content, "langs");
+
+    if (langs != nullptr) values.langs = patchedLangs(langs);
+    if (yyjson_obj_get(content, "defaultLang") != nullptr) values.defaultLang = string_of(content, "defaultLang");
+    if (yyjson_obj_get(content, "fallback") != nullptr) {
+        values.fallback = string_of(content, "fallback");
+        if (values.fallback != "default" && values.fallback != "any" && values.fallback != "hide") invalid("content.fallback", "must be default, any or hide");
+    }
+    yyjson_val* tags = yyjson_obj_get(content, "untranslatedTags");
+
+    if (tags != nullptr) {
+        if (!yyjson_is_bool(tags)) invalid("content.untranslatedTags", "must be true or false");
+        values.untranslated = yyjson_is_true(tags);
+    }
+}
+
+// The `author` member of a patch over the values
+void mergeAuthor(yyjson_val* author, Values& values)
+{
+    if (!yyjson_is_obj(author)) invalid("author", "must be an object");
+    if (yyjson_obj_get(author, "name") != nullptr) {
+        if (!yyjson_is_str(yyjson_obj_get(author, "name"))) invalid("author.name", "must be a text");
+        values.name = xnote::notebook::Check::name(string_of(author, "name"));
+        if (values.name.empty()) values.name = "Anonymous";
+    }
+    if (yyjson_obj_get(author, "lang") != nullptr) values.lang = string_of(author, "lang");
+}
+
 } // namespace
 
 std::string xnote::notebook::ContentSettings::view(const std::string_view stored, const std::string_view known) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
@@ -150,45 +202,8 @@ std::string xnote::notebook::ContentSettings::merge(const std::string_view store
         yyjson_val* content = yyjson_obj_get(root, "content");
         yyjson_val* author = yyjson_obj_get(root, "author");
 
-        if (content != nullptr) {
-            if (!yyjson_is_obj(content)) invalid("content", "must be an object");
-            yyjson_val* langs = yyjson_obj_get(content, "langs");
-            if (langs != nullptr) {
-                if (!yyjson_is_arr(langs)) invalid("content.langs", "must be a list of language codes");
-                std::vector<std::string> list;
-                std::size_t index = 0;
-                std::size_t max = 0;
-                yyjson_val* item = nullptr;
-
-                yyjson_arr_foreach(langs, index, max, item) {
-                    const std::string lang = yyjson_is_str(item) ? std::string(yyjson_get_str(item), yyjson_get_len(item)) : std::string();
-
-                    if (!Check::isLang(lang)) invalid("content.langs", "every item must be a language code");
-                    if (std::find(list.begin(), list.end(), lang) == list.end()) list.push_back(lang);
-                }
-                if (list.empty() || list.size() > maxLangs) invalid("content.langs", "from 1 to 16 languages");
-                values.langs = list;
-            }
-            if (yyjson_obj_get(content, "defaultLang") != nullptr) values.defaultLang = string_of(content, "defaultLang");
-            if (yyjson_obj_get(content, "fallback") != nullptr) {
-                values.fallback = string_of(content, "fallback");
-                if (values.fallback != "default" && values.fallback != "any" && values.fallback != "hide") invalid("content.fallback", "must be default, any or hide");
-            }
-            yyjson_val* tags = yyjson_obj_get(content, "untranslatedTags");
-            if (tags != nullptr) {
-                if (!yyjson_is_bool(tags)) invalid("content.untranslatedTags", "must be true or false");
-                values.untranslated = yyjson_is_true(tags);
-            }
-        }
-        if (author != nullptr) {
-            if (!yyjson_is_obj(author)) invalid("author", "must be an object");
-            if (yyjson_obj_get(author, "name") != nullptr) {
-                if (!yyjson_is_str(yyjson_obj_get(author, "name"))) invalid("author.name", "must be a text");
-                values.name = Check::name(string_of(author, "name"));
-                if (values.name.empty()) values.name = "Anonymous";
-            }
-            if (yyjson_obj_get(author, "lang") != nullptr) values.lang = string_of(author, "lang");
-        }
+        if (content != nullptr) mergeContent(content, values);
+        if (author != nullptr) mergeAuthor(author, values);
     } catch (...) {
         yyjson_doc_free(doc);
         throw;

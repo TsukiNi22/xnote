@@ -91,10 +91,9 @@ _nodiscard static std::optional<std::string> baseParsingHook(const std::string& 
     return std::nullopt;
 }
 
-void xnote::core::App::init(const int argc, const char* const argv[])
+// The options, the flags and the two usages of the command line
+static void declare_arguments(utils::arguments::ArgParser& parser)
 {
-    utils::arguments::ArgParser parser = utils::arguments::ArgParser("xnote", "Notebook, Profiler and Vault in one local app");
-
     // Setup the options: the serve command and the base folder
     parser.setOption("serve", "serve", "Run the local server only, without a window");
     parser.setOption("base", "base", baseParsingHook, "Base folder to open (default: the bases next to the binary)");
@@ -153,6 +152,40 @@ void xnote::core::App::init(const int argc, const char* const argv[])
         },
         "xnote serve [base]: run the local server only, --lan or --tailscale to reach it from a paired device"
     );
+}
+
+// One argument of the matched usage into the options of the run
+static void read_argument(xnote::core::Options& options, const std::string& id, const std::string& value)
+{
+    if (id == "base")           options.base = std::filesystem::path(value);
+    else if (id == "tty")       options.role = xnote::core::Role::Tty;
+    else if (id == "no-window") options.noWindow = true;
+    else if (id == "window")    options.windowChoice = value;
+    else if (id == "port")      options.port = static_cast<std::uint16_t>(std::stoul(value));
+    else if (id == "lan")       options.reach = "lan";
+    else if (id == "tailscale") options.reach = "tailscale";
+    else if (id == "bind") {
+        options.reach = "other";
+        options.bind = value;
+    } else if (id == "web-dir")   options.webDir = std::filesystem::path(value);
+    else if (id == "bases-dir") options.basesDir = std::filesystem::path(value);
+    else if (id == "heartbeat-ttl") options.heartbeatTtl = static_cast<std::uint32_t>(std::stoul(value));
+    else if (id == "demo")      options.demo = true;
+    else if (id == "licenses")  options.licenses = true;
+    else if (id == "version")   options.version = true;
+    else if (id == "verbose") {
+        if      (value == "none")     set_verbose(None)
+        else if (value == "basic")    set_verbose(Basic)
+        else if (value == "advanced") set_verbose(Advanced)
+        else if (value == "debug")    set_verbose(Debug)
+    }
+}
+
+void xnote::core::App::init(const int argc, const char* const argv[])
+{
+    utils::arguments::ArgParser parser = utils::arguments::ArgParser("xnote", "Notebook, Profiler and Vault in one local app");
+
+    declare_arguments(parser);
 
     // Only one usage can match: serve is never a base folder
     utils::arguments::ParsedUsages usages = parser.parse(argc, argv);
@@ -162,29 +195,7 @@ void xnote::core::App::init(const int argc, const char* const argv[])
     // Extract settings
     if (usage.id == "serve") this->_options.role = xnote::core::Role::Serve;
     for (const auto &[id, _, options]: usage.arguments) {
-        const std::string value = (options.empty() ? "" : options.front());
-        if (id == "base")           this->_options.base = std::filesystem::path(value);
-        else if (id == "tty")       this->_options.role = xnote::core::Role::Tty;
-        else if (id == "no-window") this->_options.noWindow = true;
-        else if (id == "window")    this->_options.windowChoice = value;
-        else if (id == "port")      this->_options.port = static_cast<std::uint16_t>(std::stoul(value));
-        else if (id == "lan")       this->_options.reach = "lan";
-        else if (id == "tailscale") this->_options.reach = "tailscale";
-        else if (id == "bind") {
-            this->_options.reach = "other";
-            this->_options.bind = value;
-        } else if (id == "web-dir")   this->_options.webDir = std::filesystem::path(value);
-        else if (id == "bases-dir") this->_options.basesDir = std::filesystem::path(value);
-        else if (id == "heartbeat-ttl") this->_options.heartbeatTtl = static_cast<std::uint32_t>(std::stoul(value));
-        else if (id == "demo")      this->_options.demo = true;
-        else if (id == "licenses")  this->_options.licenses = true;
-        else if (id == "version")   this->_options.version = true;
-        else if (id == "verbose") {
-            if      (value == "none")     set_verbose(None)
-            else if (value == "basic")    set_verbose(Basic)
-            else if (value == "advanced") set_verbose(Advanced)
-            else if (value == "debug")    set_verbose(Debug)
-        }
+        read_argument(this->_options, id, options.empty() ? "" : options.front());
     }
 
     // The demo base is generated: no base folder with it

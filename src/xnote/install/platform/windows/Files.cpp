@@ -17,7 +17,7 @@ File Description:
 ##  Files of the wizard on Windows
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (windows.h before libutils, its _unused macro breaks winioctl.h)
 #include <io.h>
 #define _Attribute
 #define _Exception

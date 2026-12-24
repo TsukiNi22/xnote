@@ -123,6 +123,48 @@ std::string id_of(yyjson_val* value, const std::string_view path)
     return id;
 }
 
+void add_tags(yyjson_mut_doc* out, yyjson_mut_val* root, yyjson_val* value)
+{
+    yyjson_mut_val* tags = yyjson_mut_arr(out);
+    std::size_t i = 0;
+    std::size_t i_max = 0;
+    yyjson_val* tag = nullptr;
+
+    if (!yyjson_is_arr(value)) invalid("tags", "must be an array");
+    if (yyjson_arr_size(value) > TAGS) limit("tags", "over " + std::to_string(TAGS));
+    yyjson_arr_foreach(value, i, i_max, tag) {
+        const std::string text = text_of(tag, "tags", TAG, true);
+
+        (void)yyjson_mut_arr_add_strncpy(out, tags, text.c_str(), text.size());
+    }
+    (void)yyjson_mut_obj_add_val(out, root, "tags", tags);
+}
+
+// Check one member of a media record and write it in `data`; an unknown one stays as it is
+void add_member(yyjson_mut_doc* out, yyjson_mut_val* data, const std::string& key, yyjson_val* value)
+{
+    if (key == "blob" || key == "poster") {
+        if (key == "poster" && yyjson_is_null(value)) return;
+        const std::string id = id_of(value, key);
+
+        put_text(out, data, key, id);
+    } else if (key == "type") {
+        const std::string type = yyjson_is_str(value) ? std::string(yyjson_get_str(value), yyjson_get_len(value)) : std::string();
+
+        if (!xnote::notebook::Media::isType(type)) invalid("type", "image, video, audio, gif, pdf or model");
+        put_text(out, data, "type", type);
+    } else if (key == "title") add_text(out, data, "title", value, TITLE, true);
+    else if (key == "caption") {
+        if (!yyjson_is_null(value)) add_text(out, data, "caption", value, CAPTION, false);
+    } else if (key == "tags") {
+        add_tags(out, data, value);
+    } else if (key == "width" || key == "height" || key == "duration" || key == "pages") {
+        if (yyjson_is_null(value)) return;
+        if (!yyjson_is_int(value) || yyjson_get_sint(value) < 0 || yyjson_get_sint(value) > NUMBER_MAX) invalid(key, "must be an integer from 0 to 1000000000");
+        (void)yyjson_mut_obj_add(data, yyjson_mut_strncpy(out, key.c_str(), key.size()), yyjson_mut_sint(out, yyjson_get_sint(value)));
+    } else (void)yyjson_mut_obj_add(data, yyjson_mut_strncpy(out, key.c_str(), key.size()), yyjson_val_mut_copy(out, value));
+}
+
 }
 
 bool xnote::notebook::Media::isLang(const std::string_view lang)
@@ -151,42 +193,8 @@ std::string xnote::notebook::Media::check(const std::string_view json)
         if (yyjson_obj_get(root, "blob") == nullptr) invalid("blob", "is required");
         if (yyjson_obj_get(root, "type") == nullptr) invalid("type", "is required");
         if (yyjson_obj_get(root, "title") == nullptr) invalid("title", "is required");
-        yyjson_obj_foreach(root, index, max_index, name, value) {
-            const std::string key(yyjson_get_str(name), yyjson_get_len(name));
-
-            if (key == "blob" || key == "poster") {
-                if (key == "poster" && yyjson_is_null(value)) continue;
-                const std::string id = id_of(value, key);
-
-                put_text(out, data, key, id);
-            } else if (key == "type") {
-                const std::string type = yyjson_is_str(value) ? std::string(yyjson_get_str(value), yyjson_get_len(value)) : std::string();
-
-                if (!xnote::notebook::Media::isType(type)) invalid("type", "image, video, audio, gif, pdf or model");
-                put_text(out, data, "type", type);
-            } else if (key == "title") add_text(out, data, "title", value, TITLE, true);
-            else if (key == "caption") {
-                if (!yyjson_is_null(value)) add_text(out, data, "caption", value, CAPTION, false);
-            } else if (key == "tags") {
-                yyjson_mut_val* tags = yyjson_mut_arr(out);
-                std::size_t i = 0;
-                std::size_t i_max = 0;
-                yyjson_val* tag = nullptr;
-
-                if (!yyjson_is_arr(value)) invalid("tags", "must be an array");
-                if (yyjson_arr_size(value) > TAGS) limit("tags", "over " + std::to_string(TAGS));
-                yyjson_arr_foreach(value, i, i_max, tag) {
-                    const std::string text = text_of(tag, "tags", TAG, true);
-
-                    (void)yyjson_mut_arr_add_strncpy(out, tags, text.c_str(), text.size());
-                }
-                (void)yyjson_mut_obj_add_val(out, data, "tags", tags);
-            } else if (key == "width" || key == "height" || key == "duration" || key == "pages") {
-                if (yyjson_is_null(value)) continue;
-                if (!yyjson_is_int(value) || yyjson_get_sint(value) < 0 || yyjson_get_sint(value) > NUMBER_MAX) invalid(key, "must be an integer from 0 to 1000000000");
-                (void)yyjson_mut_obj_add(data, yyjson_mut_strncpy(out, key.c_str(), key.size()), yyjson_mut_sint(out, yyjson_get_sint(value)));
-            } else (void)yyjson_mut_obj_add(data, yyjson_mut_strncpy(out, key.c_str(), key.size()), yyjson_val_mut_copy(out, value)); // an unknown member stays as it is
-        }
+        yyjson_obj_foreach(root, index, max_index, name, value)
+            add_member(out, data, std::string(yyjson_get_str(name), yyjson_get_len(name)), value);
         if (yyjson_mut_obj_get(data, "poster") != nullptr && std::string(yyjson_mut_get_str(yyjson_mut_obj_get(data, "poster"))) == yyjson_mut_get_str(yyjson_mut_obj_get(data, "blob"))) invalid("poster", "must be another blob");
         std::size_t length = 0;
         char* text = yyjson_mut_write(out, YYJSON_WRITE_NOFLAG, &length);

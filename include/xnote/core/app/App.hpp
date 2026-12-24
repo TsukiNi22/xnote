@@ -32,6 +32,7 @@ File Description:
     #include <functional>         // std::function
     #include <stop_token>         // std::stop_token
     #include <iostream>           // std::ostream
+    #include <optional>           // std::optional
     #include <utility>            // std::move
     #include <memory>             // std::shared_ptr
     #include <mutex>              // std::mutex
@@ -53,6 +54,7 @@ class ITerminal;
 
 namespace xnote::core { // namespace start
 class Wiring;
+class Handoff;
 
 //----------------------------------------------------------------//
 /* CLASS */
@@ -72,6 +74,8 @@ class App {
         /* roles */
         _cold void runLocal_(void); // every role: the second launch, the wiring, then the window, the terminal or the address (core/Front.hpp)
         _cold void runTerminal_(xnote::core::Wiring& wiring, xnote::tty::ITerminal& terminal, const std::function<void(void)>& started); // terminal UI on the same services (App-tty.cpp); the server runs beside it, the web UI can be opened from the address in the settings
+        _cold _nodiscard bool claimInstall_(std::optional<xnote::core::Handoff>& handoff); // runLocal_: false when another copy of this install runs (this one ends)
+        _cold void serveFront_(xnote::core::Wiring& wiring, xnote::window::IWindow* window, xnote::tty::ITerminal* terminal, std::optional<xnote::core::Handoff>& handoff); // runLocal_: the terminal or the window loop, between the stop handlers
 
     public:
         // ---------- Pre-Function -------- //

@@ -29,7 +29,6 @@ File Description:
 #include <algorithm>                       // std::stable_sort
 #include <yyjson.h>                        // yyjson_mut_obj_foreach
 #include <utility>                         // std::pair
-#include <set>                             // std::set
 
 using utils::exception::ExternalCode;
 using utils::exception::ErrorException;
@@ -151,6 +150,70 @@ std::string rewritten(const std::string& data, const std::map<std::string, std::
     }
     return doc->write();
 }
+
+using Planned = std::pair<const Record*, std::string>; // record, id of the record it meets
+
+// The records to write, in the order of the kinds; a renamed one gets its new id in remap
+std::vector<Planned> plan_of(const Dataset& dataset, const std::vector<std::string>& kinds, const Existing& existing, const transfer::Selection& selection, const transfer::Conflict conflict,
+    std::map<std::string, std::string>& remap, transfer::Report& report)
+{
+    std::vector<Planned> plan;
+
+    for (const Record& record: dataset.records) {
+        if (record.deleted) continue;
+        if (!selection.kinds.empty() && std::find(selection.kinds.begin(), selection.kinds.end(), record.kind) == selection.kinds.end()) continue;
+        const std::string met = collision(existing, record);
+
+        if (!met.empty() && conflict == transfer::Conflict::Keep) {
+            report.skipped++;
+            continue;
+        }
+        if (!met.empty() && conflict == transfer::Conflict::Rename) {
+            // A journal entry is its date: it cannot exist twice
+            if (record.kind == "journal") {
+                report.skipped++;
+                continue;
+            }
+            if (!record.id.empty() && record.kind != "rows") remap[record.id] = fresh_id();
+        }
+        plan.emplace_back(&record, met);
+    }
+    std::stable_sort(plan.begin(), plan.end(), [&kinds](const Planned& a, const Planned& b) -> bool {
+        return std::find(kinds.begin(), kinds.end(), a.first->kind) < std::find(kinds.begin(), kinds.end(), b.first->kind);
+    });
+    return plan;
+}
+
+// The blobs first: the records which cite them follow their new ids
+void upload_attachments(const Dataset& dataset, const transfer::Base& target, std::map<std::string, std::string>& remap, transfer::Report& report)
+{
+    for (const transfer::Attachment& attachment: dataset.attachments) {
+        try {
+            const xnote::storage::blobs::UploadResult result = target.blobs->upload(attachment.mime, attachment.bytes.size(),
+                [&attachment](const xnote::storage::blobs::ByteConsumer& consumer) -> void {consumer(attachment.bytes.span());});
+
+            if (result.blob.id != attachment.id) remap[attachment.id] = result.blob.id;
+            report.attachments++;
+        } catch (const utils::exception::IException&) {
+            report.warnings.push_back("an attachment is refused by the base");
+        }
+    }
+}
+
+// The id a record is written under; a row id starts with the id of its table
+std::string written_id(const Record& record, const std::map<std::string, std::string>& remap, const bool rename)
+{
+    std::string id = remap.contains(record.id) ? remap.at(record.id) : record.id;
+    const std::size_t dot = record.kind == "rows" ? id.find('.') : std::string::npos;
+
+    if (dot != std::string::npos) {
+        const std::string table = id.substr(0, dot);
+
+        if (remap.contains(table)) id = remap.at(table) + id.substr(dot);
+        else if (rename) id = table + "." + fresh_id();
+    }
+    return id;
+}
 } // namespace
 
 transfer::Conflict transfer::conflictOf(const std::string_view name)
@@ -182,60 +245,17 @@ transfer::Report transfer::apply(const Dataset& dataset, const transfer::Base& t
     const std::vector<std::string>& kinds = transfer::kindsOf(target.mode);
     transfer::Report report;
     std::map<std::string, std::string> remap; // ids of the file -> ids written
-    std::vector<std::pair<const Record*, std::string>> plan; // record, id of the record it meets
-    std::set<std::string> marked;
 
     if (dataset.mode != target.mode) throw ErrorException(ExternalCode::TransferUnsupported, "a " + dataset.mode + " export does not go in a " + target.mode + " base (see migration)");
     const Existing existing = existing_of(target);
+    const std::vector<Planned> plan = plan_of(dataset, kinds, existing, selection, conflict, remap, report);
 
-    for (const Record& record: dataset.records) {
-        if (record.deleted) continue;
-        if (!selection.kinds.empty() && std::find(selection.kinds.begin(), selection.kinds.end(), record.kind) == selection.kinds.end()) continue;
-        const std::string met = collision(existing, record);
-
-        if (!met.empty() && conflict == transfer::Conflict::Keep) {
-            report.skipped++;
-            continue;
-        }
-        if (!met.empty() && conflict == transfer::Conflict::Rename) {
-            marked.insert(record.kind + "/" + record.id);
-            // A journal entry is its date: it cannot exist twice
-            if (record.kind == "journal") {
-                report.skipped++;
-                continue;
-            }
-            if (!record.id.empty() && record.kind != "rows") remap[record.id] = fresh_id();
-        }
-        plan.emplace_back(&record, met);
-    }
-    std::stable_sort(plan.begin(), plan.end(), [&kinds](const std::pair<const Record*, std::string>& a, const std::pair<const Record*, std::string>& b) -> bool {
-        return std::find(kinds.begin(), kinds.end(), a.first->kind) < std::find(kinds.begin(), kinds.end(), b.first->kind);
-    });
-    if (target.blobs != nullptr && selection.attachments) {
-        for (const transfer::Attachment& attachment: dataset.attachments) {
-            try {
-                const xnote::storage::blobs::UploadResult result = target.blobs->upload(attachment.mime, attachment.bytes.size(),
-                    [&attachment](const xnote::storage::blobs::ByteConsumer& consumer) -> void {consumer(attachment.bytes.span());});
-
-                if (result.blob.id != attachment.id) remap[attachment.id] = result.blob.id;
-                report.attachments++;
-            } catch (const utils::exception::IException&) {
-                report.warnings.push_back("an attachment is refused by the base");
-            }
-        }
-    }
+    if (target.blobs != nullptr && selection.attachments) upload_attachments(dataset, target, remap, report);
     for (const auto &[record, met]: plan) {
         const bool rename = !met.empty() && conflict == transfer::Conflict::Rename;
         const std::string data = rewritten(record->data, remap, rename);
-        std::string id = remap.contains(record->id) ? remap.at(record->id) : record->id;
-        const std::size_t dot = record->kind == "rows" ? id.find('.') : std::string::npos;
+        const std::string id = written_id(*record, remap, rename);
 
-        if (dot != std::string::npos) { // a row id starts with the id of its table
-            const std::string table = id.substr(0, dot);
-
-            if (remap.contains(table)) id = remap.at(table) + id.substr(dot);
-            else if (rename) id = table + "." + fresh_id();
-        }
         try {
             if (!met.empty() && conflict == transfer::Conflict::Replace) {
                 (void)target.store->update(record->kind, met, data, existing.ids.at(record->kind + "/" + met), author);

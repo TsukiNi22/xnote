@@ -22,10 +22,10 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/server/e2e/Remote.hpp"
-#include "xnote/server/Listen.hpp"
 #include "xnote/server/wire/Errors.hpp"
+#include "xnote/server/e2e/Remote.hpp"
 #include "xnote/server/wire/Json.hpp"
+#include "xnote/server/Listen.hpp"
 #include "xnote/core/json/Doc.hpp"
 #include <string_view>
 #include <functional>

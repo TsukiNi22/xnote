@@ -141,6 +141,80 @@ std::array<std::uint8_t, sealed::COUNTER_CHECK_SIZE> counter_check(const sealed:
     return check;
 }
 
+// The fields of fixed size: file id, salt, Argon2id parameters, mode, level, maxFailures
+void parse_fixed(const std::span<const std::uint8_t> raw, std::size_t& at, sealed::Header& header)
+{
+    std::copy_n(raw.begin() + at, header.fileId.size(), header.fileId.begin());
+    at += header.fileId.size();
+    std::copy_n(raw.begin() + at, header.salt.size(), header.salt.begin());
+    at += header.salt.size();
+    header.params.memory = static_cast<std::uint32_t>(read_be(raw, at, 4));
+    header.params.iterations = static_cast<std::uint32_t>(read_be(raw, at + 4, 4));
+    header.params.lanes = static_cast<std::uint32_t>(read_be(raw, at + 8, 4));
+    at += 12;
+    if (raw[at] > 2 || (raw[at + 1] != 1 && raw[at + 1] != 3) || raw[at + 2] > sealed::MAX_FAILURES_MAX) _unlikely
+        invalid("mode, level or maxFailures out of range");
+    header.mode = static_cast<xnote::storage::Mode>(raw[at]);
+    header.level = raw[at + 1];
+    header.maxFailures = raw[at + 2];
+    at += 3;
+}
+
+// The alias and the display name, each one behind its length
+void parse_names(const std::span<const std::uint8_t> raw, std::size_t& at, sealed::Header& header)
+{
+    std::size_t length = raw[at++];
+
+    if (length == 0 || length > sealed::ALIAS_MAX || at + length + 1 + TAIL_SIZE > raw.size()) _unlikely
+        invalid("alias out of range");
+    header.alias.assign(reinterpret_cast<const char*>(raw.data() + at), length);
+    at += length;
+    length = raw[at++];
+    if (at + length + TAIL_SIZE != raw.size()) _unlikely
+        invalid("header size does not match its fields");
+    header.displayName.assign(reinterpret_cast<const char*>(raw.data() + at), length);
+    at += length;
+    if (!is_utf8(header.alias) || !is_utf8(header.displayName)) _unlikely
+        invalid("alias or display name is not UTF-8");
+}
+
+// The slots, then the sizes of the two regions, which fill the rest of the file
+void parse_regions(const std::span<const std::uint8_t> raw, std::size_t& at, const std::uint64_t file_size, sealed::Header& header)
+{
+    for (std::array<std::uint8_t, sealed::SLOT_SIZE>& slot: header.slots) {
+        std::copy_n(raw.begin() + at, slot.size(), slot.begin());
+        at += slot.size();
+    }
+    for (std::uint64_t& size: header.regionSizes) {
+        size = read_be(raw, at, 8);
+        at += 8;
+        if (size < sealed::SAVE_SALT_SIZE || size > file_size) _unlikely
+            invalid("region size out of range");
+        try {
+            if (xnote::crypto::envelope::plainSize(size - sealed::SAVE_SALT_SIZE) < 8) _unlikely
+                invalid("region too small");
+        } catch (const utils::exception::IException& error) {
+            if (error.getCode() != static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::CryptoTruncated)) throw;
+            invalid("region size is not an envelope size");
+        }
+    }
+    if (header.regionSizes[0] > file_size - header.size || header.regionSizes[1] != file_size - header.size - header.regionSizes[0]) _unlikely
+        invalid("file size does not match the header");
+}
+
+// The Argon2id parameters of the file, refused before anything is derived with them
+void check_params(const sealed::Header& header)
+{
+    if (header.params.memory > sealed::ARGON2_MEMORY_CAP) _unlikely
+        invalid("Argon2id memory over the cap");
+    try {
+        xnote::crypto::kdf::check(header.params);
+    } catch (const utils::exception::IException& error) {
+        if (error.getCode() != static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::CryptoInvalidParameters)) throw;
+        invalid("Argon2id parameters out of range");
+    }
+}
+
 }
 
 /* ------------------------------- header ------------------------------- */
@@ -182,7 +256,6 @@ xnote::storage::sealed::Header xnote::storage::sealed::format::parse(const std::
 {
     xnote::storage::sealed::Header header;
     std::size_t at = xnote::storage::sealed::HEADER_BODY_OFFSET;
-    std::size_t length = 0;
     std::optional<xnote::storage::sealed::Counter> counter;
 
     if (bytes.size() < xnote::storage::sealed::HEADER_BODY_OFFSET) _unlikely
@@ -196,59 +269,10 @@ xnote::storage::sealed::Header xnote::storage::sealed::format::parse(const std::
 
     if (!std::equal(check.begin(), check.end(), raw.end() - xnote::storage::sealed::CHECK_SIZE)) _unlikely
         invalid("damaged header");
-    std::copy_n(raw.begin() + at, header.fileId.size(), header.fileId.begin());
-    at += header.fileId.size();
-    std::copy_n(raw.begin() + at, header.salt.size(), header.salt.begin());
-    at += header.salt.size();
-    header.params.memory = static_cast<std::uint32_t>(read_be(raw, at, 4));
-    header.params.iterations = static_cast<std::uint32_t>(read_be(raw, at + 4, 4));
-    header.params.lanes = static_cast<std::uint32_t>(read_be(raw, at + 8, 4));
-    at += 12;
-    if (raw[at] > 2 || (raw[at + 1] != 1 && raw[at + 1] != 3) || raw[at + 2] > xnote::storage::sealed::MAX_FAILURES_MAX) _unlikely
-        invalid("mode, level or maxFailures out of range");
-    header.mode = static_cast<xnote::storage::Mode>(raw[at]);
-    header.level = raw[at + 1];
-    header.maxFailures = raw[at + 2];
-    at += 3;
-    length = raw[at++];
-    if (length == 0 || length > xnote::storage::sealed::ALIAS_MAX || at + length + 1 + TAIL_SIZE > raw.size()) _unlikely
-        invalid("alias out of range");
-    header.alias.assign(reinterpret_cast<const char*>(raw.data() + at), length);
-    at += length;
-    length = raw[at++];
-    if (at + length + TAIL_SIZE != raw.size()) _unlikely
-        invalid("header size does not match its fields");
-    header.displayName.assign(reinterpret_cast<const char*>(raw.data() + at), length);
-    at += length;
-    if (!is_utf8(header.alias) || !is_utf8(header.displayName)) _unlikely
-        invalid("alias or display name is not UTF-8");
-    for (std::array<std::uint8_t, xnote::storage::sealed::SLOT_SIZE>& slot: header.slots) {
-        std::copy_n(raw.begin() + at, slot.size(), slot.begin());
-        at += slot.size();
-    }
-    for (std::uint64_t& size: header.regionSizes) {
-        size = read_be(raw, at, 8);
-        at += 8;
-        if (size < xnote::storage::sealed::SAVE_SALT_SIZE || size > file_size) _unlikely
-            invalid("region size out of range");
-        try {
-            if (xnote::crypto::envelope::plainSize(size - xnote::storage::sealed::SAVE_SALT_SIZE) < 8) _unlikely
-                invalid("region too small");
-        } catch (const utils::exception::IException& error) {
-            if (error.getCode() != static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::CryptoTruncated)) throw;
-            invalid("region size is not an envelope size");
-        }
-    }
-    if (header.regionSizes[0] > file_size - header.size || header.regionSizes[1] != file_size - header.size - header.regionSizes[0]) _unlikely
-        invalid("file size does not match the header");
-    if (header.params.memory > xnote::storage::sealed::ARGON2_MEMORY_CAP) _unlikely
-        invalid("Argon2id memory over the cap");
-    try {
-        xnote::crypto::kdf::check(header.params);
-    } catch (const utils::exception::IException& error) {
-        if (error.getCode() != static_cast<utils::exception::InternalCode>(utils::exception::ExternalCode::CryptoInvalidParameters)) throw;
-        invalid("Argon2id parameters out of range");
-    }
+    parse_fixed(raw, at, header);
+    parse_names(raw, at, header);
+    parse_regions(raw, at, file_size, header);
+    check_params(header);
     counter = xnote::storage::sealed::format::readCounter(raw, header.fileId);
     header.counterValid = counter.has_value();
     header.counter = counter.value_or(xnote::storage::sealed::Counter{});

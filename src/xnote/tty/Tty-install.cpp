@@ -265,46 +265,92 @@ static void list_for(const xnote::tty::Tty& tty, std::vector<std::pair<std::file
     }
 }
 
+void xnote::tty::Tty::showStep_(const xnote::tty::WizardStep step, const xnote::install::Payload& payload)
+{
+    list_for(*this, this->_wplaces, this->_wkinds, step, payload, [this](const std::string& key) {return this->tr_(key);});
+    this->_wpick = 0;
+    this->_wstep = step;
+}
+
+void xnote::tty::Tty::pickAnswered_(const xnote::install::Payload& payload)
+{
+    if (this->_wstep == WizardStep::Target) {
+        if (this->_wpick >= this->_wplaces.size()) {this->say_(this->tr_("wizard.notarget"), Tone::Warn); return;}
+        this->_wtarget = this->_wplaces[this->_wpick].first;
+        this->_wkind = this->_wkinds[this->_wpick];
+        this->showStep_(WizardStep::Os, payload);
+        if (this->_wplaces.size() <= 1) { // one binary only: nothing to ask
+            this->_wos.reset();
+            this->showStep_(WizardStep::Mode, payload);
+        }
+        return;
+    }
+    if (this->_wpick >= this->_wkinds.size()) return;
+    if (this->_wstep == WizardStep::Os) {
+        this->_wos = this->_wkinds[this->_wpick] == "linux" ? xnote::install::TargetOs::Linux : (this->_wkinds[this->_wpick] == "windows" ? xnote::install::TargetOs::Windows : xnote::install::TargetOs::Both);
+        this->showStep_(WizardStep::Mode, payload);
+    } else if (this->_wstep == WizardStep::Mode) {
+        this->_wmode = this->_wkinds[this->_wpick];
+        if (this->_wmode == "profiler") this->showStep_(WizardStep::Preset, payload); // a Notebook is always Open, a Vault is encrypted at least: only a Profiler has the choice
+        else {
+            this->_wpreset = this->_wmode == "vault" ? "restricted" : "open";
+            this->_wstep = WizardStep::Name;
+        }
+    } else {
+        this->_wpreset = this->_wkinds[this->_wpick];
+        this->_wstep = WizardStep::Name;
+    }
+}
+
+bool xnote::tty::Tty::confirmPassphrase_(void)
+{
+    const bool same = this->_pass.equals(this->_pass2);
+
+    this->_pass2.clear();
+    this->_pass2Chars = 0;
+    if (!same) { // both are typed again
+        this->_pass.clear();
+        this->_pass.reserve(PASSPHRASE_MAX);
+        this->_passChars = 0;
+        this->_wstep = WizardStep::Pass;
+        this->say_(this->tr_("wizard.mismatch"), Tone::Danger);
+    }
+    return same;
+}
+
+void xnote::tty::Tty::checkPlan_(void)
+{
+    try { // nothing is written before the check passes (the same as POST /install/check)
+        xnote::install::WizardRequest request;
+
+        request.target = this->_wtarget;
+        request.targetKind = this->_wkind;
+        request.os = this->_wos;
+        request.base.mode = this->_wmode;
+        request.base.preset = this->_wpreset;
+        request.base.name = this->_wname;
+        request.base.hasPassphrase = this->_wpreset == "restricted";
+        const xnote::install::WizardPlan plan = this->_services.wizard->check(request);
+
+        this->_wwarn.clear();
+        for (const xnote::install::WizardWarning& warning: plan.warnings) this->_wwarn += (this->_wwarn.empty() ? "" : " · ") + this->tr_("wizard.warn." + warning.code);
+        this->_wtarget = plan.target;
+        this->_wstep = WizardStep::Summary;
+    } catch (const utils::exception::IException& e) {
+        this->say_(e.what(), Tone::Danger);
+        this->_wstep = WizardStep::Name;
+    }
+}
+
 void xnote::tty::Tty::wizardNext_(void)
 {
-    const std::function<std::string(const std::string&)> tr = [this](const std::string& key) {return this->tr_(key);};
     const xnote::install::Payload payload = this->_services.targets->payload();
-    const std::function<void(const WizardStep)> prepare = [&](const WizardStep step) {
-        list_for(*this, this->_wplaces, this->_wkinds, step, payload, tr);
-        this->_wpick = 0;
-        this->_wstep = step;
-    };
 
     switch (this->_wstep) {
         case WizardStep::Target:
-            if (this->_wpick >= this->_wplaces.size()) {this->say_(this->tr_("wizard.notarget"), Tone::Warn); return;}
-            this->_wtarget = this->_wplaces[this->_wpick].first;
-            this->_wkind = this->_wkinds[this->_wpick];
-            prepare(WizardStep::Os);
-            if (this->_wplaces.size() <= 1) { // one binary only: nothing to ask
-                this->_wos.reset();
-                prepare(WizardStep::Mode);
-            }
-            break;
         case WizardStep::Os:
-            if (this->_wpick >= this->_wkinds.size()) return;
-            this->_wos = this->_wkinds[this->_wpick] == "linux" ? xnote::install::TargetOs::Linux : (this->_wkinds[this->_wpick] == "windows" ? xnote::install::TargetOs::Windows : xnote::install::TargetOs::Both);
-            prepare(WizardStep::Mode);
-            break;
         case WizardStep::Mode:
-            if (this->_wpick >= this->_wkinds.size()) return;
-            this->_wmode = this->_wkinds[this->_wpick];
-            if (this->_wmode == "profiler") prepare(WizardStep::Preset); // a Notebook is always Open, a Vault is encrypted at least: only a Profiler has the choice
-            else {
-                this->_wpreset = this->_wmode == "vault" ? "restricted" : "open";
-                this->_wstep = WizardStep::Name;
-            }
-            break;
-        case WizardStep::Preset:
-            if (this->_wpick >= this->_wkinds.size()) return;
-            this->_wpreset = this->_wkinds[this->_wpick];
-            this->_wstep = WizardStep::Name;
-            break;
+        case WizardStep::Preset: this->pickAnswered_(payload); break;
         case WizardStep::Name:
             if (this->_wname.empty()) {this->say_(this->tr_("wizard.noname"), Tone::Warn); return;}
             if (this->_wpreset == "restricted") {
@@ -317,40 +363,8 @@ void xnote::tty::Tty::wizardNext_(void)
             this->_wstep = WizardStep::Confirm; // Open: no secret, the plan next
             _fallthrough;
         case WizardStep::Confirm:
-            if (this->_wpreset == "restricted") {
-                const bool same = this->_pass.equals(this->_pass2);
-
-                this->_pass2.clear();
-                this->_pass2Chars = 0;
-                if (!same) { // both are typed again
-                    this->_pass.clear();
-                    this->_pass.reserve(PASSPHRASE_MAX);
-                    this->_passChars = 0;
-                    this->_wstep = WizardStep::Pass;
-                    this->say_(this->tr_("wizard.mismatch"), Tone::Danger);
-                    return;
-                }
-            }
-            try { // nothing is written before the check passes (the same as POST /install/check)
-                xnote::install::WizardRequest request;
-
-                request.target = this->_wtarget;
-                request.targetKind = this->_wkind;
-                request.os = this->_wos;
-                request.base.mode = this->_wmode;
-                request.base.preset = this->_wpreset;
-                request.base.name = this->_wname;
-                request.base.hasPassphrase = this->_wpreset == "restricted";
-                const xnote::install::WizardPlan plan = this->_services.wizard->check(request);
-
-                this->_wwarn.clear();
-                for (const xnote::install::WizardWarning& warning: plan.warnings) this->_wwarn += (this->_wwarn.empty() ? "" : " · ") + this->tr_("wizard.warn." + warning.code);
-                this->_wtarget = plan.target;
-                this->_wstep = WizardStep::Summary;
-            } catch (const utils::exception::IException& e) {
-                this->say_(e.what(), Tone::Danger);
-                this->_wstep = WizardStep::Name;
-            }
+            if (this->_wpreset == "restricted" && !this->confirmPassphrase_()) return;
+            this->checkPlan_();
             break;
         case WizardStep::Pass:
             if (this->_passChars < PASSPHRASE_MIN) {this->say_(this->tr_("wizard.short", {{"n", std::to_string(PASSPHRASE_MIN)}}), Tone::Warn); return;}

@@ -244,6 +244,243 @@ xnote::storage::Author author_(const std::string& name)
     return out;
 }
 
+// ---------- Column changes ---------- //
+// A column by its id, nullptr when the table has none
+const Column* columnOf(const Table& table, const std::string& id)
+{
+    const Column* found = nullptr;
+
+    for (const Column& one: table.columns)
+        if (one.id == id) found = &one;
+    return found;
+}
+
+// A cell to write after the type change of its column
+struct CellChange {
+    xnote::storage::Record record;
+    std::string json; // the new cell, "" = removed
+};
+
+// The type change of a column: what converting a cell takes, then what the rows give
+struct Retype {
+    const Column& from;
+    const Column& to;
+    const std::string& lang;
+    xnote::notebook::tables::Labels labels;
+    xnote::notebook::tables::Resolver resolver;
+    std::vector<CellChange> changes;
+    std::vector<std::string> values; // the values met by a choice column, for its options
+};
+
+// Convert the cell of the column in every row: counts and samples go to `result`, the cells to write to `work`
+void convertRows(const std::vector<xnote::storage::Record>& rows, const Table& table, Retype& work, xnote::notebook::tables::BulkResult& result)
+{
+    for (const xnote::storage::Record& one: rows) {
+        const Row row = TableCheck::readRow(table, one);
+        const auto cell = row.cells.find(work.from.id);
+        bool lost = false;
+
+        if (cell == row.cells.end()) continue;
+        result.rows++;
+        const Value after = Cell::convert(work.from, cell->second, work.to, work.lang, work.labels, work.resolver, lost);
+        const std::string before = Cell::json(cell->second);
+        const std::string now = Cell::isEmpty(after) ? "" : Cell::json(after);
+
+        if (lost) {
+            result.cleared++;
+            if (result.samples.size() < SAMPLES) result.samples.push_back("{\"id\":" + Cell::quote(one.id) + ",\"from\":" + before + ",\"to\":" + (now.empty() ? "null" : now) + "}");
+        }
+        if (now == before) continue;
+        result.converted++;
+        work.changes.push_back({one, now});
+        if (Cell::isChoice(work.to.type) && !Cell::isEmpty(after)) {
+            if (after.kind == Value::Kind::List) work.values.insert(work.values.end(), after.list.begin(), after.list.end());
+            else work.values.push_back(after.text);
+        }
+    }
+}
+
+// The options of the new column: the ones given (a JSON list), else those of the old one and every value met
+std::vector<std::string> retypedOptions(const Retype& work, const std::string& optionsJson)
+{
+    std::vector<std::string> options;
+
+    if (!Cell::isChoice(work.to.type)) return options;
+    if (optionsJson.empty()) {
+        if (Cell::isChoice(work.from.type)) options = work.from.options;
+        for (const std::string& value: work.values)
+            if (std::find(options.begin(), options.end(), value) == options.end()) options.push_back(value);
+        return options;
+    }
+    yyjson_doc* doc = yyjson_read(optionsJson.data(), optionsJson.size(), YYJSON_READ_NOFLAG);
+    std::size_t at = 0;
+    std::size_t total = 0;
+    yyjson_val* item = nullptr;
+
+    if (doc == nullptr || !yyjson_is_arr(yyjson_doc_get_root(doc))) {
+        yyjson_doc_free(doc);
+        columnError("options must be a list of texts");
+    }
+    yyjson_arr_foreach(yyjson_doc_get_root(doc), at, total, item)
+        if (yyjson_is_str(item)) options.push_back(str(item));
+    yyjson_doc_free(doc);
+    return options;
+}
+
+// The table record with the column retyped and its views fixed, checked; `after` = the table it describes
+std::string retypedTable(const std::string& data, const Column& next, Table& after)
+{
+    Edit edit(data);
+    yyjson_mut_val* node = column_(edit, next.id);
+
+    if (node == nullptr) notFound();
+    (void)yyjson_mut_obj_remove_key(node, "type");
+    (void)yyjson_mut_obj_remove_key(node, "options");
+    (void)yyjson_mut_obj_remove_key(node, "target");
+    yyjson_mut_obj_add_strcpy(edit.doc, node, "type", Cell::typeName(next.type).c_str());
+    if (Cell::isChoice(next.type)) {
+        yyjson_mut_val* options = yyjson_mut_arr(edit.doc);
+
+        for (const std::string& option: next.options) yyjson_mut_arr_add_strcpy(edit.doc, options, option.c_str());
+        yyjson_mut_obj_add_val(edit.doc, node, "options", options);
+    }
+    if (next.type == ColumnType::Relation) yyjson_mut_obj_add_strcpy(edit.doc, node, "target", next.target.c_str());
+    fixViews(edit, next.id, next.type);
+    return TableCheck::table(edit.write(), nullptr, after);
+}
+
+// ---------- Option rename ---------- //
+// Rename an option of a column, merged when the new name is one already
+void renameChoice(Edit& edit, const std::string& columnId, const std::string& from, const std::string& to)
+{
+    yyjson_mut_val* node = column_(edit, columnId);
+    yyjson_mut_val* options = yyjson_mut_obj_get(node, "options");
+    bool seen = false;
+
+    if (options == nullptr) {
+        options = yyjson_mut_arr(edit.doc);
+        yyjson_mut_obj_add_val(edit.doc, node, "options", options);
+    }
+    filterArray(options, [&](yyjson_mut_val* item) {
+        if (mstr(item) == to) {
+            if (seen) return true;
+            seen = true;
+        }
+        return false;
+    });
+    std::size_t at = 0;
+    std::size_t total = 0;
+    yyjson_mut_val* item = nullptr;
+    bool had = false;
+
+    yyjson_mut_arr_foreach(options, at, total, item)
+        if (mstr(item) == from) had = true;
+    if (had && seen) filterArray(options, [&](yyjson_mut_val* option) {return mstr(option) == from;});
+    else if (had) {
+        std::size_t position = 0;
+
+        yyjson_mut_arr_foreach(options, at, total, item)
+            if (mstr(item) == from) position = at;
+        (void)yyjson_mut_arr_remove(options, position);
+        yyjson_mut_arr_insert(options, yyjson_mut_strcpy(edit.doc, to.c_str()), position);
+    }
+}
+
+// The filters of the views on this column follow the new name
+void renameFilters(Edit& edit, const std::string& columnId, const std::string& from, const std::string& to)
+{
+    yyjson_mut_val* views = yyjson_mut_obj_get(edit.root, "views");
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_mut_val* view = nullptr;
+    std::size_t at = 0;
+    std::size_t total = 0;
+    yyjson_mut_val* item = nullptr;
+
+    if (views == nullptr) return;
+    yyjson_mut_arr_foreach(views, index, count, view) {
+        yyjson_mut_val* filters = yyjson_mut_obj_get(view, "filters");
+
+        if (filters == nullptr) continue;
+        yyjson_mut_arr_foreach(filters, at, total, item)
+            if (mstr(yyjson_mut_obj_get(item, "col")) == columnId && mstr(yyjson_mut_obj_get(item, "value")) == from) {
+                (void)yyjson_mut_obj_remove_key(item, "value");
+                yyjson_mut_obj_add_strcpy(edit.doc, item, "value", to.c_str());
+            }
+    }
+}
+
+// Rename the option inside a cell value, false when the cell does not hold it
+bool renameCell(Value& value, const std::string& from, const std::string& to)
+{
+    if (value.kind == Value::Kind::Text && value.text == from) {
+        value.text = to;
+        return true;
+    }
+    if (value.kind != Value::Kind::List || std::find(value.list.begin(), value.list.end(), from) == value.list.end()) return false;
+    std::vector<std::string> list;
+
+    for (const std::string& item: value.list) {
+        const std::string name = item == from ? to : item;
+
+        if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(name);
+    }
+    value.list = list;
+    return true;
+}
+
+// ---------- Inline rows of older bases ---------- //
+// The cells of an inline row as members of a JSON object; a value its column refuses is dropped
+std::string inlineCells(yyjson_mut_val* cells, const Table& table)
+{
+    std::string out;
+    std::size_t i = 0;
+    std::size_t n = 0;
+    yyjson_mut_val* key = nullptr;
+    yyjson_mut_val* value = nullptr;
+
+    if (cells == nullptr || !yyjson_mut_is_obj(cells)) return out;
+    yyjson_mut_obj_foreach(cells, i, n, key, value) {
+        const std::string column = mstr(key);
+        const Column* one = nullptr;
+        std::size_t size = 0;
+        char* text = yyjson_mut_val_write(value, YYJSON_WRITE_NOFLAG, &size);
+
+        for (const Column& candidate: table.columns)
+            if (candidate.id == column) one = &candidate;
+        if (one != nullptr && text != nullptr) {
+            yyjson_doc* part = yyjson_read(text, size, YYJSON_READ_NOFLAG);
+
+            try {
+                const Value checked = Cell::check(*one, Cell::read(yyjson_doc_get_root(part), column), one == &table.columns[0]);
+
+                if (!Cell::isEmpty(checked)) out += (out.empty() ? "" : ",") + Cell::quote(column) + ":" + Cell::json(checked);
+            } catch (const utils::exception::IException&) { /* a refused value is dropped */ }
+            yyjson_doc_free(part);
+        }
+        std::free(text);
+    }
+    return out;
+}
+
+// The inline rows of a table as the (id, data) of `rows` records, up to the row limit
+std::vector<std::pair<std::string, std::string>> inlineRows(yyjson_mut_val* list, const Table& table, const std::string& tableId)
+{
+    std::vector<std::pair<std::string, std::string>> rows;
+    std::size_t at = 0;
+    std::size_t total = 0;
+    yyjson_mut_val* item = nullptr;
+
+    yyjson_mut_arr_foreach(list, at, total, item) {
+        std::string id = mstr(yyjson_mut_obj_get(item, "id"));
+
+        if (rows.size() >= Limits::rows) break;
+        if (!TableCheck::isRowPart(id)) id = newUlid();
+        rows.emplace_back(id, "{\"table\":" + Cell::quote(tableId) + ",\"cells\":{" + inlineCells(yyjson_mut_obj_get(item, "cells"), table) + "}}");
+    }
+    return rows;
+}
+
 }
 
 // ---------- Pre-Function ---------- //
@@ -317,6 +554,103 @@ void xnote::notebook::tables::Tables::indexRow_(const xnote::storage::Record& ro
     }
     if (hasRelation) this->_records.setEdges(from, "relation", relations);
     if (hasFile) this->_records.setEdges(from, "file", files);
+}
+
+// ---------- Conversion of a column ---------- //
+xnote::notebook::tables::Column xnote::notebook::tables::Tables::retyped_(const Column& from, const std::string& type, const std::string& target) const
+{
+    const std::optional<ColumnType> wanted = Cell::typeOf(type);
+    Column next = from;
+
+    if (!wanted) columnError("'" + type + "' is not a column type");
+    next.type = *wanted;
+    next.target = *wanted == ColumnType::Relation ? (target.empty() ? "pages" : target) : "pages";
+    if (next.type == ColumnType::Relation && next.target != "pages") {
+        if (!TableCheck::isTableId(next.target)) columnError("the target of a relation is 'pages' or a table");
+        try {
+            (void)this->load_(next.target);
+        } catch (const utils::exception::IException&) { columnError("the target table '" + next.target + "' does not exist"); }
+    }
+    return next;
+}
+
+xnote::notebook::tables::Labels xnote::notebook::tables::Tables::cellLabels_(void) const
+{
+    std::shared_ptr<std::map<std::string, Table>> tables = std::make_shared<std::map<std::string, Table>>();
+
+    return [this, tables](const Column& column, const std::string& id) -> std::string {
+        if (column.type == ColumnType::File) {
+            const std::optional<xnote::storage::Record> media = this->_records.get("media", id);
+            const std::string name = media ? textMember(media->data, "title") : "";
+
+            return name.empty() ? id : name;
+        }
+        if (column.target == "pages") {
+            const std::optional<xnote::storage::Record> page = this->_records.get("pages", id);
+            const std::string name = page ? textMember(page->data, "title") : "";
+
+            return name.empty() ? id : name;
+        }
+        const std::optional<xnote::storage::Record> row = this->_records.get("rows", id);
+
+        if (!row) return id;
+        if (tables->find(column.target) == tables->end()) {
+            try {
+                (*tables)[column.target] = this->load_(column.target);
+            } catch (const utils::exception::IException&) { (*tables)[column.target] = Table(); }
+        }
+        const Table& other = (*tables)[column.target];
+        const std::string name = TableCheck::title(other, TableCheck::readRow(other, *row), "");
+
+        return name.empty() ? id : name;
+    };
+}
+
+std::map<std::string, std::string> xnote::notebook::tables::Tables::titleIndex_(const std::string& kind, const std::string& target) const
+{
+    std::map<std::string, std::string> map;
+    xnote::storage::Query query;
+
+    query.kind = kind;
+    query.limit = PAGE;
+    if (kind == "rows") query.prefix = target + ".";
+    for (;;) {
+        const xnote::storage::Page page = this->_records.list(query);
+
+        for (const xnote::storage::Record& one: page.records) {
+            std::string name = textMember(one.data, "title");
+
+            if (kind == "media" && name.empty()) name = textMember(one.data, "name");
+            if (kind == "rows") {
+                try {
+                    const Table other = this->load_(target);
+
+                    name = TableCheck::title(other, TableCheck::readRow(other, one), "");
+                } catch (const utils::exception::IException&) { name.clear(); }
+            }
+            if (!name.empty()) map.emplace(Cell::fold(name), one.id);
+        }
+        if (page.next.empty()) break;
+        query.cursor = page.next;
+    }
+    return map;
+}
+
+xnote::notebook::tables::Resolver xnote::notebook::tables::Tables::cellResolver_(void) const
+{
+    std::shared_ptr<std::map<std::string, std::map<std::string, std::string>>> index = std::make_shared<std::map<std::string, std::map<std::string, std::string>>>(); // folded title -> id, per target
+
+    return [this, index](const Column& column, const std::string& text) -> std::optional<std::string> {
+        const std::string kind = column.type == ColumnType::File ? "media" : (column.target == "pages" ? "pages" : "rows");
+        const std::string key = kind + ":" + column.target;
+        const std::optional<xnote::storage::Record> direct = TableCheck::isTableId(text) || text.find('.') != std::string::npos ? this->_records.get(kind, text) : std::nullopt;
+
+        if (direct && !direct->deleted && (kind != "rows" || text.rfind(column.target + ".", 0) == 0)) return text;
+        if (index->find(key) == index->end()) (*index)[key] = this->titleIndex_(kind, column.target);
+        const auto hit = (*index)[key].find(Cell::fold(text));
+
+        return hit == (*index)[key].end() ? std::nullopt : std::optional<std::string>(hit->second);
+    };
 }
 
 // ---------- Writes ---------- //
@@ -486,173 +820,33 @@ xnote::notebook::tables::BulkResult xnote::notebook::tables::Tables::retype(cons
     xnote::storage::Record record;
     const Table table = this->load_(tableId, &record);
     xnote::notebook::tables::BulkResult result;
-    const Column* found = nullptr;
-    Column next;
+    const Column* found = columnOf(table, columnId);
 
-    for (const Column& one: table.columns)
-        if (one.id == columnId) found = &one;
     if (found == nullptr) notFound();
     if (found == &table.columns[0]) columnError("'" + columnId + "' is the title column: its type cannot change");
-    const std::optional<ColumnType> wanted = Cell::typeOf(type);
+    Column next = this->retyped_(*found, type, target);
 
-    if (!wanted) columnError("'" + type + "' is not a column type");
-    next = *found;
-    next.type = *wanted;
-    next.target = *wanted == ColumnType::Relation ? (target.empty() ? "pages" : target) : "pages";
-    if (next.type == ColumnType::Relation && next.target != "pages") {
-        if (!TableCheck::isTableId(next.target)) columnError("the target of a relation is 'pages' or a table");
-        try {
-            (void)this->load_(next.target);
-        } catch (const utils::exception::IException&) { columnError("the target table '" + next.target + "' does not exist"); }
-    }
     result.table = record;
     if (record.rev != rev && !dryRun) conflict(record.rev);
     if (next.type == found->type && next.target == found->target && optionsJson.empty()) return result;
 
     // convert every cell
-    std::map<std::string, std::map<std::string, std::string>> index; // resolver: folded title -> id, per target
-    std::shared_ptr<std::map<std::string, Table>> tables = std::make_shared<std::map<std::string, Table>>();
-    const xnote::notebook::tables::Labels labels = [this, tables](const Column& column, const std::string& id) -> std::string {
-        if (column.type == ColumnType::File) {
-            const std::optional<xnote::storage::Record> media = this->_records.get("media", id);
-            const std::string name = media ? textMember(media->data, "title") : "";
+    Retype work{*found, next, lang, this->cellLabels_(), this->cellResolver_(), {}, {}};
 
-            return name.empty() ? id : name;
-        }
-        if (column.target == "pages") {
-            const std::optional<xnote::storage::Record> page = this->_records.get("pages", id);
-            const std::string name = page ? textMember(page->data, "title") : "";
-
-            return name.empty() ? id : name;
-        }
-        const std::optional<xnote::storage::Record> row = this->_records.get("rows", id);
-
-        if (!row) return id;
-        if (tables->find(column.target) == tables->end()) {
-            try {
-                (*tables)[column.target] = this->load_(column.target);
-            } catch (const utils::exception::IException&) { (*tables)[column.target] = Table(); }
-        }
-        const Table& other = (*tables)[column.target];
-        const std::string name = TableCheck::title(other, TableCheck::readRow(other, *row), "");
-
-        return name.empty() ? id : name;
-    };
-    const xnote::notebook::tables::Resolver resolver = [this, &index](const Column& column, const std::string& text) -> std::optional<std::string> {
-        const std::string kind = column.type == ColumnType::File ? "media" : (column.target == "pages" ? "pages" : "rows");
-        const std::string key = kind + ":" + column.target;
-        const std::optional<xnote::storage::Record> direct = TableCheck::isTableId(text) || text.find('.') != std::string::npos ? this->_records.get(kind, text) : std::nullopt;
-
-        if (direct && !direct->deleted && (kind != "rows" || text.rfind(column.target + ".", 0) == 0)) return text;
-        if (index.find(key) == index.end()) {
-            std::map<std::string, std::string>& map = index[key];
-            xnote::storage::Query query;
-
-            query.kind = kind;
-            query.limit = PAGE;
-            if (kind == "rows") query.prefix = column.target + ".";
-            for (;;) {
-                const xnote::storage::Page page = this->_records.list(query);
-
-                for (const xnote::storage::Record& one: page.records) {
-                    std::string name = textMember(one.data, "title");
-
-                    if (kind == "media" && name.empty()) name = textMember(one.data, "name");
-                    if (kind == "rows") {
-                        try {
-                            const Table other = this->load_(column.target);
-
-                            name = TableCheck::title(other, TableCheck::readRow(other, one), "");
-                        } catch (const utils::exception::IException&) { name.clear(); }
-                    }
-                    if (!name.empty()) map.emplace(Cell::fold(name), one.id);
-                }
-                if (page.next.empty()) break;
-                query.cursor = page.next;
-            }
-        }
-        const auto hit = index[key].find(Cell::fold(text));
-
-        return hit == index[key].end() ? std::nullopt : std::optional<std::string>(hit->second);
-    };
-    struct Change {
-        xnote::storage::Record record;
-        std::string json; // the new cell, "" = removed
-    };
-    std::vector<Change> changes;
-    std::vector<std::string> newValues;
-
-    for (const xnote::storage::Record& one: this->rowsOf_(tableId, false)) {
-        const Row row = TableCheck::readRow(table, one);
-        const auto cell = row.cells.find(columnId);
-        bool lost = false;
-
-        if (cell == row.cells.end()) continue;
-        result.rows++;
-        const Value after = Cell::convert(*found, cell->second, next, lang, labels, resolver, lost);
-        const std::string before = Cell::json(cell->second);
-        const std::string now = Cell::isEmpty(after) ? "" : Cell::json(after);
-
-        if (lost) {
-            result.cleared++;
-            if (result.samples.size() < SAMPLES) result.samples.push_back("{\"id\":" + Cell::quote(one.id) + ",\"from\":" + before + ",\"to\":" + (now.empty() ? "null" : now) + "}");
-        }
-        if (now == before) continue;
-        result.converted++;
-        changes.push_back({one, now});
-        if (Cell::isChoice(next.type) && !Cell::isEmpty(after)) {
-            if (after.kind == Value::Kind::List) newValues.insert(newValues.end(), after.list.begin(), after.list.end());
-            else newValues.push_back(after.text);
-        }
-    }
+    convertRows(this->rowsOf_(tableId, false), table, work, result);
     if (dryRun) return result;
     // the new column
-    if (Cell::isChoice(next.type)) {
-        next.options.clear();
-        if (!optionsJson.empty()) {
-            yyjson_doc* doc = yyjson_read(optionsJson.data(), optionsJson.size(), YYJSON_READ_NOFLAG);
-            std::size_t at = 0;
-            std::size_t total = 0;
-            yyjson_val* item = nullptr;
-
-            if (doc == nullptr || !yyjson_is_arr(yyjson_doc_get_root(doc))) {
-                yyjson_doc_free(doc);
-                columnError("options must be a list of texts");
-            }
-            yyjson_arr_foreach(yyjson_doc_get_root(doc), at, total, item)
-                if (yyjson_is_str(item)) next.options.push_back(str(item));
-            yyjson_doc_free(doc);
-        } else {
-            if (Cell::isChoice(found->type)) next.options = found->options;
-            for (const std::string& value: newValues)
-                if (std::find(next.options.begin(), next.options.end(), value) == next.options.end()) next.options.push_back(value);
-        }
-    } else next.options.clear();
-    Edit edit(record.data);
-    yyjson_mut_val* node = column_(edit, columnId);
-
-    if (node == nullptr) notFound();
-    (void)yyjson_mut_obj_remove_key(node, "type");
-    (void)yyjson_mut_obj_remove_key(node, "options");
-    (void)yyjson_mut_obj_remove_key(node, "target");
-    yyjson_mut_obj_add_strcpy(edit.doc, node, "type", Cell::typeName(next.type).c_str());
-    if (Cell::isChoice(next.type)) {
-        yyjson_mut_val* options = yyjson_mut_arr(edit.doc);
-
-        for (const std::string& option: next.options) yyjson_mut_arr_add_strcpy(edit.doc, options, option.c_str());
-        yyjson_mut_obj_add_val(edit.doc, node, "options", options);
-    }
-    if (next.type == ColumnType::Relation) yyjson_mut_obj_add_strcpy(edit.doc, node, "target", next.target.c_str());
-    fixViews(edit, columnId, next.type);
+    next.options = retypedOptions(work, optionsJson);
     Table after;
-    const std::string json = TableCheck::table(edit.write(), nullptr, after);
+    const std::string json = retypedTable(record.data, next, after);
+    const bool edges = found->type == ColumnType::Relation || found->type == ColumnType::File || next.type == ColumnType::Relation || next.type == ColumnType::File;
 
     this->_records.batch([&]() {
         result.table = this->_records.update("tables", tableId, json, rev, author, xnote::storage::Op::Update);
-        for (const Change& change: changes) {
+        for (const CellChange& change: work.changes) {
             const xnote::storage::Record written = this->_records.update("rows", change.record.id, withCell(change.record.data, columnId, change.json), change.record.rev, author, xnote::storage::Op::Update);
 
-            if (found->type == ColumnType::Relation || found->type == ColumnType::File || next.type == ColumnType::Relation || next.type == ColumnType::File) this->indexRow_(written, after);
+            if (edges) this->indexRow_(written, after);
         }
     }, "rows");
     return result;
@@ -663,10 +857,8 @@ xnote::notebook::tables::BulkResult xnote::notebook::tables::Tables::removeColum
     xnote::storage::Record record;
     const Table table = this->load_(tableId, &record);
     xnote::notebook::tables::BulkResult result;
-    const Column* found = nullptr;
+    const Column* found = columnOf(table, columnId);
 
-    for (const Column& one: table.columns)
-        if (one.id == columnId) found = &one;
     if (found == nullptr) notFound();
     if (found == &table.columns[0]) columnError("'" + columnId + "' is the title column: it cannot be removed");
     if (record.rev != rev) conflict(record.rev);
@@ -709,62 +901,16 @@ xnote::notebook::tables::BulkResult xnote::notebook::tables::Tables::renameOptio
     xnote::storage::Record record;
     const Table table = this->load_(tableId, &record);
     xnote::notebook::tables::BulkResult result;
-    const Column* found = nullptr;
+    const Column* found = columnOf(table, columnId);
 
-    for (const Column& one: table.columns)
-        if (one.id == columnId) found = &one;
     if (found == nullptr) notFound();
     if (!Cell::isChoice(found->type)) columnError("'" + columnId + "' has no options");
     if (record.rev != rev) conflict(record.rev);
     if (to.empty() || to.size() > Limits::choice || from.empty()) columnError("an option is a text of 1 to " + std::to_string(Limits::choice) + " bytes");
     Edit edit(record.data);
-    yyjson_mut_val* node = column_(edit, columnId);
-    yyjson_mut_val* options = yyjson_mut_obj_get(node, "options");
-    bool seen = false;
 
-    if (options == nullptr) {
-        options = yyjson_mut_arr(edit.doc);
-        yyjson_mut_obj_add_val(edit.doc, node, "options", options);
-    }
-    filterArray(options, [&](yyjson_mut_val* item) {
-        if (mstr(item) == to) {
-            if (seen) return true;
-            seen = true;
-        }
-        return false;
-    });
-    std::size_t at = 0;
-    std::size_t total = 0;
-    yyjson_mut_val* item = nullptr;
-    bool had = false;
-
-    yyjson_mut_arr_foreach(options, at, total, item)
-        if (mstr(item) == from) had = true;
-    if (had && seen) filterArray(options, [&](yyjson_mut_val* option) {return mstr(option) == from;});
-    else if (had) {
-        std::size_t position = 0;
-
-        yyjson_mut_arr_foreach(options, at, total, item)
-            if (mstr(item) == from) position = at;
-        (void)yyjson_mut_arr_remove(options, position);
-        yyjson_mut_arr_insert(options, yyjson_mut_strcpy(edit.doc, to.c_str()), position);
-    }
-    yyjson_mut_val* views = yyjson_mut_obj_get(edit.root, "views");
-    std::size_t index = 0;
-    std::size_t count = 0;
-    yyjson_mut_val* view = nullptr;
-
-    if (views != nullptr)
-        yyjson_mut_arr_foreach(views, index, count, view) {
-            yyjson_mut_val* filters = yyjson_mut_obj_get(view, "filters");
-
-            if (filters == nullptr) continue;
-            yyjson_mut_arr_foreach(filters, at, total, item)
-                if (mstr(yyjson_mut_obj_get(item, "col")) == columnId && mstr(yyjson_mut_obj_get(item, "value")) == from) {
-                    (void)yyjson_mut_obj_remove_key(item, "value");
-                    yyjson_mut_obj_add_strcpy(edit.doc, item, "value", to.c_str());
-                }
-        }
+    renameChoice(edit, columnId, from, to);
+    renameFilters(edit, columnId, from, to);
     Table after;
     const std::string json = TableCheck::table(edit.write(), nullptr, after);
 
@@ -773,21 +919,11 @@ xnote::notebook::tables::BulkResult xnote::notebook::tables::Tables::renameOptio
         for (const xnote::storage::Record& one: this->rowsOf_(tableId, false)) {
             const Row row = TableCheck::readRow(table, one);
             const auto cell = row.cells.find(columnId);
-            Value now;
 
             if (cell == row.cells.end()) continue;
-            now = cell->second;
-            if (now.kind == Value::Kind::Text && now.text == from) now.text = to;
-            else if (now.kind == Value::Kind::List && std::find(now.list.begin(), now.list.end(), from) != now.list.end()) {
-                std::vector<std::string> list;
+            Value now = cell->second;
 
-                for (const std::string& value: now.list) {
-                    const std::string name = value == from ? to : value;
-
-                    if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(name);
-                }
-                now.list = list;
-            } else continue;
+            if (!renameCell(now, from, to)) continue;
             (void)this->_records.update("rows", one.id, withCell(one.data, columnId, Cell::json(now)), one.rev, author, xnote::storage::Op::Update);
             result.rows++;
         }
@@ -813,47 +949,10 @@ std::size_t xnote::notebook::tables::Tables::split(void)
 
             if (inline_ == nullptr || !yyjson_mut_is_arr(inline_)) continue;
             const Table table = TableCheck::parse(record.data, record.id);
-            std::vector<std::pair<std::string, std::string>> rows; // id, data
-            std::size_t at = 0;
-            std::size_t total = 0;
-            yyjson_mut_val* item = nullptr;
 
             if (table.columns.empty()) continue;
-            yyjson_mut_arr_foreach(inline_, at, total, item) {
-                std::string id = mstr(yyjson_mut_obj_get(item, "id"));
-                yyjson_mut_val* cells = yyjson_mut_obj_get(item, "cells");
-                std::string out;
-                std::size_t i = 0;
-                std::size_t n = 0;
-                yyjson_mut_val* key = nullptr;
-                yyjson_mut_val* value = nullptr;
+            const std::vector<std::pair<std::string, std::string>> rows = inlineRows(inline_, table, record.id); // id, data
 
-                if (rows.size() >= Limits::rows) break;
-                if (!TableCheck::isRowPart(id)) id = newUlid();
-                if (cells != nullptr && yyjson_mut_is_obj(cells)) {
-                    yyjson_mut_obj_foreach(cells, i, n, key, value) {
-                        const std::string column = mstr(key);
-                        const Column* one = nullptr;
-                        std::size_t size = 0;
-                        char* text = yyjson_mut_val_write(value, YYJSON_WRITE_NOFLAG, &size);
-
-                        for (const Column& candidate: table.columns)
-                            if (candidate.id == column) one = &candidate;
-                        if (one != nullptr && text != nullptr) {
-                            yyjson_doc* part = yyjson_read(text, size, YYJSON_READ_NOFLAG);
-
-                            try {
-                                const Value checked = Cell::check(*one, Cell::read(yyjson_doc_get_root(part), column), one == &table.columns[0]);
-
-                                if (!Cell::isEmpty(checked)) out += (out.empty() ? "" : ",") + Cell::quote(column) + ":" + Cell::json(checked);
-                            } catch (const utils::exception::IException&) { /* a refused value is dropped */ }
-                            yyjson_doc_free(part);
-                        }
-                        std::free(text);
-                    }
-                }
-                rows.emplace_back(id, "{\"table\":" + Cell::quote(record.id) + ",\"cells\":{" + out + "}}");
-            }
             (void)yyjson_mut_obj_remove_key(edit.root, "rows");
             std::string json = edit.write();
             Table checked;

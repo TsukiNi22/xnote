@@ -84,6 +84,69 @@ bool hasTag(const Record& record, const std::string& tag)
     return false;
 }
 
+// ---------- Range ---------- //
+// Keep the first records of a list over the agenda limit and say it
+void capList(std::vector<Record>& list, xnote::notebook::Range& out)
+{
+    if (list.size() <= Limits::agenda) return;
+    list.resize(Limits::agenda);
+    out.truncated = true;
+}
+
+// The events that touch the range, by day, time then title
+void addEvents(const xnote::notebook::IRecords& records, const std::string& from, const std::string& to, xnote::notebook::Range& out)
+{
+    for (Record& record: all(records, "calendar", out.rev)) {
+        const std::string start = text(record, "date");
+        const std::string end = text(record, "end");
+
+        if (start <= to && (end.empty() ? start : end) >= from) out.events.push_back(std::move(record));
+    }
+    std::sort(out.events.begin(), out.events.end(), [](const Record& a, const Record& b) {
+        const std::string da = text(a, "date");
+        const std::string db = text(b, "date");
+        const std::string ta = text(a, "time");
+        const std::string tb = text(b, "time");
+
+        if (da != db) return da < db;
+        if (ta != tb) return ta < tb; // all day (empty) first
+        return text(a, "title") < text(b, "title");
+    });
+    capList(out.events, out);
+}
+
+// The tasks due in the range, by day, priority then title
+void addTasks(const xnote::notebook::IRecords& records, const std::string& from, const std::string& to, xnote::notebook::Range& out)
+{
+    for (Record& record: all(records, "tasks", out.rev)) {
+        const std::string due = text(record, "due");
+
+        if (!due.empty() && due >= from && due <= to) out.tasks.push_back(std::move(record));
+    }
+    std::sort(out.tasks.begin(), out.tasks.end(), [](const Record& a, const Record& b) {
+        const std::string da = text(a, "due");
+        const std::string db = text(b, "due");
+        const std::int64_t pa = xnote::notebook::Page::integer(a.data, "priority", 2);
+        const std::int64_t pb = xnote::notebook::Page::integer(b.data, "priority", 2);
+
+        if (da != db) return da < db;
+        if (pa != pb) return pa < pb;
+        return text(a, "title") < text(b, "title");
+    });
+    capList(out.tasks, out);
+}
+
+// The journal entries of the range, oldest first
+void addJournal(const xnote::notebook::IRecords& records, const std::string& from, const std::string& to, xnote::notebook::Range& out)
+{
+    for (Record& record: all(records, "journal", out.rev)) {
+        const std::string day = text(record, "date");
+
+        if (day >= from && day <= to) out.journal.push_back(std::move(record));
+    }
+    std::sort(out.journal.begin(), out.journal.end(), [](const Record& a, const Record& b) {return text(a, "date") < text(b, "date");});
+}
+
 } // namespace
 
 std::string xnote::notebook::Agenda::state(const std::string_view data, const std::string& today)
@@ -107,57 +170,9 @@ xnote::notebook::Range xnote::notebook::Agenda::range(const xnote::notebook::IRe
     if (Days::number(to) - Days::number(from) + 1 > Limits::rangeDays)
         throw utils::exception::ErrorException(utils::exception::ExternalCode::NotebookLimit, "to: over " + std::to_string(Limits::rangeDays) + " days");
     out.rev = 0;
-    if (events) {
-        for (Record& record: all(records, "calendar", out.rev)) {
-            const std::string start = text(record, "date");
-            const std::string end = text(record, "end");
-
-            if (start <= to && (end.empty() ? start : end) >= from) out.events.push_back(std::move(record));
-        }
-        std::sort(out.events.begin(), out.events.end(), [](const Record& a, const Record& b) {
-            const std::string da = text(a, "date");
-            const std::string db = text(b, "date");
-            const std::string ta = text(a, "time");
-            const std::string tb = text(b, "time");
-
-            if (da != db) return da < db;
-            if (ta != tb) return ta < tb; // all day (empty) first
-            return text(a, "title") < text(b, "title");
-        });
-        if (out.events.size() > Limits::agenda) {
-            out.events.resize(Limits::agenda);
-            out.truncated = true;
-        }
-    }
-    if (tasks) {
-        for (Record& record: all(records, "tasks", out.rev)) {
-            const std::string due = text(record, "due");
-
-            if (!due.empty() && due >= from && due <= to) out.tasks.push_back(std::move(record));
-        }
-        std::sort(out.tasks.begin(), out.tasks.end(), [](const Record& a, const Record& b) {
-            const std::string da = text(a, "due");
-            const std::string db = text(b, "due");
-            const std::int64_t pa = Page::integer(a.data, "priority", 2);
-            const std::int64_t pb = Page::integer(b.data, "priority", 2);
-
-            if (da != db) return da < db;
-            if (pa != pb) return pa < pb;
-            return text(a, "title") < text(b, "title");
-        });
-        if (out.tasks.size() > Limits::agenda) {
-            out.tasks.resize(Limits::agenda);
-            out.truncated = true;
-        }
-    }
-    if (journal) {
-        for (Record& record: all(records, "journal", out.rev)) {
-            const std::string day = text(record, "date");
-
-            if (day >= from && day <= to) out.journal.push_back(std::move(record));
-        }
-        std::sort(out.journal.begin(), out.journal.end(), [](const Record& a, const Record& b) {return text(a, "date") < text(b, "date");});
-    }
+    if (events) addEvents(records, from, to, out);
+    if (tasks) addTasks(records, from, to, out);
+    if (journal) addJournal(records, from, to, out);
     return out;
 }
 

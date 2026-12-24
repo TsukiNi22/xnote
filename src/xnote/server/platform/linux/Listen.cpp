@@ -18,9 +18,9 @@ File Description:
 \**************************************************************/
 
 #define _Attribute
-#include <sys/socket.h>
 #include <utils/utils.hpp>
 #include "xnote/server/Listen.hpp"
+#include <sys/socket.h>
 
 int xnote::server::listen_option(void) noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {

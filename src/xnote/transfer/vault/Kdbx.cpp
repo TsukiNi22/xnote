@@ -30,7 +30,6 @@ File Description:
 #include <openssl/kdf.h>                 // EVP_KDF
 #include <pugixml.hpp>                   // pugi::xml_document
 #define _Exception
-#include <functional>
 #include <algorithm>                     // std::equal
 #include <cstdlib>                       // std::malloc, std::free
 #include <cstring>                       // std::memcpy
@@ -412,6 +411,193 @@ void add_string(pugi::xml_node entry, const char* key, const std::string& value,
     node.append_attribute("Protected") = "True";
     node.text().set(base64(bytes.span()).c_str());
 }
+
+// ---------------- Database reading ---------------- //
+
+// The HMAC block stream of the cipher text, each block checked before it is taken
+std::vector<std::uint8_t> read_blocks(Cursor& in, const SecureBuffer& base)
+{
+    std::vector<std::uint8_t> sealed;
+
+    for (std::uint64_t index = 0;; index++) {
+        const Bytes expected = in.take(32);
+        const Bytes data = in.take(static_cast<std::size_t>(in.little(4)));
+
+        if (CRYPTO_memcmp(block_mac(base, index, data).data(), expected.data(), 32) != 0) bad("block checksum");
+        if (data.empty()) break;
+        sealed.insert(sealed.end(), data.begin(), data.end());
+    }
+    return sealed;
+}
+
+// Decrypts with the cipher of the header, then decompresses when the header says so
+SecureBuffer open_payload(std::map<std::uint8_t, Bytes>& header, const SecureBuffer& master, const Bytes sealed)
+{
+    const bool aes = std::equal(header[2].begin(), header[2].end(), AES_CIPHER.begin());
+    std::array<std::uint8_t, 16> iv = {};
+
+    if (!aes && !std::equal(header[2].begin(), header[2].end(), CHACHA_CIPHER.begin())) throw ErrorException(ExternalCode::TransferUnsupported, "KDBX: cipher");
+    if (header[7].size() != (aes ? 16U : 12U)) bad("header");
+    std::copy(header[7].begin(), header[7].end(), iv.begin() + (aes ? 0 : 4));
+    SecureBuffer plain = cipher(aes ? EVP_aes_256_cbc() : EVP_chacha20(), master, iv.data(), sealed, false);
+
+    if (header[3][0] == 1) plain = gzip(plain.span(), false);
+    return plain;
+}
+
+// The inner header, inner being left at the XML: returns the key of the protected values
+Bytes read_inner_header(Cursor& inner, std::vector<std::string>& warnings)
+{
+    Bytes key;
+    std::uint64_t kind = 0;
+
+    for (;;) {
+        const std::uint8_t id = inner.take(1)[0];
+        const Bytes data = inner.take(static_cast<std::size_t>(inner.little(4)));
+
+        if (id == 0) break;
+        if (id == 1 && data.size() == 4) kind = data[0];
+        if (id == 2) key = data;
+        if (id == 3 && warnings.empty()) warnings.push_back("the attachments of the database are not imported");
+    }
+    if (kind != 3) throw ErrorException(ExternalCode::TransferUnsupported, "KDBX: protected values stream");
+    return key;
+}
+
+// ---------------- Database writing ---------------- //
+
+void dictionary_entry(std::vector<std::uint8_t>& out, const std::uint8_t type, const std::string_view name, const Bytes value)
+{
+    out.push_back(type);
+    little(out, name.size(), 4);
+    out.insert(out.end(), name.begin(), name.end());
+    little(out, value.size(), 4);
+    out.insert(out.end(), value.begin(), value.end());
+}
+
+void dictionary_number(std::vector<std::uint8_t>& out, const std::uint8_t type, const std::string_view name, const std::uint64_t value, const int width)
+{
+    std::vector<std::uint8_t> bytes;
+
+    little(bytes, value, width);
+    dictionary_entry(out, type, name, bytes);
+}
+
+// The variant dictionary of the KDF parameters written by xnote (Argon2id)
+std::vector<std::uint8_t> kdf_parameters(const Bytes salt)
+{
+    std::vector<std::uint8_t> params;
+
+    little(params, 0x0100, 2);
+    dictionary_entry(params, 0x42, "$UUID", ARGON2ID);
+    dictionary_entry(params, 0x42, "S", salt);
+    dictionary_number(params, 0x04, "P", 4, 4);
+    dictionary_number(params, 0x05, "M", 64ULL << 20, 8);
+    dictionary_number(params, 0x05, "I", 3, 8);
+    dictionary_number(params, 0x04, "V", 0x13, 4);
+    params.push_back(0);
+    return params;
+}
+
+std::vector<std::uint8_t> outer_header(const Bytes seed, const Bytes iv, const Bytes params)
+{
+    std::vector<std::uint8_t> header(MAGIC.begin(), MAGIC.end());
+    const std::array<std::uint8_t, 4> gzipped = {1, 0, 0, 0};
+    const std::array<std::uint8_t, 4> end = {0x0D, 0x0A, 0x0D, 0x0A};
+
+    field(header, 2, AES_CIPHER);
+    field(header, 3, gzipped);
+    field(header, 4, seed);
+    field(header, 7, iv);
+    field(header, 11, params);
+    field(header, 0, end);
+    return header;
+}
+
+void add_entry(pugi::xml_node group, const Item& item, Stream& stream)
+{
+    pugi::xml_node node = group.append_child("Entry");
+    std::string tags;
+
+    node.append_child("UUID").text().set(base64(xnote::crypto::random::bytes(16)).c_str());
+    for (const std::string& tag: item.tags)
+        tags += (tags.empty() ? "" : ";") + tag;
+    node.append_child("Tags").text().set(tags.c_str());
+    add_string(node, "Title", item.title, nullptr);
+    add_string(node, "UserName", item.user, nullptr);
+    add_string(node, "Password", item.password, &stream);
+    add_string(node, "URL", item.url, nullptr);
+    add_string(node, "Notes", item.notes, nullptr);
+    if (!item.totp.empty()) add_string(node, "otp", "otpauth://totp/xnote?secret=" + item.totp, &stream);
+    for (const Field& extra: item.fields)
+        add_string(node, extra.label.c_str(), extra.value, extra.secret ? &stream : nullptr);
+}
+
+// The XML of the items, one group per folder
+void fill_document(pugi::xml_document& document, const std::vector<Item>& items, const Bytes innerKey)
+{
+    pugi::xml_node file = document.append_child("KeePassFile");
+
+    file.append_child("Meta").append_child("Generator").text().set("xnote");
+    pugi::xml_node root = add_group(file.append_child("Root"), "xnote");
+    std::map<std::string, pugi::xml_node> folders = {{"", root}};
+    std::map<std::string, std::vector<const Item*>> byFolder;
+    Stream stream(innerKey);
+
+    for (const Item& item: items)
+        byFolder[item.folder].push_back(&item);
+    // "" sorts first: the root entries are written before the sub groups exist, so the keystream follows the document
+    for (const auto &[folder, inside]: byFolder) {
+        if (!folders.contains(folder)) folders[folder] = add_group(root, folder);
+        for (const Item* item: inside)
+            add_entry(folders[folder], *item, stream);
+    }
+}
+
+// The gzip of the inner header followed by the XML
+SecureBuffer pack_document(const std::vector<Item>& items, const Bytes innerKey)
+{
+    use_wiping_memory();
+    pugi::xml_document document;
+
+    fill_document(document, items, innerKey);
+    XmlText xml;
+    std::vector<std::uint8_t> inner;
+    const std::array<std::uint8_t, 4> chacha = {3, 0, 0, 0};
+
+    document.save(xml, "", pugi::format_raw, pugi::encoding_utf8);
+    field(inner, 1, chacha);
+    field(inner, 2, innerKey);
+    field(inner, 0, {});
+    SecureBuffer content = SecureBuffer::from(inner);
+
+    content.append(xml.out.span());
+    return gzip(content.span(), true);
+}
+
+// The file: header, its SHA-256 and HMAC, then the cipher text in HMAC blocks ended by an empty one
+SecureBuffer assemble(const Bytes header, const SecureBuffer& sealed, const SecureBuffer& base)
+{
+    SecureBuffer out = SecureBuffer::from(header);
+    const SecureBuffer hash = digest(EVP_sha256(), {header});
+    std::uint64_t index = 0;
+
+    out.append(hash.span());
+    out.append(mac(block_key(base, ~0ULL), header));
+    for (std::size_t at = 0;; index++) {
+        const std::size_t size = std::min(BLOCK, sealed.size() - at);
+        const Bytes data = sealed.span().subspan(at, size);
+        std::vector<std::uint8_t> length;
+
+        little(length, size, 4);
+        out.append(block_mac(base, index, data));
+        out.append(length);
+        if (size == 0) break;
+        out.append(data);
+        at += size;
+    }
+    return out;
+}
 } // namespace
 
 bool xnote::transfer::vault::kdbx::isKdbx(const Bytes bytes)
@@ -448,39 +634,11 @@ std::vector<Item> xnote::transfer::vault::kdbx::read(const Bytes bytes, const Se
     const SecureBuffer base = digest(EVP_sha512(), {header[4], transformed.span(), Bytes(&one, 1)});
 
     if (CRYPTO_memcmp(mac(block_key(base, ~0ULL), clear).data(), tag.data(), 32) != 0) throw ErrorException(ExternalCode::TransferWrongPassword, "KDBX");
-    std::vector<std::uint8_t> sealed;
-
-    for (std::uint64_t index = 0;; index++) {
-        const Bytes expected = in.take(32);
-        const Bytes data = in.take(static_cast<std::size_t>(in.little(4)));
-
-        if (CRYPTO_memcmp(block_mac(base, index, data).data(), expected.data(), 32) != 0) bad("block checksum");
-        if (data.empty()) break;
-        sealed.insert(sealed.end(), data.begin(), data.end());
-    }
-    const bool aes = std::equal(header[2].begin(), header[2].end(), AES_CIPHER.begin());
-    std::array<std::uint8_t, 16> iv = {};
-
-    if (!aes && !std::equal(header[2].begin(), header[2].end(), CHACHA_CIPHER.begin())) throw ErrorException(ExternalCode::TransferUnsupported, "KDBX: cipher");
-    if (header[7].size() != (aes ? 16U : 12U)) bad("header");
-    std::copy(header[7].begin(), header[7].end(), iv.begin() + (aes ? 0 : 4));
-    SecureBuffer plain = cipher(aes ? EVP_aes_256_cbc() : EVP_chacha20(), master, iv.data(), sealed, false);
-
-    if (header[3][0] == 1) plain = gzip(plain.span(), false);
+    const std::vector<std::uint8_t> sealed = read_blocks(in, base);
+    const SecureBuffer plain = open_payload(header, master, sealed);
     Cursor inner = {plain.span(), 0};
-    Bytes key;
-    std::uint64_t kind = 0;
+    const Bytes key = read_inner_header(inner, warnings);
 
-    for (;;) {
-        const std::uint8_t id = inner.take(1)[0];
-        const Bytes data = inner.take(static_cast<std::size_t>(inner.little(4)));
-
-        if (id == 0) break;
-        if (id == 1 && data.size() == 4) kind = data[0];
-        if (id == 2) key = data;
-        if (id == 3 && warnings.empty()) warnings.push_back("the attachments of the database are not imported");
-    }
-    if (kind != 3) throw ErrorException(ExternalCode::TransferUnsupported, "KDBX: protected values stream");
     use_wiping_memory();
     pugi::xml_document document;
     const Bytes xml = inner.bytes.subspan(inner.at);
@@ -502,110 +660,16 @@ SecureBuffer xnote::transfer::vault::kdbx::write(const std::vector<Item>& items,
     const std::vector<std::uint8_t> salt = xnote::crypto::random::bytes(32);
     const std::vector<std::uint8_t> iv = xnote::crypto::random::bytes(16);
     const std::vector<std::uint8_t> innerKey = xnote::crypto::random::bytes(64);
-    std::vector<std::uint8_t> params;
-    std::vector<std::uint8_t> header(MAGIC.begin(), MAGIC.end());
 
     if (password.empty()) throw ErrorException(ExternalCode::TransferPasswordRequired);
-    little(params, 0x0100, 2);
-    const std::function<void(const std::uint8_t, const std::string_view, const Bytes)> headerEntry = [&params](const std::uint8_t type, const std::string_view name, const Bytes value) -> void {
-        params.push_back(type);
-        little(params, name.size(), 4);
-        params.insert(params.end(), name.begin(), name.end());
-        little(params, value.size(), 4);
-        params.insert(params.end(), value.begin(), value.end());
-    };
-    const std::function<void(const std::uint8_t, const std::string_view, const std::uint64_t, const int)> number = [&headerEntry](const std::uint8_t type, const std::string_view name, const std::uint64_t value, const int width) -> void {
-        std::vector<std::uint8_t> bytes;
-
-        little(bytes, value, width);
-        headerEntry(type, name, bytes);
-    };
-
-    headerEntry(0x42, "$UUID", ARGON2ID);
-    headerEntry(0x42, "S", salt);
-    number(0x04, "P", 4, 4);
-    number(0x05, "M", 64ULL << 20, 8);
-    number(0x05, "I", 3, 8);
-    number(0x04, "V", 0x13, 4);
-    params.push_back(0);
-    const std::array<std::uint8_t, 4> gzipped = {1, 0, 0, 0};
-    const std::array<std::uint8_t, 4> end = {0x0D, 0x0A, 0x0D, 0x0A};
-
-    field(header, 2, AES_CIPHER);
-    field(header, 3, gzipped);
-    field(header, 4, seed);
-    field(header, 7, iv);
-    field(header, 11, params);
-    field(header, 0, end);
+    const std::vector<std::uint8_t> params = kdf_parameters(salt);
+    const std::vector<std::uint8_t> header = outer_header(seed, iv, params);
     const SecureBuffer transformed = transform(dictionary(params), password);
     const SecureBuffer master = digest(EVP_sha256(), {Bytes(seed), transformed.span()});
     const std::uint8_t one = 1;
     const SecureBuffer base = digest(EVP_sha512(), {Bytes(seed), transformed.span(), Bytes(&one, 1)});
-
-    use_wiping_memory();
-    pugi::xml_document document;
-    pugi::xml_node file = document.append_child("KeePassFile");
-
-    file.append_child("Meta").append_child("Generator").text().set("xnote");
-    pugi::xml_node root = add_group(file.append_child("Root"), "xnote");
-    std::map<std::string, pugi::xml_node> folders = {{"", root}};
-    std::map<std::string, std::vector<const Item*>> byFolder;
-    Stream stream(innerKey);
-
-    for (const Item& item: items)
-        byFolder[item.folder].push_back(&item);
-    // "" sorts first: the root entries are written before the sub groups exist, so the keystream follows the document
-    for (const auto &[folder, inside]: byFolder) {
-        if (!folders.contains(folder)) folders[folder] = add_group(root, folder);
-        for (const Item* item: inside) {
-            pugi::xml_node node = folders[folder].append_child("Entry");
-            std::string tags;
-
-            node.append_child("UUID").text().set(base64(xnote::crypto::random::bytes(16)).c_str());
-            for (const std::string& tag: item->tags)
-                tags += (tags.empty() ? "" : ";") + tag;
-            node.append_child("Tags").text().set(tags.c_str());
-            add_string(node, "Title", item->title, nullptr);
-            add_string(node, "UserName", item->user, nullptr);
-            add_string(node, "Password", item->password, &stream);
-            add_string(node, "URL", item->url, nullptr);
-            add_string(node, "Notes", item->notes, nullptr);
-            if (!item->totp.empty()) add_string(node, "otp", "otpauth://totp/xnote?secret=" + item->totp, &stream);
-            for (const Field& extra: item->fields)
-                add_string(node, extra.label.c_str(), extra.value, extra.secret ? &stream : nullptr);
-        }
-    }
-    XmlText xml;
-    std::vector<std::uint8_t> inner;
-    const std::array<std::uint8_t, 4> chacha = {3, 0, 0, 0};
-
-    document.save(xml, "", pugi::format_raw, pugi::encoding_utf8);
-    field(inner, 1, chacha);
-    field(inner, 2, innerKey);
-    field(inner, 0, {});
-    SecureBuffer content = SecureBuffer::from(inner);
-
-    content.append(xml.out.span());
-    const SecureBuffer packed = gzip(content.span(), true);
+    const SecureBuffer packed = pack_document(items, innerKey);
     const SecureBuffer sealed = cipher(EVP_aes_256_cbc(), master, iv.data(), packed.span(), true);
-    SecureBuffer out = SecureBuffer::from(header);
-    const SecureBuffer hash = digest(EVP_sha256(), {Bytes(header)});
 
-    out.append(hash.span());
-    out.append(mac(block_key(base, ~0ULL), header));
-    std::uint64_t index = 0;
-
-    for (std::size_t at = 0;; index++) {
-        const std::size_t size = std::min(BLOCK, sealed.size() - at);
-        const Bytes data = sealed.span().subspan(at, size);
-        std::vector<std::uint8_t> length;
-
-        little(length, size, 4);
-        out.append(block_mac(base, index, data));
-        out.append(length);
-        if (size == 0) break;
-        out.append(data);
-        at += size;
-    }
-    return out;
+    return assemble(header, sealed, base);
 }

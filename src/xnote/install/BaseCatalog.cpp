@@ -93,6 +93,24 @@ class FolderGuard {
         }
 };
 
+// The entry of a new base: what the opener left empty comes from the spec
+void describe_created(xnote::install::BaseEntry& entry, const std::string& id, const fs::path& folder, const xnote::install::CreateSpec& spec, const bool sealed)
+{
+    entry.id = id;
+    entry.folder = folder;
+    entry.mode = spec.mode;
+    entry.level = spec.level;
+    entry.kind = sealed ? "sealed" : "open";
+    entry.alias = spec.alias;
+    entry.displayName = spec.displayName;
+    entry.locked = false;
+    entry.refused = false;
+    entry.readOnly = false;
+    entry.maxFailures = sealed ? spec.maxFailures : -1;
+    if (entry.name.empty()) entry.name = spec.name;
+    if (entry.owner.empty()) entry.owner = spec.owner;
+}
+
 } // namespace
 
 /* ------------------------------- setup ------------------------------- */
@@ -389,6 +407,31 @@ int xnote::install::BaseCatalog::validate(const xnote::install::CreateRequest& r
     return level;
 }
 
+std::string xnote::install::BaseCatalog::identify_(const xnote::install::CreateRequest& request, const bool sealed, const fs::path& root,
+    const std::set<std::string>& ids, const std::set<std::string>& names, xnote::install::CreateSpec& spec)
+{
+    std::string id;
+
+    if (sealed) {
+        spec.alias = request.alias ? xnote::install::Aliases::unique(*request.alias, names) : xnote::install::Aliases::generate(request.theme.value_or(""), names, this->_dice);
+        spec.displayName = request.displayName.value_or("");
+        spec.duressAction = request.duressAction.value_or("");
+        spec.maxFailures = request.maxFailures.value_or(XNOTE_FAILURES_DEFAULT);
+        for (std::size_t attempt = 0; attempt == 0 || ids.find(id) != ids.end() || fs::exists(root / id); attempt++) {
+            if (attempt >= XNOTE_ID_ATTEMPTS) throw ErrorException(ExternalCode::InstallBaseExists, "id");
+            id = random_id(this->_dice);
+        }
+    } else {
+        spec.alias = request.name;
+        const std::string base = xnote::install::Discovery::slug(request.name);
+
+        id = base;
+        for (std::size_t n = 2; ids.find(id) != ids.end() || fs::exists(root / id); n++)
+            id = base.substr(0, 60) + "-" + std::to_string(n);
+    }
+    return id;
+}
+
 xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::install::CreateRequest& request, const xnote::crypto::SecureBuffer* passphrase, const xnote::crypto::SecureBuffer* duress)
 {
     const int level = xnote::install::Levels::resolve(request);
@@ -419,23 +462,7 @@ xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::inst
     spec.level = level;
     spec.name = request.name;
     spec.owner = request.owner;
-    if (sealed) {
-        spec.alias = request.alias ? xnote::install::Aliases::unique(*request.alias, names) : xnote::install::Aliases::generate(request.theme.value_or(""), names, this->_dice);
-        spec.displayName = request.displayName.value_or("");
-        spec.duressAction = request.duressAction.value_or("");
-        spec.maxFailures = request.maxFailures.value_or(XNOTE_FAILURES_DEFAULT);
-        for (std::size_t attempt = 0; attempt == 0 || ids.find(id) != ids.end() || fs::exists(roots.front() / id); attempt++) {
-            if (attempt >= XNOTE_ID_ATTEMPTS) throw ErrorException(ExternalCode::InstallBaseExists, "id");
-            id = random_id(this->_dice);
-        }
-    } else {
-        spec.alias = request.name;
-        const std::string base = xnote::install::Discovery::slug(request.name);
-
-        id = base;
-        for (std::size_t n = 2; ids.find(id) != ids.end() || fs::exists(roots.front() / id); n++)
-            id = base.substr(0, 60) + "-" + std::to_string(n);
-    }
+    id = this->identify_(request, sealed, roots.front(), ids, names, spec);
     const fs::path folder = roots.front() / id;
     std::error_code error;
 
@@ -446,19 +473,7 @@ xnote::install::OpenedBase xnote::install::BaseCatalog::create(const xnote::inst
     xnote::install::OpenedBase opened = this->_opener.create(folder, spec, passphrase != nullptr ? *passphrase : none, duress);
 
     guard.keep();
-    opened.entry.id = id;
-    opened.entry.folder = folder;
-    opened.entry.mode = spec.mode;
-    opened.entry.level = level;
-    opened.entry.kind = sealed ? "sealed" : "open";
-    opened.entry.alias = spec.alias;
-    opened.entry.displayName = spec.displayName;
-    opened.entry.locked = false;
-    opened.entry.refused = false;
-    opened.entry.readOnly = false;
-    opened.entry.maxFailures = sealed ? spec.maxFailures : -1;
-    if (opened.entry.name.empty()) opened.entry.name = spec.name;
-    if (opened.entry.owner.empty()) opened.entry.owner = spec.owner;
+    describe_created(opened.entry, id, folder, spec, sealed);
     std::lock_guard<std::mutex> lock(this->_lock);
 
     this->_known[id] = opened.entry;

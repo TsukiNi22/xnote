@@ -101,6 +101,35 @@ void mergeTags(const Doc& data, const std::vector<std::string>& extra)
     yyjson_mut_obj_put(data.root, yyjson_mut_strcpy(data.out, "tags"), list);
 }
 
+// The journal entry of the day already exists: the template is appended to it (only when asked)
+void appendEntry(xnote::notebook::IRecords& records, const xnote::storage::Record& existing, const std::string& day, const Doc& data, const std::string& body, const xnote::notebook::UseRequest& request, xnote::notebook::Used& out)
+{
+    if (!request.append) throw utils::exception::ErrorException(ExternalCode::StorageConflict, day);
+    const Doc entry(existing.data);
+    const std::string old = xnote::notebook::Page::string(existing.data, "body");
+
+    entry.set("body", old.empty() ? body : old + "\n\n" + body);
+    mergeTags(entry, xnote::notebook::Page::list(data.write(), "tags"));
+    if (data.has("mood") && !entry.has("mood")) yyjson_mut_obj_put(entry.root, yyjson_mut_strcpy(entry.out, "mood"), yyjson_mut_obj_get(data.root, "mood"));
+    out.data = xnote::notebook::Check::normalize("journal", entry.write(), request.author, request.defaultLang);
+    if (request.dryRun) {
+        out.dry = true;
+        return;
+    }
+    out.record = records.update("journal", day, out.data, request.rev, request.author);
+}
+
+// The id of a new page: the slug of its title, numbered until no page has it
+std::string freeKey(const xnote::notebook::IRecords& records, const std::string& title)
+{
+    const std::string base = xnote::notebook::Links::slug(title).empty() ? std::string("page") : xnote::notebook::Links::slug(title);
+    std::string key = base;
+    std::size_t n = 1;
+
+    while (records.get("pages", key).has_value()) key = base + "-" + std::to_string(++n);
+    return key;
+}
+
 } // namespace
 
 std::string xnote::notebook::Templates::render(const std::string_view body, const std::string_view title, const std::string_view date, const std::string_view time, const std::string_view author)
@@ -163,19 +192,7 @@ xnote::notebook::Used xnote::notebook::Templates::use(xnote::notebook::IRecords&
         const std::optional<xnote::storage::Record> existing = records.get("journal", day);
 
         if (existing.has_value() && !existing->deleted) {
-            if (!request.append) throw utils::exception::ErrorException(ExternalCode::StorageConflict, day);
-            Doc entry(existing->data);
-            const std::string old = Page::string(existing->data, "body");
-
-            entry.set("body", old.empty() ? body : old + "\n\n" + body);
-            mergeTags(entry, Page::list(data.write(), "tags"));
-            if (data.has("mood") && !entry.has("mood")) yyjson_mut_obj_put(entry.root, yyjson_mut_strcpy(entry.out, "mood"), yyjson_mut_obj_get(data.root, "mood"));
-            out.data = Check::normalize("journal", entry.write(), request.author, request.defaultLang);
-            if (request.dryRun) {
-                out.dry = true;
-                return out;
-            }
-            out.record = records.update("journal", day, out.data, request.rev, request.author);
+            appendEntry(records, *existing, day, data, body, request, out);
             return out;
         }
         data.set("date", day);
@@ -196,13 +213,7 @@ xnote::notebook::Used xnote::notebook::Templates::use(xnote::notebook::IRecords&
     }
     std::string key = into == "journal" ? day : request.id;
 
-    if (into == "pages" && key.empty()) {
-        const std::string base = Links::slug(title).empty() ? std::string("page") : Links::slug(title);
-        std::size_t n = 1;
-
-        key = base;
-        while (records.get("pages", key).has_value()) key = base + "-" + std::to_string(++n);
-    }
+    if (into == "pages" && key.empty()) key = freeKey(records, title);
     out.record = records.create(into, out.data, request.author, key);
     return out;
 }

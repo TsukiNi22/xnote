@@ -100,6 +100,52 @@ void xnote::core::App::loop(const xnote::core::Service& service, xnote::window::
     service.stop();
 }
 
+bool xnote::core::App::claimInstall_(std::optional<xnote::core::Handoff>& handoff)
+{
+    const xnote::core::Options& options = this->_options;
+
+    handoff.emplace(xnote::core::Handoff::runtimeFolder(), xnote::core::Handoff::keyOf(options.base.value_or(xnote::core::install_roots(options).front())));
+
+    const xnote::core::Claim claim = handoff->claim();
+
+    if (claim == xnote::core::Claim::Taken) {
+        const xnote::core::HandoffAnswer answer = handoff->contact(HANDOFF_WAIT);
+
+        if (answer.reached) {
+            std::cout << "xnote already runs on this install (pid " << answer.pid << "): " << (answer.focused ? "its window was raised." : "switch to it.") << std::endl;
+            return false;
+        }
+        std::cerr << "xnote already runs on this install and does not answer: close it first." << std::endl;
+        this->_exitCode = KO;
+        return false;
+    }
+    if (claim == xnote::core::Claim::Unavailable) handoff.reset(); // no safe per-user folder: the app starts as before
+    return true;
+}
+
+void xnote::core::App::serveFront_(xnote::core::Wiring& wiring, xnote::window::IWindow* window, xnote::tty::ITerminal* terminal, std::optional<xnote::core::Handoff>& handoff)
+{
+    // Ctrl+C or a termination signal ends the loop; the handlers are removed at the end (a second Ctrl+C kills at once)
+    xnote::core::clear_stop_signal();
+    xnote::core::install_stop_signals();
+    xnote::core::watch_console_close([this]() {this->requestStop();}); // the console closes, the user logs off, the system shuts down
+    try {
+        const std::function<void(void)> published = [&wiring, &handoff]() {
+            if (handoff.has_value()) (void)handoff->publish(wiring.server.getPort());
+        };
+
+        if (terminal != nullptr) this->runTerminal_(wiring, *terminal, published);
+        else this->loop(wiring.service(), window, std::cout, published);
+    } catch (...) {
+        xnote::core::watch_console_close({});
+        xnote::core::restore_stop_signals();
+        throw;
+    }
+    xnote::core::watch_console_close({});
+    wiring.finish();
+    xnote::core::restore_stop_signals();
+}
+
 void xnote::core::App::runLocal_(void)
 {
     const xnote::core::Options& options = this->_options;
@@ -116,24 +162,7 @@ void xnote::core::App::runLocal_(void)
 
     // Second launch of the same install (a window or the terminal; never the demo, the address-only run or the server): the running copy
     // raises its window and this one ends. The lock is held to the end of the run, so a copy that crashed leaves nothing behind
-    if ((wantsWindow || terminal != nullptr) && !options.demo) {
-        handoff.emplace(xnote::core::Handoff::runtimeFolder(), xnote::core::Handoff::keyOf(options.base.value_or(xnote::core::install_roots(options).front())));
-
-        const xnote::core::Claim claim = handoff->claim();
-
-        if (claim == xnote::core::Claim::Taken) {
-            const xnote::core::HandoffAnswer answer = handoff->contact(HANDOFF_WAIT);
-
-            if (answer.reached) {
-                std::cout << "xnote already runs on this install (pid " << answer.pid << "): " << (answer.focused ? "its window was raised." : "switch to it.") << std::endl;
-                return;
-            }
-            std::cerr << "xnote already runs on this install and does not answer: close it first." << std::endl;
-            this->_exitCode = KO;
-            return;
-        }
-        if (claim == xnote::core::Claim::Unavailable) handoff.reset(); // no safe per-user folder: the app starts as before
-    }
+    if ((wantsWindow || terminal != nullptr) && !options.demo && !this->claimInstall_(handoff)) return;
 
     xnote::core::Wiring wiring(options, this->_assets, [this]() {this->requestStop();});
     xnote::window::WindowOptions windowOptions;
@@ -159,23 +188,5 @@ void xnote::core::App::runLocal_(void)
         });
     }
 
-    // Ctrl+C or a termination signal ends the loop; the handlers are removed at the end (a second Ctrl+C kills at once)
-    xnote::core::clear_stop_signal();
-    xnote::core::install_stop_signals();
-    xnote::core::watch_console_close([this]() {this->requestStop();}); // the console closes, the user logs off, the system shuts down
-    try {
-        const std::function<void(void)> published = [&wiring, &handoff]() {
-            if (handoff.has_value()) (void)handoff->publish(wiring.server.getPort());
-        };
-
-        if (terminal != nullptr) this->runTerminal_(wiring, *terminal, published);
-        else this->loop(wiring.service(), backend.get(), std::cout, published);
-    } catch (...) {
-        xnote::core::watch_console_close({});
-        xnote::core::restore_stop_signals();
-        throw;
-    }
-    xnote::core::watch_console_close({});
-    wiring.finish();
-    xnote::core::restore_stop_signals();
+    this->serveFront_(wiring, backend.get(), terminal.get(), handoff);
 }

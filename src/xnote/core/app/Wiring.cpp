@@ -71,23 +71,9 @@ xnote::install::TargetsConfig targets_of(const xnote::install::RoleFacts& facts)
 
 /* ------------------------------- Wiring ------------------------------- */
 
-xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr<xnote::server::IAssets> pages, std::function<void(void)> stop):
-    _options(options),
-    assets(std::move(pages)),
-    server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = options.port}),
-    facts(facts_of(options)),
-    role(xnote::install::Roles::detect(this->facts, this->opener)),
-    catalog(this->opener, xnote::core::install_roots(options), this->role == xnote::install::AppRole::Main),
-    targetsConfig(targets_of(this->facts)),
-    targets(this->opener, this->targetsConfig),
-    wizard(this->opener, this->targets) // after the opener (it ends first): a wizard job is joined by finish() before the end
+xnote::guard::WipeSteps xnote::core::Wiring::wipeSteps_(std::function<void(void)> stop)
 {
     xnote::guard::WipeSteps steps;
-    xnote::guard::GuardConfig config;
-
-    // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
-    if (this->assets == nullptr) throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "no web UI given to the run");
-    if (options.webDir.has_value()) this->assets->setWebDir(*options.webDir);
 
     // The wipe, in the order of the guard: the pages go blank, the sealed and sensitive bases are zeroed, the cookies die, the app ends
     steps.announce = [this]() {this->server.publish("wipe", "{}");};
@@ -103,8 +89,11 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr
         if (this->completeRoutes) this->completeRoutes->clear(); // the palette recents of the wiped bases
     };
     steps.lock = [this](const std::string& id) {this->api.lockBase(id);};
-    if (options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*options.heartbeatTtl);
+    return steps;
+}
 
+void xnote::core::Wiring::openLaunchBase_(const xnote::core::Options& options)
+{
     // The base of the command line. An encrypted one cannot be opened without its passphrase: it is listed with the others and
     // the picker selects it. An Open one is held from the start under its own id, so the catalog must not list it a second time
     if (options.base.has_value()) {
@@ -122,8 +111,10 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr
         } else this->catalog.exclude(*options.base);
     }
     if ((options.base.has_value() && !this->_sealedGiven) || options.demo) this->base.emplace(options);
-    this->guard = std::make_unique<xnote::guard::Guard>(config, std::move(steps), xnote::guard::Sources{});
+}
 
+void xnote::core::Wiring::serveWeb_(void)
+{
     // The web UI answers every GET that is not an API route (one handler, not one route per file)
     this->server.setFallback([this](const xnote::server::Request& request) {return this->assets->serve(request);});
     this->guard->setOnSensitive([this]() {this->assets->setNoStore();});
@@ -133,7 +124,10 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr
     this->remote = std::make_unique<xnote::server::e2e::Remote>(xnote::server::ServerConfig{}, [this](xnote::server::Request& request) {return this->server.handle(request);});
     this->remote->setAssets([this](const xnote::server::Request& request) {return this->assets->serve(request);}); // not observed: an unpaired device keeps nothing alive
     this->server.setMirror([this](const std::string_view type, const std::string_view json) {this->remote->publish(type, json);});
+}
 
+void xnote::core::Wiring::installApi_(const xnote::core::Options& options)
+{
     // The API on the base: the writes of the Notebook kinds are validated, and each committed write is an event of the stream
     this->session.version = XNOTE_VERSION;
     this->session.readOnly = this->base.has_value() && this->base->getInfo().readOnly;
@@ -155,6 +149,34 @@ xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr
         this->api.addBase(this->base->getInfo(), this->base->getStore());
         this->api.addBlobs(this->base->getInfo().id, this->base->getBlobs()); // the blob routes of the base of the command line and of the demo
     }
+}
+
+xnote::core::Wiring::Wiring(const xnote::core::Options& options, std::shared_ptr<xnote::server::IAssets> pages, std::function<void(void)> stop):
+    _options(options),
+    assets(std::move(pages)),
+    server(xnote::server::ServerConfig{.host = "127.0.0.1", .port = options.port}),
+    facts(facts_of(options)),
+    role(xnote::install::Roles::detect(this->facts, this->opener)),
+    catalog(this->opener, xnote::core::install_roots(options), this->role == xnote::install::AppRole::Main),
+    targetsConfig(targets_of(this->facts)),
+    targets(this->opener, this->targetsConfig),
+    wizard(this->opener, this->targets) // after the opener (it ends first): a wizard job is joined by finish() before the end
+{
+    xnote::guard::GuardConfig config;
+
+    // The web UI first (nothing else is opened for a folder without index.html): the embedded pack, or a folder for the development
+    if (this->assets == nullptr) throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "no web UI given to the run");
+    if (options.webDir.has_value()) this->assets->setWebDir(*options.webDir);
+
+    xnote::guard::WipeSteps steps = this->wipeSteps_(std::move(stop));
+
+    if (options.heartbeatTtl.has_value()) config.heartbeatTtl = std::chrono::seconds(*options.heartbeatTtl);
+
+    this->openLaunchBase_(options);
+    this->guard = std::make_unique<xnote::guard::Guard>(config, std::move(steps), xnote::guard::Sources{});
+
+    this->serveWeb_();
+    this->installApi_(options);
 }
 
 bool xnote::core::Wiring::windowSensitive(void)

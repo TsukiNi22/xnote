@@ -174,6 +174,79 @@ std::optional<Score> part(const std::u32string_view q, const Prepared& p, const 
     return fuzzy(q, p);
 }
 
+struct Field {
+    std::string key;
+    double weight;
+    Prepared p;
+};
+
+struct Part {
+    std::string key;
+    std::vector<Range> ranges;
+};
+
+// What the words of a query found, each one in its best field
+struct Words {
+    double score = 0; // stays 0 when a word is missing
+    Tier weakest = Tier::Exact;
+    std::string lead; // field of the best word
+    std::vector<std::size_t> typos; // index of the words found only as typos
+    std::vector<Part> parts;
+};
+
+// The whole query in one field (a phrase)
+std::optional<xnote::search::Ranked> best_phrase(const std::u32string_view q, const std::vector<Field>& fields)
+{
+    std::optional<xnote::search::Ranked> phrase;
+
+    for (const Field& field: fields) {
+        const std::optional<Score> m = literal(q, field.p);
+
+        if (m && (!phrase || m->score * field.weight > phrase->score)) {
+            phrase = xnote::search::Ranked{m->tier, m->score * field.weight, field.key, {}, {}};
+            phrase->ranges[field.key] = m->ranges;
+        }
+    }
+    return phrase;
+}
+
+// Every word of the query somewhere
+Words every_word(const Prepared& q, const std::vector<Field>& fields, const double threshold, const bool allow_fuzzy)
+{
+    Words out;
+    double lead_score = -1;
+    double sum = 0;
+
+    for (std::size_t i = 0; i < q.words.size(); ++i) {
+        const std::u32string_view word = std::u32string_view(q.text).substr(q.words[i].s, q.words[i].e - q.words[i].s);
+        double best_score = -1;
+        Tier best_tier = Tier::Fuzzy;
+        std::string best_field;
+
+        for (const Field& field: fields) {
+            const std::optional<Score> m = part(word, field.p, allow_fuzzy);
+
+            if (!m || m->score * field.weight < threshold) continue;
+            if (m->score * field.weight > best_score) {
+                best_score = m->score * field.weight;
+                best_tier = m->tier;
+                best_field = field.key;
+            }
+            out.parts.push_back({field.key, m->ranges});
+        }
+        if (best_score < 0) return out;
+        if (best_tier == Tier::Fuzzy) out.typos.push_back(i);
+        sum += best_score;
+        out.weakest = std::min(out.weakest, best_tier);
+        if (best_score > lead_score) {
+            lead_score = best_score;
+            out.lead = best_field;
+        }
+    }
+    if (!q.words.empty()) out.score = sum / static_cast<double>(q.words.size()) * (q.words.size() > 1 ? 0.97 : 1);
+    return out;
+}
+
 }
 
 /* ------------------------------- Match ------------------------------- */
@@ -226,83 +299,31 @@ std::string xnote::search::Match::tierName(const xnote::search::Tier tier)
 
 std::optional<xnote::search::Ranked> xnote::search::Match::rank(const std::vector<xnote::search::FieldText>& fields, const std::string_view query, const double threshold, const bool allow_fuzzy)
 {
-    struct Field {
-        std::string key;
-        double weight;
-        Prepared p;
-    };
-    struct Part {
-        std::string key;
-        std::vector<Range> ranges;
-    };
     const Prepared q = xnote::search::Text::prepare(query);
     std::vector<Field> prepared;
-    std::vector<Part> parts;
-    std::optional<xnote::search::Ranked> phrase;
     xnote::search::Ranked out;
-    std::string lead_field;
-    double lead_score = -1;
-    double sum = 0;
-    Tier weakest = Tier::Exact;
-    bool complete = true;
-    double words = 0;
     bool by_phrase = false;
 
     if (q.text.empty()) return std::nullopt;
     prepared.reserve(fields.size());
     for (const xnote::search::FieldText& field: fields)
         prepared.push_back({field.key, field.weight, xnote::search::Text::prepare(field.text)});
-    for (const Field& field: prepared) { // the whole query in one field (a phrase)
-        const std::optional<Score> m = literal(q.text, field.p);
+    const std::optional<xnote::search::Ranked> phrase = best_phrase(q.text, prepared);
+    Words words = every_word(q, prepared, threshold, allow_fuzzy);
 
-        if (m && (!phrase || m->score * field.weight > phrase->score)) {
-            phrase = xnote::search::Ranked{m->tier, m->score * field.weight, field.key, {}, {}};
-            phrase->ranges[field.key] = m->ranges;
-        }
-    }
-    for (std::size_t i = 0; i < q.words.size() && complete; ++i) { // every word somewhere
-        const std::u32string_view word = std::u32string_view(q.text).substr(q.words[i].s, q.words[i].e - q.words[i].s);
-        double best_score = -1;
-        Tier best_tier = Tier::Fuzzy;
-        std::string best_field;
-
-        for (const Field& field: prepared) {
-            const std::optional<Score> m = part(word, field.p, allow_fuzzy);
-
-            if (!m || m->score * field.weight < threshold) continue;
-            if (m->score * field.weight > best_score) {
-                best_score = m->score * field.weight;
-                best_tier = m->tier;
-                best_field = field.key;
-            }
-            parts.push_back({field.key, m->ranges});
-        }
-        if (best_score < 0) {
-            complete = false;
-            break;
-        }
-        if (best_tier == Tier::Fuzzy) out.fuzzyWords.push_back(i);
-        sum += best_score;
-        weakest = std::min(weakest, best_tier);
-        if (best_score > lead_score) {
-            lead_score = best_score;
-            lead_field = best_field;
-        }
-    }
-    if (complete && !q.words.empty()) words = sum / static_cast<double>(q.words.size()) * (q.words.size() > 1 ? 0.97 : 1);
-    out.score = std::max(words, phrase ? phrase->score : 0);
+    out.score = std::max(words.score, phrase ? phrase->score : 0);
     if (out.score < threshold) return std::nullopt;
-    by_phrase = phrase && phrase->score >= words;
+    by_phrase = phrase && phrase->score >= words.score;
     if (by_phrase) out.ranges = phrase->ranges;
-    for (const Part& p: parts) {
+    for (const Part& p: words.parts) {
         std::vector<Range>& list = out.ranges[p.key];
 
         list.insert(list.end(), p.ranges.begin(), p.ranges.end());
         list = merge(list);
     }
-    out.tier = by_phrase ? phrase->tier : weakest;
-    out.field = by_phrase ? phrase->field : lead_field;
-    if (by_phrase) out.fuzzyWords.clear();
+    out.tier = by_phrase ? phrase->tier : words.weakest;
+    out.field = by_phrase ? phrase->field : words.lead;
+    if (!by_phrase) out.fuzzyWords = std::move(words.typos);
     return out;
 }
 

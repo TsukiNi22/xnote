@@ -17,7 +17,7 @@ File Description:
 ##  Lock of the folder of a base on Windows: <folder>/.lock without write sharing
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (windows.h before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
 #define _Exception
 #define _Platform

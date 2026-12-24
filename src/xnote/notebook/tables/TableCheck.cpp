@@ -233,79 +233,74 @@ void checkColumn(const Table& table, const std::string& id, const std::string& p
     if (find(table, id) == nullptr) column(path, "'" + id + "' is not a column of this table");
 }
 
-View readView(yyjson_val* json, const Table& table, const std::string& path)
+void readFilters(yyjson_val* json, const Table& table, const std::string& path, View& view)
 {
-    View view;
-    yyjson_val* id = member(json, "id");
-    yyjson_val* type = member(json, "type");
-    yyjson_val* name = member(json, "name");
-
-    if (!yyjson_is_obj(json)) invalid(path, "must be an object");
-    if (id == nullptr || !yyjson_is_str(id) || !isName(str(id), Limits::id)) invalid(path + ".id", "must be 1 to 64 letters, digits, '_' or '-'");
-    view.id = str(id);
-    if (name == nullptr) invalid(path + ".name", "is required");
-    textOrLang(name, path + ".name", Limits::choice, true);
-    if (type == nullptr || !yyjson_is_str(type) || std::find(VIEW_TYPES.begin(), VIEW_TYPES.end(), str(type)) == VIEW_TYPES.end()) invalid(path + ".type", "must be table, cards, kanban or calendar");
-    view.type = str(type);
-
     yyjson_val* filters = member(json, "filters");
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* item = nullptr;
 
-    if (filters != nullptr) {
-        std::size_t index = 0;
-        std::size_t count = 0;
-        yyjson_val* item = nullptr;
+    if (filters == nullptr) return;
+    if (!yyjson_is_arr(filters)) invalid(path + ".filters", "must be a list");
+    if (yyjson_arr_size(filters) > Limits::filters) over(path + ".filters", "over " + std::to_string(Limits::filters) + " filters");
+    yyjson_arr_foreach(filters, index, count, item) {
+        const std::string at = path + ".filters[" + std::to_string(index) + "]";
+        xnote::notebook::tables::Filter filter;
+        yyjson_val* col = member(item, "col");
+        yyjson_val* op = member(item, "op");
+        yyjson_val* value = member(item, "value");
 
-        if (!yyjson_is_arr(filters)) invalid(path + ".filters", "must be a list");
-        if (yyjson_arr_size(filters) > Limits::filters) over(path + ".filters", "over " + std::to_string(Limits::filters) + " filters");
-        yyjson_arr_foreach(filters, index, count, item) {
-            const std::string at = path + ".filters[" + std::to_string(index) + "]";
-            xnote::notebook::tables::Filter filter;
-            yyjson_val* col = member(item, "col");
-            yyjson_val* op = member(item, "op");
-            yyjson_val* value = member(item, "value");
-
-            if (!yyjson_is_obj(item) || col == nullptr || op == nullptr || !yyjson_is_str(col) || !yyjson_is_str(op)) invalid(at, "must be {col, op, value}");
-            checkColumn(table, str(col), at + ".col", false);
-            filter.col = str(col);
-            filter.op = str(op);
-            if (!Cell::allows(find(table, filter.col)->type, filter.op)) invalid(at + ".op", "'" + filter.op + "' does not fit a " + Cell::typeName(find(table, filter.col)->type) + " column");
-            if (value != nullptr && !yyjson_is_str(value)) invalid(at + ".value", "must be a text");
-            if (value != nullptr && str(value).size() > Limits::filterValue) over(at + ".value", "over " + std::to_string(Limits::filterValue) + " bytes");
-            filter.value = value == nullptr ? "" : str(value);
-            view.filters.push_back(filter);
-        }
+        if (!yyjson_is_obj(item) || col == nullptr || op == nullptr || !yyjson_is_str(col) || !yyjson_is_str(op)) invalid(at, "must be {col, op, value}");
+        checkColumn(table, str(col), at + ".col", false);
+        filter.col = str(col);
+        filter.op = str(op);
+        if (!Cell::allows(find(table, filter.col)->type, filter.op)) invalid(at + ".op", "'" + filter.op + "' does not fit a " + Cell::typeName(find(table, filter.col)->type) + " column");
+        if (value != nullptr && !yyjson_is_str(value)) invalid(at + ".value", "must be a text");
+        if (value != nullptr && str(value).size() > Limits::filterValue) over(at + ".value", "over " + std::to_string(Limits::filterValue) + " bytes");
+        filter.value = value == nullptr ? "" : str(value);
+        view.filters.push_back(filter);
     }
+}
+
+void readSorts(yyjson_val* json, const Table& table, const std::string& path, View& view)
+{
     yyjson_val* sorts = member(json, "sorts");
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* item = nullptr;
 
-    if (sorts != nullptr) {
-        std::size_t index = 0;
-        std::size_t count = 0;
-        yyjson_val* item = nullptr;
+    if (sorts == nullptr) return;
+    if (!yyjson_is_arr(sorts)) invalid(path + ".sorts", "must be a list");
+    if (yyjson_arr_size(sorts) > Limits::sorts) over(path + ".sorts", "over " + std::to_string(Limits::sorts) + " sorts");
+    yyjson_arr_foreach(sorts, index, count, item) {
+        const std::string at = path + ".sorts[" + std::to_string(index) + "]";
+        xnote::notebook::tables::Sort sort;
+        yyjson_val* col = member(item, "col");
+        yyjson_val* dir = member(item, "dir");
 
-        if (!yyjson_is_arr(sorts)) invalid(path + ".sorts", "must be a list");
-        if (yyjson_arr_size(sorts) > Limits::sorts) over(path + ".sorts", "over " + std::to_string(Limits::sorts) + " sorts");
-        yyjson_arr_foreach(sorts, index, count, item) {
-            const std::string at = path + ".sorts[" + std::to_string(index) + "]";
-            xnote::notebook::tables::Sort sort;
-            yyjson_val* col = member(item, "col");
-            yyjson_val* dir = member(item, "dir");
-
-            if (!yyjson_is_obj(item) || col == nullptr || !yyjson_is_str(col)) invalid(at, "must be {col, dir}");
-            checkColumn(table, str(col), at + ".col", true);
-            if (dir != nullptr && (!yyjson_is_str(dir) || (str(dir) != "asc" && str(dir) != "desc"))) invalid(at + ".dir", "must be asc or desc");
-            sort.col = str(col);
-            sort.desc = dir != nullptr && str(dir) == "desc";
-            view.sorts.push_back(sort);
-        }
+        if (!yyjson_is_obj(item) || col == nullptr || !yyjson_is_str(col)) invalid(at, "must be {col, dir}");
+        checkColumn(table, str(col), at + ".col", true);
+        if (dir != nullptr && (!yyjson_is_str(dir) || (str(dir) != "asc" && str(dir) != "desc"))) invalid(at + ".dir", "must be asc or desc");
+        sort.col = str(col);
+        sort.desc = dir != nullptr && str(dir) == "desc";
+        view.sorts.push_back(sort);
     }
+}
+
+void readGroup(yyjson_val* json, const Table& table, const std::string& path, View& view)
+{
     yyjson_val* group = member(json, "groupBy");
 
-    if (group != nullptr) {
-        if (!yyjson_is_str(group)) invalid(path + ".groupBy", "must be a column id");
-        checkColumn(table, str(group), path + ".groupBy", false);
-        if (!Cell::canGroup(find(table, str(group))->type)) column(path + ".groupBy", "a " + Cell::typeName(find(table, str(group))->type) + " column cannot group");
-        view.groupBy = str(group);
-    }
+    if (group == nullptr) return;
+    if (!yyjson_is_str(group)) invalid(path + ".groupBy", "must be a column id");
+    checkColumn(table, str(group), path + ".groupBy", false);
+    if (!Cell::canGroup(find(table, str(group))->type)) column(path + ".groupBy", "a " + Cell::typeName(find(table, str(group))->type) + " column cannot group");
+    view.groupBy = str(group);
+}
+
+// dateCol and cover: a column of one type
+void checkTypedColumns(yyjson_val* json, const Table& table, const std::string& path)
+{
     for (const std::pair<const char*, ColumnType>& pair: {std::pair<const char*, ColumnType>{"dateCol", ColumnType::Date}, std::pair<const char*, ColumnType>{"cover", ColumnType::File}}) {
         yyjson_val* one = member(json, pair.first);
 
@@ -314,6 +309,11 @@ View readView(yyjson_val* json, const Table& table, const std::string& path)
         checkColumn(table, str(one), path + "." + pair.first, false);
         if (find(table, str(one))->type != pair.second) column(path + "." + pair.first, "must be a " + Cell::typeName(pair.second) + " column");
     }
+}
+
+// order and hidden: lists of column ids
+void checkColumnLists(yyjson_val* json, const Table& table, const std::string& path)
+{
     for (const char* key: {"order", "hidden"}) {
         yyjson_val* list = member(json, key);
         std::size_t index = 0;
@@ -329,34 +329,61 @@ View readView(yyjson_val* json, const Table& table, const std::string& path)
             if (std::string(key) == "hidden" && str(item) == table.columns[0].id) column(path + ".hidden", "the title column is always shown");
         }
     }
+}
+
+void checkWidths(yyjson_val* json, const Table& table, const std::string& path)
+{
     yyjson_val* widths = member(json, "widths");
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* key = nullptr;
+    yyjson_val* item = nullptr;
 
-    if (widths != nullptr) {
-        std::size_t index = 0;
-        std::size_t count = 0;
-        yyjson_val* key = nullptr;
-        yyjson_val* item = nullptr;
-
-        if (!yyjson_is_obj(widths)) invalid(path + ".widths", "must be an object");
-        yyjson_obj_foreach(widths, index, count, key, item) {
-            checkColumn(table, str(key), path + ".widths", false);
-            if (!yyjson_is_num(item) || yyjson_get_num(item) < 80 || yyjson_get_num(item) > 560) invalid(path + ".widths", "a width is a number from 80 to 560");
-        }
+    if (widths == nullptr) return;
+    if (!yyjson_is_obj(widths)) invalid(path + ".widths", "must be an object");
+    yyjson_obj_foreach(widths, index, count, key, item) {
+        checkColumn(table, str(key), path + ".widths", false);
+        if (!yyjson_is_num(item) || yyjson_get_num(item) < 80 || yyjson_get_num(item) > 560) invalid(path + ".widths", "a width is a number from 80 to 560");
     }
+}
+
+void checkSums(yyjson_val* json, const Table& table, const std::string& path)
+{
     yyjson_val* sum = member(json, "sum");
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* key = nullptr;
+    yyjson_val* item = nullptr;
 
-    if (sum != nullptr) {
-        std::size_t index = 0;
-        std::size_t count = 0;
-        yyjson_val* key = nullptr;
-        yyjson_val* item = nullptr;
-
-        if (!yyjson_is_obj(sum)) invalid(path + ".sum", "must be an object");
-        yyjson_obj_foreach(sum, index, count, key, item) {
-            checkColumn(table, str(key), path + ".sum", false);
-            if (!yyjson_is_str(item) || !Cell::allowsSummary(find(table, str(key))->type, str(item))) invalid(path + ".sum", "'" + str(key) + "': this summary does not fit the column");
-        }
+    if (sum == nullptr) return;
+    if (!yyjson_is_obj(sum)) invalid(path + ".sum", "must be an object");
+    yyjson_obj_foreach(sum, index, count, key, item) {
+        checkColumn(table, str(key), path + ".sum", false);
+        if (!yyjson_is_str(item) || !Cell::allowsSummary(find(table, str(key))->type, str(item))) invalid(path + ".sum", "'" + str(key) + "': this summary does not fit the column");
     }
+}
+
+View readView(yyjson_val* json, const Table& table, const std::string& path)
+{
+    View view;
+    yyjson_val* id = member(json, "id");
+    yyjson_val* type = member(json, "type");
+    yyjson_val* name = member(json, "name");
+
+    if (!yyjson_is_obj(json)) invalid(path, "must be an object");
+    if (id == nullptr || !yyjson_is_str(id) || !isName(str(id), Limits::id)) invalid(path + ".id", "must be 1 to 64 letters, digits, '_' or '-'");
+    view.id = str(id);
+    if (name == nullptr) invalid(path + ".name", "is required");
+    textOrLang(name, path + ".name", Limits::choice, true);
+    if (type == nullptr || !yyjson_is_str(type) || std::find(VIEW_TYPES.begin(), VIEW_TYPES.end(), str(type)) == VIEW_TYPES.end()) invalid(path + ".type", "must be table, cards, kanban or calendar");
+    view.type = str(type);
+    readFilters(json, table, path, view);
+    readSorts(json, table, path, view);
+    readGroup(json, table, path, view);
+    checkTypedColumns(json, table, path);
+    checkColumnLists(json, table, path);
+    checkWidths(json, table, path);
+    checkSums(json, table, path);
     return view;
 }
 
@@ -366,6 +393,138 @@ std::string optionsJson(const Column& one)
 
     for (std::size_t i = 0; i < one.options.size(); i++) out += (i == 0 ? "" : ",") + Cell::quote(one.options[i]);
     return out + "]";
+}
+
+// ---------- Table write ---------- //
+// The members of the table that are neither its columns nor its views
+void checkHead(yyjson_val* root)
+{
+    yyjson_val* name = member(root, "name");
+    yyjson_val* icon = member(root, "icon");
+    yyjson_val* desc = member(root, "desc");
+
+    if (yyjson_obj_get(root, "rows") != nullptr) invalid("rows", "rows are records of their own (kind rows), not a member of the table");
+    if (name == nullptr) invalid("name", "is required");
+    textOrLang(name, "name", Limits::choice, true);
+    if (desc != nullptr) textOrLang(desc, "desc", DESC_MAX, false);
+    if (icon != nullptr && (!yyjson_is_str(icon) || !isName(str(icon), 32))) invalid("icon", "must be an icon name: letters, digits, '_' or '-'");
+}
+
+// The column as written: the members it has, `options` cleaned and always there for a choice
+std::string writtenColumn(yyjson_val* json, const Column& one)
+{
+    std::string out = "{";
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* key = nullptr;
+    yyjson_val* item = nullptr;
+    bool first = true;
+
+    yyjson_obj_foreach(json, index, count, key, item) {
+        if (str(key) == "options") continue;
+        out += (first ? "" : ",") + Cell::quote(str(key)) + ":" + raw(item);
+        first = false;
+    }
+    if (Cell::isChoice(one.type)) out += (first ? "" : ",") + std::string("\"options\":") + optionsJson(one);
+    return out + "}";
+}
+
+// Check the columns, add them to `out`, give the `columns` text to store
+std::string readColumns(yyjson_val* columns, Table& out)
+{
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* item = nullptr;
+    std::string text = "[";
+
+    if (columns == nullptr || !yyjson_is_arr(columns) || yyjson_arr_size(columns) == 0) invalid("columns", "must be a list of at least one column");
+    if (yyjson_arr_size(columns) > Limits::columns) over("columns", "over " + std::to_string(Limits::columns) + " columns");
+    yyjson_arr_foreach(columns, index, count, item) {
+        const std::string path = "columns[" + std::to_string(index) + "]";
+        Column one = readColumn(item, path, true);
+        yyjson_val* label = member(item, "name");
+
+        if (find(out, one.id) != nullptr) invalid(path + ".id", "'" + one.id + "' is used twice");
+        if (label == nullptr) invalid(path + ".name", "is required");
+        textOrLang(label, path + ".name", Limits::choice, true);
+        if (index == 0 && one.type != ColumnType::Text) column(path + ".type", "the title column is a text");
+        if (one.type == ColumnType::Relation && item != nullptr && yyjson_obj_get(item, "target") == nullptr) one.target = "pages";
+        out.columns.push_back(one);
+        text += (index == 0 ? "" : ",") + writtenColumn(item, one);
+    }
+    return text + "]";
+}
+
+// A table write keeps the title column, every stored column and its type
+void keptColumns(const Table& old, const Table& out)
+{
+    if (old.columns.empty() == false && out.columns[0].id != old.columns[0].id) column("columns[0]", "the title column cannot change");
+    for (const Column& before: old.columns) {
+        const Column* now = find(out, before.id);
+
+        if (now == nullptr) column("columns", "'" + before.id + "' cannot be removed by a table write: use DELETE .../columns/" + before.id);
+        if (now->type != before.type || (now->type == ColumnType::Relation && now->target != before.target)) column("columns", "'" + before.id + "' cannot change type by a table write: use POST .../columns/" + before.id + "/type");
+    }
+}
+
+// The view as written: its members, `filters` and `sorts` always there
+std::string writtenView(yyjson_val* json)
+{
+    std::string out = "{";
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* key = nullptr;
+    yyjson_val* item = nullptr;
+    bool first = true;
+
+    yyjson_obj_foreach(json, index, count, key, item) {
+        out += (first ? "" : ",") + Cell::quote(str(key)) + ":" + raw(item);
+        first = false;
+    }
+    if (yyjson_obj_get(json, "filters") == nullptr) out += std::string(",\"filters\":[]");
+    if (yyjson_obj_get(json, "sorts") == nullptr) out += std::string(",\"sorts\":[]");
+    return out + "}";
+}
+
+// Check the views against the columns of `out`, add them to it, give the `views` text to store
+std::string readViews(yyjson_val* views, Table& out)
+{
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* item = nullptr;
+    std::string text = "[";
+
+    if (views == nullptr || !yyjson_is_arr(views) || yyjson_arr_size(views) == 0) invalid("views", "must be a list of at least one view");
+    if (yyjson_arr_size(views) > Limits::views) over("views", "over " + std::to_string(Limits::views) + " views");
+    yyjson_arr_foreach(views, index, count, item) {
+        const std::string path = "views[" + std::to_string(index) + "]";
+        View view = readView(item, out, path);
+
+        if (std::any_of(out.views.begin(), out.views.end(), [&view](const View& other) {return other.id == view.id;})) invalid(path + ".id", "'" + view.id + "' is used twice");
+        out.views.push_back(view);
+        text += (index == 0 ? "" : ",") + writtenView(item);
+    }
+    return text + "]";
+}
+
+// The table as written: its members in order, `columns` and `views` cleaned
+std::string writtenTable(yyjson_val* root, const std::string& columnsText, const std::string& viewsText)
+{
+    std::string out = "{";
+    std::size_t index = 0;
+    std::size_t count = 0;
+    yyjson_val* key = nullptr;
+    yyjson_val* item = nullptr;
+    bool first = true;
+
+    yyjson_obj_foreach(root, index, count, key, item) {
+        const std::string name = str(key);
+
+        out += (first ? "" : ",") + Cell::quote(name) + ":";
+        out += name == "columns" ? columnsText : name == "views" ? viewsText : raw(item);
+        first = false;
+    }
+    return out + "}";
 }
 
 }
@@ -414,94 +573,15 @@ xnote::notebook::tables::Table xnote::notebook::tables::TableCheck::parse(const 
 std::string xnote::notebook::tables::TableCheck::table(const std::string_view json, const Table* old, Table& out)
 {
     Doc doc(json, Limits::table);
-    yyjson_val* columns = member(doc.root, "columns");
-    yyjson_val* views = member(doc.root, "views");
-    yyjson_val* name = member(doc.root, "name");
-    yyjson_val* icon = member(doc.root, "icon");
-    yyjson_val* desc = member(doc.root, "desc");
-    std::size_t index = 0;
-    std::size_t count = 0;
-    yyjson_val* item = nullptr;
-    yyjson_val* key = nullptr;
-    std::string result = "{";
-    std::string columnsText = "[";
-    std::string viewsText = "[";
-    bool first = true;
 
     out = Table();
-    if (yyjson_obj_get(doc.root, "rows") != nullptr) invalid("rows", "rows are records of their own (kind rows), not a member of the table");
-    if (name == nullptr) invalid("name", "is required");
-    textOrLang(name, "name", Limits::choice, true);
-    if (desc != nullptr) textOrLang(desc, "desc", DESC_MAX, false);
-    if (icon != nullptr && (!yyjson_is_str(icon) || !isName(str(icon), 32))) invalid("icon", "must be an icon name: letters, digits, '_' or '-'");
-    if (columns == nullptr || !yyjson_is_arr(columns) || yyjson_arr_size(columns) == 0) invalid("columns", "must be a list of at least one column");
-    if (yyjson_arr_size(columns) > Limits::columns) over("columns", "over " + std::to_string(Limits::columns) + " columns");
-    yyjson_arr_foreach(columns, index, count, item) {
-        const std::string path = "columns[" + std::to_string(index) + "]";
-        Column one = readColumn(item, path, true);
-        yyjson_val* label = member(item, "name");
-        std::size_t at = 0;
-        std::size_t total = 0;
-        bool firstMember = true;
+    checkHead(doc.root);
+    const std::string columnsText = readColumns(member(doc.root, "columns"), out);
 
-        if (find(out, one.id) != nullptr) invalid(path + ".id", "'" + one.id + "' is used twice");
-        if (label == nullptr) invalid(path + ".name", "is required");
-        textOrLang(label, path + ".name", Limits::choice, true);
-        if (index == 0 && one.type != ColumnType::Text) column(path + ".type", "the title column is a text");
-        if (one.type == ColumnType::Relation && item != nullptr && yyjson_obj_get(item, "target") == nullptr) one.target = "pages";
-        out.columns.push_back(one);
-        // the column as written: the members it has, `options` cleaned and always there for a choice
-        columnsText += (index == 0 ? "" : ",") + std::string("{");
-        yyjson_obj_foreach(item, at, total, key, label) {
-            if (str(key) == "options") continue;
-            columnsText += (firstMember ? "" : ",") + Cell::quote(str(key)) + ":" + raw(label);
-            firstMember = false;
-        }
-        if (Cell::isChoice(one.type)) columnsText += (firstMember ? "" : ",") + std::string("\"options\":") + optionsJson(one);
-        columnsText += "}";
-    }
-    columnsText += "]";
-    if (old != nullptr) {
-        if (old->columns.empty() == false && out.columns[0].id != old->columns[0].id) column("columns[0]", "the title column cannot change");
-        for (const Column& before: old->columns) {
-            const Column* now = find(out, before.id);
+    if (old != nullptr) keptColumns(*old, out);
+    const std::string viewsText = readViews(member(doc.root, "views"), out);
+    const std::string result = writtenTable(doc.root, columnsText, viewsText);
 
-            if (now == nullptr) column("columns", "'" + before.id + "' cannot be removed by a table write: use DELETE .../columns/" + before.id);
-            if (now->type != before.type || (now->type == ColumnType::Relation && now->target != before.target)) column("columns", "'" + before.id + "' cannot change type by a table write: use POST .../columns/" + before.id + "/type");
-        }
-    }
-    if (views == nullptr || !yyjson_is_arr(views) || yyjson_arr_size(views) == 0) invalid("views", "must be a list of at least one view");
-    if (yyjson_arr_size(views) > Limits::views) over("views", "over " + std::to_string(Limits::views) + " views");
-    yyjson_arr_foreach(views, index, count, item) {
-        const std::string path = "views[" + std::to_string(index) + "]";
-        View view = readView(item, out, path);
-        std::size_t at = 0;
-        std::size_t total = 0;
-        yyjson_val* label = nullptr;
-        bool firstMember = true;
-
-        if (std::any_of(out.views.begin(), out.views.end(), [&view](const View& other) {return other.id == view.id;})) invalid(path + ".id", "'" + view.id + "' is used twice");
-        out.views.push_back(view);
-        viewsText += (index == 0 ? "" : ",") + std::string("{");
-        yyjson_obj_foreach(item, at, total, key, label) {
-            viewsText += (firstMember ? "" : ",") + Cell::quote(str(key)) + ":" + raw(label);
-            firstMember = false;
-        }
-        if (yyjson_obj_get(item, "filters") == nullptr) viewsText += std::string(",\"filters\":[]");
-        if (yyjson_obj_get(item, "sorts") == nullptr) viewsText += std::string(",\"sorts\":[]");
-        viewsText += "}";
-    }
-    viewsText += "]";
-    // the table as written: its members in order, `columns` and `views` cleaned
-    index = 0;
-    yyjson_obj_foreach(doc.root, index, count, key, item) {
-        const std::string name_ = str(key);
-
-        result += (first ? "" : ",") + Cell::quote(name_) + ":";
-        result += name_ == "columns" ? columnsText : name_ == "views" ? viewsText : raw(item);
-        first = false;
-    }
-    result += "}";
     if (result.size() > Limits::table) over("data", "over " + std::to_string(Limits::table) + " bytes");
     return result;
 }

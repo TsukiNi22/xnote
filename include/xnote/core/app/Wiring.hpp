@@ -43,8 +43,8 @@ File Description:
     #include "../../net/http/CurlClient.hpp"             // xnote::net::http::CurlClient
     #include "../../install/BaseCatalog.hpp"             // xnote::install::BaseCatalog
     #include "../../net/tor/TorService.hpp"              // xnote::net::tor::TorService
-    #include "../../server/IAssets.hpp"               // xnote::server::IAssets
     #include "../../server/e2e/Remote.hpp"               // xnote::server::e2e::Remote
+    #include "../../server/IAssets.hpp"                  // xnote::server::IAssets
     #include "../../server/Server.hpp"                   // xnote::server::Server
     #include "../base/BaseOpener.hpp"                    // xnote::core::BaseOpener
     #include "../../osint/Tools.hpp"                     // xnote::osint::ToolRunner
@@ -71,6 +71,10 @@ class Wiring {
 
         // ---------- Pre-Function -------- //
         _cold void serveRemote_(void); // the server mode asked on the command line, after the start
+        _cold _nodiscard xnote::guard::WipeSteps wipeSteps_(std::function<void(void)> stop); // what a wipe does, in the order of the guard
+        _cold void openLaunchBase_(const xnote::core::Options& options); // the base of the command line or the demo
+        _cold void serveWeb_(void); // the web UI, the guard's eye on the requests and the listener of the server mode
+        _cold void installApi_(const xnote::core::Options& options); // the API on the base and the catalog
 
     public:
         const std::shared_ptr<xnote::server::IAssets> assets; // the web UI, given by the application

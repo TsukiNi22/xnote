@@ -153,6 +153,33 @@ std::vector<std::string> folded_tags(const Row& row)
     return out;
 }
 
+// One neighbour of the source: its title in lang, what it shares with it; `closeness` = its BM25 over the best one
+xnote::search::complete::Related related_of(const Row& row, const std::string& lang, const std::vector<std::string>& terms, const std::vector<std::string>& tags, const double closeness)
+{
+    const std::vector<xnote::search::Doc> docs = xnote::search::Extract::rows(row.kind, row.id, row.data, row.parent);
+    std::unordered_set<std::string> tokens;
+    xnote::search::complete::Related related;
+    std::size_t shared = 0;
+
+    for (const std::string& tag: folded_tags(row))
+        shared += std::find(tags.begin(), tags.end(), tag) != tags.end() ? 1 : 0;
+    related.kind = row.kind;
+    related.id = row.id;
+    related.rev = row.rev;
+    related.updated = row.updated;
+    related.tags = xnote::search::Extract::tags(row.kind, row.data, row.parent);
+    for (const xnote::search::Doc& doc: docs) {
+        if (related.title.empty() || doc.lang == lang) related.title = doc.fields[0];
+        for (const std::string& field: doc.fields)
+            for (const std::string& token: xnote::search::Text::tokens(field))
+                tokens.insert(token);
+    }
+    for (const std::string& term: terms)
+        if (tokens.contains(term)) related.shared.push_back(term);
+    related.score = 0.75 * std::clamp(closeness, 0.0, 1.0) + 0.25 * static_cast<double>(std::min<std::size_t>(shared, XNOTE_RELATED_SHARED)) / XNOTE_RELATED_SHARED;
+    return related;
+}
+
 }
 
 /* ------------------------------- related ------------------------------- */
@@ -173,7 +200,7 @@ xnote::search::complete::RelatedList xnote::search::complete::Similar::related(c
         if (!source.step()) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageNotFound);
         const Row self = read_row(source);
         const std::int64_t seq = source.integer(6);
-        std::vector<std::string> mine = folded_tags(self);
+        const std::vector<std::string> mine = folded_tags(self);
 
         for (const xnote::search::Doc& doc: xnote::search::Extract::rows(self.kind, self.id, self.data, self.parent)) {
             std::unordered_set<std::string> seen;
@@ -197,29 +224,7 @@ xnote::search::complete::RelatedList xnote::search::complete::Similar::related(c
             fetch.reset();
             fetch.bind(1, neighbour.seq);
             if (!fetch.step()) continue;
-            const Row row = read_row(fetch);
-            const std::vector<xnote::search::Doc> docs = xnote::search::Extract::rows(row.kind, row.id, row.data, row.parent);
-            std::unordered_set<std::string> tokens;
-            xnote::search::complete::Related related;
-            std::size_t shared = 0;
-
-            for (const std::string& tag: folded_tags(row))
-                shared += std::find(mine.begin(), mine.end(), tag) != mine.end() ? 1 : 0;
-            related.kind = row.kind;
-            related.id = row.id;
-            related.rev = row.rev;
-            related.updated = row.updated;
-            related.tags = xnote::search::Extract::tags(row.kind, row.data, row.parent);
-            for (const xnote::search::Doc& doc: docs) {
-                if (related.title.empty() || doc.lang == lang) related.title = doc.fields[0];
-                for (const std::string& field: doc.fields)
-                    for (const std::string& token: xnote::search::Text::tokens(field))
-                        tokens.insert(token);
-            }
-            for (const std::string& term: out.terms)
-                if (tokens.contains(term)) related.shared.push_back(term);
-            related.score = 0.75 * std::clamp(neighbour.bm25 / best, 0.0, 1.0) + 0.25 * static_cast<double>(std::min<std::size_t>(shared, XNOTE_RELATED_SHARED)) / XNOTE_RELATED_SHARED;
-            out.results.push_back(std::move(related));
+            out.results.push_back(related_of(read_row(fetch), lang, out.terms, mine, neighbour.bm25 / best));
         }
         std::stable_sort(out.results.begin(), out.results.end(), [](const xnote::search::complete::Related& a, const xnote::search::complete::Related& b) {return a.score > b.score;});
         if (out.results.size() > limit) out.results.resize(limit);

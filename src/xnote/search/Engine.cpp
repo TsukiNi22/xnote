@@ -107,6 +107,77 @@ std::vector<Term> prefix_terms(sqlite3* db, const std::string& prefix, const std
     return out;
 }
 
+// Substrings, through the trigrams of the vocabulary
+void add_substrings(sqlite3* db, const std::string& word, Expansion& out)
+{
+    xnote::storage::Statement statement(db, "SELECT t.term FROM search_grams g JOIN search_terms t ON t.id = g.rowid WHERE search_grams MATCH ?1 ORDER BY t.df DESC LIMIT 40");
+
+    statement.bind(1, xnote::search::fts::quote(word));
+    while (statement.step() && out.substrings.size() < 32) {
+        const std::string term = statement.text(0);
+
+        if (!term.starts_with(word)) out.substrings.push_back(term);
+    }
+}
+
+// Typos: trigram candidates, kept by the c2dmp similarity of the POC (w: the word in UTF-32)
+void add_typos(sqlite3* db, const std::string& word, const std::u32string& w, Expansion& out)
+{
+    std::string grams;
+    std::vector<std::pair<std::size_t, Term>> near;
+
+    for (std::size_t i = 0; i + 3 <= w.size(); ++i)
+        grams += (grams.empty() ? "" : " OR ") + xnote::search::fts::quote(xnote::search::Text::toUtf8(std::u32string_view(w).substr(i, 3)));
+    xnote::storage::Statement statement(db, "SELECT t.term, t.df FROM (SELECT rowid AS id, rank AS r FROM search_grams WHERE search_grams MATCH ?1 ORDER BY rank LIMIT 200) g JOIN search_terms t ON t.id = g.id");
+
+    statement.bind(1, grams);
+    while (statement.step()) {
+        const std::string term = statement.text(0);
+        const std::u32string candidate = xnote::search::Text::toU32(term);
+
+        if (term == word || xnote::search::Match::similarity(w, candidate) < xnote::search::Match::FUZZY_MIN) continue;
+        near.push_back({xnote::search::Text::damerau(w, candidate, 3), {term, static_cast<std::size_t>(statement.integer(1))}}); // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
+    }
+    std::sort(near.begin(), near.end(), [](const std::pair<std::size_t, Term>& a, const std::pair<std::size_t, Term>& b) {return a.first != b.first ? a.first < b.first : a.second.df != b.second.df ? a.second.df > b.second.df : a.second.term < b.second.term;});
+    for (std::size_t i = 0; i < near.size() && i < 8; ++i)
+        out.typos.push_back(near[i].second.term);
+}
+
+void add_sounds(sqlite3* db, const std::string& word, Expansion& out)
+{
+    const std::string key = xnote::search::Text::phonetic(word);
+
+    if (key.size() < 2) return;
+    xnote::storage::Statement sounds(db, "SELECT term FROM search_terms WHERE phon = ?1 AND term <> ?2 ORDER BY df DESC, term LIMIT 6");
+
+    sounds.bind(1, key);
+    sounds.bind(2, word);
+    while (sounds.step())
+        out.sounds.push_back(sounds.text(0));
+}
+
+// Glued words: the best split in two terms
+void add_glued(sqlite3* db, const std::u32string& w, Expansion& out)
+{
+    double best = -1;
+
+    for (std::size_t k = 2; k + 2 <= w.size(); ++k) {
+        const std::string left = xnote::search::Text::toUtf8(std::u32string_view(w).substr(0, k));
+        const std::string right = xnote::search::Text::toUtf8(std::u32string_view(w).substr(k));
+        const std::int64_t dl = df_of(db, left);
+        const std::int64_t dr = dl > 0 ? df_of(db, right) : 0;
+
+        if (dl > 0 && dr > 0) {
+            const double score = static_cast<double>(std::min(k, w.size() - k)) + std::log(1.0 + static_cast<double>(dl + dr));
+
+            if (score > best) {
+                best = score;
+                out.glued = {left, right};
+            }
+        }
+    }
+}
+
 Expansion expand(sqlite3* db, const std::string& word)
 {
     Expansion out;
@@ -116,65 +187,12 @@ Expansion expand(sqlite3* db, const std::string& word)
     out.known = df_of(db, word) > 0;
     for (const Term& term: prefix_terms(db, word, 24, false))
         out.prefixes.push_back(term.term);
-    if (w.size() >= 3) { // substrings, through the trigrams of the vocabulary
-        xnote::storage::Statement statement(db, "SELECT t.term FROM search_grams g JOIN search_terms t ON t.id = g.rowid WHERE search_grams MATCH ?1 ORDER BY t.df DESC LIMIT 40");
-
-        statement.bind(1, xnote::search::fts::quote(word));
-        while (statement.step() && out.substrings.size() < 32) {
-            const std::string term = statement.text(0);
-
-            if (!term.starts_with(word)) out.substrings.push_back(term);
-        }
+    if (w.size() >= 3) add_substrings(db, word, out);
+    if (w.size() >= 3 && !digits_only(word)) {
+        add_typos(db, word, w, out);
+        add_sounds(db, word, out);
     }
-    if (w.size() >= 3 && !digits_only(word)) { // typos: trigram candidates, kept by the c2dmp similarity of the POC
-        std::string grams;
-        std::vector<std::pair<std::size_t, Term>> near;
-
-        for (std::size_t i = 0; i + 3 <= w.size(); ++i)
-            grams += (grams.empty() ? "" : " OR ") + xnote::search::fts::quote(xnote::search::Text::toUtf8(std::u32string_view(w).substr(i, 3)));
-        xnote::storage::Statement statement(db, "SELECT t.term, t.df FROM (SELECT rowid AS id, rank AS r FROM search_grams WHERE search_grams MATCH ?1 ORDER BY rank LIMIT 200) g JOIN search_terms t ON t.id = g.id");
-
-        statement.bind(1, grams);
-        while (statement.step()) {
-            const std::string term = statement.text(0);
-            const std::u32string candidate = xnote::search::Text::toU32(term);
-
-            if (term == word || xnote::search::Match::similarity(w, candidate) < xnote::search::Match::FUZZY_MIN) continue;
-            near.push_back({xnote::search::Text::damerau(w, candidate, 3), {term, static_cast<std::size_t>(statement.integer(1))}}); // xstyle: ignore LU-DISTANCE (not a distance between two points of a vector type)
-        }
-        std::sort(near.begin(), near.end(), [](const std::pair<std::size_t, Term>& a, const std::pair<std::size_t, Term>& b) {return a.first != b.first ? a.first < b.first : a.second.df != b.second.df ? a.second.df > b.second.df : a.second.term < b.second.term;});
-        for (std::size_t i = 0; i < near.size() && i < 8; ++i)
-            out.typos.push_back(near[i].second.term);
-        const std::string key = xnote::search::Text::phonetic(word);
-
-        if (key.size() >= 2) {
-            xnote::storage::Statement sounds(db, "SELECT term FROM search_terms WHERE phon = ?1 AND term <> ?2 ORDER BY df DESC, term LIMIT 6");
-
-            sounds.bind(1, key);
-            sounds.bind(2, word);
-            while (sounds.step())
-                out.sounds.push_back(sounds.text(0));
-        }
-    }
-    if (!out.known && w.size() >= 5) { // glued words: the best split in two terms
-        double best = -1;
-
-        for (std::size_t k = 2; k + 2 <= w.size(); ++k) {
-            const std::string left = xnote::search::Text::toUtf8(std::u32string_view(w).substr(0, k));
-            const std::string right = xnote::search::Text::toUtf8(std::u32string_view(w).substr(k));
-            const std::int64_t dl = df_of(db, left);
-            const std::int64_t dr = dl > 0 ? df_of(db, right) : 0;
-
-            if (dl > 0 && dr > 0) {
-                const double score = static_cast<double>(std::min(k, w.size() - k)) + std::log(1.0 + static_cast<double>(dl + dr));
-
-                if (score > best) {
-                    best = score;
-                    out.glued = {left, right};
-                }
-            }
-        }
-    }
+    if (!out.known && w.size() >= 5) add_glued(db, w, out);
     return out;
 }
 
@@ -524,6 +542,97 @@ xnote::search::Status light_status(sqlite3* db, const bool read_only)
     return out;
 }
 
+bool wanted(const std::vector<std::string>& kinds, const std::string& kind)
+{
+    return kinds.empty() || std::find(kinds.begin(), kinds.end(), kind) != kinds.end();
+}
+
+// Few matches: every one is scored, so the total and the facets are exact
+void score_every(sqlite3* db, Scorer& scorer, const std::string& match, const std::vector<std::string>& kinds, xnote::search::Results& out, std::vector<Result>& all)
+{
+    for (const Candidate& candidate: candidates(db, match, {}, out.lang, XNOTE_SEARCH_EXACT_MAX * XNOTE_SEARCH_SLOTS)) {
+        std::optional<Result> result = scorer.score(candidate, true);
+
+        if (!result) continue;
+        ++out.facets.kinds[result->kind];
+        if (wanted(kinds, result->kind)) all.push_back(std::move(*result));
+    }
+}
+
+// Many matches: passes, strongest first, until the page is full; the total and the facets come from the counts
+void score_passes(sqlite3* db, Scorer& scorer, const std::vector<Expansion>& expansions, const Parsed& parsed, const xnote::search::Query& query, const std::vector<std::string>& kinds, const std::map<std::string, std::size_t>& counts, xnote::search::Results& out, std::vector<Result>& all)
+{
+    const std::size_t need = query.group ? XNOTE_SEARCH_PAGES_MAX : std::min<std::size_t>(query.offset + query.limit + 1, XNOTE_SEARCH_PAGES_MAX + 1);
+    std::unordered_set<std::int64_t> seen;
+
+    out.facets.kinds = counts;
+    for (int pass = 1; pass <= 4 && all.size() < need; ++pass) {
+        for (const Candidate& candidate: candidates(db, expression(expansions, parsed, pass), kinds, out.lang, (need + XNOTE_SEARCH_EXTRA) * 2)) {
+            if (!seen.insert(candidate.seq).second) continue;
+            std::optional<Result> result = scorer.score(candidate, pass == 4);
+
+            if (result) all.push_back(std::move(*result));
+        }
+    }
+    for (const auto &[kind, n]: counts)
+        if (wanted(kinds, kind)) out.total += n;
+}
+
+// OR fallback: the records holding most of the words
+void or_fallback(sqlite3* db, Scorer& scorer, const std::vector<Expansion>& expansions, const Parsed& parsed, const std::vector<std::string>& kinds, xnote::search::Results& out, std::vector<Result>& all)
+{
+    std::vector<std::pair<std::size_t, Result>> some;
+
+    for (const Candidate& candidate: candidates(db, expression(expansions, parsed, 3, " OR "), kinds, out.lang, XNOTE_SEARCH_FALLBACK * 4)) {
+        std::string words;
+        std::size_t found = 0;
+
+        for (const std::string& word: parsed.words) {
+            if (!scorer.score(candidate, true, word)) continue;
+            words += (words.empty() ? "" : " ") + word;
+            ++found;
+        }
+        if (found == 0) continue;
+        std::optional<Result> result = scorer.score(candidate, true, words);
+        if (result) some.push_back({found, std::move(*result)});
+        if (some.size() >= XNOTE_SEARCH_FALLBACK) break;
+    }
+    std::stable_sort(some.begin(), some.end(), [](const std::pair<std::size_t, Result>& a, const std::pair<std::size_t, Result>& b) {return a.first != b.first ? a.first > b.first : better(a.second, b.second);});
+    for (std::pair<std::size_t, Result>& item: some)
+        all.push_back(std::move(item.second));
+    out.orFallback = !all.empty();
+    if (out.orFallback) {
+        out.facets.kinds.clear();
+        for (const Result& result: all)
+            ++out.facets.kinds[result.kind];
+    }
+}
+
+// The ordered results moved into the groups or into the page of the query
+void fill_results(const xnote::search::Query& query, const bool exact, std::vector<Result>& all, xnote::search::Results& out)
+{
+    if (query.group) {
+        std::map<std::string, std::size_t> index;
+
+        for (Result& result: all) {
+            if (!index.contains(result.kind)) {
+                index[result.kind] = out.groups.size();
+                out.groups.push_back({result.kind, exact ? 0 : out.facets.kinds[result.kind], {}});
+            }
+            xnote::search::Group& slot = out.groups[index[result.kind]];
+
+            if (exact) ++slot.count;
+            if (slot.results.size() < query.perGroup) slot.results.push_back(std::move(result));
+        }
+        return;
+    }
+    const std::size_t end = std::min({all.size(), query.offset + query.limit, static_cast<std::size_t>(XNOTE_SEARCH_PAGES_MAX)});
+
+    for (std::size_t i = query.offset; i < end; ++i)
+        out.results.push_back(std::move(all[i]));
+    out.more = end < all.size() && end < XNOTE_SEARCH_PAGES_MAX;
+}
+
 }
 
 /* ------------------------------- parse ------------------------------- */
@@ -609,86 +718,21 @@ xnote::search::Results xnote::search::Engine::search(const xnote::search::Query&
         const std::string fix = suggestion_of(expansions, parsed, changed);
 
         if (changed) scorer.setAlternate(fix);
-        const std::function<bool(const std::string&)> wanted = [&](const std::string& kind) {return kinds.empty() || std::find(kinds.begin(), kinds.end(), kind) != kinds.end();};
-
         for (const auto &[kind, n]: counts)
             matched += n;
         exact = matched <= XNOTE_SEARCH_EXACT_MAX;
-        if (exact) { // every match scored: exact total and facets
-            for (const Candidate& candidate: candidates(db, expression(expansions, parsed, 4), {}, out.lang, XNOTE_SEARCH_EXACT_MAX * XNOTE_SEARCH_SLOTS)) {
-                std::optional<Result> result = scorer.score(candidate, true);
-
-                if (!result) continue;
-                ++out.facets.kinds[result->kind];
-                if (wanted(result->kind)) all.push_back(std::move(*result));
-            }
-        } else { // passes, strongest first, until the page is full
-            const std::size_t need = query.group ? XNOTE_SEARCH_PAGES_MAX : std::min<std::size_t>(query.offset + query.limit + 1, XNOTE_SEARCH_PAGES_MAX + 1);
-            std::unordered_set<std::int64_t> seen;
-
-            out.facets.kinds = counts;
-            for (int pass = 1; pass <= 4 && all.size() < need; ++pass) {
-                for (const Candidate& candidate: candidates(db, expression(expansions, parsed, pass), kinds, out.lang, (need + XNOTE_SEARCH_EXTRA) * 2)) {
-                    if (!seen.insert(candidate.seq).second) continue;
-                    std::optional<Result> result = scorer.score(candidate, pass == 4);
-
-                    if (result) all.push_back(std::move(*result));
-                }
-            }
-            for (const auto &[kind, n]: counts)
-                if (wanted(kind)) out.total += n;
+        if (exact) score_every(db, scorer, expression(expansions, parsed, 4), kinds, out, all);
+        else {
+            score_passes(db, scorer, expansions, parsed, query, kinds, counts, out, all);
             out.approx = matched > XNOTE_SEARCH_COUNT_MAX;
         }
-        if (all.empty() && parsed.words.size() >= 2) { // OR fallback: the records holding most of the words
-            std::vector<std::pair<std::size_t, Result>> some;
-
-            for (const Candidate& candidate: candidates(db, expression(expansions, parsed, 3, " OR "), kinds, out.lang, XNOTE_SEARCH_FALLBACK * 4)) {
-                std::string words;
-                std::size_t found = 0;
-
-                for (const std::string& word: parsed.words) {
-                    if (!scorer.score(candidate, true, word)) continue;
-                    words += (words.empty() ? "" : " ") + word;
-                    ++found;
-                }
-                if (found == 0) continue;
-                std::optional<Result> result = scorer.score(candidate, true, words);
-                if (result) some.push_back({found, std::move(*result)});
-                if (some.size() >= XNOTE_SEARCH_FALLBACK) break;
-            }
-            std::stable_sort(some.begin(), some.end(), [](const std::pair<std::size_t, Result>& a, const std::pair<std::size_t, Result>& b) {return a.first != b.first ? a.first > b.first : better(a.second, b.second);});
-            for (std::pair<std::size_t, Result>& item: some)
-                all.push_back(std::move(item.second));
-            out.orFallback = !all.empty();
-            if (out.orFallback) {
-                out.facets.kinds.clear();
-                for (const Result& result: all)
-                    ++out.facets.kinds[result.kind];
-                exact = true;
-            }
+        if (all.empty() && parsed.words.size() >= 2) {
+            or_fallback(db, scorer, expansions, parsed, kinds, out, all);
+            exact = exact || out.orFallback;
         } else std::stable_sort(all.begin(), all.end(), better);
         if (exact) out.total = all.size();
         out.facets.tags = tag_facets(all);
-        if (query.group) {
-            std::map<std::string, std::size_t> index;
-
-            for (Result& result: all) {
-                if (!index.contains(result.kind)) {
-                    index[result.kind] = out.groups.size();
-                    out.groups.push_back({result.kind, exact ? 0 : out.facets.kinds[result.kind], {}});
-                }
-                xnote::search::Group& slot = out.groups[index[result.kind]];
-
-                if (exact) ++slot.count;
-                if (slot.results.size() < query.perGroup) slot.results.push_back(std::move(result));
-            }
-        } else {
-            const std::size_t end = std::min({all.size(), query.offset + query.limit, static_cast<std::size_t>(XNOTE_SEARCH_PAGES_MAX)});
-
-            for (std::size_t i = query.offset; i < end; ++i)
-                out.results.push_back(std::move(all[i]));
-            out.more = end < all.size() && end < XNOTE_SEARCH_PAGES_MAX;
-        }
+        fill_results(query, exact, all, out);
         out.hasSuggestion = changed;
         if (changed) out.suggestion = fix;
         if (parsed.partial && !expansions.empty() && !expansions.back().prefixes.empty()) out.completion = expansions.back().prefixes[0].substr(expansions.back().word.size());

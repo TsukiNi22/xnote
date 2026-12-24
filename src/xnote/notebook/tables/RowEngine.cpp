@@ -40,9 +40,11 @@ using xnote::notebook::tables::ColumnType;
 using xnote::notebook::tables::Filter;
 using xnote::notebook::tables::Limits;
 using xnote::notebook::tables::Row;
+using xnote::notebook::tables::RowQuery;
 using xnote::notebook::tables::Sort;
 using xnote::notebook::tables::Table;
 using xnote::notebook::tables::Value;
+using xnote::notebook::tables::View;
 
 // ---------- Errors ---------- //
 [[noreturn]] void query(const std::string_view rule)
@@ -437,6 +439,137 @@ std::string summarize(const Column& column, const std::vector<const Row*>& rows,
     return "null";
 }
 
+// ---------- Steps of a query ---------- //
+// The view asked for, nullptr when none is
+const View* viewOf(const Table& table, const std::string& id)
+{
+    const View* view = nullptr;
+
+    if (id.empty()) return view;
+    for (const View& one: table.views)
+        if (one.id == id) view = &one;
+    if (view == nullptr) query("unknown view '" + id + "'");
+    return view;
+}
+
+// The folded words of q
+std::vector<std::string> searchWords(const std::string& q)
+{
+    std::vector<std::string> words;
+
+    if (q.size() > Limits::query) query("q is over " + std::to_string(Limits::query) + " bytes");
+    const std::string folded = Cell::fold(q);
+    std::size_t from = 0;
+
+    while (from < folded.size()) {
+        const std::size_t at = folded.find(' ', from);
+
+        words.push_back(folded.substr(from, at == std::string::npos ? std::string::npos : at - from));
+        if (at == std::string::npos) break;
+        from = at + 1;
+    }
+    if (words.size() > Limits::words) query("over " + std::to_string(Limits::words) + " words in q");
+    return words;
+}
+
+// The column the rows are grouped by, nullptr without a group
+const Column* groupColumnOf(const Table& table, const std::string& group)
+{
+    if (group.empty()) return nullptr;
+    const Column* column = find(table, group);
+
+    if (column == nullptr) unknown(group);
+    if (!Cell::canGroup(column->type)) query("a " + Cell::typeName(column->type) + " column cannot group");
+    return column;
+}
+
+// The shown columns and the summaries asked must fit the table
+void checkAsked(const Table& table, const RowQuery& request)
+{
+    for (const std::string& col: request.cols)
+        if (find(table, col) == nullptr) unknown(col);
+    for (const std::pair<std::string, std::string>& sum: request.sums) {
+        const Column* column = find(table, sum.first);
+
+        if (column == nullptr) unknown(sum.first);
+        if (!Cell::allowsSummary(column->type, sum.second)) query("the summary '" + sum.second + "' does not fit a " + Cell::typeName(column->type) + " column");
+    }
+}
+
+// Every search word is in the texts of the row
+bool holdsWords(const Table& table, const Row& row, const std::vector<std::string>& words, const std::string& lang, const xnote::notebook::tables::Labels& labels)
+{
+    std::string hay;
+
+    for (const Column& column: table.columns) {
+        const auto found = row.cells.find(column.id);
+
+        if (found == row.cells.end()) continue;
+        if (found->second.kind == Value::Kind::Lang) {
+            for (const std::pair<const std::string, std::string>& entry: found->second.langs) hay += Cell::fold(entry.second) + "\n";
+        } else hay += Cell::fold(Cell::text(column, found->second, lang, labels)) + "\n";
+    }
+    return std::all_of(words.begin(), words.end(), [&hay](const std::string& word) {return hay.find(word) != std::string::npos;});
+}
+
+// The rows that pass every filter and hold every word, in their order
+std::vector<const Row*> keptRows(const Table& table, const std::vector<Row>& rows, const std::vector<Compiled>& filters, const std::vector<std::string>& words, const std::string& lang, const xnote::notebook::tables::Labels& labels)
+{
+    std::vector<const Row*> kept;
+
+    for (const Row& row: rows) {
+        bool keep = std::all_of(filters.begin(), filters.end(), [&](const Compiled& one) {return matches(one, row, lang);});
+
+        if (keep && !words.empty()) keep = holdsWords(table, row, words, lang, labels);
+        if (keep) kept.push_back(&row);
+    }
+    return kept;
+}
+
+// Count the groups of the answer; with a key, keep the rows of that lane only
+void groupRows(const Column& column, const std::optional<std::string>& key, std::vector<const Row*>& kept, xnote::notebook::tables::RowAnswer& answer)
+{
+    answer.grouped = true;
+    for (const std::string& name: orderOf(column, kept)) {
+        xnote::notebook::tables::RowGroup one;
+
+        one.key = name;
+        for (const Row* row: kept) {
+            const std::vector<std::string> keys = keysOf(column, *row);
+
+            if (std::find(keys.begin(), keys.end(), name) != keys.end()) one.count++;
+        }
+        answer.groups.push_back(one);
+    }
+    if (!key) return;
+    std::vector<const Row*> lane;
+
+    for (const Row* row: kept) {
+        const std::vector<std::string> keys = keysOf(column, *row);
+
+        if (std::find(keys.begin(), keys.end(), *key) != keys.end()) lane.push_back(row);
+    }
+    kept = lane;
+}
+
+// The record of a row as answered: the title and the asked columns only, every cell when none is asked
+xnote::storage::Record shownRecord(const Table& table, const Row& row, const std::vector<std::string>& cols)
+{
+    xnote::storage::Record record = row.record;
+    std::string cells;
+
+    if (cols.empty()) return record;
+    for (const Column& column: table.columns) {
+        const auto found = row.cells.find(column.id);
+        const bool asked = std::find(cols.begin(), cols.end(), column.id) != cols.end() || column.id == table.columns[0].id;
+
+        if (!asked || found == row.cells.end()) continue;
+        cells += (cells.empty() ? "" : ",") + Cell::quote(column.id) + ":" + Cell::json(found->second);
+    }
+    record.data = "{\"table\":" + Cell::quote(table.id) + ",\"cells\":{" + cells + "}}";
+    return record;
+}
+
 }
 
 // ---------- Parameters ---------- //
@@ -485,77 +618,25 @@ std::string xnote::notebook::tables::RowEngine::addDays(const std::string_view d
 xnote::notebook::tables::RowAnswer xnote::notebook::tables::RowEngine::run(const Table& table, const std::vector<Row>& rows, const RowQuery& request, const xnote::notebook::tables::Labels& labels, const std::uint64_t tableRev)
 {
     RowAnswer answer;
-    const View* view = nullptr;
-    std::vector<Filter> filters;
-    std::vector<Sort> sorts;
     std::vector<Compiled> compiled;
-    std::vector<const Row*> kept;
     std::string group = request.group;
     const std::string today = request.today.empty() ? Cell::today() : request.today;
-    std::vector<std::string> words;
 
     if (request.limit < 1 || request.limit > 1000) query("limit is 1 to 1000");
     if (!request.today.empty() && !Cell::isDay(request.today)) query("today is a date YYYY-MM-DD");
-    if (!request.view.empty()) {
-        for (const View& one: table.views)
-            if (one.id == request.view) view = &one;
-        if (view == nullptr) query("unknown view '" + request.view + "'");
-    }
-    filters = request.filters ? *request.filters : (view != nullptr ? view->filters : std::vector<Filter>());
-    sorts = request.sorts ? *request.sorts : (view != nullptr ? view->sorts : std::vector<Sort>());
+    const View* view = viewOf(table, request.view);
+    const std::vector<Filter> filters = request.filters ? *request.filters : (view != nullptr ? view->filters : std::vector<Filter>());
+    const std::vector<Sort> sorts = request.sorts ? *request.sorts : (view != nullptr ? view->sorts : std::vector<Sort>());
+
     if (filters.size() > Limits::filters) query("over " + std::to_string(Limits::filters) + " filters");
     if (sorts.size() > Limits::sorts) query("over " + std::to_string(Limits::sorts) + " sorts");
     if (group.empty() && view != nullptr && view->type == "kanban" && !view->groupBy.empty()) group = view->groupBy;
     for (const Filter& filter: filters) compiled.push_back(compile(table, filter, today));
-    // the search words
-    if (request.q.size() > Limits::query) query("q is over " + std::to_string(Limits::query) + " bytes");
-    {
-        const std::string folded = Cell::fold(request.q);
-        std::size_t from = 0;
+    const std::vector<std::string> words = searchWords(request.q);
+    const Column* groupColumn = groupColumnOf(table, group);
 
-        while (from < folded.size()) {
-            const std::size_t at = folded.find(' ', from);
-
-            words.push_back(folded.substr(from, at == std::string::npos ? std::string::npos : at - from));
-            if (at == std::string::npos) break;
-            from = at + 1;
-        }
-        if (words.size() > Limits::words) query("over " + std::to_string(Limits::words) + " words in q");
-    }
-    const Column* groupColumn = nullptr;
-
-    if (!group.empty()) {
-        groupColumn = find(table, group);
-        if (groupColumn == nullptr) unknown(group);
-        if (!Cell::canGroup(groupColumn->type)) query("a " + Cell::typeName(groupColumn->type) + " column cannot group");
-    }
-    for (const std::string& col: request.cols)
-        if (find(table, col) == nullptr) unknown(col);
-    for (const std::pair<std::string, std::string>& sum: request.sums) {
-        const Column* column = find(table, sum.first);
-
-        if (column == nullptr) unknown(sum.first);
-        if (!Cell::allowsSummary(column->type, sum.second)) query("the summary '" + sum.second + "' does not fit a " + Cell::typeName(column->type) + " column");
-    }
-    // filter
-    for (const Row& row: rows) {
-        bool keep = std::all_of(compiled.begin(), compiled.end(), [&](const Compiled& one) {return matches(one, row, request.lang);});
-
-        if (keep && !words.empty()) {
-            std::string hay;
-
-            for (const Column& column: table.columns) {
-                const auto found = row.cells.find(column.id);
-
-                if (found == row.cells.end()) continue;
-                if (found->second.kind == Value::Kind::Lang) {
-                    for (const std::pair<const std::string, std::string>& entry: found->second.langs) hay += Cell::fold(entry.second) + "\n";
-                } else hay += Cell::fold(Cell::text(column, found->second, request.lang, labels)) + "\n";
-            }
-            keep = std::all_of(words.begin(), words.end(), [&hay](const std::string& word) {return hay.find(word) != std::string::npos;});
-        }
-        if (keep) kept.push_back(&row);
-    }
+    checkAsked(table, request);
+    std::vector<const Row*> kept = keptRows(table, rows, compiled, words, request.lang, labels);
     // sort: stable, empty values last
     if (!sorts.empty()) {
         Sorter sorter(table, sorts, request.lang, labels);
@@ -567,30 +648,8 @@ xnote::notebook::tables::RowAnswer xnote::notebook::tables::RowEngine::run(const
         if (sum.second == "none") continue;
         answer.summaries.emplace_back(sum.first, summarize(*find(table, sum.first), kept, sum.second));
     }
-    if (groupColumn != nullptr) {
-        answer.grouped = true;
-        for (const std::string& key: orderOf(*groupColumn, kept)) {
-            RowGroup one;
-
-            one.key = key;
-            for (const Row* row: kept) {
-                const std::vector<std::string> keys = keysOf(*groupColumn, *row);
-
-                if (std::find(keys.begin(), keys.end(), key) != keys.end()) one.count++;
-            }
-            answer.groups.push_back(one);
-        }
-        if (request.key) {
-            std::vector<const Row*> lane;
-
-            for (const Row* row: kept) {
-                const std::vector<std::string> keys = keysOf(*groupColumn, *row);
-
-                if (std::find(keys.begin(), keys.end(), *request.key) != keys.end()) lane.push_back(row);
-            }
-            kept = lane;
-        }
-    } else if (request.key) query("key needs a group");
+    if (groupColumn != nullptr) groupRows(*groupColumn, request.key, kept, answer);
+    else if (request.key) query("key needs a group");
     answer.total = kept.size();
     answer.tableRows = rows.size();
     answer.tableRev = tableRev;
@@ -598,24 +657,7 @@ xnote::notebook::tables::RowAnswer xnote::notebook::tables::RowEngine::run(const
     const std::size_t from = std::min(request.offset, kept.size());
     const std::size_t to = std::min(kept.size(), from + request.limit);
 
-    for (std::size_t i = from; i < to; i++) {
-        const Row& row = *kept[i];
-        xnote::storage::Record record = row.record;
-
-        if (!request.cols.empty()) {
-            std::string cells;
-
-            for (const Column& column: table.columns) {
-                const auto found = row.cells.find(column.id);
-                const bool asked = std::find(request.cols.begin(), request.cols.end(), column.id) != request.cols.end() || column.id == table.columns[0].id;
-
-                if (!asked || found == row.cells.end()) continue;
-                cells += (cells.empty() ? "" : ",") + Cell::quote(column.id) + ":" + Cell::json(found->second);
-            }
-            record.data = "{\"table\":" + Cell::quote(table.id) + ",\"cells\":{" + cells + "}}";
-        }
-        answer.rows.push_back(std::move(record));
-    }
+    for (std::size_t i = from; i < to; i++) answer.rows.push_back(shownRecord(table, *kept[i], request.cols));
     answer.next = to < kept.size() ? to : 0;
     return answer;
 }

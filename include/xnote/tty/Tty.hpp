@@ -248,6 +248,10 @@ class Tty {
         _cold void startWizard_(void);
         _cold void wizardKey_(const xnote::tty::Key& key);
         _cold void wizardNext_(void); // the step is answered: the next one, the plan, the run
+        _cold void showStep_(const xnote::tty::WizardStep step, const xnote::install::Payload& payload); // a step with a list: its lines, the first one picked
+        _cold void pickAnswered_(const xnote::install::Payload& payload); // the line picked in the list of Target, Os, Mode or Preset
+        _cold _nodiscard bool confirmPassphrase_(void); // both typings match; if not, back to the first one
+        _cold void checkPlan_(void); // the plan of the wizard: the summary, or back to the name with the reason
         _cold void wizardRun_(void);
         _cold void wizardPoll_(void); // the run ended: the result or its error
         _cold void drawWizard_(const xnote::tty::Painter& painter, const xnote::tty::Rect& rect);

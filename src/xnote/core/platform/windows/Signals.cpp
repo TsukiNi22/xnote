@@ -17,8 +17,8 @@ File Description:
 ##  Stop signals on Windows: an atomic flag set by the handlers and the console events
 \**************************************************************/
 
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (windows.h before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
 #include <utils/utils.hpp>
 #include "xnote/core/app/Signals.hpp"
 #include "xnote/window/Win32.hpp" // xnote::window::on_console_close

@@ -88,6 +88,7 @@ class Wizard {
         /* tools */
         _cold _nodiscard xnote::install::TargetOs os_(const xnote::install::WizardRequest& request) const; // the asked OS or the default; InstallBinaryMissing
         _cold _nodiscard std::filesystem::path copy_(const std::filesystem::path& from, const std::filesystem::path& to, const bool overwrite, bool& skipped) const; // <to>.part, fsync, rename, fsync of the folder; InstallIo
+        _cold void copyBinaries_(const xnote::install::WizardPlan& plan, const xnote::install::Payload& payload, const bool overwrite, const std::function<void(const std::filesystem::path&)>& wrote, const xnote::install::WizardProgress& tell, std::vector<xnote::install::BinaryResult>& binaries) const; // the binaries of the plan into the target; `wrote` for each file written
     public:
         // ---------- Pre-Function -------- //
         _cold _nodiscard xnote::install::WizardPlan check(const xnote::install::WizardRequest& request, const bool partial = false) const; // no write, no secret; partial: an empty target or an empty mode / preset is not checked; InstallInvalidTarget, InstallBinaryMissing, the level / alias rules of POST /bases

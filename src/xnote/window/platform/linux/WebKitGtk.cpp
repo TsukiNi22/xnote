@@ -186,6 +186,53 @@ static int on_present(void* data)
     return 0;
 }
 
+// The libraries of one generation and the functions taken from them; throws when one is missing
+static void load_symbols(xnote::window::WebKitGtkState& state, const xnote::window::GtkLibraries& set)
+{
+    utils::encapsulation::SharedObject* glib = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.glib)).get();
+    utils::encapsulation::SharedObject* gobject = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.gobject)).get();
+    utils::encapsulation::SharedObject* gtk = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.gtk)).get();
+    utils::encapsulation::SharedObject* webkit = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.webkit)).get();
+    Symbols& api = state.api;
+
+    api = Symbols{};
+    api.loopNew = glib->loadFunction<void* (*)(void*, int)>("g_main_loop_new");
+    api.loopRun = glib->loadFunction<void (*)(void*)>("g_main_loop_run");
+    api.loopQuit = glib->loadFunction<void (*)(void*)>("g_main_loop_quit");
+    api.loopUnref = glib->loadFunction<void (*)(void*)>("g_main_loop_unref");
+    api.timeoutAdd = glib->loadFunction<unsigned (*)(unsigned, SourceFunc, void*)>("g_timeout_add");
+    api.contextInvoke = glib->loadFunction<int (*)(void*, SourceFunc, void*)>("g_main_context_invoke");
+    api.signalConnect = gobject->loadFunction<unsigned long (*)(void*, const char*, Callback, void*, void*, int)>("g_signal_connect_data");
+    api.objectNew = gobject->loadFunction<void* (*)(GType, const char*, ...)>("g_object_new");
+    api.objectUnref = gobject->loadFunction<void (*)(void*)>("g_object_unref");
+    api.windowSetTitle = gtk->loadFunction<void (*)(void*, const char*)>("gtk_window_set_title");
+    api.windowSetDefaultSize = gtk->loadFunction<void (*)(void*, int, int)>("gtk_window_set_default_size");
+    api.windowPresent = gtk->loadFunction<void (*)(void*)>("gtk_window_present");
+    if (set.gtk4) {
+        api.initCheck4 = gtk->loadFunction<int (*)(void)>("gtk_init_check");
+        api.windowNew4 = gtk->loadFunction<void* (*)(void)>("gtk_window_new");
+        api.windowSetChild = gtk->loadFunction<void (*)(void*, void*)>("gtk_window_set_child");
+        api.windowDestroy4 = gtk->loadFunction<void (*)(void*)>("gtk_window_destroy");
+        api.sessionNewEphemeral = webkit->loadFunction<void* (*)(void)>("webkit_network_session_new_ephemeral");
+        api.webViewGetType = webkit->loadFunction<GType (*)(void)>("webkit_web_view_get_type");
+    } else {
+        api.initCheck3 = gtk->loadFunction<int (*)(int*, char***)>("gtk_init_check");
+        api.windowNew3 = gtk->loadFunction<void* (*)(int)>("gtk_window_new");
+        api.containerAdd = gtk->loadFunction<void (*)(void*, void*)>("gtk_container_add");
+        api.widgetDestroy3 = gtk->loadFunction<void (*)(void*)>("gtk_widget_destroy");
+        api.widgetShowAll3 = gtk->loadFunction<void (*)(void*)>("gtk_widget_show_all");
+        api.contextNewEphemeral = webkit->loadFunction<void* (*)(void)>("webkit_web_context_new_ephemeral");
+        api.webViewNewWithContext = webkit->loadFunction<void* (*)(void*)>("webkit_web_view_new_with_context");
+    }
+    api.webViewGetSettings = webkit->loadFunction<void* (*)(void*)>("webkit_web_view_get_settings");
+    api.settingsSetDeveloperExtras = webkit->loadFunction<void (*)(void*, int)>("webkit_settings_set_enable_developer_extras");
+    api.webViewLoadUri = webkit->loadFunction<void (*)(void*, const char*)>("webkit_web_view_load_uri");
+    api.decisionGetAction = webkit->loadFunction<void* (*)(void*)>("webkit_navigation_policy_decision_get_navigation_action");
+    api.actionGetRequest = webkit->loadFunction<void* (*)(void*)>("webkit_navigation_action_get_request");
+    api.requestGetUri = webkit->loadFunction<const char* (*)(void*)>("webkit_uri_request_get_uri");
+    api.decisionIgnore = webkit->loadFunction<void (*)(void*)>("webkit_policy_decision_ignore");
+}
+
 // ---------------------------------------- class ----------------------------------------
 
 xnote::window::WebKitGtk::WebKitGtk(const xnote::window::WindowOptions& options, const std::vector<xnote::window::GtkLibraries>& libraries)
@@ -200,48 +247,7 @@ xnote::window::WebKitGtk::WebKitGtk(const xnote::window::WindowOptions& options,
     #endif
     for (const xnote::window::GtkLibraries& set: libraries) {
         try {
-            utils::encapsulation::SharedObject* glib = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.glib)).get();
-            utils::encapsulation::SharedObject* gobject = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.gobject)).get();
-            utils::encapsulation::SharedObject* gtk = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.gtk)).get();
-            utils::encapsulation::SharedObject* webkit = state.libs.emplace_back(std::make_unique<utils::encapsulation::SharedObject>(set.webkit)).get();
-            Symbols& api = state.api;
-
-            api = Symbols{};
-            api.loopNew = glib->loadFunction<void* (*)(void*, int)>("g_main_loop_new");
-            api.loopRun = glib->loadFunction<void (*)(void*)>("g_main_loop_run");
-            api.loopQuit = glib->loadFunction<void (*)(void*)>("g_main_loop_quit");
-            api.loopUnref = glib->loadFunction<void (*)(void*)>("g_main_loop_unref");
-            api.timeoutAdd = glib->loadFunction<unsigned (*)(unsigned, SourceFunc, void*)>("g_timeout_add");
-            api.contextInvoke = glib->loadFunction<int (*)(void*, SourceFunc, void*)>("g_main_context_invoke");
-            api.signalConnect = gobject->loadFunction<unsigned long (*)(void*, const char*, Callback, void*, void*, int)>("g_signal_connect_data");
-            api.objectNew = gobject->loadFunction<void* (*)(GType, const char*, ...)>("g_object_new");
-            api.objectUnref = gobject->loadFunction<void (*)(void*)>("g_object_unref");
-            api.windowSetTitle = gtk->loadFunction<void (*)(void*, const char*)>("gtk_window_set_title");
-            api.windowSetDefaultSize = gtk->loadFunction<void (*)(void*, int, int)>("gtk_window_set_default_size");
-            api.windowPresent = gtk->loadFunction<void (*)(void*)>("gtk_window_present");
-            if (set.gtk4) {
-                api.initCheck4 = gtk->loadFunction<int (*)(void)>("gtk_init_check");
-                api.windowNew4 = gtk->loadFunction<void* (*)(void)>("gtk_window_new");
-                api.windowSetChild = gtk->loadFunction<void (*)(void*, void*)>("gtk_window_set_child");
-                api.windowDestroy4 = gtk->loadFunction<void (*)(void*)>("gtk_window_destroy");
-                api.sessionNewEphemeral = webkit->loadFunction<void* (*)(void)>("webkit_network_session_new_ephemeral");
-                api.webViewGetType = webkit->loadFunction<GType (*)(void)>("webkit_web_view_get_type");
-            } else {
-                api.initCheck3 = gtk->loadFunction<int (*)(int*, char***)>("gtk_init_check");
-                api.windowNew3 = gtk->loadFunction<void* (*)(int)>("gtk_window_new");
-                api.containerAdd = gtk->loadFunction<void (*)(void*, void*)>("gtk_container_add");
-                api.widgetDestroy3 = gtk->loadFunction<void (*)(void*)>("gtk_widget_destroy");
-                api.widgetShowAll3 = gtk->loadFunction<void (*)(void*)>("gtk_widget_show_all");
-                api.contextNewEphemeral = webkit->loadFunction<void* (*)(void)>("webkit_web_context_new_ephemeral");
-                api.webViewNewWithContext = webkit->loadFunction<void* (*)(void*)>("webkit_web_view_new_with_context");
-            }
-            api.webViewGetSettings = webkit->loadFunction<void* (*)(void*)>("webkit_web_view_get_settings");
-            api.settingsSetDeveloperExtras = webkit->loadFunction<void (*)(void*, int)>("webkit_settings_set_enable_developer_extras");
-            api.webViewLoadUri = webkit->loadFunction<void (*)(void*, const char*)>("webkit_web_view_load_uri");
-            api.decisionGetAction = webkit->loadFunction<void* (*)(void*)>("webkit_navigation_policy_decision_get_navigation_action");
-            api.actionGetRequest = webkit->loadFunction<void* (*)(void*)>("webkit_navigation_action_get_request");
-            api.requestGetUri = webkit->loadFunction<const char* (*)(void*)>("webkit_uri_request_get_uri");
-            api.decisionIgnore = webkit->loadFunction<void (*)(void*)>("webkit_policy_decision_ignore");
+            load_symbols(state, set);
             state.libraries = set;
             loaded = true;
             break;

@@ -21,8 +21,8 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xnote/server/ServerType.hpp"
 #include "xnote/server/wire/Errors.hpp"
+#include "xnote/server/ServerType.hpp"
 #include "xnote/server/wire/Json.hpp"
 #include <string_view>
 #include <exception>

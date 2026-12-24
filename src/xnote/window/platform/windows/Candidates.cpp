@@ -33,7 +33,7 @@ char xnote::window::path_separator(void) noexcept // xstyle: ignore CPP-SINGLE-S
     return ';';
 }
 
-bool xnote::window::is_executable(const std::filesystem::file_status& status) noexcept // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
+bool xnote::window::is_executable(const std::filesystem::file_status& status) noexcept
 {
     (void)status; // the extension says what starts
     return true;

@@ -210,56 +210,40 @@ _nodiscard bool register_class(void)
 
     return done;
 }
-}
 
-void xnote::window::WebView2Window::open(const std::string& url)
+using CreateEnvironment = std::add_pointer_t<HRESULT STDAPICALLTYPE(PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*)>;
+using Fail = std::function<void(const std::string&)>; // cleans up the window, then throws
+
+// The user data folder: a new one in the temp folder, wiped on close. `folder` is set before it is created, so the cleanup sees it
+void create_data_folder(std::filesystem::path& folder, const Fail& fail)
 {
-    using CreateEnvironment = std::add_pointer_t<HRESULT STDAPICALLTYPE(PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*)>;
-
-    if (!xnote::window::valid_url(url)) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowInvalidUrl, "the address is not an http(s) one");
-
-    const std::function<void(const std::string&)> fail = [this](const std::string& reason) {
-        this->cleanup();
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowOpenFailed, reason);
-    };
-    const CreateEnvironment create = reinterpret_cast<CreateEnvironment>(xnote::window::webview2_loader_symbol("CreateCoreWebView2EnvironmentWithOptions"));
-
-    if (create == nullptr) _unlikely
-        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowOpenFailed, "WebView2Loader.dll is not next to xnote.exe");
-    if (this->_window != nullptr) this->cleanup();
-    this->_closing = false;
-    this->_origin = url;
-
-    // COM, apartment threaded: the one the WebView2 loop needs, on this thread
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-    if (com == RPC_E_CHANGED_MODE) _unlikely
-        fail("COM is already started in another mode on this thread");
-    this->_com = SUCCEEDED(com);
-
-    // The user data folder: a new one in the temp folder, wiped on close
     std::error_code error;
     const std::filesystem::path root = std::filesystem::temp_directory_path(error);
 
     if (error) _unlikely
         fail("no temp folder");
     sweep_old_folders(root);
-    this->_folder = root / (std::wstring(FOLDER_PREFIX) + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
-    std::filesystem::create_directories(this->_folder, error);
+    folder = root / (std::wstring(FOLDER_PREFIX) + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
+    std::filesystem::create_directories(folder, error);
     if (error) _unlikely
         fail("the data folder cannot be created");
+}
 
+_nodiscard HWND create_window(const xnote::window::WindowOptions& options, const Fail& fail)
+{
     if (!register_class()) _unlikely
         fail("the window class cannot be registered");
 
-    HWND window = CreateWindowExW(0, CLASS_NAME, xnote::window::widen(this->_options.title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, this->_options.width, this->_options.height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    HWND window = CreateWindowExW(0, CLASS_NAME, xnote::window::widen(options.title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, options.width, options.height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
 
     if (window == nullptr) _unlikely
         fail("the window cannot be created (error " + std::to_string(GetLastError()) + ")");
-    this->_window = window;
+    return window;
+}
 
-    // The environment, then the controller (both asynchronous: the messages are pumped meanwhile)
+// Asynchronous, as the controller: the messages are pumped meanwhile
+_nodiscard Microsoft::WRL::ComPtr<ICoreWebView2Environment> create_environment(const CreateEnvironment create, const std::filesystem::path& folder, const Fail& fail)
+{
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment;
     std::atomic<bool> environment_done{false};
     HRESULT environment_result = E_FAIL;
@@ -270,7 +254,7 @@ void xnote::window::WebView2Window::open(const std::string& url)
         return S_OK;
     }));
 
-    HRESULT started = create(nullptr, this->_folder.c_str(), nullptr, environment_handler.Get());
+    const HRESULT started = create(nullptr, folder.c_str(), nullptr, environment_handler.Get());
 
     if (FAILED(started)) _unlikely
         fail("the WebView2 environment failed to start " + hresult_text(started));
@@ -278,7 +262,11 @@ void xnote::window::WebView2Window::open(const std::string& url)
         fail("the WebView2 environment did not start");
     if (FAILED(environment_result) || !environment) _unlikely
         fail("the WebView2 environment failed " + hresult_text(environment_result));
+    return environment;
+}
 
+_nodiscard Microsoft::WRL::ComPtr<ICoreWebView2Controller> create_controller(ICoreWebView2Environment* environment, HWND window, const Fail& fail)
+{
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
     std::atomic<bool> controller_done{false};
     HRESULT controller_result = E_FAIL;
@@ -291,6 +279,7 @@ void xnote::window::WebView2Window::open(const std::string& url)
 
     // InPrivate when the runtime is recent enough (Environment10); older: the plain controller, in the temp folder wiped on close
     Microsoft::WRL::ComPtr<ICoreWebView2Environment10> environment10;
+    HRESULT started = E_FAIL;
 
     if (SUCCEEDED(environment->QueryInterface(IID_ICoreWebView2Environment10, reinterpret_cast<void**>(environment10.GetAddressOf())))) {
         Microsoft::WRL::ComPtr<ICoreWebView2ControllerOptions> controller_options;
@@ -307,46 +296,36 @@ void xnote::window::WebView2Window::open(const std::string& url)
         fail("the WebView2 controller did not start");
     if (FAILED(controller_result) || !controller) _unlikely
         fail("the WebView2 controller failed " + hresult_text(controller_result));
+    return controller;
+}
 
-    Microsoft::WRL::ComPtr<ICoreWebView2> webview;
-
-    if (FAILED(controller->get_CoreWebView2(&webview)) || !webview) _unlikely
-        fail("the WebView2 page is not available");
-    controller->AddRef(); // the object keeps them until cleanup()
-    webview->AddRef();
-    this->_controller = controller.Get();
-    this->_webview = webview.Get();
-    SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(controller.Get()));
-
-    // Settings: no autofill, no saved password, no devtools or menu outside Debug, nothing that leaves the page
-    #ifdef NDEBUG
-        const bool debug = false;
-    #else
-        const bool debug = this->_options.devtools;
-    #endif
+// Settings: no autofill, no saved password, no devtools or menu outside Debug, nothing that leaves the page
+void apply_settings(ICoreWebView2* webview, const bool debug)
+{
     Microsoft::WRL::ComPtr<ICoreWebView2Settings> settings;
 
-    if (SUCCEEDED(webview->get_Settings(&settings))) {
-        settings->put_AreDevToolsEnabled(debug ? TRUE : FALSE);
-        settings->put_AreDefaultContextMenusEnabled(debug ? TRUE : FALSE);
-        settings->put_IsStatusBarEnabled(FALSE);
-        settings->put_IsZoomControlEnabled(FALSE);
-        settings->put_IsBuiltInErrorPageEnabled(FALSE);
-        settings->put_AreDefaultScriptDialogsEnabled(TRUE);
+    if (FAILED(webview->get_Settings(&settings))) return;
+    settings->put_AreDevToolsEnabled(debug ? TRUE : FALSE);
+    settings->put_AreDefaultContextMenusEnabled(debug ? TRUE : FALSE);
+    settings->put_IsStatusBarEnabled(FALSE);
+    settings->put_IsZoomControlEnabled(FALSE);
+    settings->put_IsBuiltInErrorPageEnabled(FALSE);
+    settings->put_AreDefaultScriptDialogsEnabled(TRUE);
 
-        Microsoft::WRL::ComPtr<ICoreWebView2Settings3> settings3;
-        Microsoft::WRL::ComPtr<ICoreWebView2Settings4> settings4;
+    Microsoft::WRL::ComPtr<ICoreWebView2Settings3> settings3;
+    Microsoft::WRL::ComPtr<ICoreWebView2Settings4> settings4;
 
-        if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings3, reinterpret_cast<void**>(settings3.GetAddressOf())))) settings3->put_AreBrowserAcceleratorKeysEnabled(debug ? TRUE : FALSE);
-        if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings4, reinterpret_cast<void**>(settings4.GetAddressOf())))) {
-            settings4->put_IsPasswordAutosaveEnabled(FALSE);
-            settings4->put_IsGeneralAutofillEnabled(FALSE);
-        }
+    if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings3, reinterpret_cast<void**>(settings3.GetAddressOf())))) settings3->put_AreBrowserAcceleratorKeysEnabled(debug ? TRUE : FALSE);
+    if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings4, reinterpret_cast<void**>(settings4.GetAddressOf())))) {
+        settings4->put_IsPasswordAutosaveEnabled(FALSE);
+        settings4->put_IsGeneralAutofillEnabled(FALSE);
     }
+}
 
-    // Navigation stays on the origin of the core; a new window (target=_blank, window.open) is refused; no permission (camera, location...) is granted
+// Navigation stays on the origin of the core; a new window (target=_blank, window.open) is refused; no permission (camera, location...) is granted
+void restrict_page(ICoreWebView2* webview, const std::string& origin, HWND window)
+{
     EventRegistrationToken token;
-    const std::string origin = this->_origin;
 
     webview->add_NavigationStarting(callback<ICoreWebView2NavigationStartingEventHandler, ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs*>(IID_ICoreWebView2NavigationStartingEventHandler, std::function<HRESULT(ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs*)>([origin](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* arguments) {
         LPWSTR uri = nullptr;
@@ -375,6 +354,59 @@ void xnote::window::WebView2Window::open(const std::string& url)
         PostMessageW(window, WM_CLOSE, 0, 0);
         return S_OK;
     })).Get(), &token);
+}
+}
+
+void xnote::window::WebView2Window::open(const std::string& url)
+{
+    if (!xnote::window::valid_url(url)) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowInvalidUrl, "the address is not an http(s) one");
+
+    const Fail fail = [this](const std::string& reason) {
+        this->cleanup();
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowOpenFailed, reason);
+    };
+    const CreateEnvironment create = reinterpret_cast<CreateEnvironment>(xnote::window::webview2_loader_symbol("CreateCoreWebView2EnvironmentWithOptions"));
+
+    if (create == nullptr) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::WindowOpenFailed, "WebView2Loader.dll is not next to xnote.exe");
+    if (this->_window != nullptr) this->cleanup();
+    this->_closing = false;
+    this->_origin = url;
+
+    // COM, apartment threaded: the one the WebView2 loop needs, on this thread
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+    if (com == RPC_E_CHANGED_MODE) _unlikely
+        fail("COM is already started in another mode on this thread");
+    this->_com = SUCCEEDED(com);
+    create_data_folder(this->_folder, fail);
+
+    HWND window = create_window(this->_options, fail);
+
+    this->_window = window;
+
+    // The environment, then the controller
+    const Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment = create_environment(create, this->_folder, fail);
+    const Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller = create_controller(environment.Get(), window, fail);
+    Microsoft::WRL::ComPtr<ICoreWebView2> webview;
+
+    if (FAILED(controller->get_CoreWebView2(&webview)) || !webview) _unlikely
+        fail("the WebView2 page is not available");
+    controller->AddRef(); // the object keeps them until cleanup()
+    webview->AddRef();
+    this->_controller = controller.Get();
+    this->_webview = webview.Get();
+    SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(controller.Get()));
+
+    #ifdef NDEBUG
+        const bool debug = false;
+    #else
+        const bool debug = this->_options.devtools;
+    #endif
+
+    apply_settings(webview.Get(), debug);
+    restrict_page(webview.Get(), this->_origin, window);
 
     RECT bounds;
 
@@ -384,7 +416,8 @@ void xnote::window::WebView2Window::open(const std::string& url)
     UpdateWindow(window);
     SetForegroundWindow(window);
 
-    started = webview->Navigate(xnote::window::widen(url).c_str());
+    const HRESULT started = webview->Navigate(xnote::window::widen(url).c_str());
+
     if (FAILED(started)) _unlikely
         fail("the first navigation failed " + hresult_text(started));
 }

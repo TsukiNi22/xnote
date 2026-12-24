@@ -21,7 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xnote/osint/Tools.hpp"
 
-void xnote::osint::run_in_folder(std::string& command, std::vector<std::string>& args, const std::filesystem::path& folder) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
+void xnote::osint::run_in_folder(std::string& command, std::vector<std::string>& args, const std::filesystem::path& folder)
 {
     (void)command; // no env: the files of the tools go where they choose
     (void)args;

@@ -30,7 +30,7 @@ File Description:
     #include "xnote/transfer/container/Container.hpp" // xnote::transfer::container::Type
     #include "xnote/storage/blobs/BlobService.hpp"    // xnote::storage::blobs::BlobService
     #include "xnote/transfer/TransferType.hpp"        // xnote::transfer::Dataset, File
-    #include "xnote/api/IRecordStore.hpp"             // xnote::api::IRecordStore
+    #include "xnote/storage/IRecordStore.hpp"         // xnote::api::IRecordStore
     #include <string>                                 // std::string
     #include <vector>                                 // std::vector
 

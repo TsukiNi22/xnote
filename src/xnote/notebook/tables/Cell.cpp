@@ -197,6 +197,156 @@ std::vector<std::string> split(const std::string_view text)
     return out;
 }
 
+// ---------- Checks by type ---------- //
+// A text cell: one text or one by language; the title is one line
+Value textValue(const std::string& name, const Value& value, const bool title)
+{
+    const std::size_t max = title ? Limits::title : Limits::text;
+    Value out;
+
+    if (value.kind == Value::Kind::Text) {
+        const std::string text = xnote::notebook::trimmed(value.text);
+
+        if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
+        if (title ? !oneLine(text) : !plain(text)) refuse(name, title ? "the title is one line" : "control characters are not allowed");
+        return valueOf(text);
+    }
+    if (value.kind != Value::Kind::Lang) refuse(name, "must be a text");
+    if (value.langs.size() > xnote::notebook::Limits::languages) over(name, "over " + std::to_string(xnote::notebook::Limits::languages) + " languages");
+    out.kind = Value::Kind::Lang;
+    for (const std::pair<const std::string, std::string>& entry: value.langs) {
+        const std::string text = xnote::notebook::trimmed(entry.second);
+
+        if (!xnote::notebook::Check::isLang(entry.first)) refuse(name, "language codes are 2 or 3 lower case letters");
+        if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
+        if (title ? !oneLine(text) : !plain(text)) refuse(name, title ? "the title is one line" : "control characters are not allowed");
+        if (!text.empty()) out.langs[entry.first] = text;
+    }
+    if (out.langs.empty()) return Value();
+    return out;
+}
+
+// A multiselect cell: the choices trimmed, without blank nor duplicate
+Value choicesValue(const std::string& name, const Value& value)
+{
+    std::vector<std::string> items;
+
+    if (value.kind != Value::Kind::List) refuse(name, "must be a list of texts");
+    for (const std::string& item: value.list) {
+        const std::string text = choice(name, item, Limits::choice);
+
+        if (!text.empty() && std::find(items.begin(), items.end(), text) == items.end()) items.push_back(text);
+    }
+    if (items.size() > Limits::list) over(name, "over " + std::to_string(Limits::list) + " values");
+    return listOf(items);
+}
+
+// A relation or file cell: record ids, of the target table for a relation to one
+Value idsValue(const Column& column, const Value& value)
+{
+    const std::string& name = column.id;
+    std::vector<std::string> items;
+
+    if (value.kind != Value::Kind::List) refuse(name, "must be a list of record ids");
+    const std::string prefix = column.type == ColumnType::Relation && column.target != "pages" ? column.target + "." : "";
+
+    for (const std::string& item: value.list) {
+        if (!isId(item)) refuse(name, "'" + cut(item, 40) + "' is not a record id");
+        if (!prefix.empty() && item.rfind(prefix, 0) != 0) refuse(name, "'" + cut(item, 40) + "' is not a row of the table " + column.target);
+        if (std::find(items.begin(), items.end(), item) == items.end()) items.push_back(item);
+    }
+    if (items.size() > Limits::list) over(name, "over " + std::to_string(Limits::list) + " values");
+    return listOf(items);
+}
+
+// ---------- Conversions by target type ---------- //
+// Each one sets `lost` when data is dropped (it comes in false)
+Value asNumber(const ColumnType from, const std::string& text, bool& lost)
+{
+    const std::optional<double> number = from == ColumnType::Checkbox ? std::optional<double>(1.0) : toNumber(text);
+    Value out;
+
+    if (number) {
+        out.kind = Value::Kind::Number;
+        out.number = *number;
+    }
+    lost = !number;
+    return out;
+}
+
+Value asRating(const std::string& text, bool& lost)
+{
+    const std::optional<double> number = toNumber(text);
+    Value out;
+
+    if (number && *number == std::floor(*number) && *number > 0 && *number <= 5) {
+        out.kind = Value::Kind::Number;
+        out.number = *number;
+    } else lost = !(number && *number == 0);
+    return out;
+}
+
+Value asDate(const std::string& text, bool& lost)
+{
+    const std::string day = text.size() >= 10 ? text.substr(0, 10) : text;
+    const bool iso = text.size() == 10 || (text.size() > 10 && (text[10] == 'T' || text[10] == ' '));
+
+    if (iso && Cell::isDay(day)) return valueOf(day);
+    lost = true;
+    return Value();
+}
+
+Value asCheckbox(const ColumnType from, const std::string& text, bool& lost)
+{
+    const std::string folded = Cell::fold(text);
+    Value out;
+
+    if (folded != "false" && folded != "0" && folded != "no" && folded != "non" && folded != "off" && !folded.empty()) {
+        out.kind = Value::Kind::Bool;
+        out.flag = true;
+    }
+    lost = from != ColumnType::Checkbox; // the text itself is gone
+    return out;
+}
+
+// Select and person: the first item on one line
+Value asChoice(std::string first, const ColumnType to, const bool many, bool& lost)
+{
+    std::replace_if(first.begin(), first.end(), xnote::notebook::isControl, ' ');
+    const Value out = valueOf(cut(xnote::notebook::trimmed(first), to == ColumnType::Person ? PERSON_MAX : Limits::choice));
+
+    lost = many || out.kind == Value::Kind::Empty;
+    return out;
+}
+
+Value asMultiselect(const ColumnType from, const std::vector<std::string>& items, const std::string& text, bool& lost)
+{
+    std::vector<std::string> list = Cell::isList(from) ? items : split(text);
+    std::vector<std::string> kept;
+
+    for (std::string& item: list) {
+        std::replace_if(item.begin(), item.end(), xnote::notebook::isControl, ' ');
+        item = cut(xnote::notebook::trimmed(item), Limits::choice);
+        if (!item.empty() && std::find(kept.begin(), kept.end(), item) == kept.end() && kept.size() < Limits::list) kept.push_back(item);
+    }
+    lost = kept.size() < list.size() && from != ColumnType::Text;
+    return listOf(kept);
+}
+
+// Relation and file: the ids the texts point at
+Value asIds(const Column& to, const std::vector<std::string>& list, const xnote::notebook::tables::Resolver& resolver, bool& lost)
+{
+    std::vector<std::string> kept;
+
+    for (const std::string& item: list) {
+        const std::optional<std::string> id = resolver ? resolver(to, item) : std::nullopt;
+
+        if (id && std::find(kept.begin(), kept.end(), *id) == kept.end() && kept.size() < Limits::list) kept.push_back(*id);
+    }
+    lost = kept.size() < list.size();
+    return listOf(kept);
+}
+
 }
 
 // ---------- Types ---------- //
@@ -406,30 +556,8 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
 
     if (value.kind == Value::Kind::Empty) return out;
     switch (column.type) {
-        case ColumnType::Text: {
-            const std::size_t max = title ? Limits::title : Limits::text;
-
-            if (value.kind == Value::Kind::Text) {
-                const std::string text = xnote::notebook::trimmed(value.text);
-
-                if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
-                if (title ? !oneLine(text) : !plain(text)) refuse(name, title ? "the title is one line" : "control characters are not allowed");
-                return valueOf(text);
-            }
-            if (value.kind != Value::Kind::Lang) refuse(name, "must be a text");
-            if (value.langs.size() > xnote::notebook::Limits::languages) over(name, "over " + std::to_string(xnote::notebook::Limits::languages) + " languages");
-            out.kind = Value::Kind::Lang;
-            for (const std::pair<const std::string, std::string>& entry: value.langs) {
-                const std::string text = xnote::notebook::trimmed(entry.second);
-
-                if (!xnote::notebook::Check::isLang(entry.first)) refuse(name, "language codes are 2 or 3 lower case letters");
-                if (text.size() > max) over(name, "over " + std::to_string(max) + " bytes");
-                if (title ? !oneLine(text) : !plain(text)) refuse(name, title ? "the title is one line" : "control characters are not allowed");
-                if (!text.empty()) out.langs[entry.first] = text;
-            }
-            if (out.langs.empty()) return Value();
-            return out;
-        }
+        case ColumnType::Text:
+            return textValue(name, value, title);
         case ColumnType::Number:
             if (value.kind != Value::Kind::Number) refuse(name, "must be a number");
             return value;
@@ -438,18 +566,8 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
             if (value.kind != Value::Kind::Text) refuse(name, "must be a text");
             return valueOf(choice(name, value.text, column.type == ColumnType::Person ? PERSON_MAX : Limits::choice));
         }
-        case ColumnType::Multiselect: {
-            if (value.kind != Value::Kind::List) refuse(name, "must be a list of texts");
-            std::vector<std::string> items;
-
-            for (const std::string& item: value.list) {
-                const std::string text = choice(name, item, Limits::choice);
-
-                if (!text.empty() && std::find(items.begin(), items.end(), text) == items.end()) items.push_back(text);
-            }
-            if (items.size() > Limits::list) over(name, "over " + std::to_string(Limits::list) + " values");
-            return listOf(items);
-        }
+        case ColumnType::Multiselect:
+            return choicesValue(name, value);
         case ColumnType::Date: {
             if (value.kind != Value::Kind::Text) refuse(name, "must be a date YYYY-MM-DD");
             const std::string text = xnote::notebook::trimmed(value.text);
@@ -475,19 +593,8 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::check(const Column
             return valueOf(text);
         }
         case ColumnType::Relation:
-        case ColumnType::File: {
-            if (value.kind != Value::Kind::List) refuse(name, "must be a list of record ids");
-            std::vector<std::string> items;
-            const std::string prefix = column.type == ColumnType::Relation && column.target != "pages" ? column.target + "." : "";
-
-            for (const std::string& item: value.list) {
-                if (!isId(item)) refuse(name, "'" + cut(item, 40) + "' is not a record id");
-                if (!prefix.empty() && item.rfind(prefix, 0) != 0) refuse(name, "'" + cut(item, 40) + "' is not a row of the table " + column.target);
-                if (std::find(items.begin(), items.end(), item) == items.end()) items.push_back(item);
-            }
-            if (items.size() > Limits::list) over(name, "over " + std::to_string(Limits::list) + " values");
-            return listOf(items);
-        }
+        case ColumnType::File:
+            return idsValue(column, value);
     }
     return out;
 }
@@ -554,7 +661,7 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::convert(const Colu
     else items = itemsOf(from, value, lang, labels);
     for (std::size_t i = 0; i < items.size(); i++) text += (i == 0 ? "" : ", ") + items[i];
     if (items.empty()) return Value();
-    const bool many = items.size() > 1 && (from.type == ColumnType::Multiselect || from.type == ColumnType::Relation || from.type == ColumnType::File);
+    const bool many = items.size() > 1 && Cell::isList(from.type);
     Value out;
 
     switch (to.type) {
@@ -562,83 +669,34 @@ xnote::notebook::tables::Value xnote::notebook::tables::Cell::convert(const Colu
             out = valueOf(cut(text, Limits::text));
             lost = text.size() > Limits::text;
             break;
-        case ColumnType::Number: {
-            std::optional<double> number = from.type == ColumnType::Checkbox ? std::optional<double>(1.0) : toNumber(text);
-
-            if (number) {
-                out.kind = Value::Kind::Number;
-                out.number = *number;
-            }
-            lost = !number;
+        case ColumnType::Number:
+            out = asNumber(from.type, text, lost);
             break;
-        }
-        case ColumnType::Rating: {
-            const std::optional<double> number = toNumber(text);
-
-            if (number && *number == std::floor(*number) && *number > 0 && *number <= 5) {
-                out.kind = Value::Kind::Number;
-                out.number = *number;
-            } else lost = !(number && *number == 0);
+        case ColumnType::Rating:
+            out = asRating(text, lost);
             break;
-        }
-        case ColumnType::Date: {
-            const std::string day = text.size() >= 10 ? text.substr(0, 10) : text;
-            const bool iso = text.size() == 10 || (text.size() > 10 && (text[10] == 'T' || text[10] == ' '));
-
-            if (iso && Cell::isDay(day)) out = valueOf(day);
-            else lost = true;
+        case ColumnType::Date:
+            out = asDate(text, lost);
             break;
-        }
         case ColumnType::Url:
             if (isUrl(xnote::notebook::trimmed(text))) out = valueOf(xnote::notebook::trimmed(text));
             else lost = true;
             break;
-        case ColumnType::Checkbox: {
-            const std::string folded = Cell::fold(text);
-
-            if (folded != "false" && folded != "0" && folded != "no" && folded != "non" && folded != "off" && !folded.empty()) {
-                out.kind = Value::Kind::Bool;
-                out.flag = true;
-            }
-            lost = true; // the text itself is gone
-            if (from.type == ColumnType::Checkbox) lost = false;
+        case ColumnType::Checkbox:
+            out = asCheckbox(from.type, text, lost);
             break;
-        }
         case ColumnType::Select:
-        case ColumnType::Person: {
-            std::string first = items.front();
-
-            std::replace_if(first.begin(), first.end(), xnote::notebook::isControl, ' ');
-            first = cut(xnote::notebook::trimmed(first), to.type == ColumnType::Person ? PERSON_MAX : Limits::choice);
-            out = valueOf(first);
-            lost = many || out.kind == Value::Kind::Empty;
+        case ColumnType::Person:
+            out = asChoice(items.front(), to.type, many, lost);
             break;
-        }
-        case ColumnType::Multiselect: {
-            std::vector<std::string> list = from.type == ColumnType::Multiselect || from.type == ColumnType::Relation || from.type == ColumnType::File ? items : split(text);
-            std::vector<std::string> kept;
-
-            for (std::string& item: list) {
-                std::replace_if(item.begin(), item.end(), xnote::notebook::isControl, ' ');
-                item = cut(xnote::notebook::trimmed(item), Limits::choice);
-                if (!item.empty() && std::find(kept.begin(), kept.end(), item) == kept.end() && kept.size() < Limits::list) kept.push_back(item);
-            }
-            out = listOf(kept);
-            lost = kept.size() < list.size() && from.type != ColumnType::Text;
+        case ColumnType::Multiselect:
+            out = asMultiselect(from.type, items, text, lost);
             break;
-        }
         case ColumnType::Relation:
         case ColumnType::File: {
             const std::vector<std::string> list = from.type == to.type ? value.list : (from.type == ColumnType::Multiselect ? value.list : split(text));
-            std::vector<std::string> kept;
 
-            for (const std::string& item: list) {
-                const std::optional<std::string> id = resolver ? resolver(to, item) : std::nullopt;
-
-                if (id && std::find(kept.begin(), kept.end(), *id) == kept.end() && kept.size() < Limits::list) kept.push_back(*id);
-            }
-            out = listOf(kept);
-            lost = kept.size() < list.size();
+            out = asIds(to, list, resolver, lost);
             break;
         }
     }

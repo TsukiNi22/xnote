@@ -17,8 +17,8 @@ File Description:
 ##  Option of a listening socket (SO_EXCLUSIVEADDRUSE)
 \**************************************************************/
 
+#include <winsock2.h> // xstyle: ignore CPP-INCLUDE-ORDER (winsock2.h before libutils, same macro clash as windows.h)
 #define _Attribute
-#include <winsock2.h>
 #include <utils/utils.hpp>
 #include "xnote/server/Listen.hpp"
 

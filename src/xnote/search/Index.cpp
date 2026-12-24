@@ -95,12 +95,12 @@ std::size_t xnote::search::Index::flush(sqlite3* db)
     return moved;
 }
 
-bool xnote::search::Index::building(sqlite3* db) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
+bool xnote::storage::IndexFill::building(sqlite3* db) // xstyle: ignore CPP-SINGLE-STATEMENT (uses a file-local helper)
 {
     return integer(db, "SELECT count(*) FROM meta WHERE key = 'search_rebuild'") > 0;
 }
 
-int xnote::search::Index::rebuild(sqlite3* db, const std::chrono::milliseconds budget)
+int xnote::storage::IndexFill::rebuild(sqlite3* db, const std::chrono::milliseconds budget)
 {
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 

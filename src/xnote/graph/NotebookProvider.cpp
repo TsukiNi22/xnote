@@ -93,6 +93,56 @@ std::string key_of(const std::string& kind, const std::string& id)
     return kind + '\x1f' + id;
 }
 
+// A page with its section, its tags and its media; linked: a link edge touches it
+void add_page(xnote::graph::Model& model, const xnote::storage::Record& page, const bool linked, const std::unordered_map<std::string, const xnote::storage::Record*>& media)
+{
+    xnote::graph::Node node = model.nodeFor(page);
+    const Parsed parsed = parse_page(page.data);
+    std::string cover;
+
+    node.category = linked ? "page" : "orphan";
+    for (const std::string& id: parsed.embeds) {
+        const auto found = media.find(id);
+        const std::string type = found == media.end() ? std::string() : xnote::graph::Label::text(found->second->data, "type");
+
+        if (type == "image" || type == "gif" || type == "video") {
+            cover = id;
+            break;
+        }
+    }
+    node.info = "{\"cover\":" + (cover.empty() ? std::string("null") : xnote::graph::Label::quote("media:" + cover)) + "}";
+    if (!model.add(node)) return;
+    if (!parsed.folder.empty()) {
+        xnote::graph::Node section;
+
+        section.id = "section:" + parsed.folder;
+        section.category = "section";
+        section.kind = "section";
+        section.label = xnote::graph::Label::quote(parsed.folder);
+        section.layer = 1;
+        (void)model.add(section);
+        model.link(node.id, section.id, "section", true);
+    }
+    for (const std::string& tag: parsed.tags) {
+        xnote::graph::Node leaf;
+
+        leaf.id = "tag:" + tag;
+        leaf.category = "tag";
+        leaf.kind = "tag";
+        leaf.label = xnote::graph::Label::quote("#" + tag);
+        leaf.layer = 2;
+        (void)model.add(leaf);
+        model.link(node.id, leaf.id, "tag", true);
+    }
+    for (const std::string& id: parsed.embeds) {
+        const auto found = media.find(id);
+
+        if (found == media.end()) continue;
+        (void)model.add(model.nodeFor(*found->second));
+        model.link(node.id, "media:" + id, "embed", true);
+    }
+}
+
 }
 
 /* ------------------------------- provider ------------------------------- */
@@ -116,53 +166,8 @@ void xnote::graph::NotebookProvider::provide(xnote::graph::Model& model) const
     }
     for (const xnote::storage::Record& record: model.records("media"))
         media.emplace(record.id, &record);
-    for (const xnote::storage::Record& page: model.records("pages")) {
-        xnote::graph::Node node = model.nodeFor(page);
-        const Parsed parsed = parse_page(page.data);
-        std::string cover;
-
-        node.category = links.contains(key_of("pages", page.id)) ? "page" : "orphan";
-        for (const std::string& id: parsed.embeds) {
-            const auto found = media.find(id);
-            const std::string type = found == media.end() ? std::string() : xnote::graph::Label::text(found->second->data, "type");
-
-            if (type == "image" || type == "gif" || type == "video") {
-                cover = id;
-                break;
-            }
-        }
-        node.info = "{\"cover\":" + (cover.empty() ? std::string("null") : xnote::graph::Label::quote("media:" + cover)) + "}";
-        if (!model.add(node)) continue;
-        if (!parsed.folder.empty()) {
-            xnote::graph::Node section;
-
-            section.id = "section:" + parsed.folder;
-            section.category = "section";
-            section.kind = "section";
-            section.label = xnote::graph::Label::quote(parsed.folder);
-            section.layer = 1;
-            (void)model.add(section);
-            model.link(node.id, section.id, "section", true);
-        }
-        for (const std::string& tag: parsed.tags) {
-            xnote::graph::Node leaf;
-
-            leaf.id = "tag:" + tag;
-            leaf.category = "tag";
-            leaf.kind = "tag";
-            leaf.label = xnote::graph::Label::quote("#" + tag);
-            leaf.layer = 2;
-            (void)model.add(leaf);
-            model.link(node.id, leaf.id, "tag", true);
-        }
-        for (const std::string& id: parsed.embeds) {
-            const auto found = media.find(id);
-
-            if (found == media.end()) continue;
-            (void)model.add(model.nodeFor(*found->second));
-            model.link(node.id, "media:" + id, "embed", true);
-        }
-    }
+    for (const xnote::storage::Record& page: model.records("pages"))
+        add_page(model, page, links.contains(key_of("pages", page.id)), media);
     for (const xnote::storage::Record& entry: model.records("journal"))
         if (touched.contains(key_of("journal", entry.id))) (void)model.add(model.nodeFor(entry));
 }

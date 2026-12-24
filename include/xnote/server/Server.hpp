@@ -66,6 +66,9 @@ class Server {
 
         // ---------- Pre-Function -------- //
         _hot _nodiscard xnote::server::Response serve_(xnote::server::Request& request) const; // fallback or router, every error as a JSON response
+        _cold void routeBlobUpload_(void); // start: the POST of a blob, streamed
+        _cold void routeSecrets_(void); // start: the POSTs with a secret body, read into a SecureBuffer
+        _cold void routeRequests_(void); // start: every other request, one catch-all route per method
 
     public:
         // ---------- Pre-Function -------- //

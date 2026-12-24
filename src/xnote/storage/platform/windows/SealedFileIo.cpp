@@ -17,7 +17,7 @@ File Description:
 ##  System calls of one file of a sealed base on Windows
 \**************************************************************/
 
-#include <windows.h> // before libutils (its _unused macro breaks winioctl.h)
+#include <windows.h> // xstyle: ignore CPP-INCLUDE-ORDER (windows.h before libutils, its _unused macro breaks winioctl.h)
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
@@ -72,7 +72,7 @@ void xnote::storage::sealed::File::open_(const xnote::storage::sealed::Access ac
 
         if (code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND)
             throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageBaseNotFound, this->_path.filename().string());
-        fail_(this->_path, "cannot open");
+        this->fail_(this->_path, "cannot open");
     }
     this->_handle = reinterpret_cast<std::intptr_t>(handle);
 }
@@ -90,7 +90,7 @@ std::size_t xnote::storage::sealed::File::readSome_(const std::uint64_t offset, 
     DWORD got = 0;
 
     if (!ReadFile(native(this->_handle), out.data(), static_cast<DWORD>(out.size()), &got, &overlapped) && GetLastError() != ERROR_HANDLE_EOF) _unlikely
-        fail_(this->_path, "cannot read");
+        this->fail_(this->_path, "cannot read");
     return got;
 }
 
@@ -100,14 +100,14 @@ std::size_t xnote::storage::sealed::File::writeSome_(const std::uint64_t offset,
     DWORD put = 0;
 
     if (!WriteFile(native(this->_handle), bytes.data(), static_cast<DWORD>(bytes.size()), &put, &overlapped) || put == 0) _unlikely
-        fail_(this->_path, "cannot write");
+        this->fail_(this->_path, "cannot write");
     return put;
 }
 
 void xnote::storage::sealed::File::sync(void)
 {
     if (!FlushFileBuffers(native(this->_handle))) _unlikely
-        fail_(this->_path, "cannot flush");
+        this->fail_(this->_path, "cannot flush");
 }
 
 std::uint64_t xnote::storage::sealed::File::size(void) const
@@ -115,7 +115,7 @@ std::uint64_t xnote::storage::sealed::File::size(void) const
     LARGE_INTEGER size = {};
 
     if (!GetFileSizeEx(native(this->_handle), &size)) _unlikely
-        fail_(this->_path, "cannot stat");
+        this->fail_(this->_path, "cannot stat");
     return static_cast<std::uint64_t>(size.QuadPart);
 }
 
@@ -126,7 +126,7 @@ void xnote::storage::sealed::File::replace(const std::filesystem::path& from, co
 
         // A reader without FILE_SHARE_DELETE (an antivirus, an indexer, a backup) holds the file for a moment
         if (attempt >= REPLACE_TRIES || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION)) _unlikely
-            fail_(to, "cannot replace");
+            this->fail_(to, "cannot replace");
         Sleep(REPLACE_WAIT_MS * attempt);
     }
 }

@@ -21,11 +21,11 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/install/wizard/Platform.hpp"
+#include <sys/statvfs.h>
 #include <filesystem>
+#include <unistd.h>
 #include <cstdint>
 #include <cstdio>
-#include <sys/statvfs.h>
-#include <unistd.h>
 
 std::string_view xnote::install::host_os(void) // xstyle: ignore CPP-SINGLE-STATEMENT (platform implementation)
 {

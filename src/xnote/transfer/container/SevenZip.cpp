@@ -374,74 +374,71 @@ FolderInfo read_folder(Cursor& in)
     return folder;
 }
 
-StreamsInfo read_streams(Cursor& in)
+// The positions and sizes of the packed streams
+void read_pack_info(Cursor& in, StreamsInfo& info)
 {
-    StreamsInfo info;
-    std::uint8_t id = in.byte();
+    info.packPos = in.number();
+    const std::uint64_t n = in.count();
 
-    if (id == Pack) {
-        info.packPos = in.number();
-        const std::uint64_t n = in.count();
-
-        for (id = in.byte(); id != End; id = in.byte()) {
-            if (id == Size) {
-                for (std::uint64_t i = 0; i < n; i++)
-                    info.packSizes.push_back(in.number());
-            } else if (id == Crc) {
-                (void)in.digests(n);
-            } else {
-                bad("pack info");
-            }
+    for (std::uint8_t id = in.byte(); id != End; id = in.byte()) {
+        if (id == Size) {
+            for (std::uint64_t i = 0; i < n; i++)
+                info.packSizes.push_back(in.number());
+        } else if (id == Crc) {
+            (void)in.digests(n);
+        } else {
+            bad("pack info");
         }
-        id = in.byte();
     }
-    if (id == Unpack) {
-        in.expect(Folder);
-        const std::uint64_t n = in.count();
+}
 
-        if (in.byte() != 0) throw ErrorException(ExternalCode::TransferUnsupported, "7z: external folders");
-        for (std::uint64_t i = 0; i < n; i++)
-            info.folders.push_back(read_folder(in));
-        in.expect(CodersUnpackSize);
-        for (FolderInfo& folder: info.folders)
-            for (std::size_t i = 0; i < folder.coders.size(); i++)
-                folder.sizes.push_back(in.number());
-        for (id = in.byte(); id != End; id = in.byte()) {
-            if (id != Crc) bad("unpack info");
-            const std::vector<std::pair<bool, std::uint32_t>> crcs = in.digests(n);
+// The folders: their coders, their unpack sizes and their checksums
+void read_unpack_info(Cursor& in, StreamsInfo& info)
+{
+    in.expect(Folder);
+    const std::uint64_t n = in.count();
 
-            for (std::uint64_t i = 0; i < n; i++) {
-                info.folders[i].hasCrc = crcs[i].first;
-                info.folders[i].crc = crcs[i].second;
-            }
+    if (in.byte() != 0) throw ErrorException(ExternalCode::TransferUnsupported, "7z: external folders");
+    for (std::uint64_t i = 0; i < n; i++)
+        info.folders.push_back(read_folder(in));
+    in.expect(CodersUnpackSize);
+    for (FolderInfo& folder: info.folders)
+        for (std::size_t i = 0; i < folder.coders.size(); i++)
+            folder.sizes.push_back(in.number());
+    for (std::uint8_t id = in.byte(); id != End; id = in.byte()) {
+        if (id != Crc) bad("unpack info");
+        const std::vector<std::pair<bool, std::uint32_t>> crcs = in.digests(n);
+
+        for (std::uint64_t i = 0; i < n; i++) {
+            info.folders[i].hasCrc = crcs[i].first;
+            info.folders[i].crc = crcs[i].second;
         }
-        id = in.byte();
     }
-    bool sub = id == SubStreams;
-    std::uint8_t next = sub ? in.byte() : static_cast<std::uint8_t>(End);
+}
 
-    if (next == NumUnpackStream) {
-        std::uint64_t files = 0; // of every folder: a small header never announces more than COUNT_MAX
+// The size of the output of a folder: the one no other coder takes
+std::uint64_t output_size(const FolderInfo& folder)
+{
+    const std::size_t last = folder.coders.size() - 1;
+    std::uint64_t main = 0;
 
-        for (FolderInfo& folder: info.folders) {
-            folder.streams = in.count();
-            files += folder.streams;
-            if (files > COUNT_MAX) bad("too many items");
-        }
-        next = in.byte();
+    for (std::size_t i = 0; i <= last; i++) {
+        bool bound = false;
+
+        for (const auto &[input, output]: folder.binds)
+            bound = bound || output == i;
+        if (!bound) main = folder.sizes[i];
     }
+    return main;
+}
+
+// The size of each file: the last one of a folder takes what the others left
+void read_file_sizes(Cursor& in, StreamsInfo& info, const std::uint8_t next)
+{
     for (const FolderInfo& folder: info.folders) {
-        const std::size_t last = folder.coders.size() - 1;
-        std::uint64_t main = 0;
+        const std::uint64_t main = output_size(folder);
         std::uint64_t sum = 0;
 
-        for (std::size_t i = 0; i <= last; i++) { // the output no other coder takes
-            bool bound = false;
-
-            for (const auto &[input, output]: folder.binds)
-                bound = bound || output == i;
-            if (!bound) main = folder.sizes[i];
-        }
         for (std::uint64_t i = 1; i < folder.streams; i++) {
             if (next != Size) bad("file sizes");
             info.sizes.push_back(in.number());
@@ -452,7 +449,11 @@ StreamsInfo read_streams(Cursor& in)
             info.sizes.push_back(main - sum);
         }
     }
-    if (next == Size) next = in.byte();
+}
+
+// The checksum of each file, returns the property that follows
+std::uint8_t read_file_crcs(Cursor& in, StreamsInfo& info, std::uint8_t next)
+{
     std::uint64_t unknown = 0;
 
     for (const FolderInfo& folder: info.folders)
@@ -473,7 +474,46 @@ StreamsInfo read_streams(Cursor& in)
         for (std::uint64_t i = 0; i < folder.streams; i++, used++)
             info.crcs.push_back(used < digests.size() ? digests[used] : std::pair<bool, std::uint32_t>{false, 0});
     }
+    return next;
+}
+
+// The files of each folder, the property being absent when each folder holds one
+void read_substreams(Cursor& in, StreamsInfo& info, const bool sub)
+{
+    std::uint8_t next = sub ? in.byte() : static_cast<std::uint8_t>(End);
+
+    if (next == NumUnpackStream) {
+        std::uint64_t files = 0; // of every folder: a small header never announces more than COUNT_MAX
+
+        for (FolderInfo& folder: info.folders) {
+            folder.streams = in.count();
+            files += folder.streams;
+            if (files > COUNT_MAX) bad("too many items");
+        }
+        next = in.byte();
+    }
+    read_file_sizes(in, info, next);
+    if (next == Size) next = in.byte();
+    next = read_file_crcs(in, info, next);
     if (next != End) bad("substreams");
+}
+
+StreamsInfo read_streams(Cursor& in)
+{
+    StreamsInfo info;
+    std::uint8_t id = in.byte();
+
+    if (id == Pack) {
+        read_pack_info(in, info);
+        id = in.byte();
+    }
+    if (id == Unpack) {
+        read_unpack_info(in, info);
+        id = in.byte();
+    }
+    const bool sub = id == SubStreams;
+
+    read_substreams(in, info, sub);
     if (sub) id = in.byte();
     if (id != End) bad("streams info");
     return info;
@@ -578,64 +618,72 @@ std::vector<SecureBuffer> unfold_all(const StreamsInfo& info, const std::span<co
     }
     return out;
 }
-} // namespace
 
-SecureBuffer xnote::transfer::container::sevenzip::write(const std::vector<xnote::transfer::File>& files, const int level, const SecureBuffer* password)
+// ---------------- Archive writing ---------------- //
+
+// LZMA2 of the content into packed, trimmed to what was written; returns the coder
+Coder compress(const SecureBuffer& content, const int level, SecureBuffer& packed)
 {
-    const bool sealed = password != nullptr && !password->empty();
-    SecureBuffer content;
-    SecureBuffer packed;
-    std::vector<std::uint8_t> header = {Header};
-    std::vector<bool> empty;
-    std::vector<const xnote::transfer::File*> kept;
+    lzma_options_lzma options;
+    lzma_filter filters[2] = {{LZMA_FILTER_LZMA2, &options}, {LZMA_VLI_UNKNOWN, nullptr}};
+    Coder lzma2 = {LZMA2_ID, {0}};
+    std::size_t written = 0;
 
-    for (const xnote::transfer::File& file: files) {
-        empty.push_back(file.bytes.empty());
-        if (file.bytes.empty()) continue;
-        kept.push_back(&file);
-        content.append(file.bytes.span());
-    }
-    if (!kept.empty()) {
-        lzma_options_lzma options;
-        lzma_filter filters[2] = {{LZMA_FILTER_LZMA2, &options}, {LZMA_VLI_UNKNOWN, nullptr}};
-        std::vector<Coder> coders;
-        std::vector<std::uint64_t> sizes;
-        Coder lzma2 = {LZMA2_ID, {0}};
-        std::size_t written = 0;
+    if (lzma_lzma_preset(&options, static_cast<std::uint32_t>(level < 0 ? 0 : level > 9 ? 9 : level))) throw ErrorException(ExternalCode::TransferFailure, "LZMA2 preset");
+    packed.resize(content.size() + content.size() / 8 + 65536);
+    if (lzma_properties_encode(filters, lzma2.props.data()) != LZMA_OK || lzma_raw_buffer_encode(filters, nullptr, content.data(), content.size(), packed.data(), &written, packed.size()) != LZMA_OK)
+        throw ErrorException(ExternalCode::TransferFailure, "LZMA2");
+    packed.resize(written);
+    return lzma2;
+}
 
-        if (lzma_lzma_preset(&options, static_cast<std::uint32_t>(level < 0 ? 0 : level > 9 ? 9 : level))) throw ErrorException(ExternalCode::TransferFailure, "LZMA2 preset");
-        packed.resize(content.size() + content.size() / 8 + 65536);
-        if (lzma_properties_encode(filters, lzma2.props.data()) != LZMA_OK || lzma_raw_buffer_encode(filters, nullptr, content.data(), content.size(), packed.data(), &written, packed.size()) != LZMA_OK)
-            throw ErrorException(ExternalCode::TransferFailure, "LZMA2");
-        packed.resize(written);
-        if (sealed) {
-            coders.push_back(seal_with(packed, *password));
-            sizes.push_back(written);
-        }
-        coders.push_back(std::move(lzma2));
-        sizes.push_back(content.size());
-        header.push_back(Streams);
-        put_streams(header, 0, packed.size(), coders, sizes, nullptr);
-        header.push_back(SubStreams);
-        header.push_back(NumUnpackStream);
-        number(header, kept.size());
-        if (kept.size() > 1) {
-            header.push_back(Size);
-            for (std::size_t i = 0; i + 1 < kept.size(); i++)
-                number(header, kept[i]->bytes.size());
-        }
-        header.push_back(Crc);
-        header.push_back(1);
-        for (const xnote::transfer::File* file: kept)
-            little(header, crc_of(file->bytes.span()), 4);
-        header.push_back(End);
-        header.push_back(End);
+// SubStreamsInfo: the size and the checksum of each file of the folder
+void put_substreams(std::vector<std::uint8_t>& out, const std::vector<const xnote::transfer::File*>& kept)
+{
+    out.push_back(SubStreams);
+    out.push_back(NumUnpackStream);
+    number(out, kept.size());
+    if (kept.size() > 1) {
+        out.push_back(Size);
+        for (std::size_t i = 0; i + 1 < kept.size(); i++)
+            number(out, kept[i]->bytes.size());
     }
+    out.push_back(Crc);
+    out.push_back(1);
+    for (const xnote::transfer::File* file: kept)
+        little(out, crc_of(file->bytes.span()), 4);
+    out.push_back(End);
+}
+
+// Compresses (and encrypts with a password) the content into packed and describes it in the header
+void put_content(std::vector<std::uint8_t>& header, SecureBuffer& packed, const SecureBuffer& content, const std::vector<const xnote::transfer::File*>& kept, const int level, const SecureBuffer* password)
+{
+    std::vector<Coder> coders;
+    std::vector<std::uint64_t> sizes;
+    Coder lzma2 = compress(content, level, packed);
+
+    if (password != nullptr && !password->empty()) {
+        const std::uint64_t compressed = packed.size(); // before the padding of the cipher
+
+        coders.push_back(seal_with(packed, *password));
+        sizes.push_back(compressed);
+    }
+    coders.push_back(std::move(lzma2));
+    sizes.push_back(content.size());
+    header.push_back(Streams);
+    put_streams(header, 0, packed.size(), coders, sizes, nullptr);
+    put_substreams(header, kept);
+    header.push_back(End);
+}
+
+// FilesInfo: which entries are empty files, then every name
+void put_files(std::vector<std::uint8_t>& header, const std::vector<xnote::transfer::File>& files, const std::vector<bool>& empty, const std::size_t kept)
+{
     header.push_back(Files);
     number(header, files.size());
-    if (kept.size() != files.size()) {
+    if (kept != files.size()) {
         put_bits(header, EmptyStream, empty);
-        put_bits(header, EmptyFile, std::vector<bool>(files.size() - kept.size(), true));
+        put_bits(header, EmptyFile, std::vector<bool>(files.size() - kept, true));
     }
     const std::vector<std::uint8_t> names = utf16_names(files);
 
@@ -643,18 +691,25 @@ SecureBuffer xnote::transfer::container::sevenzip::write(const std::vector<xnote
     number(header, names.size());
     header.insert(header.end(), names.begin(), names.end());
     header.push_back(End);
-    header.push_back(End);
-    if (sealed) { // the header is encrypted too: the names are not readable without the password
-        SecureBuffer hidden = SecureBuffer::from(header);
-        const std::uint64_t plain = hidden.size();
-        const std::uint32_t crc = crc_of(header);
-        const Coder coder = seal_with(hidden, *password);
+}
 
-        header = {EncodedHeader};
-        put_streams(header, packed.size(), hidden.size(), {coder}, {plain}, &crc);
-        header.push_back(End);
-        packed.append(hidden.span());
-    }
+// The header is encrypted too: the names are not readable without the password
+void hide_header(std::vector<std::uint8_t>& header, SecureBuffer& packed, const SecureBuffer& password)
+{
+    SecureBuffer hidden = SecureBuffer::from(header);
+    const std::uint64_t plain = hidden.size();
+    const std::uint32_t crc = crc_of(header);
+    const Coder coder = seal_with(hidden, password);
+
+    header = {EncodedHeader};
+    put_streams(header, packed.size(), hidden.size(), {coder}, {plain}, &crc);
+    header.push_back(End);
+    packed.append(hidden.span());
+}
+
+// The file: signature, start header, packed streams and header
+SecureBuffer assemble(const SecureBuffer& packed, const std::vector<std::uint8_t>& header)
+{
     std::vector<std::uint8_t> start;
     std::vector<std::uint8_t> first(SIGNATURE.begin(), SIGNATURE.end());
 
@@ -672,10 +727,18 @@ SecureBuffer xnote::transfer::container::sevenzip::write(const std::vector<xnote
     return out;
 }
 
-std::vector<xnote::transfer::File> xnote::transfer::container::sevenzip::read(const std::span<const std::uint8_t> bytes, const SecureBuffer* password)
+// ---------------- Archive reading ---------------- //
+
+struct FilesInfo {
+    std::vector<bool> empty; // entries without a stream
+    std::vector<bool> isFile; // of the empty ones, the others are folders
+    std::vector<std::string> names;
+};
+
+// Checks the signature and both checksums, returns the header (empty for an archive without one)
+std::span<const std::uint8_t> next_header(const std::span<const std::uint8_t> bytes)
 {
     Cursor signature = {bytes, 0};
-    std::vector<xnote::transfer::File> files;
 
     if (bytes.size() < 32 || !std::equal(SIGNATURE.begin(), SIGNATURE.end(), bytes.begin())) bad("signature");
     (void)signature.take(8);
@@ -687,97 +750,101 @@ std::vector<xnote::transfer::File> xnote::transfer::container::sevenzip::read(co
     const std::span<const std::uint8_t> body = bytes.subspan(32);
 
     if (crc_of(start) != startCrc || offset > body.size() || size > body.size() - offset) bad("start header");
-    if (size == 0) return files;
+    if (size == 0) return {};
     const std::span<const std::uint8_t> next = body.subspan(static_cast<std::size_t>(offset), static_cast<std::size_t>(size));
 
     if (crc_of(next) != crc) bad("header checksum");
-    SecureBuffer decoded;
-    Cursor in = {next, 0};
-    std::uint8_t id = in.byte();
+    return next;
+}
 
-    if (id == EncodedHeader) {
-        const StreamsInfo packedHeader = read_streams(in);
+// Opens a compressed or encrypted header, in being placed after its id
+SecureBuffer decode_header(Cursor& in, const std::span<const std::uint8_t> body, const SecureBuffer* password)
+{
+    const StreamsInfo packedHeader = read_streams(in);
 
-        for (const FolderInfo& folder: packedHeader.folders)
-            for (const std::uint64_t unfolded: folder.sizes)
-                if (unfolded > HEADER_MAX || packedHeader.folders.size() != 1) bad("encoded header");
-        std::vector<SecureBuffer> parts = unfold_all(packedHeader, body, password);
+    for (const FolderInfo& folder: packedHeader.folders)
+        for (const std::uint64_t unfolded: folder.sizes)
+            if (unfolded > HEADER_MAX || packedHeader.folders.size() != 1) bad("encoded header");
+    std::vector<SecureBuffer> parts = unfold_all(packedHeader, body, password);
 
-        if (parts.size() != 1) bad("encoded header");
-        decoded = std::move(parts.front());
-        in = {decoded.span(), 0};
-        id = in.byte();
+    if (parts.size() != 1) bad("encoded header");
+    return std::move(parts.front());
+}
+
+// Appends the UTF-16LE names of the property as UTF-8, until there are count of them
+void read_names(Cursor& property, const std::uint64_t count, std::vector<std::string>& names)
+{
+    if (property.byte() != 0) bad("external names");
+    std::string name;
+    std::uint32_t high = 0;
+
+    while (names.size() < count) {
+        std::uint32_t code = static_cast<std::uint32_t>(property.little(2));
+
+        if (code == 0) {
+            names.push_back(name);
+            name.clear();
+            continue;
+        }
+        if (code >= 0xD800 && code < 0xDC00) {
+            high = code;
+            continue;
+        }
+        if (code >= 0xDC00 && code < 0xE000 && high != 0) code = 0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00);
+        high = 0;
+        if (code < 0x80) {
+            name += static_cast<char>(code);
+            continue;
+        }
+        const int more = code < 0x800 ? 1 : code < 0x10000 ? 2 : 3;
+
+        name += static_cast<char>((0xFF00 >> (more + 1)) | (code >> (6 * more)));
+        for (int k = more - 1; k >= 0; k--)
+            name += static_cast<char>(0x80 | ((code >> (6 * k)) & 0x3F));
     }
-    if (id != Header) throw ErrorException(ExternalCode::TransferUnsupported, "7z: header");
-    StreamsInfo info;
+}
 
-    id = in.byte();
-    if (id == Streams) {
-        info = read_streams(in);
-        id = in.byte();
-    }
-    if (id != Files) return files;
+// FilesInfo, in being placed after its id: one name per entry
+FilesInfo read_files(Cursor& in)
+{
     const std::uint64_t count = in.count();
-    std::vector<bool> empty(count, false);
-    std::vector<bool> isFile;
-    std::vector<std::string> names;
+    FilesInfo list = {std::vector<bool>(count, false), {}, {}};
 
-    for (id = in.byte(); id != End; id = in.byte()) {
+    for (std::uint8_t id = in.byte(); id != End; id = in.byte()) {
         Cursor property = {in.take(in.number()), 0};
 
         if (id == EmptyStream) {
-            empty = property.bits(count);
+            list.empty = property.bits(count);
         } else if (id == EmptyFile) {
             std::uint64_t n = 0;
 
-            for (const bool bit: empty)
+            for (const bool bit: list.empty)
                 n += bit ? 1 : 0;
-            isFile = property.bits(n);
+            list.isFile = property.bits(n);
         } else if (id == Name) {
-            if (property.byte() != 0) bad("external names");
-            std::string name;
-            std::uint32_t high = 0;
-
-            while (names.size() < count) {
-                std::uint32_t code = static_cast<std::uint32_t>(property.little(2));
-
-                if (code == 0) {
-                    names.push_back(name);
-                    name.clear();
-                    continue;
-                }
-                if (code >= 0xD800 && code < 0xDC00) {
-                    high = code;
-                    continue;
-                }
-                if (code >= 0xDC00 && code < 0xE000 && high != 0) code = 0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00);
-                high = 0;
-                if (code < 0x80) {
-                    name += static_cast<char>(code);
-                    continue;
-                }
-                const int more = code < 0x800 ? 1 : code < 0x10000 ? 2 : 3;
-
-                name += static_cast<char>((0xFF00 >> (more + 1)) | (code >> (6 * more)));
-                for (int k = more - 1; k >= 0; k--)
-                    name += static_cast<char>(0x80 | ((code >> (6 * k)) & 0x3F));
-            }
+            read_names(property, count, list.names);
         }
     }
-    if (names.size() != count) bad("file names");
-    const std::vector<SecureBuffer> parts = unfold_all(info, body, password);
+    if (list.names.size() != count) bad("file names");
+    return list;
+}
+
+// Cuts the opened folders into the files of the list
+std::vector<xnote::transfer::File> split_files(const FilesInfo& list, const StreamsInfo& info, const std::vector<SecureBuffer>& parts)
+{
+    std::vector<xnote::transfer::File> files;
     std::size_t folder = 0;
     std::uint64_t inside = 0; // files already taken from the folder
     std::uint64_t at = 0;
     std::size_t stream = 0;
     std::size_t hollow = 0;
 
-    for (std::uint64_t i = 0; i < count; i++) {
-        xnote::transfer::File file = {names[i], {}};
+    for (std::uint64_t i = 0; i < list.names.size(); i++) {
+        xnote::transfer::File file = {list.names[i], {}};
 
         if (!xnote::transfer::container::safeName(file.name)) bad("unsafe entry name");
-        if (empty[i]) {
-            const bool keep = hollow < isFile.size() && isFile[hollow]; // else a folder
+        if (list.empty[i]) {
+            const bool keep = hollow < list.isFile.size() && list.isFile[hollow]; // else a folder
 
             hollow++;
             if (keep) files.push_back(std::move(file));
@@ -800,4 +867,55 @@ std::vector<xnote::transfer::File> xnote::transfer::container::sevenzip::read(co
         files.push_back(std::move(file));
     }
     return files;
+}
+} // namespace
+
+SecureBuffer xnote::transfer::container::sevenzip::write(const std::vector<xnote::transfer::File>& files, const int level, const SecureBuffer* password)
+{
+    SecureBuffer content;
+    SecureBuffer packed;
+    std::vector<std::uint8_t> header = {Header};
+    std::vector<bool> empty;
+    std::vector<const xnote::transfer::File*> kept;
+
+    for (const xnote::transfer::File& file: files) {
+        empty.push_back(file.bytes.empty());
+        if (file.bytes.empty()) continue;
+        kept.push_back(&file);
+        content.append(file.bytes.span());
+    }
+    if (!kept.empty()) put_content(header, packed, content, kept, level, password);
+    put_files(header, files, empty, kept.size());
+    header.push_back(End);
+    if (password != nullptr && !password->empty()) hide_header(header, packed, *password);
+    return assemble(packed, header);
+}
+
+std::vector<xnote::transfer::File> xnote::transfer::container::sevenzip::read(const std::span<const std::uint8_t> bytes, const SecureBuffer* password)
+{
+    const std::span<const std::uint8_t> next = next_header(bytes);
+
+    if (next.empty()) return {};
+    const std::span<const std::uint8_t> body = bytes.subspan(32);
+    SecureBuffer decoded;
+    Cursor in = {next, 0};
+    std::uint8_t id = in.byte();
+
+    if (id == EncodedHeader) {
+        decoded = decode_header(in, body, password);
+        in = {decoded.span(), 0};
+        id = in.byte();
+    }
+    if (id != Header) throw ErrorException(ExternalCode::TransferUnsupported, "7z: header");
+    StreamsInfo info;
+
+    id = in.byte();
+    if (id == Streams) {
+        info = read_streams(in);
+        id = in.byte();
+    }
+    if (id != Files) return {};
+    const FilesInfo list = read_files(in);
+
+    return split_files(list, info, unfold_all(info, body, password));
 }
