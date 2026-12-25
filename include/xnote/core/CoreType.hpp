@@ -58,6 +58,7 @@ struct Options {
     bool demo = false; // open a generated base of fake data
     bool licenses = false; // print the third-party code and its licenses, then exit
     bool version = false; // print the version, then exit
+    std::string completion; // --completion: the shell asked, replaced by its script once every argument is read; printed then exit
 };
 
 // What the run loop drives: the real server (App), or a fake one in the unit tests

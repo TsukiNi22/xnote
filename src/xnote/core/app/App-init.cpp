@@ -24,6 +24,7 @@ File Description:
 #define _Verbose
 #include <utils/utils.hpp>
 #include "xnote/core/app/App.hpp"
+#include <x/app/cli/completion.hpp>
 #include <system_error>
 #include <filesystem>
 #include <optional>
@@ -91,6 +92,13 @@ _nodiscard static std::optional<std::string> baseParsingHook(const std::string& 
     return std::nullopt;
 }
 
+// Shell of --completion: bash, zsh or fish
+_nodiscard static std::optional<std::string> completionParsingHook(const std::string& option)
+{
+    if (x::app::shell_named(option).has_value()) return std::nullopt;
+    return "Invalid shell, should be (bash|zsh|fish), but got: " + option;
+}
+
 // The options, the flags and the two usages of the command line
 static void declare_arguments(utils::arguments::ArgParser& parser)
 {
@@ -112,6 +120,7 @@ static void declare_arguments(utils::arguments::ArgParser& parser)
     parser.setFlag("demo", {"", "", "demo", ""}, {}, "Open a generated base of fake data");
     parser.setFlag("licenses", {"", "", "licenses", ""}, {}, "Print the third-party code and its licenses");
     parser.setFlag("version", {"", "", "version", ""}, {}, "Print the version");
+    parser.setFlag("completion", {"", "", "completion", ""}, {{"shell", true, completionParsingHook}}, "Print the completion script of bash|zsh|fish");
     parser.setFlag("verbose", {"v", "", "verbose", ""}, {{"level", true, verboseParsingHook}}, "Set the verbose level none|basic|advanced|debug (default: basic)");
 
     // Setup the usages: the app (window, browser or terminal) and the server only
@@ -130,6 +139,7 @@ static void declare_arguments(utils::arguments::ArgParser& parser)
             {"demo", false},
             {"licenses", false},
             {"version", false},
+            {"completion", false},
             {"verbose", false},
         },
         "xnote [base]: open a base in a window, the browser or the terminal"
@@ -173,6 +183,7 @@ static void read_argument(xnote::core::Options& options, const std::string& id, 
     else if (id == "demo")      options.demo = true;
     else if (id == "licenses")  options.licenses = true;
     else if (id == "version")   options.version = true;
+    else if (id == "completion") options.completion = value;
     else if (id == "verbose") {
         if      (value == "none")     set_verbose(None)
         else if (value == "basic")    set_verbose(Basic)
@@ -196,6 +207,11 @@ void xnote::core::App::init(const int argc, const char* const argv[])
     if (usage.id == "serve") this->_options.role = xnote::core::Role::Serve;
     for (const auto &[id, _, options]: usage.arguments) {
         read_argument(this->_options, id, options.empty() ? "" : options.front());
+    }
+    if (!this->_options.completion.empty()) { // the script is built from the declared flags: only the parser has them
+        const x::app::Completion completion = {"xnote", {"serve"}, {{"window", {"auto", "webview", "app", "browser", "none"}}, {"verbose", {"none", "basic", "advanced", "debug"}}}};
+
+        this->_options.completion = x::app::completion_script(*x::app::shell_named(this->_options.completion), parser, completion);
     }
 
     // The demo base is generated: no base folder with it
