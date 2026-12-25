@@ -115,7 +115,7 @@ jobs:
           retention-days: 1
 
   # Raw Linux binary of the releases: built on an old glibc (AlmaLinux 8) with everything else linked in (scripts/portable.sh)
-  # Gated until tried once: set the repository variable XNOTE_PORTABLE=true (libx 0.7.0 must be tagged on GitHub)
+  # Gated until tried once: set the repository variable XNOTE_PORTABLE=true (libx 0.8.0 must be tagged on GitHub)
   build-portable-linux:
     if: vars.XNOTE_PORTABLE == 'true'
     runs-on: ${{ vars.RUNNER }}
@@ -357,7 +357,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.7.0
+          ref: v0.8.0
           path: .libx
 
       - name: Bundle the Windows zip and installer
