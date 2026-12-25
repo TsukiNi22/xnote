@@ -36,18 +36,6 @@ std::filesystem::path xnote::core::Handoff::runtimeFolder(void)
     return std::filesystem::path("/tmp") / ("xnote-" + xnote::core::user_tag());
 }
 
-bool xnote::core::private_folder(const std::filesystem::path& folder)
-{
-    struct stat info{};
-
-    // A folder made by someone else, a link or one open to the others is never used (the same name in /tmp could be planted)
-    (void)::mkdir(folder.c_str(), 0700);
-    if (::lstat(folder.c_str(), &info) != 0) return false;
-    if (!S_ISDIR(info.st_mode) || info.st_uid != ::geteuid()) return false;
-    if ((info.st_mode & 077) != 0) return ::chmod(folder.c_str(), 0700) == 0;
-    return true;
-}
-
 int xnote::core::lock_file(const std::filesystem::path& path, std::intptr_t& handle)
 {
     const int fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);

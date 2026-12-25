@@ -116,9 +116,9 @@ class Handoff {
 //----------------------------------------------------------------//
 /* FUNCTION */
 
-// Defined by core/linux/HandoffLock.cpp or core/windows/HandoffLock.cpp
 // The folder exists, is a real folder, belongs to the user and is closed to the others (created 0700 when missing)
 _cold _nodiscard bool private_folder(const std::filesystem::path& folder);
+// Defined by core/platform/linux/HandoffLock.cpp or core/platform/windows/HandoffLock.cpp
 // Exclusive lock on a file, created 0600: 0 taken (handle set), 1 held by another process, -1 error
 _cold _nodiscard int lock_file(const std::filesystem::path& path, std::intptr_t& handle);
 _cold void unlock_file(const std::intptr_t handle) noexcept;

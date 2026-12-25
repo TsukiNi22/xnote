@@ -25,6 +25,7 @@ File Description:
 #include "xnote/core/app/Handoff.hpp"
 #include "xnote/crypto/Random.hpp"
 #include "xnote/crypto/Kdf.hpp"
+#include <x/app/paths/files.hpp> // x::app::make_private_folder
 #include <system_error>
 #include <string_view>
 #include <filesystem>
@@ -66,6 +67,14 @@ bool is_hex(const std::string_view text)
 } // namespace
 
 /* ------------------------------- Handoff ------------------------------- */
+
+bool xnote::core::private_folder(const std::filesystem::path& folder)
+{
+    // The same name in /tmp could be planted: a link or a folder of someone else is never used
+    try {x::app::make_private_folder(folder, x::app::Links::Refused);}
+    catch (const std::exception&) {return false;}
+    return true;
+}
 
 xnote::core::Handoff::Handoff(const std::filesystem::path& folder, const std::string& key): _folder(folder), _key(key)
 {
