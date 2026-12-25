@@ -867,6 +867,7 @@ if(NOT WIN32)
         set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     endif()
 endif()
+set(CPACK_DEBIAN_COMPRESSION_TYPE "xz") # gzip: a debug Windows package goes over the 100 MB file limit of the mirror
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "TsukiNi22")
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/TsukiNi22/xnote")
 
