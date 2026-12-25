@@ -104,7 +104,7 @@ for _ in $(seq 1 90); do
 done
 [[ -n "$url" ]] || { cat "$log"; fail "no launch URL printed"; }
 
-curl -fsS -L --max-time 30 -c "$home/jar" -b "$home/jar" -o "$home/page.html" "$url" || { cat "$log"; fail "no page"; }
+curl -fsS -L --compressed --max-time 30 -c "$home/jar" -b "$home/jar" -o "$home/page.html" "$url" || { cat "$log"; fail "no page"; }
 grep -qi '<html' "$home/page.html" || fail "the answer is not the page"
 base="${url%%/\?ticket=*}"
 curl -fsS --max-time 30 -b "$home/jar" -o "$home/session.json" "$base/api/v1/session" || fail "no API answer"
