@@ -24,6 +24,7 @@ runs:
             mingw64-libutils-dev-pre mingw64-libutils-op-pre mingw64-libutils-db-pre)
         else
           libs=(libx libx-dev libx-op libx-db libx-as libutils-dev-pre libutils-op-pre libutils-db-pre)
+          tools+=(libstdc++-static) # the release binaries embed the C++ runtime (XNOTE_PORTABLE)
         fi
         dnf install -y --refresh "${tools[@]}" "${libs[@]}"
 
