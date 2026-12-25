@@ -59,9 +59,9 @@ xnote::server::Response secret_response(const std::string& data)
 // The base of the request, which must be a Vault base
 xnote::api::Target vault_of(const xnote::api::Api& api, const xnote::server::Request& request)
 {
-    const xnote::api::Target target = HistoryTools::target(api, request, false);
+    const xnote::api::Target target = HistoryTools::opened(api, request, false);
 
-    if (HistoryTools::mode(target) != "vault") throw utils::exception::ErrorException(utils::exception::ExternalCode::VaultUnsupported);
+    if (target.info.mode != "vault") throw utils::exception::ErrorException(utils::exception::ExternalCode::VaultUnsupported);
     return target;
 }
 

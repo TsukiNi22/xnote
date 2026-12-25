@@ -40,9 +40,9 @@ using xnote::api::Json;
 // The base of the request, which must be a Profiler base
 xnote::api::Target profiler_of(const xnote::api::Api& api, const xnote::server::Request& request)
 {
-    const xnote::api::Target target = HistoryTools::target(api, request, false);
+    const xnote::api::Target target = HistoryTools::opened(api, request, false);
 
-    if (HistoryTools::mode(target) != "profiler") throw utils::exception::ErrorException(utils::exception::ExternalCode::ProfilerUnsupported);
+    if (target.info.mode != "profiler") throw utils::exception::ErrorException(utils::exception::ExternalCode::ProfilerUnsupported);
     return target;
 }
 

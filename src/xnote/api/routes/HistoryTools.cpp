@@ -29,7 +29,7 @@ File Description:
 
 /* ------------------------------- base ------------------------------- */
 
-xnote::api::Target xnote::api::HistoryTools::target(const xnote::api::Api& api, const xnote::server::Request& request, const bool write)
+xnote::api::Target xnote::api::HistoryTools::opened(const xnote::api::Api& api, const xnote::server::Request& request, const bool write)
 {
     xnote::api::Target out;
 
@@ -37,6 +37,12 @@ xnote::api::Target xnote::api::HistoryTools::target(const xnote::api::Api& api, 
         throw utils::exception::ErrorException(utils::exception::ExternalCode::ApiBaseNotFound);
     if (write && out.info.readOnly) _unlikely
         throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageReadOnly);
+    return out;
+}
+
+xnote::api::Target xnote::api::HistoryTools::target(const xnote::api::Api& api, const xnote::server::Request& request, const bool write)
+{
+    xnote::api::Target out = xnote::api::HistoryTools::opened(api, request, write);
     xnote::api::IWorkerAccess* access = dynamic_cast<xnote::api::IWorkerAccess*>(out.store);
 
     if (access == nullptr) _unlikely

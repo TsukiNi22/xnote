@@ -54,7 +54,8 @@ class HistoryTools {
     public:
         // ---------- Pre-Function -------- //
         /* base */
-        _hot _nodiscard static xnote::api::Target target(const xnote::api::Api& api, const xnote::server::Request& request, const bool write); // ApiBaseNotFound (unknown or locked), StorageReadOnly when `write` on a read-only open, ServerNotFound for a store without a worker
+        _hot _nodiscard static xnote::api::Target opened(const xnote::api::Api& api, const xnote::server::Request& request, const bool write); // info and store only (no worker): ApiBaseNotFound (unknown or locked), StorageReadOnly
+        _hot _nodiscard static xnote::api::Target target(const xnote::api::Api& api, const xnote::server::Request& request, const bool write); // opened() plus the worker of the base, ServerNotFound for a store without one
         _hot _nodiscard static std::string mode(const xnote::api::Target& target); // notebook, profiler, vault
 
         /* parameters */
