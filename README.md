@@ -299,7 +299,7 @@ xnote --licenses                  # third-party code and its licenses
 > x86_64, Windows 10 1903 or later. From the files of a release:
 
 - **Installer**: `xnote-windows-x64-setup.exe` (administrator; `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run). The uninstaller removes the installed files only.
-- **Portable zip**: unzip `xnote-windows-x64.zip` anywhere and run `xnote.exe`. For a per user install (PATH, Start menu; `-Uninstall` removes it): `powershell -ExecutionPolicy Bypass -File install.ps1 -Name xnote`.
+- **Portable zip**: unzip `xnote-windows-x64.zip` anywhere and run `xnote.exe`.
 
 > [!WARNING]
 > The files are not signed: SmartScreen says *Windows protected your PC*. *More info*, then *Run anyway*.
@@ -356,7 +356,7 @@ xstyle --fix --staged                 # fix what can be, then git add -u
 - `Lint (CI)`: runs on every push (not with `[ignore]`): `shellcheck` on the shell scripts, `actionlint` on the workflows, `xstyle` on the project (refuses a `major` issue)
 - `Unit Tests (CI)`: builds and runs the unit tests, always first (Linux in the `unit-tests` image: Debug then AddressSanitizer, Windows in the `mingw64-unit-tests` image under `wine`, a test that hangs on exit retried once)
 - `Build (CI)`: only builds the project (Linux in the `ci` image, Windows in the `mingw64-ci` image) and checks the outputs, without producing packages
-- `Build - Packages (CI/CD)`: builds the packages (RPM/DEB/Arch: Linux in the `ci` image, Windows `mingw64-*` in the `mingw64-ci` image), signs them and publishes them on the `gh-pages` repository
+- `Build - Packages (CI/CD)`: builds the packages (RPM/DEB/Arch: Linux in the `ci` image, Windows `mingw64-*` in the `mingw64-ci` image), signs them and publishes them on the `gh-pages` repository, only once each Linux package installs and serves a page in a clean container and `setup.exe` passes on `windows-latest`
 - `Release - GitHub (CD)`: creates the GitHub release of a tag from its section of the `CHANGELOG.md` (`## [pre-release]` for a `-pre` tag without its own section) with the packages attached, once the packages are published
 - `Docs - Pages (CD)`: copies `docs/` on the `gh-pages` branch on every push changing it (https://tsukini22.github.io/xnote/docs/)
 - `Sync Packages (CD)` (on `gh-pages`): rebuilds the metadata and signatures of the package repository after a manual push on the branch

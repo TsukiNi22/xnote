@@ -33,7 +33,7 @@ x86_64, Windows 10 1903 or later, from the files of a release:
 | File | Use |
 |---|---|
 | `xnote-windows-x64-setup.exe` | installer (administrator): `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run |
-| `xnote-windows-x64.zip` | portable: unzip and run `xnote.exe`; `install.ps1 -Name xnote` installs it for one user (`-Uninstall` removes it) |
+| `xnote-windows-x64.zip` | portable: unzip and run `xnote.exe` |
 
 The files are not signed: SmartScreen says *Windows protected your PC*. *More info*, then *Run anyway*. An uninstall keeps the bases, settings and tools (`%LOCALAPPDATA%\xnote`). The window needs the WebView2 runtime (part of Windows 11), else Edge `--app`, else the browser.
 

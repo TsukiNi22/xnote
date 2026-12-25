@@ -54,12 +54,12 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Beside the exe: the WebView2 loader, the binary of the other system (install wizard), the licences and install.ps1
+# Beside the exe: the WebView2 loader, the binary of the other system (install wizard), and the licences
 stage="${work}/stage"
 mkdir -p "${stage}/payload" "${stage}/licenses"
 cp "$payload" "${stage}/payload/xnote"
 cp "$loader" "${stage}/WebView2Loader.dll"
-cp "${root_dir}/LICENSE" "${root_dir}/THIRD_PARTY_NOTICES.md" "${libx_ci}/install.ps1" "$stage/"
+cp "${root_dir}/LICENSE" "${root_dir}/THIRD_PARTY_NOTICES.md" "$stage/"
 cp "${root_dir}/web/vendor/pdfjs/LICENSE" "${stage}/licenses/Apache-2.0.txt" # OpenSSL, lexbor, PDF.js
 cp "${root_dir}/third_party/webview2/LICENSE" "${stage}/licenses/WebView2.txt"
 for package in mingw64-crt mingw64-winpthreads; do # runtime linked in the exe

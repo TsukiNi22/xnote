@@ -18,13 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [v1.11.0-pre] - 2026-12-24
+## [v1.11.0-pre] - 2026-12-25
+First pre-release since v1.4.0-pre: it holds every change listed below, down to v1.5.0-pre (versions 1.5.0 to 1.10.0 were not published).
+
 ### Added
-- `windows`: release files `xnote-windows-x64.zip` and `xnote-windows-x64-setup.exe` (NSIS), tested on `windows-latest` (silent install, run, uninstall) before a release; `xnote.exe` has an icon, a version resource and a UTF-8 code page (paths and arguments with accents), its console output is UTF-8
+- `ci`: each Linux package is installed in a clean container of its distribution, started and asked for a page before anything is published
+- `windows`: release files `xnote-windows-x64.zip` and `xnote-windows-x64-setup.exe` (NSIS), tested on `windows-latest` (silent install, run, uninstall) before a release; `xnote.exe` has an icon, a version resource and a UTF-8 code page (paths and arguments with accents), its console output is UTF-8; neither has `install.ps1` (per user install) in this pre-release
 - `build`: portable Linux binary (`scripts/portable.sh`, `XNOTE_PORTABLE`): only the glibc of the system is left, checked down to 2.28
 - `ci`: raw `xnote.exe`, and the portable `xnote` once `XNOTE_PORTABLE` is set, attached to each release
 - `tests`: mutation tests of the import, URL, sealed frame and text rule parsers
 - `docs`: user pages of the Vault, the Profiler, import / export, the network and the server / MCP modes (EN, FR); third-party notices of every linked library; `audit/SECURITY.md`
+
+### Changed
+- `build`: the release packages embed libx, the static dependencies and the C++ runtime
+- `server`: link removal from a paired device
+
+### Fixed
+- `build`: the Linux DEB packages have their architecture (those of v1.4.0-pre have an empty one and cannot be installed)
 
 ### Security
 - `server`: a paired device does not lower the protection by itself. Running tools on the host (OSINT programs, install jobs) and making the network route or its sources less private need a right given on the host, device by device, off by default; a right taken back kills the running tool
