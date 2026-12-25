@@ -78,7 +78,10 @@ if [[ "$target" == "mingw" ]]; then
     [[ -n "$exe" ]] || fail "no xnote.exe installed"
     wine="$(command -v wine64 || command -v wine || true)"
     [[ -n "$wine" ]] || wine=/usr/lib/wine/wine64
-    export WINEPREFIX="$home/wine" WINEDEBUG=-all
+    export WINEPREFIX="$home/wine" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree=d;mshtml=d;winemenubuilder.exe=d"
+    # A new prefix takes minutes with some wine builds: made first, so the time limits below are for xnote only
+    timeout 900 "$wine" wineboot -i > "$home/wineboot.log" 2>&1 || { cat "$home/wineboot.log"; fail "wine did not start"; }
+    echo "smoke: wine prefix ready"
     run=("$wine" "$exe")
 else
     run=("$(command -v xnote)")
