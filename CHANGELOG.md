@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.11.0] - unreleased
+
+### Added
+- `cli`: `--completion bash|zsh|fish` prints the completion script of the shell
+
+### Changed
+- `build`: libx 0.8 is required (AES-256-GCM, private folder check, tool processes, installer)
+- `windows`: OSINT programs run in a private folder wiped after the run, as on Linux
+- `windows`: `setup.exe` is made by libx: it refuses a folder holding other files, does not stop a running xnote, and an update removes the files of the former version
+
+---
+
 ## [v1.11.0-pre] - 2026-12-25
 First pre-release since v1.4.0-pre: it holds every change listed below, down to v1.5.0-pre (versions 1.5.0 to 1.10.0 were not published).
 
