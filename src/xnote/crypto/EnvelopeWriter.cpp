@@ -66,7 +66,7 @@ void xnote::crypto::EnvelopeWriter::emit_(const bool last)
     this->_record.resize(xnote::crypto::NONCE_SIZE + this->_chunk.size() + xnote::crypto::TAG_SIZE);
     record = this->_record;
     xnote::crypto::random::fill(record.first<xnote::crypto::NONCE_SIZE>());
-    xnote::crypto::aead::encrypt(this->_key, record.first<xnote::crypto::NONCE_SIZE>(), this->_aad, this->_chunk.span(), record.subspan(xnote::crypto::NONCE_SIZE, this->_chunk.size()), record.last<xnote::crypto::TAG_SIZE>());
+    xnote::crypto::aead::encrypt(this->_key, record.first<xnote::crypto::NONCE_SIZE>(), this->_aad, this->_chunk.span(), record.subspan(xnote::crypto::NONCE_SIZE, this->_chunk.size() + xnote::crypto::TAG_SIZE));
     this->_chunk.resize(0);
     this->_index++;
     this->_sink(this->_record);
