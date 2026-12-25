@@ -315,7 +315,7 @@ TEST_F(BasesTest, UnlockOpensTheBaseAndServesItsRecords) {
     EXPECT_TRUE(has(response, R"("readOnly":false)"));
     EXPECT_FALSE(has(response, PASS));
     EXPECT_EQ(this->call(Method::Get, "/api/v1/b/b-aaaaaaaaaaaa/entries").status, 200);
-    EXPECT_EQ(this->call(Method::Post, "/api/v1/b/b-aaaaaaaaaaaa/entries", R"({"data":{"a":1}})").status, 201);
+    EXPECT_EQ(this->call(Method::Post, "/api/v1/b/b-aaaaaaaaaaaa/entries", R"({"data":{"type":"note","title":"Fake note"}})").status, 201);
     EXPECT_TRUE(has(this->call(Method::Get, "/api/v1/bases"), R"("locked":false)"));
 }
 

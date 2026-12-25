@@ -69,7 +69,7 @@ class BasesE2e: public E2eTest {
 
         httplib::Result unlock(const std::string& id, const std::string& passphrase, const bool readOnly = false) {return this->send("POST", "/api/v1/bases/" + id + "/unlock", "{\"passphrase\":\"" + b64(passphrase) + "\",\"readOnly\":" + (readOnly ? "true" : "false") + "}");};
 
-        httplib::Result putEntity(const std::string& id, const std::string& entity) {return this->send("POST", "/api/v1/b/" + id + "/entities", "{\"author\":\"Ana Example\",\"id\":\"" + entity + "\",\"data\":{\"name\":\"fake entity\"}}");};
+        httplib::Result putEntity(const std::string& id, const std::string& entity) {return this->send("POST", "/api/v1/b/" + id + "/entities", "{\"author\":\"Ana Example\",\"id\":\"" + entity + "\",\"data\":{\"type\":\"person\",\"name\":\"fake entity\"}}");};
 };
 
 } // namespace
