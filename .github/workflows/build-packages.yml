@@ -8,6 +8,11 @@ on:
         required: true
         type: string
         default: 'OFF'
+      publish:
+        description: 'Publish on the package mirror (OFF: build and test the packages only)'
+        required: false
+        type: string
+        default: 'ON'
 
 concurrency:
   group: packages-${{ github.repository }}
@@ -38,8 +43,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y mingw64-libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: mingw
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -49,21 +56,13 @@ jobs:
           restore-keys: |
             ccache-mingw64-
 
-      - name: Restore static deps
-        if: vars.CI_WEB_READY == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: /github/home/.cache/xnote-deps/x86_64-w64-mingw32
-          key: xnote-deps-x86_64-w64-mingw32-mingw64-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
-          fail-on-cache-miss: true
-
       - name: Build the Windows binary (Optimized, MinGW-w64)
         run: |
           set -euo pipefail
-          cmake -S . -B build-payload -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build-payload -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON
           cmake --build build-payload --target xnote --parallel "$(nproc)"
           test -f xnote.exe
-        timeout-minutes: 8
+        timeout-minutes: 30
 
       - name: Upload the payload
         uses: actions/upload-artifact@v6
@@ -87,8 +86,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: linux
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -98,21 +99,13 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-
 
-      - name: Restore static deps
-        if: vars.CI_WEB_READY == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: /github/home/.cache/xnote-deps/x86_64-linux-gnu
-          key: xnote-deps-x86_64-linux-gnu-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
-          fail-on-cache-miss: true
-
       - name: Build the Linux binary (Optimized)
         run: |
           set -euo pipefail
-          cmake -S . -B build-payload -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build-payload -DCMAKE_BUILD_TYPE=Optimized -DXNOTE_STATIC_DEPS=ON -DXNOTE_PORTABLE=ON
           cmake --build build-payload --target xnote --parallel "$(nproc)"
           test -f xnote
-        timeout-minutes: 6
+        timeout-minutes: 30
 
       - name: Upload the payload
         uses: actions/upload-artifact@v6
@@ -173,8 +166,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: linux
 
       - name: Check the version of the tag
         if: github.ref_type == 'tag'
@@ -198,15 +193,6 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-
 
-      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml (cache key of the image that built it), gated like that job
-      - name: Restore static deps
-        if: vars.CI_WEB_READY == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: /github/home/.cache/xnote-deps/x86_64-linux-gnu
-          key: xnote-deps-x86_64-linux-gnu-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
-          fail-on-cache-miss: true
-
       - name: Download the Windows binary (payload)
         uses: actions/download-artifact@v7
         with:
@@ -216,9 +202,9 @@ jobs:
       - name: Build packages (Release)
         run: |
           set -e
-          cmake -S . -B build -DXNOTE_PAYLOAD="$PWD/payload/xnote.exe" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build -DXNOTE_PORTABLE=ON -DXNOTE_PAYLOAD="$PWD/payload/xnote.exe" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=ON
           cmake --build build --target package_release --parallel "$(nproc)"
-        timeout-minutes: 6
+        timeout-minutes: 75
 
       - name: Show ccache stats
         run: ccache -s
@@ -308,8 +294,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install libx
-        run: dnf install -y mingw64-libx
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: mingw
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -318,15 +306,6 @@ jobs:
           key: ccache-mingw64-${{ hashFiles('**/*.cpp', '**/*.hpp', 'cmake/config/exceptions/*.json', 'CMakeLists.txt') }}
           restore-keys: |
             ccache-mingw64-
-
-      # Static zlib / OpenSSL (XNOTE_STATIC_DEPS): the prefix built by static-deps.yml (cache key of the image that built it), gated like that job
-      - name: Restore static deps
-        if: vars.CI_WEB_READY == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: /github/home/.cache/xnote-deps/x86_64-w64-mingw32
-          key: xnote-deps-x86_64-w64-mingw32-mingw64-ci-web-${{ hashFiles('cmake/deps/superbuild/**', 'scripts/deps.sh', 'cmake/toolchain/mingw-w64.cmake') }}
-          fail-on-cache-miss: true
 
       - name: Download the Linux binary (payload)
         uses: actions/download-artifact@v7
@@ -337,9 +316,9 @@ jobs:
       - name: Build packages (Release, MinGW-w64)
         run: |
           set -e
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_PAYLOAD="$PWD/payload/xnote" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=${{ vars.CI_WEB_READY == 'true' && 'ON' || 'OFF' }}
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DXNOTE_PAYLOAD="$PWD/payload/xnote" -DXNOTE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DXNOTE_STATIC_DEPS=ON
           cmake --build build --target package_release --parallel "$(nproc)"
-        timeout-minutes: 8
+        timeout-minutes: 75
 
       - name: Show ccache stats
         run: ccache -s
@@ -498,9 +477,55 @@ jobs:
           if ($kept.Count -ne 1 -or $kept[0].Name -ne "keep.txt") { throw "in $custom after the uninstall: $($kept.Name -join ', ')" }
 
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
+  # Each format installed in a clean container of its own distribution, then --version, the server and its page
+  smoke-linux:
+    needs: [build-packages, build-packages-windows]
+    runs-on: ${{ vars.RUNNER }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'fedora:44', format: rpm, variant: op, target: linux }
+          - { image: 'fedora:44', format: rpm, variant: db, target: linux }
+          - { image: 'fedora:44', format: rpm, variant: as, target: linux }
+          - { image: 'debian:trixie', format: deb, variant: op, target: linux }
+          - { image: 'debian:trixie', format: deb, variant: db, target: linux }
+          - { image: 'debian:trixie', format: deb, variant: as, target: linux }
+          - { image: 'ubuntu:26.04', format: deb, variant: op, target: linux }
+          - { image: 'archlinux:latest', format: pacman, variant: op, target: linux }
+          - { image: 'archlinux:latest', format: pacman, variant: db, target: linux }
+          - { image: 'archlinux:latest', format: pacman, variant: as, target: linux }
+          - { image: 'fedora:44', format: rpm, variant: op, target: mingw }
+          - { image: 'fedora:44', format: rpm, variant: db, target: mingw }
+          - { image: 'debian:trixie', format: deb, variant: op, target: mingw }
+          - { image: 'debian:trixie', format: deb, variant: db, target: mingw }
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ${{ matrix.image }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          pattern: compiled-packages*
+          merge-multiple: true
+          path: packages
+
+      - name: Install and run
+        run: bash scripts/smoke_linux.sh packages ${{ matrix.format }} ${{ matrix.variant }} ${{ matrix.target }}
+
   sync-online-packages:
-    needs: [build-packages, build-packages-windows, smoke-windows]
-    if: needs.build-packages.result == 'success' && needs.build-packages-windows.result == 'success' && needs.smoke-windows.result == 'success'
+    needs: [build-packages, build-packages-windows, smoke-windows, smoke-linux]
+    if: inputs.publish != 'OFF' && needs.build-packages.result == 'success' && needs.build-packages-windows.result == 'success' && needs.smoke-windows.result == 'success' && needs.smoke-linux.result == 'success'
     permissions:
       contents: write
 
