@@ -21,6 +21,7 @@ if(XNOTE_WITH_TOR)
     target_link_libraries(xnote_libtor INTERFACE xnote_libevent OpenSSL::SSL xnote::openssl xnote::zlib ${CMAKE_DL_LIBS})
     target_link_libraries(xnote_tor INTERFACE xnote_libtor)
     if(WIN32)
+        target_link_libraries(xnote_libevent INTERFACE ws2_32 iphlpapi) # its own need: kept after it on the link line
         target_link_libraries(xnote_libtor INTERFACE ws2_32 crypt32 iphlpapi shell32 userenv shlwapi)
     else()
         target_link_libraries(xnote_libtor INTERFACE pthread m)
