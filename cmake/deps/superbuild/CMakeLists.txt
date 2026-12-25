@@ -192,6 +192,8 @@ set(LIBARCHIVE_OPTIONS
 )
 if(WIN32)
     list(APPEND LIBARCHIVE_OPTIONS "-DCMAKE_C_FLAGS=-DLZMA_API_STATIC") # liblzma.a, not its dll
+    # The probe links libcrypto.a without the Windows libraries it needs and fails: without PBKDF2 no AES zip
+    list(APPEND LIBARCHIVE_OPTIONS -DHAVE_PKCS5_PBKDF2_HMAC_SHA1=1)
 endif()
 xnote_dep(libarchive LIBARCHIVE xz
     CMAKE_ARGS ${COMMON_CMAKE_ARGS} ${LIBARCHIVE_OPTIONS}
