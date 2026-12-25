@@ -1,7 +1,7 @@
-# Security review of 1.11.0 (before the final build and test pass)
+# Security review of 1.11.0
 
-Read through, targeted at what M6 to M10 added. No build and no run yet: the fuzz tests, the sanitizers and the
-measures below run with the final check.
+Read through, targeted at what M6 to M10 added. The C++ tests, the fuzz tests among them, run in CI and pass at
+`e6b4916` (Linux, also with AddressSanitizer; the Windows build under Wine). UBSan and TSan were not run.
 
 | Surface | Looked at | Result |
 | ------- | --------- | ------ |
@@ -55,8 +55,8 @@ The first four are shown on the server screen and by `serve --lan | --tailscale 
 - Profiler text rules of the user are regular expressions: a pathological one can be slow.
 - Record data passes through `std::string` outside the secret fields, which stay in `SecureBuffer`.
 
-## Still to do at the final check
+## Still to do
 
-- Every test under Debug and ASan / UBSan, the fuzz tests included.
+- Every test under UBSan and TSan, the fuzz tests included.
 - Coverage (`coverage`), RAM and speed on the real window (`benchmark`, `tests/bench`).
 - The portable build (`scripts/portable.sh`) in its container.
