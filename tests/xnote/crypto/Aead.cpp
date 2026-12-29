@@ -57,13 +57,14 @@ TEST(AeadTest, NistEncryptVectors) {
         const SecureBuffer key = tests::crypto::secret(v.at("Key"));
         const std::vector<std::uint8_t> nonce = hex(v.at("IV"));
         const std::vector<std::uint8_t> plain = hex(v.at("PT"));
-        std::vector<std::uint8_t> cipher(plain.size());
-        std::array<std::uint8_t, xnote::crypto::TAG_SIZE> tag{};
+        std::vector<std::uint8_t> sealed(plain.size() + xnote::crypto::TAG_SIZE);
+        std::vector<std::uint8_t> expected = hex(v.at("CT"));
+        const std::vector<std::uint8_t> tag = hex(v.at("Tag"));
 
         ASSERT_EQ(nonce.size(), xnote::crypto::NONCE_SIZE);
-        aead::encrypt(key, std::span<const std::uint8_t, xnote::crypto::NONCE_SIZE>(nonce.data(), xnote::crypto::NONCE_SIZE), hex(v.at("AAD")), plain, cipher, tag);
-        EXPECT_EQ(cipher, hex(v.at("CT"))) << "Count " << v.at("Count");
-        EXPECT_EQ(std::vector<std::uint8_t>(tag.begin(), tag.end()), hex(v.at("Tag"))) << "Count " << v.at("Count");
+        aead::encrypt(key, std::span<const std::uint8_t, xnote::crypto::NONCE_SIZE>(nonce.data(), xnote::crypto::NONCE_SIZE), hex(v.at("AAD")), plain, sealed);
+        expected.insert(expected.end(), tag.begin(), tag.end());
+        EXPECT_EQ(sealed, expected) << "Count " << v.at("Count");
     }
 }
 
@@ -78,7 +79,10 @@ TEST(AeadTest, NistDecryptVectors) {
         const std::vector<std::uint8_t> cipher = hex(v.at("CT"));
         const std::vector<std::uint8_t> tag = hex(v.at("Tag"));
         SecureBuffer plain(cipher.size());
-        const std::function<void(void)> run = [&] {aead::decrypt(key, std::span<const std::uint8_t, xnote::crypto::NONCE_SIZE>(nonce.data(), xnote::crypto::NONCE_SIZE), hex(v.at("AAD")), cipher, std::span<const std::uint8_t, xnote::crypto::TAG_SIZE>(tag.data(), xnote::crypto::TAG_SIZE), plain.span());};
+        std::vector<std::uint8_t> sealed = cipher;
+
+        sealed.insert(sealed.end(), tag.begin(), tag.end());
+        const std::function<void(void)> run = [&] {aead::decrypt(key, std::span<const std::uint8_t, xnote::crypto::NONCE_SIZE>(nonce.data(), xnote::crypto::NONCE_SIZE), hex(v.at("AAD")), sealed, plain.span());};
 
         if (v.contains("FAIL")) {
             expectCode(run, ExternalCode::CryptoAuthFailed);
@@ -144,22 +148,21 @@ TEST(AeadTest, InvalidKeyAndSizes) {
     const SecureBuffer short_key = xnote::crypto::random::secret(16);
     const SecureBuffer key = xnote::crypto::random::secret(xnote::crypto::KEY_SIZE);
     const std::array<std::uint8_t, xnote::crypto::NONCE_SIZE> nonce{};
-    std::array<std::uint8_t, xnote::crypto::TAG_SIZE> tag{};
-    std::vector<std::uint8_t> cipher(PLAIN.size() + 1);
+    std::vector<std::uint8_t> sealed(PLAIN.size() + 1);
 
     expectCode([&] {(void)aead::seal(short_key, PLAIN);}, ExternalCode::CryptoInvalidKey);
     expectCode([&] {(void)aead::open(SecureBuffer(), std::vector<std::uint8_t>(40));}, ExternalCode::CryptoInvalidKey);
-    expectCode([&] {aead::encrypt(key, nonce, {}, PLAIN, cipher, tag);}, ExternalCode::CryptoInvalidSize);
+    expectCode([&] {aead::encrypt(key, nonce, {}, PLAIN, sealed);}, ExternalCode::CryptoInvalidSize);
 }
 
 TEST(AeadTest, InPlace) {
     const SecureBuffer key = xnote::crypto::random::secret(xnote::crypto::KEY_SIZE);
     const std::array<std::uint8_t, xnote::crypto::NONCE_SIZE> nonce{1, 2, 3};
-    std::array<std::uint8_t, xnote::crypto::TAG_SIZE> tag{};
-    SecureBuffer buffer = SecureBuffer::from(PLAIN);
+    SecureBuffer buffer(PLAIN.size() + xnote::crypto::TAG_SIZE);
 
-    aead::encrypt(key, nonce, AAD, buffer.span(), buffer.span(), tag);
-    EXPECT_NE(tests::crypto::bytes(buffer), PLAIN);
-    aead::decrypt(key, nonce, AAD, buffer.span(), tag, buffer.span());
-    EXPECT_EQ(tests::crypto::bytes(buffer), PLAIN);
+    std::copy(PLAIN.begin(), PLAIN.end(), buffer.span().begin());
+    aead::encrypt(key, nonce, AAD, buffer.span().first(PLAIN.size()), buffer.span());
+    EXPECT_FALSE(std::equal(PLAIN.begin(), PLAIN.end(), buffer.span().begin()));
+    aead::decrypt(key, nonce, AAD, buffer.span(), buffer.span().first(PLAIN.size()));
+    EXPECT_TRUE(std::equal(PLAIN.begin(), PLAIN.end(), buffer.span().begin()));
 }

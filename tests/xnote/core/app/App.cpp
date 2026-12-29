@@ -179,6 +179,21 @@ TEST_F(AppTest, InformationFlags) {
     EXPECT_TRUE(this->_app.getOptions().version);
 }
 
+TEST_F(AppTest, RunCompletion) {
+    initApp(this->_app, {"--completion", "bash"});
+
+    testing::internal::CaptureStdout();
+    this->_app.run();
+    const std::string out = testing::internal::GetCapturedStdout();
+    EXPECT_NE(out.find("--bases-dir"), std::string::npos);
+    EXPECT_NE(out.find("serve"), std::string::npos);
+    EXPECT_EQ(this->_app.exit(), OK);
+}
+
+TEST_F(AppTest, InvalidCompletionShell) {
+    EXPECT_EQ(initError({"--completion", "tcsh"}), utils::exception::InternalCode::FlagOption);
+}
+
 TEST_F(AppTest, VerboseLevel) {
     initApp(this->_app, {"--verbose", "none"});
 

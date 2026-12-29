@@ -110,7 +110,7 @@ Generated from [cpp_project_template](https://github.com/TsukiNi22/cpp_project_t
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `python3` | `>= 3.8` | `python3` | `python3` | `python` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
-| `libx` (app, design) | `0.7.x` | `libx` | `libx-dev` | `libx` |
+| `libx` (app, design, net, security) | `0.8.x` | `libx` | `libx-dev` | `libx` |
 | OpenSSL (dev builds; the release packages embed it) | `>= 3.2` (Argon2id) | `openssl-devel` | `libssl-dev` | `openssl` |
 | zlib (only with the static deps) | `>= 1.2.13` | `zlib-devel` | `zlib1g-dev` | `zlib` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
@@ -263,6 +263,7 @@ xnote --licenses                  # third-party code and its licenses
 | `--demo` | Open a temporary Notebook base of fake data, deleted when xnote stops |
 | `--licenses` | Print the third-party code and its licenses |
 | `--version` | Print the version |
+| `--completion bash\|zsh\|fish` | Print the completion script of a shell (`source <(xnote --completion bash)`) |
 | `-v`, `--verbose <level>` | `none`, `basic` (default), `advanced` or `debug` |
 
 > [!WARNING]
@@ -298,7 +299,7 @@ xnote --licenses                  # third-party code and its licenses
 ## Windows install
 > x86_64, Windows 10 1903 or later. From the files of a release:
 
-- **Installer**: `xnote-windows-x64-setup.exe` (administrator; `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run). The uninstaller removes the installed files only.
+- **Installer**: `xnote-windows-x64-setup.exe` (administrator; `Program Files\xnote`, Start menu, *Add or remove programs*; `/S` for a silent run). It refuses a folder holding other files; an update removes the files of the former version and the uninstaller the installed files only.
 - **Portable zip**: unzip `xnote-windows-x64.zip` anywhere and run `xnote.exe`.
 
 > [!WARNING]
@@ -311,7 +312,6 @@ Different on Windows:
 | Feature | On Windows |
 | ------- | ---------- |
 | Sensitive base in an Edge / Chromium `--app` window | Refused with a message (its profile would be on disk): WebView2 or `--tty` |
-| OSINT tools run by xnote | They run in the current and temp folders of xnote, not in a private one wiped after the run |
 | WebKitGTK window | Linux only (WebView2 instead) |
 
 ## Windows (cross compilation)

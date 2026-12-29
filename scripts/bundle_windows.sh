@@ -81,18 +81,12 @@ done < <(unzip -Z1 "$zip_file" | sed -n 's|.*/\([^/]*\.dll\)$|\1|p')
 if [[ -d "$extra" ]]; then (cd "${work}/extra" && zip -qr "$zip_file" "$name"); fi
 echo "bundle_windows: ${zip_file}"
 
-# Installer: the files of the zip, and the list the uninstaller removes (files, then the folders, deepest first)
+# Installer: the files of the zip, made by libx (the uninstaller removes only those, an update cleans the former ones)
 if [[ "$installer" -eq 1 ]]; then
-    unzip -q "$zip_file" -d "${work}/unzipped"
-    list="${work}/files.nsh"
-    (
-        cd "${work}/unzipped/${name}"
-        find . -type f | sed 's|^\./||; s|/|\\|g; s|.*|Delete "$INSTDIR\\&"|'
-        find . -depth -mindepth 1 -type d | sed 's|^\./||; s|/|\\|g; s|.*|RMDir "$INSTDIR\\&"|'
-    ) > "$list"
     version="$(sed -n 's/^project(${TARGET} VERSION \([0-9.]*\) .*/\1/p' "${root_dir}/CMakeLists.txt")"
     [[ -n "$version" ]] || fail "version not found in CMakeLists.txt"
-    makensis -V2 -DVERSION="$version" -DSOURCE="${work}/unzipped/${name}" -DFILES="$list" -DOUTFILE="$setup_file" \
-        "${root_dir}/packaging/windows/xnote.nsi"
+    bash "${libx_ci}/make-setup.sh" --name xnote --version "$version" --url "https://github.com/TsukiNi22/xnote" \
+        --icon "${root_dir}/packaging/windows/xnote.ico" --license "${root_dir}/LICENSE" --shortcut xnote \
+        "$zip_file" "$setup_file"
     echo "bundle_windows: ${setup_file}"
 fi

@@ -59,7 +59,7 @@ void xnote::crypto::EnvelopeReader::open_(const bool last)
     tail[8] = last ? 1 : 0;
     this->_plain.resize(size);
     try {
-        xnote::crypto::aead::decrypt(this->_key, record.first<xnote::crypto::NONCE_SIZE>(), this->_aad, record.subspan(xnote::crypto::NONCE_SIZE, size), record.last<xnote::crypto::TAG_SIZE>(), this->_plain.span());
+        xnote::crypto::aead::decrypt(this->_key, record.first<xnote::crypto::NONCE_SIZE>(), this->_aad, record.subspan(xnote::crypto::NONCE_SIZE, size + xnote::crypto::TAG_SIZE), this->_plain.span());
     } catch (...) {
         this->_failed = true;
         throw;

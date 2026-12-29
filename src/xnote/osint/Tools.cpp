@@ -242,10 +242,11 @@ osint::Answer osint::ToolRunner::run(const osint::LookupRequest& request) const
     options.timeout = std::chrono::minutes(3);
     options.limit = OUTPUT_MAX;
     const Scratch scratch(this->_folder);
-    std::string command = program->string();
-    osint::run_in_folder(command, args, scratch.path());
+    // the files a tool leaves stay in the scratch folder
+    options.folder = scratch.path();
+    options.environment = {{"TMPDIR", scratch.path().string()}, {"TMP", scratch.path().string()}, {"TEMP", scratch.path().string()}};
     const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + options.timeout;
-    x::app::Command child(command, args, options); // killed when this leaves before its end
+    x::app::Command child(program->string(), args, options); // killed when this leaves before its end
     std::string output;
     std::string chunk;
     bool open = true;

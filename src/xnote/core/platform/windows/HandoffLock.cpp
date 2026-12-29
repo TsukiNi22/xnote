@@ -32,16 +32,6 @@ std::filesystem::path xnote::core::Handoff::runtimeFolder(void)
     return local != nullptr && local[0] != '\0' ? std::filesystem::path(local) / "xnote" / "run" : std::filesystem::path();
 }
 
-bool xnote::core::private_folder(const std::filesystem::path& folder)
-{
-    std::error_code error;
-
-    // %LOCALAPPDATA% is private to the user by its ACL: the folder only has to be a real one
-    std::filesystem::create_directories(folder, error);
-    if (error) return false;
-    return std::filesystem::is_directory(folder, error) && !std::filesystem::is_symlink(folder, error);
-}
-
 int xnote::core::lock_file(const std::filesystem::path& path, std::intptr_t& handle)
 {
     // No sharing: a second open fails while the first process lives; the system closes the handle when it dies

@@ -81,8 +81,7 @@ crypto::SecureBuffer open_record(xnote::storage::sealed::File& in, const std::st
     in.read(16 + index * crypto::RECORD_SIZE, record);
     try {
         crypto::aead::decrypt(key, std::span<const std::uint8_t, crypto::NONCE_SIZE>(record.data(), crypto::NONCE_SIZE), aad,
-            std::span<const std::uint8_t>(record.data() + crypto::NONCE_SIZE, static_cast<std::size_t>(plain_size)),
-            std::span<const std::uint8_t, crypto::TAG_SIZE>(record.data() + crypto::NONCE_SIZE + plain_size, crypto::TAG_SIZE), plain.span());
+            std::span<const std::uint8_t>(record.data() + crypto::NONCE_SIZE, static_cast<std::size_t>(plain_size) + crypto::TAG_SIZE), plain.span());
     } catch (const utils::exception::IException& e) {
         if (is_code(e, ExternalCode::CryptoAuthFailed)) raise(ExternalCode::StorageBlobDamaged, "a record does not open");
         throw;
