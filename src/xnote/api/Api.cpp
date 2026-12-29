@@ -279,7 +279,7 @@ xnote::server::Response xnote::api::Api::durable_(const xnote::server::Request& 
 
         this->flush_(id->second, true); // a resent change must not be found "already there" while nothing is on disk
         response = handler(request);
-        if (response.status < 300) this->flush_(id->second, false);
+        if (response.status < 300 && response.status != 202) this->flush_(id->second, false); // 202: a job only accepted (it may wait long), its state tells its end
         return response;
     } catch (...) {
         return xnote::api::Errors::fromCurrent();
