@@ -194,9 +194,11 @@
             if (stopped || !job) { return; }
             if (job.state === "running") { onJob(job); } else { finish(); }
         }
+        // A job the app no longer knows (it restarted) ends as failed; any other error is asked again at the next tick
+        function ask() { install.job(id).then(deliver, function (err) { if (err && err.status === 404) { finish(); } }); }
         closeEvents = api.events(function (ev) { if (ev.type === "job" && ev.data && ev.data.id === id) { deliver(ev.data); } });
-        timer = window.setInterval(function () { if (!stopped && !ending) { install.job(id).then(deliver, function () { /* the next tick tries again */ }); } }, POLL_MS);
-        install.job(id).then(deliver, function () { /* the stream or the next tick tells */ });
+        timer = window.setInterval(function () { if (!stopped && !ending) { ask(); } }, POLL_MS);
+        ask();
         return stop;
     };
 

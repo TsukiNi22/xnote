@@ -451,6 +451,17 @@ check("watch ends on done with the full job (result), also when only the events 
     });
 });
 
+check("a job the app no longer knows (it restarted) ends as failed instead of waiting forever", function () {
+    const t = page("main");
+    const seen = [];
+    t.XN.install.watch("j99", function (job) { seen.push(job); });
+    return settle(t).then(function () {
+        assert.strictEqual(seen.length, 1);
+        assert.strictEqual(seen[0].state, "failed");
+        assert.strictEqual(seen[0].error.code, "server.not_found");
+    });
+});
+
 check("leaving the wizard zeroes what was typed", function () {
     const t = page("main");
     t.env.go("#/app/setup/name");
