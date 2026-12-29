@@ -46,13 +46,13 @@ const REPORT = `
         if (!control) { return; }
         const name = (el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent || el.getAttribute("placeholder") || "").trim();
         const labelled = el.id && document.querySelector('label[for="' + el.id + '"]') || el.closest("label") || el.getAttribute("aria-labelledby");
-        if (!name && !labelled) { seen.add("control without a name: " + label(el)); }
-        if (width < 500 && r.right > 0 && r.left < width && (r.width < 24 || r.height < 24) && !(el.tagName === "A" && style.display === "inline")) { seen.add("small touch target " + Math.round(r.width) + "x" + Math.round(r.height) + ": " + label(el)); }
+        if (!name && !labelled) { seen.add("control without a name: " + label(el) + " type=" + el.type + " key=" + el.getAttribute("data-fk") + " in " + el.parentElement.className); }
+        if (width < 500 && r.right > 0 && r.left < width && (r.width < 24 || r.height < 24) && style.pointerEvents !== "none" && !(el.tagName === "A" && style.display === "inline")) { seen.add("small touch target " + Math.round(r.width) + "x" + Math.round(r.height) + ": " + label(el)); }
         if (el.scrollWidth > el.clientWidth + 2 && style.overflowX === "hidden" && style.textOverflow !== "ellipsis" && el.matches("button, a")) { seen.add("cut label: " + label(el)); }
     });
     const keys = (document.body.innerText.match(/(?<![\\w./@-])(nb|app|vault|prof|store|inst|web|ui)\\.[a-z_]+(\\.[a-z_]+)*(?![\\w@-])/g) || []).filter((k) => !/example/.test(k));
     keys.forEach((k) => seen.add("untranslated key: " + k));
-    return bad.concat(Array.from(seen).slice(0, 25));
+    return bad.concat(Array.from(seen).slice(0, 80));
 `;
 
 const server = http.createServer((req, res) => {

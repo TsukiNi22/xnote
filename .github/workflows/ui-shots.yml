@@ -24,6 +24,7 @@ jobs:
       - name: Take the screenshots
         run: |
           set -euo pipefail
+          command -v montage || { sudo apt-get update -q && sudo apt-get install -y -q imagemagick; }
           mkdir -p shots/web
           node web/tests/firefox-shots.mjs "$PWD/web" "$PWD/shots/web"
           for view in shots/web/*/; do
@@ -32,6 +33,7 @@ jobs:
         timeout-minutes: 15
 
       - name: Upload
+        if: always()
         uses: actions/upload-artifact@v5
         with:
           name: shots-web
@@ -80,6 +82,7 @@ jobs:
         timeout-minutes: 10
 
       - name: Upload
+        if: always()
         uses: actions/upload-artifact@v5
         with:
           name: shots-tty
