@@ -34,7 +34,7 @@ void xnote::tty::TextEditor::set(const std::string_view utf8)
     this->_lines.clear();
     for (const char32_t ch: xnote::tty::text::decode_all(utf8)) {
         if (ch == U'\n') {this->_lines.push_back(line); line.clear();}
-        else if (ch != U'\r') line.push_back(ch == U'\t' ? U' ' : ch);
+        else if (ch != U'\r') line.push_back(ch);
     }
     this->_lines.push_back(line);
     this->_cy = this->_lines.size() - 1;
@@ -81,6 +81,11 @@ xnote::tty::EditResult xnote::tty::TextEditor::handle(const xnote::tty::Key& key
             }
             if (key.alt || key.ch < 0x20) break;
             line.insert(this->_cx, 1, key.ch);
+            this->_cx++;
+            this->_dirty = true;
+            break;
+        case KeyCode::Tab:
+            line.insert(this->_cx, 1, U'\t');
             this->_cx++;
             this->_dirty = true;
             break;

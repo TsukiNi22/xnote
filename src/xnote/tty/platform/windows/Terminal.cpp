@@ -41,6 +41,7 @@ class WindowsTerminal final: public xnote::tty::ITerminal {
         UINT _outCp = 0;
         bool _entered = false;
         std::string _carry; // bytes of the last event that did not fit the caller's buffer
+        wchar_t _high = 0; // the first half of a surrogate pair, its second half not read yet
 
         void put_(const std::string_view bytes) const
         {
@@ -124,11 +125,17 @@ class WindowsTerminal final: public xnote::tty::ITerminal {
             if (!::ReadConsoleInputW(this->_in, records, 64, &count)) return xnote::tty::ITerminal::END;
             std::wstring wide;
 
+            if (this->_high != 0) wide.push_back(this->_high);
+            this->_high = 0;
             for (DWORD i = 0; i < count; i++) {
                 if (records[i].EventType != KEY_EVENT || records[i].Event.KeyEvent.bKeyDown == 0) continue;
                 const wchar_t unit = records[i].Event.KeyEvent.uChar.UnicodeChar;
 
-                if (unit != 0) wide.push_back(unit);
+                if (unit != 0) wide.append(std::max<WORD>(records[i].Event.KeyEvent.wRepeatCount, 1), unit);
+            }
+            if (!wide.empty() && wide.back() >= 0xD800 && wide.back() <= 0xDBFF) {
+                this->_high = wide.back();
+                wide.pop_back();
             }
             if (!wide.empty()) {
                 const int need = ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);

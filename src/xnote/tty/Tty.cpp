@@ -23,13 +23,16 @@ File Description:
 #include "xnote/notebook/content/Check.hpp"
 #include "xnote/notebook/content/Page.hpp"
 #include "xnote/crypto/SecureMemory.hpp"
+#include "xnote/api/IWorkerAccess.hpp"
 #include "xnote/install/Levels.hpp"
 #include "xnote/api/wire/Json.hpp"
 #include "xnote/tty/term/Text.hpp"
 #include "xnote/tty/Strings.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <algorithm>
+#include <future>
 #include <cctype>
+#include <chrono>
 #include <array>
 #include <span>
 
@@ -41,6 +44,8 @@ using xnote::tty::Tone;
 static constexpr std::size_t PASSPHRASE_MAX = 1024; // bytes
 static constexpr int READ_SLICE_MS = 100; // the loop wakes at this rhythm to look at a wipe, a stop or a resize
 static constexpr int ESCAPE_WAIT_MS = 30; // a lone ESC is a key when nothing follows within this
+static constexpr std::chrono::seconds SAVE_WAIT{10}; // under the heartbeat limit of the guard
+static constexpr std::chrono::milliseconds SAVE_SLICE{100};
 
 static bool is_code(const utils::exception::IException& e, const utils::exception::ExternalCode code)
 {
@@ -384,6 +389,7 @@ void xnote::tty::Tty::finishEdit_(const std::string& text)
     while (!body.empty() && (body.back() == '\n' || body.back() == ' ' || body.back() == '\r')) body.pop_back();
     const std::string patch = "{\"title\":" + xnote::api::Json::escape(title) + ",\"body\":" + xnote::api::Json::escape(body) + "}";
     const xnote::storage::Author author = xnote::notebook::Check::author("user", false);
+    bool gone = false; // the page under the editor was changed or deleted by someone else
 
     try {
         if (this->_editId.empty()) {
@@ -391,25 +397,67 @@ void xnote::tty::Tty::finishEdit_(const std::string& text)
             const xnote::storage::Record created = session->store->create("pages", "", data, author);
 
             this->_pageId = created.id;
+            this->_editId = created.id; // a save tried again writes the same page
+            this->_editRev = created.rev;
         } else {
             const std::optional<xnote::storage::Record> record = session->store->get("pages", this->_editId);
 
-            if (!record.has_value() || record->deleted) {this->say_(this->tr_("edit.conflict"), Tone::Danger); this->reload_(); this->go_(Screen::Pages); return;}
-            const std::string merged = xnote::api::Json::mergePatch(record->data, patch);
-            const std::string data = xnote::notebook::Check::normalize("pages", merged, author);
+            if (!record.has_value() || record->deleted) gone = true;
+            else {
+                const std::string merged = xnote::api::Json::mergePatch(record->data, patch);
+                const std::string data = xnote::notebook::Check::normalize("pages", merged, author);
 
-            (void)session->store->update("pages", this->_editId, data, this->_editRev, author);
+                this->_editRev = session->store->update("pages", this->_editId, data, this->_editRev, author).rev;
+            }
         }
+        if (!gone) this->settle_(*session->store);
     } catch (const utils::exception::IException& e) {
-        if (is_code(e, utils::exception::ExternalCode::StorageConflict)) this->say_(this->tr_("edit.conflict"), Tone::Danger);
-        else this->say_(this->tr_("edit.failed", {{"why", e.what()}}), Tone::Danger);
-        return; // in the in-terminal editor the text stays there
+        if (is_code(e, utils::exception::ExternalCode::StorageConflict)) gone = true;
+        else {
+            this->keep_(text);
+            this->say_(this->tr_("edit.failed", {{"why", e.what()}}), Tone::Danger);
+            return;
+        }
+    }
+    if (gone) { // the next Ctrl+S writes the text as a new page, the other writer's stays
+        this->_editId.clear();
+        this->keep_(text);
+        this->say_(this->tr_("edit.conflict"), Tone::Danger);
+        return;
     }
     this->_editor.wipe();
     this->reload_();
     if (this->_editReturn) this->read_(this->_pageId);
     else this->go_(Screen::Pages);
     this->say_(this->tr_("edit.saved"), Tone::Ok);
+}
+
+// Returns once the written page is on disk (a sealed base is saved a moment after the change), throws when it is not
+void xnote::tty::Tty::settle_(xnote::api::IRecordStore& store) const
+{
+    if (this->_services.settle) {this->_services.settle(store); return;}
+    const xnote::api::IWorkerAccess* access = dynamic_cast<const xnote::api::IWorkerAccess*>(&store);
+
+    if (access == nullptr) return;
+    std::future<void> saved = access->getWorker().flush();
+    const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + SAVE_WAIT;
+
+    while (saved.wait_for(SAVE_SLICE) != std::future_status::ready) {
+        if (this->_services.beat) this->_services.beat(); // a slow disk is not a dead interface
+        if (std::chrono::steady_clock::now() > deadline) _unlikely
+            throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "the base is not written to disk yet");
+    }
+    saved.get();
+}
+
+// A text that could not be saved stays in the in-terminal editor, whichever editor it was typed in
+void xnote::tty::Tty::keep_(const std::string& text)
+{
+    if (this->_screen != Screen::Editor) {
+        this->_editor.set(text);
+        this->go_(Screen::Editor);
+    }
+    this->_editor.unsaved();
 }
 
 void xnote::tty::Tty::lock_(void)
@@ -660,7 +708,8 @@ void xnote::tty::Tty::editor_(const xnote::tty::Key& key)
         case xnote::tty::EditResult::Save:    this->finishEdit_(this->_editor.text()); break;
         case xnote::tty::EditResult::Cancel:
             this->_editor.wipe();
-            this->go_(this->_editReturn ? Screen::Reader : Screen::Pages);
+            if (this->_editReturn && this->_editId.empty()) this->read_(this->_pageId); // after a conflict: the page as it is now
+            else this->go_(this->_editReturn ? Screen::Reader : Screen::Pages);
             break;
         case xnote::tty::EditResult::Discard: this->say_(this->tr_("edit.discard"), Tone::Warn); break;
         case xnote::tty::EditResult::Editing: break;
@@ -767,7 +816,7 @@ void xnote::tty::Tty::run(void)
 {
     this->_terminal.enter();
     try {
-        std::array<std::uint8_t, 256> buffer{};
+        std::array<std::uint8_t, 4096> buffer{}; // a paste is drawn every few kilobytes, not every few lines
 
         this->_size = this->_terminal.size();
         while (!this->_quit) {

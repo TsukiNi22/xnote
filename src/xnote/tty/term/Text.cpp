@@ -71,6 +71,7 @@ void xnote::tty::text::encode(const char32_t value, std::string& out)
 
 int xnote::tty::text::width(const char32_t ch)
 {
+    if (ch == U'\t') return 1; // drawn as one space, the text keeps the tab
     if (ch == 0 || ch < 0x20 || (ch >= 0x7F && ch < 0xA0)) return 0;
     if ((ch >= 0x0300 && ch <= 0x036F) || (ch >= 0x200B && ch <= 0x200F) || (ch >= 0xFE00 && ch <= 0xFE0F) || (ch >= 0x20D0 && ch <= 0x20FF)) return 0;
     if ((ch >= 0x1100 && ch <= 0x115F) || (ch >= 0x2E80 && ch <= 0xA4CF) || (ch >= 0xAC00 && ch <= 0xD7A3) || (ch >= 0xF900 && ch <= 0xFAFF)

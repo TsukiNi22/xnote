@@ -71,6 +71,7 @@ class TextEditor {
 
         // ------------ Function ---------- //
         /* getter */
+        _cold inline void unsaved(void)                          {this->_dirty = true;}; // the text is nowhere else: Esc asks first
         _hot _nodiscard inline bool dirty(void) const            {return this->_dirty;};
         _hot _nodiscard inline std::size_t lineCount(void) const {return this->_lines.size();};
         _hot _nodiscard inline std::size_t line(void) const      {return this->_cy;};

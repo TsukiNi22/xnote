@@ -108,6 +108,7 @@ struct Services {
     std::function<void(void)> beat; // the UI is alive (each pass of the loop): the heartbeat of the guard, the role of the page's POST /heartbeat
     std::function<bool(void)> wiped; // a wipe ran, from any trigger: the screen is erased and the UI ends
     std::function<bool(void)> stopped; // the app was asked to stop (a signal): the UI ends
+    std::function<void(xnote::api::IRecordStore&)> settle; // wait for a written page to be on disk; empty: the worker of the store
     std::function<std::string(const std::string&)> external; // edit a text in $EDITOR (Open bases only); empty function: the in-terminal editor
     std::function<std::chrono::steady_clock::time_point(void)> now; // the clock of the panic key; empty: steady_clock
     std::string launchBase; // id of the encrypted base of the command line: its unlock opens at once
@@ -269,6 +270,8 @@ class Tty {
         _cold void read_(const std::string& id);
         _cold void beginEdit_(const bool fresh);
         _cold void finishEdit_(const std::string& text);
+        _cold void settle_(xnote::api::IRecordStore& store) const;
+        _cold void keep_(const std::string& text);
         _cold void lock_(void);
         _cold void lost_(const std::string& why);
 

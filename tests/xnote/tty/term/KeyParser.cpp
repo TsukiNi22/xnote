@@ -70,6 +70,27 @@ TEST(TtyKeyParser, ASplitUtf8CharacterWaitsForItsEnd) {
     EXPECT_FALSE(parser.pending());
 }
 
+TEST(TtyKeyParser, ALongPasteCutAnywhereGivesEveryCharacter) {
+    std::string paste;
+
+    for (int i = 0; i < 100; i++) paste += "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\t"; // a, e acute, euro, emoji, tab
+    for (const std::size_t step: {std::size_t(1), std::size_t(2), std::size_t(3), std::size_t(255), std::size_t(256), paste.size()}) {
+        KeyParser parser;
+        std::size_t count = 0;
+
+        for (std::size_t i = 0; i < paste.size(); i += step)
+            for (const Key& key: parse(parser, paste.substr(i, step))) {
+                const char32_t expected[5] = {U'a', U'\u00E9', U'\u20AC', U'\U0001F600', 0};
+
+                if (count % 5 == 4) {EXPECT_EQ(key.code, KeyCode::Tab);}
+                else {EXPECT_EQ(key.ch, expected[count % 5]);}
+                count++;
+            }
+        EXPECT_EQ(count, 500U) << "step " << step;
+        EXPECT_FALSE(parser.pending());
+    }
+}
+
 TEST(TtyKeyParser, ControlKeys) {
     EXPECT_EQ(one("\r").code, KeyCode::Enter);
     EXPECT_EQ(one("\n").code, KeyCode::Enter);

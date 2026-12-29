@@ -190,30 +190,31 @@ std::vector<xnote::tty::Key> xnote::tty::KeyParser::feed(const std::span<const s
     std::vector<Key> keys;
     std::array<std::uint8_t, KeyParser::LIMIT * 4> work{};
     std::size_t size = 0;
+    std::size_t taken = 0;
 
-    // The pending bytes first, then the new ones (cut at the work size: nothing real is longer)
-    for (std::size_t i = 0; i < this->_size && size < work.size(); i++) work[size++] = this->_pending[i];
-    for (std::size_t i = 0; i < bytes.size() && size < work.size(); i++) work[size++] = bytes[i];
+    // The pending bytes first, then the new ones, one work buffer at a time: every byte of a long paste is read
+    for (std::size_t i = 0; i < this->_size; i++) work[size++] = this->_pending[i];
     this->_size = 0;
-    std::size_t pos = 0;
+    do {
+        while (taken < bytes.size() && size < work.size()) work[size++] = bytes[taken++];
+        std::size_t pos = 0;
 
-    while (pos < size) {
-        Key key;
-        bool complete = true;
-        const std::size_t used = this->parse_(std::span<const std::uint8_t>(work.data() + pos, size - pos), key, complete);
+        while (pos < size) {
+            Key key;
+            bool complete = true;
+            const std::size_t used = this->parse_(std::span<const std::uint8_t>(work.data() + pos, size - pos), key, complete);
 
-        if (!complete) { // keep the rest for the next feed, unless it is too long to be a key
-            const std::size_t rest = size - pos;
-
-            if (rest <= KeyParser::LIMIT) {
-                for (std::size_t i = 0; i < rest; i++) this->_pending[i] = work[pos + i];
-                this->_size = rest;
-            }
-            break;
+            if (!complete) break; // the rest waits for the next bytes
+            pos += used == 0 ? 1 : used;
+            if (key.code != KeyCode::None) keys.push_back(key);
         }
-        pos += used == 0 ? 1 : used;
-        if (key.code != KeyCode::None) keys.push_back(key);
-    }
+        for (std::size_t i = pos; i < size; i++) work[i - pos] = work[i];
+        size -= pos;
+        if (size > KeyParser::LIMIT) size = 0; // too long to be a key
+    } while (taken < bytes.size());
+    xnote::crypto::memory::wipe(this->_pending.data(), this->_pending.size());
+    for (std::size_t i = 0; i < size; i++) this->_pending[i] = work[i];
+    this->_size = size;
     xnote::crypto::memory::wipe(work.data(), work.size());
     return keys;
 }

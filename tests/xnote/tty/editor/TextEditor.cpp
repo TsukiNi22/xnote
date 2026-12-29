@@ -74,10 +74,19 @@ TEST(TtyTextEditor, SetPlacesTheCaretAtTheEnd) {
     TextEditor editor;
 
     editor.set("a\r\nb\tc");
-    EXPECT_EQ(editor.text(), "a\nb c");
+    EXPECT_EQ(editor.text(), "a\nb\tc"); // the tab stays
     EXPECT_EQ(editor.line(), 1U);
     EXPECT_EQ(editor.column(), 3U);
     EXPECT_FALSE(editor.dirty());
+}
+
+TEST(TtyTextEditor, TheTabKeyWritesATab) {
+    TextEditor editor;
+
+    editor.set("a");
+    (void)press(editor, KeyCode::Tab);
+    EXPECT_EQ(editor.text(), "a\t");
+    EXPECT_TRUE(editor.dirty());
 }
 
 TEST(TtyTextEditor, BackspaceJoinsLines) {

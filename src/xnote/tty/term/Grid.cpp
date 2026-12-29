@@ -125,7 +125,7 @@ void xnote::tty::Grid::put(const int x, const int y, const char32_t ch, const xn
     const std::size_t index = static_cast<std::size_t>(y) * static_cast<std::size_t>(this->_cols) + static_cast<std::size_t>(x);
 
     if (w == 2 && x + 1 >= this->_cols) {this->_cells[index] = {U' ', attr}; return;}
-    this->_cells[index] = {ch, attr};
+    this->_cells[index] = {ch == U'\t' ? U' ' : ch, attr};
     if (w == 2) this->_cells[index + 1] = {0, attr};
 }
 

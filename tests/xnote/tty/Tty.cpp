@@ -23,6 +23,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/install/FakeOpener.hpp"
+#include "xnote/notebook/Page.hpp"
 #include "xnote/tty/FakeTerminal.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <gtest/gtest.h>
@@ -415,6 +416,71 @@ TEST_F(TtyTest, AConflictKeepsTheTextAndSaysSo) {
     this->keys(SAVE);
     EXPECT_EQ(this->_tty->screen(), Screen::Editor); // the text is still there
     EXPECT_NE(this->frame().find("page changed elsewhere"), std::string::npos); // the message of the conflict
+    this->keys(SAVE); // the typed text goes to a new page, the other writer's stays
+    EXPECT_NE(store.get("pages", "gen1")->data.find("Line two.x"), std::string::npos);
+    EXPECT_NE(store.get("pages", "p2")->data.find("changed elsewhere"), std::string::npos);
+}
+
+TEST_F(TtyTest, APageDeletedWhileTypingKeepsTheText) {
+    this->make();
+    this->keys(DOWN);
+    this->keys(ENTER);
+    this->keys("n");
+    this->keys("kept");
+    this->keys(SAVE);
+    this->keys(ENTER); // read a page, edit it
+    this->keys("e");
+    this->keys("zz");
+    tests::api::FakeStore& store = *this->_opener.bases[this->_root.sub("notes")].store;
+
+    (void)store.remove("pages", "p2", 1, author()); // Alpha, the first by title
+    this->keys(SAVE);
+    EXPECT_EQ(this->_tty->screen(), Screen::Editor);
+    this->keys(SAVE);
+    EXPECT_NE(store.get("pages", "gen2")->data.find("Line two.zz"), std::string::npos);
+}
+
+TEST_F(TtyTest, SavedIsSaidOnlyOnceThePageIsOnDisk) {
+    bool full = true;
+
+    this->_services.settle = [&full](xnote::api::IRecordStore&) {
+        if (full) throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "disk full");
+    };
+    this->make();
+    this->keys(DOWN);
+    this->keys(ENTER);
+    this->keys("n");
+    this->keys("Gamma");
+    this->keys(SAVE);
+    EXPECT_EQ(this->_tty->screen(), Screen::Editor);
+    EXPECT_NE(this->frame().find("Not saved"), std::string::npos);
+    EXPECT_EQ(this->frame().find("Saved."), std::string::npos);
+    this->keys(ESC); // the text is not on disk: Esc asks first
+    EXPECT_EQ(this->_tty->screen(), Screen::Editor);
+    full = false;
+    this->keys(SAVE);
+    EXPECT_EQ(this->_tty->screen(), Screen::Pages);
+    EXPECT_NE(this->frame().find("Saved."), std::string::npos);
+    tests::api::FakeStore& store = *this->_opener.bases[this->_root.sub("notes")].store;
+
+    EXPECT_TRUE(store.get("pages", "gen1").has_value());
+    EXPECT_FALSE(store.get("pages", "gen2").has_value()); // the same page, not a second one
+}
+
+TEST_F(TtyTest, ALongPasteIsSavedWhole) {
+    std::string line;
+
+    for (int i = 0; i < 200; i++) line += "\xC3\xA9\t\xF0\x9F\x98\x80 ";
+    this->make();
+    this->keys(DOWN);
+    this->keys(ENTER);
+    this->keys("n");
+    this->keys("Paste\r\r" + line);
+    this->keys(SAVE);
+    const std::optional<xnote::storage::Record> page = this->_opener.bases[this->_root.sub("notes")].store->get("pages", "gen1");
+
+    ASSERT_TRUE(page.has_value());
+    EXPECT_EQ(xnote::notebook::Page::string(page->data, "body"), line.substr(0, line.size() - 1)); // the space at the end is trimmed
 }
 
 TEST_F(TtyTest, EscapeInTheEditorAsksBeforeDroppingChanges) {
@@ -477,6 +543,18 @@ TEST_F(TtyTest, AFailingExternalEditorIsSaidAndTheTerminalIsBack) {
     this->keys("n");
     EXPECT_EQ(this->_terminal.entered, this->_terminal.left);
     EXPECT_EQ(this->_tty->screen(), Screen::Pages);
+    EXPECT_NE(this->frame().find("Not saved"), std::string::npos);
+}
+
+TEST_F(TtyTest, TheTextOfTheExternalEditorIsKeptWhenTheSaveFails) {
+    this->_services.external = [](const std::string&) {return std::string("Delta\n\n\tbody from the editor\n");};
+    this->_services.settle = [](xnote::api::IRecordStore&) {throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "disk full");};
+    this->make();
+    this->keys(DOWN);
+    this->keys(ENTER);
+    this->keys("n");
+    EXPECT_EQ(this->_tty->screen(), Screen::Editor);
+    EXPECT_NE(this->frame().find("body from the editor"), std::string::npos);
     EXPECT_NE(this->frame().find("Not saved"), std::string::npos);
 }
 
