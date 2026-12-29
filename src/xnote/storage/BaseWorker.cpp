@@ -127,9 +127,13 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
                     this->_base.save();
                     due.reset();
                     retry = window;
+                    this->_saveFailed.store(false);
+                    this->settle_(nullptr);
                 } catch (...) { // still dirty (a reader holding the file, a full disk): tried again later, seal() reports a last failure
                     retry = std::min<std::chrono::milliseconds>(retry * 2, SAVE_RETRY_MAX);
                     due = std::chrono::steady_clock::now() + retry;
+                    this->_saveFailed.store(true);
+                    this->settle_(std::current_exception());
                 }
                 continue;
             }
@@ -146,6 +150,7 @@ void xnote::storage::BaseWorker::loop_(std::stop_token stoken)
         }
         if (!due && this->_base.isDirty())
             due = std::chrono::steady_clock::now() + window;
+        if (!this->_flushes.empty() && this->_saveFailed.load()) due = std::chrono::steady_clock::now(); // a caller waits: no backoff
     }
     this->finish_();
 }
@@ -162,6 +167,7 @@ void xnote::storage::BaseWorker::finish_(void)
         }
         for (std::function<void(const bool)>& left: cancelled)
             left(true);
+        this->settle_(xnote::storage::BaseWorker::closed_());
         this->_repository.reset();
         this->_base.wipe();
         return;
@@ -171,6 +177,7 @@ void xnote::storage::BaseWorker::finish_(void)
     } catch (...) {
         this->_sealError = std::current_exception();
     }
+    this->settle_(this->_sealError);
     this->_repository.reset();
     this->_base.close();
 }
@@ -202,6 +209,37 @@ void xnote::storage::BaseWorker::publish_(void) noexcept
             listener(change);
         } catch (...) {} // a listener error never stops the worker
     }
+}
+
+void xnote::storage::BaseWorker::settle_(const std::exception_ptr& error) noexcept
+{
+    for (const std::shared_ptr<std::promise<void>>& promise: this->_flushes) {
+        try {
+            if (error) promise->set_exception(error);
+            else promise->set_value();
+        } catch (...) {} // nobody waits for it anymore
+    }
+    this->_flushes.clear();
+}
+
+std::future<void> xnote::storage::BaseWorker::flush(void)
+{
+    std::shared_ptr<std::promise<void>> promise = std::make_shared<std::promise<void>>();
+    std::future<void> result = promise->get_future();
+
+    this->push_([this, promise](const bool cancel) {
+        if (cancel) {
+            promise->set_exception(xnote::storage::BaseWorker::closed_());
+            return;
+        }
+        try {
+            if (!this->_base.isDirty()) promise->set_value();
+            else this->_flushes.push_back(promise);
+        } catch (...) {
+            promise->set_exception(std::current_exception());
+        }
+    });
+    return result;
 }
 
 void xnote::storage::BaseWorker::push_(std::function<void(const bool)> job)

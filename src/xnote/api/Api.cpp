@@ -35,8 +35,16 @@ File Description:
 #include <string_view>
 #include <functional>
 #include <utility>
+#include <chrono>
+#include <future>
 #include <string>
 #include <mutex>
+
+namespace {
+
+constexpr std::chrono::seconds SAVE_WAIT(20); // longest wait for the file of a sealed base before a write is answered with an error
+
+}
 
 /* ------------------------------- setup ------------------------------- */
 
@@ -55,6 +63,9 @@ void xnote::api::Api::install(xnote::server::Router& router)
 {
     const std::string base = "/api/v1";
 
+    router.setAround([this](const xnote::server::Request& request, const xnote::server::Handler& handler) {
+        return this->durable_(request, handler);
+    });
     router.add(xnote::server::Method::Get, base + "/session", this->guard_(&xnote::api::Api::getSession_));
     router.add(xnote::server::Method::Get, base + "/bases", this->guard_(&xnote::api::Api::getBases_));
     router.add(xnote::server::Method::Post, base + "/bases", this->guard_(&xnote::api::Api::createBase_));
@@ -237,6 +248,42 @@ xnote::server::Handler xnote::api::Api::guard_(xnote::server::Response (xnote::a
             return xnote::api::Errors::fromCurrent();
         }
     };
+}
+
+void xnote::api::Api::flush_(const std::string& id, const bool only_after_failure) const
+{
+    std::future<void> saved;
+
+    {
+        std::shared_lock<std::shared_mutex> lock(this->_lock); // the worker lives while its base is registered
+        const auto it = this->_bases.find(id);
+        const xnote::api::IWorkerAccess* access = nullptr;
+
+        if (it == this->_bases.end() || it->second.store == nullptr) return;
+        access = dynamic_cast<const xnote::api::IWorkerAccess*>(it->second.store);
+        if (access == nullptr || (only_after_failure && !access->getWorker().isSaveFailed())) return;
+        saved = access->getWorker().flush();
+    }
+    if (saved.wait_for(SAVE_WAIT) != std::future_status::ready) _unlikely
+        throw utils::exception::ErrorException(utils::exception::ExternalCode::StorageIo, "the base is not written to disk yet");
+    saved.get();
+}
+
+xnote::server::Response xnote::api::Api::durable_(const xnote::server::Request& request, const xnote::server::Handler& handler) const
+{
+    const auto id = request.params.find("b");
+
+    if (request.method == xnote::server::Method::Get || id == request.params.end() || !request.path.starts_with("/api/v1/b/")) return handler(request);
+    try {
+        xnote::server::Response response;
+
+        this->flush_(id->second, true); // a resent change must not be found "already there" while nothing is on disk
+        response = handler(request);
+        if (response.status < 300) this->flush_(id->second, false);
+        return response;
+    } catch (...) {
+        return xnote::api::Errors::fromCurrent();
+    }
 }
 
 /* ------------------------------- routes ------------------------------- */

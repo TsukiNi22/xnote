@@ -112,6 +112,8 @@ class Api {
 
         _cold void mainOnly_(void) const; // InstallRoleRefused outside the main app role, ServerNotFound without install context
         _cold void publishJob_(const xnote::api::Api::Job& job) const; // event job
+        _hot void flush_(const std::string& id, const bool only_after_failure) const; // waits for the file of the base {id} (BaseWorker::flush, 20 s at most); nothing without a worker; StorageIo and the errors of the save
+        _hot _nodiscard xnote::server::Response durable_(const xnote::server::Request& request, const xnote::server::Handler& handler) const; // a write under /b/{b}/ is answered once it is on disk, and refused while the last save failed
 
         /* routes */
         _cold _nodiscard xnote::server::Response getInstall_(const xnote::server::Request& request) const;

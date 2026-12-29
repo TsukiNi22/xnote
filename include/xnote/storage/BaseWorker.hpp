@@ -42,6 +42,7 @@ File Description:
     #include <future>                // std::future, std::promise
     #include <memory>                // std::unique_ptr, std::shared_ptr
     #include <thread>                // std::jthread, std::thread::id
+    #include <vector>                // std::vector
     #include <deque>                 // std::deque
     #include <mutex>                 // std::mutex
 
@@ -58,6 +59,8 @@ class BaseWorker {
         std::deque<std::function<void(const bool)>> _jobs; // true: cancelled by a wipe (the caller gets StorageBaseClosed)
         std::atomic<bool> _wipeNow = false; // wipe(): the loop ends without a save
         std::exception_ptr _sealError; // error of the last save of a sealed base (seal() throws it)
+        std::vector<std::shared_ptr<std::promise<void>>> _flushes; // flush() waiting for the next save (worker thread only)
+        std::atomic<bool> _saveFailed = false; // the last save of a sealed base failed: a change is not on disk
         mutable std::mutex _lock;
         std::mutex _stopLock; // one stop() joins, the others wait for it
         bool _stopped = false; // no job accepted anymore (under _lock)
@@ -73,6 +76,7 @@ class BaseWorker {
         void push_(std::function<void(const bool)> job); // StorageBaseClosed once stopped
         _nodiscard static std::exception_ptr closed_(void); // StorageBaseClosed, for a cancelled job
         void publish_(void) noexcept; // the changes of the last job to the listener
+        void settle_(const std::exception_ptr& error) noexcept; // answer the waiting flush(): saved, or the error
         void index_(void) noexcept; // one step of the search index fill; at its end a sealed base saves (its steps alone never arm a save)
 
         // ---------- Constructor --------- //
@@ -85,12 +89,14 @@ class BaseWorker {
         _cold void wipe(void) noexcept; // panic: the queued jobs get StorageBaseClosed, no save, wipe, close
         _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> unseal(const std::filesystem::path& folder, const xnote::crypto::SecureBuffer& passphrase, const bool read_only, xnote::storage::sealed::UnlockResult& result); // Base::unseal on the new thread; nullptr unless result.status is Opened
         _cold _nodiscard static std::unique_ptr<xnote::storage::BaseWorker> createSealed(const std::filesystem::path& folder, const xnote::storage::sealed::CreateSpec& spec, const xnote::crypto::SecureBuffer& passphrase, const xnote::crypto::SecureBuffer* duress); // Base::createSealed on the new thread, the new base open
+        _hot _nodiscard std::future<void> flush(void); // ready once everything written by the jobs already queued is on disk (at once for a clear base); holds the error of a failed save, which is tried again at once
         _cold _nodiscard std::future<void> setListing(const std::string& alias, const std::string& display_name, const int max_failures); // Base::setListing as a job (saved with the next save)
         _cold void setListener(std::function<void(const xnote::storage::Change&)> listener); // called on the worker thread after each committed write
 
         // ------------ Function ---------- //
         /* getter */
         _cold _nodiscard inline const xnote::storage::Base& getBase(void) const {return this->_base;}; // folder, kind, mode, name, read-only: fixed while open
+        _hot _nodiscard inline bool isSaveFailed(void) const                   {return this->_saveFailed.load();};
 
         // Run fn(repository) on the worker thread, after the jobs already queued; the future holds its result or its exception
         // (never wait for it from a job: the worker would wait for itself)

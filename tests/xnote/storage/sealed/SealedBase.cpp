@@ -291,6 +291,45 @@ TEST(SealedWorker, SavesAfterTheWindowAndOnSeal) {
     EXPECT_TRUE(has_page(base, "two"));
 }
 
+TEST(SealedWorker, FlushWaitsForTheFile) {
+    tests::storage::TempBase temp(true);
+    const xnote::crypto::SecureBuffer passphrase = secret(tests::sealed::REAL);
+    std::unique_ptr<xnote::storage::BaseWorker> worker = xnote::storage::BaseWorker::createSealed(temp.getFolder(), tests::sealed::spec(), passphrase, nullptr);
+    const std::vector<std::uint8_t> created = tests::sealed::load(temp.getFolder() / "base.xnote");
+    std::future<void> done = worker->submit([](xnote::storage::Repository& repository) {(void)repository.create("pages", "{}", {"Ada example", false}, "one");});
+    std::future<void> saved = worker->flush();
+
+    (void)wait(done);
+    (void)wait(saved);
+    EXPECT_NE(tests::sealed::load(temp.getFolder() / "base.xnote"), created); // no sleep: on disk once flush() is ready
+    EXPECT_FALSE(worker->isSaveFailed());
+}
+
+TEST(SealedWorker, FlushTellsAFailedSaveThenTheNextOne) {
+    tests::storage::TempBase temp(true);
+    const xnote::crypto::SecureBuffer passphrase = secret(tests::sealed::REAL);
+    std::unique_ptr<xnote::storage::BaseWorker> worker = xnote::storage::BaseWorker::createSealed(temp.getFolder(), tests::sealed::spec(), passphrase, nullptr);
+
+    std::filesystem::create_directories(temp.getFolder() / "base.xnote.tmp" / "in-the-way"); // the save cannot create its file
+    std::future<void> done = worker->submit([](xnote::storage::Repository& repository) {(void)repository.create("pages", "{}", {"Ada example", false}, "one");});
+    std::future<void> saved = worker->flush();
+
+    (void)wait(done);
+    EXPECT_ANY_THROW(saved.get());
+    EXPECT_TRUE(worker->isSaveFailed());
+    std::filesystem::remove_all(temp.getFolder() / "base.xnote.tmp");
+    saved = worker->flush(); // tried at once, no backoff
+    (void)wait(saved);
+    EXPECT_FALSE(worker->isSaveFailed());
+    worker->seal();
+    worker.reset();
+
+    xnote::storage::Base base(temp.getFolder());
+
+    ASSERT_EQ(base.unseal(passphrase).status, sealed::UnlockStatus::Opened);
+    EXPECT_TRUE(has_page(base, "one"));
+}
+
 TEST(SealedWorker, SetListingIsSaved) {
     tests::storage::TempBase temp(true);
     sealed::UnlockResult result;

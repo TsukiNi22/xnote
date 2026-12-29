@@ -147,5 +147,5 @@ xnote::server::Response xnote::server::Router::dispatch(xnote::server::Request& 
         if (!is_param(best->parts[i])) continue;
         request.params[best->parts[i].substr(1, best->parts[i].size() - 2)] = xnote::server::Router::decode(parts[i]);
     }
-    return best->handler(request);
+    return this->_around ? this->_around(request, best->handler) : best->handler(request);
 }
