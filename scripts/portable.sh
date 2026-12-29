@@ -17,7 +17,7 @@ work_dir="${XNOTE_PORTABLE_ROOT:-${HOME}/.cache/xnote-portable}"
 prefix="${work_dir}/prefix"
 jobs="${XNOTE_DEPS_JOBS:-2}"
 libutils_ref="${XNOTE_LIBUTILS_REF:-v5.3.1-pre}"
-libx_ref="${XNOTE_LIBX_REF:-v0.8.0}"
+libx_ref="${XNOTE_LIBX_REF:-v0.8.1}"
 glibc_max="${XNOTE_GLIBC_MAX:-2.28}"
 
 # Functions
