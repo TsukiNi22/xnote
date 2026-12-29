@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `windows`: OSINT programs run in a private folder wiped after the run, as on Linux
 - `windows`: `setup.exe` is made by libx: it refuses a folder holding other files, does not stop a running xnote, and an update removes the files of the former version
 
+### Fixed
+- `web`: a change the server did not confirm is kept and sent again, and "saved" is said only after its answer; a refused change shows its text to copy
+- `web`: a page changed on another device while it was being edited is no longer overwritten without asking
+- `storage`: a change to a sealed base is answered once it is on disk; while the disk refuses it, writes are refused
+- `tty`: a long paste and the Tab key keep every character; "saved" is said once the page is on disk; a text that could not be saved, or whose page changed elsewhere, stays in the editor
+- `web`: the follow-up of an install ends when the app no longer knows it, instead of waiting forever
+- `web`: on a phone, the filters of tasks and media, the journal and the text tools no longer widen the page; small controls are at least 24 px
+- `tty`: the help key stays in the key bar of a narrow terminal; the list of bases no longer says "open" twice
+
 ---
 
 ## [v1.11.0-pre] - 2026-12-25

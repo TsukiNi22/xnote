@@ -65,6 +65,28 @@ TEST(TtyPainter, EveryStyleDrawsTheSameContent) {
     }
 }
 
+TEST(TtyPainter, TheHelpKeyStaysOnANarrowTerminal) {
+    const std::vector<xnote::tty::Hint> hints = {{"Enter", "open"}, {"n", "new page"}, {"/", "filter"}, {"?", "help"}, {"q", "quit"}};
+
+    for (const Style style: ALL) {
+        Grid grid(30, 1);
+
+        Painter(style, true, false).keys(grid, 0, hints);
+        const std::string text = grid.plain();
+
+        EXPECT_NE(text.find("open"), std::string::npos) << Painter::styleName(style);
+        EXPECT_NE(text.find("help"), std::string::npos) << Painter::styleName(style);
+        EXPECT_EQ(text.find("quit"), std::string::npos) << Painter::styleName(style);
+    }
+}
+
+TEST(TtyPainter, ARowKeepsABlankBetweenItsTwoColumns) {
+    Grid grid(20, 1);
+
+    Painter(Style::Rounded, true, false).row(grid, 0, 0, 20, "A very long name of base", "LOCKED", false, Tone::Normal);
+    EXPECT_NE(grid.plain().find(" LOCKED"), std::string::npos);
+}
+
 TEST(TtyPainter, EachStyleHasItsOwnLook) {
     EXPECT_NE(drawn(Style::Rounded).find("╭"), std::string::npos); // ╭
     EXPECT_EQ(drawn(Style::Rounded).find("╔"), std::string::npos);

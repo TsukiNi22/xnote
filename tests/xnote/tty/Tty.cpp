@@ -136,7 +136,8 @@ TEST_F(TtyTest, PickerListsEveryBaseWithItsState) {
     EXPECT_NE(text.find("Notes"), std::string::npos);
     EXPECT_NE(text.find("Otter"), std::string::npos);
     EXPECT_NE(text.find("LOCKED"), std::string::npos);
-    EXPECT_NE(text.find("OPEN"), std::string::npos);
+    EXPECT_NE(text.find("Open"), std::string::npos);
+    EXPECT_EQ(text.find("OPEN"), std::string::npos); // said once: "OPEN · Open" repeats itself
     EXPECT_NE(text.find("Encrypted"), std::string::npos);
     EXPECT_NE(text.find("Restricted"), std::string::npos);
     EXPECT_NE(text.find("Notebook"), std::string::npos);

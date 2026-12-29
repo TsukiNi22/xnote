@@ -198,7 +198,7 @@ void xnote::tty::Painter::row(xnote::tty::Grid& grid, const int x, const int y, 
 {
     const xnote::tty::Palette& p = this->_palette;
     const int rightCells = xnote::tty::text::cells(right);
-    const int leftMax = std::max(w - rightCells - (rightCells > 0 ? 3 : 2), 1);
+    const int leftMax = std::max(w - rightCells - (rightCells > 0 ? 4 : 2), 1); // one blank cell at least between both
     std::uint32_t fg = tone == Tone::Normal ? p.fg : this->tone_(tone);
     std::uint32_t bg = p.bg;
     std::uint8_t flags = 0;
@@ -247,14 +247,24 @@ void xnote::tty::Painter::keys(xnote::tty::Grid& grid, const int y, const std::v
 {
     const xnote::tty::Palette& p = this->_palette;
     const bool bar = this->_style == Style::Powerline || this->_style == Style::Rails;
+    const std::function<std::string(const xnote::tty::Hint&)> keyOf = [this](const xnote::tty::Hint& hint) {return this->_style == Style::Plain ? "[" + hint.first + "]" : " " + hint.first + " ";};
+    const std::function<int(const xnote::tty::Hint&)> widthOf = [&keyOf](const xnote::tty::Hint& hint) {return xnote::tty::text::cells(keyOf(hint)) + 1 + xnote::tty::text::cells(hint.second);};
+    std::size_t help = 0;
     int x = 1;
 
-    grid.fill(0, y, grid.cols(), 1, this->attr_(p.muted, bar ? p.head : p.bg));
-    for (const xnote::tty::Hint& hint: hints) {
-        const std::string key = this->_style == Style::Plain ? "[" + hint.first + "]" : " " + hint.first + " ";
-        const int need = xnote::tty::text::cells(key) + 1 + xnote::tty::text::cells(hint.second) + 2;
+    while (help < hints.size() && hints[help].first != "?") help++;
+    const int kept = help < hints.size() ? widthOf(hints[help]) + 2 : 0; // the help key stays on a narrow terminal: it lists the others
 
-        if (x + need > grid.cols()) break;
+    grid.fill(0, y, grid.cols(), 1, this->attr_(p.muted, bar ? p.head : p.bg));
+    for (std::size_t i = 0; i < hints.size(); i++) {
+        const xnote::tty::Hint& hint = hints[i];
+        const std::string key = keyOf(hint);
+
+        if (x + widthOf(hint) + (i < help ? kept : 0) > grid.cols()) {
+            if (i >= help || help == hints.size()) break;
+            i = help - 1; // no room for more: the help key comes next
+            continue;
+        }
         if (this->_style == Style::Plain) x = grid.text(x, y, key, this->attr_(p.accent, p.bg, xnote::tty::ATTR_BOLD));
         else x = grid.text(x, y, key, this->attr_(p.accentText, p.accent, xnote::tty::ATTR_BOLD));
         x = grid.text(x + 1, y, hint.second, this->attr_(p.muted, bar ? p.head : p.bg)) + 2;

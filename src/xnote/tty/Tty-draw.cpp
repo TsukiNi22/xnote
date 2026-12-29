@@ -153,7 +153,8 @@ void xnote::tty::Tty::drawPicker_(const xnote::tty::Painter& painter, const xnot
         const xnote::tty::Tty::Row& row = this->_rows[this->_top + j];
         static const char* STATES[] = {"picker.state.open", "picker.state.locked", "picker.state.unlocked", "picker.state.refused"};
         const std::string mode = row.mode.empty() ? "" : this->tr_("picker.mode." + row.mode);
-        const std::string right = this->tr_(STATES[row.state]) + " · " + this->tr_("level." + std::to_string(row.level));
+        const std::string level = this->tr_("level." + std::to_string(row.level));
+        const std::string right = row.state == 0 && row.level == 0 ? level : this->tr_(STATES[row.state]) + " · " + level; // "OPEN · Open" says it twice
         const Tone tone = row.state == 3 ? Tone::Warn : Tone::Normal;
 
         painter.row(this->_grid, inner.x, inner.y + static_cast<int>(j), inner.w, row.name + (mode.empty() ? "" : "  (" + mode + ")"), right, this->_top + j == this->_pick, tone);
