@@ -89,7 +89,7 @@
 
     /* ---------- Events: lock, wipe, and the 35 s watch ---------- */
     guard.onEvent = function (ev) {
-        if (!ev || ended) { return; }
+        if (!ev || ended || ev.type === "link") { return; } // the cut itself is no sign of life
         lastEvent = guard.clock();
         if (ev.type === "wipe") { guard.wipe(); }
         else if (ev.type === "lock" && current && ev.data && ev.data.base === current.id) { guard.afterLock(); }

@@ -53,7 +53,8 @@
             const e = body.error || {};
             /* a right this paired device does not have: said in the language of the page, with where to allow it */
             const denied = DENIED[e.code] && XN.t ? XN.t(DENIED[e.code]) : "";
-            throw ApiError(res.status, e.code || "api.error", denied || e.message || "HTTP " + res.status, e.info);
+            const large = res.status === 413 && XN.t ? XN.t("store.err.too_large") : "";
+            throw ApiError(res.status, e.code || "api.error", large || denied || e.message || "HTTP " + res.status, e.info);
         }
         return Object.assign({ status: res.status }, body);
     }
@@ -65,7 +66,7 @@
         if (opts.rev !== undefined && opts.rev !== null) { headers["If-Match"] = String(opts.rev); }
         const url = BASE + path + queryString(opts.query);
         return Promise.resolve().then(function () {
-            return transport.request({ method: method, path: url, headers: headers, body: opts.body });
+            return transport.request({ method: method, path: url, headers: headers, body: opts.body, timeout: opts.timeout });
         }).then(answer, function (err) {
             if (api.isError(err)) { throw err; }
             throw ApiError(0, "net.unreachable", err && err.message ? err.message : "The server does not answer");
@@ -95,6 +96,35 @@
     };
 
     /* ---------- The real transport: fetch (cookie of the window ticket) and EventSource ---------- */
+    const ANSWER_MS = 120000; // Longest wait for an answer (an unlock, a long listing)
+    const SLOWEST = 20; // Bytes per ms of the slowest link a body is given time for
+    const STALL_MS = 120000; // An upload without progress nor answer this long is over
+    const EVENTS_FIRST = 1000; // ms before a closed event stream is opened again, doubled up to EVENTS_MAX
+    const EVENTS_MAX = 30000;
+
+    /* fetch with a limit: a silent network never leaves the caller waiting (the sealed tunnel of 11k ignores signal: the race covers it) */
+    function limited(url, init, ms) {
+        const abort = typeof AbortController === "function" ? new AbortController() : null;
+        let timer = null;
+        if (abort) { init.signal = abort.signal; }
+        const late = new Promise(function (resolve, reject) {
+            timer = window.setTimeout(function () {
+                if (abort) { abort.abort(); }
+                reject(ApiError(0, "net.timeout", XN.t ? XN.t("store.err.timeout") : "The server did not answer in time"));
+            }, ms);
+        });
+        const answered = fetch(url, init).then(function (res) {
+            return res.text().then(function (text) {
+                let body = null;
+                try { body = text ? JSON.parse(text) : {}; } catch (e) { body = { error: { code: "net.bad_response", message: "The answer of the server is not JSON" } }; }
+                return { status: res.status, body: body };
+            });
+        });
+        return Promise.race([answered, late]).then(
+            function (res) { window.clearTimeout(timer); return res; },
+            function (err) { window.clearTimeout(timer); throw err; });
+    }
+
     api.fetchTransport = function () {
         return {
             name: "http",
@@ -105,13 +135,7 @@
                     headers["Content-Type"] = "application/json";
                     init.body = JSON.stringify(req.body);
                 }
-                return fetch(req.path, init).then(function (res) {
-                    return res.text().then(function (text) {
-                        let body = null;
-                        try { body = text ? JSON.parse(text) : {}; } catch (e) { body = { error: { code: "net.bad_response", message: "The answer of the server is not JSON" } }; }
-                        return { status: res.status, body: body };
-                    });
-                });
+                return limited(req.path, init, (req.timeout || ANSWER_MS) + Math.ceil((init.body || "").length / SLOWEST));
             },
             /* XMLHttpRequest, not fetch: only it reports the upload progress; the file is sent as it is (no multipart) */
             upload: function (req) {
@@ -121,7 +145,14 @@
                     xhr.open(req.method, req.path, true);
                     xhr.withCredentials = true;
                     Object.keys(req.headers).forEach(function (k) { xhr.setRequestHeader(k, req.headers[k]); });
-                    if (req.onProgress && xhr.upload) { xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) { req.onProgress(ev.loaded, ev.total); } }; }
+                    let stall = null;
+                    const alive = function () {
+                        window.clearTimeout(stall);
+                        stall = window.setTimeout(function () { reject(ApiError(0, "net.timeout", XN.t ? XN.t("store.err.timeout") : "The server did not answer in time")); xhr.abort(); }, STALL_MS);
+                    };
+                    if (xhr.upload) { xhr.upload.onprogress = function (ev) { alive(); if (req.onProgress && ev.lengthComputable) { req.onProgress(ev.loaded, ev.total); } }; }
+                    xhr.onloadend = function () { window.clearTimeout(stall); };
+                    alive();
                     xhr.onload = function () {
                         let body = null;
                         try { body = xhr.responseText ? JSON.parse(xhr.responseText) : {}; } catch (e) { body = { error: { code: "net.bad_response", message: "The answer of the server is not JSON" } }; }
@@ -136,15 +167,35 @@
             events: function (onEvent) {
                 if (XN.remote && XN.remote.active) { return XN.remote.events(onEvent); }
                 if (typeof EventSource !== "function") { return function () {}; }
-                const source = new EventSource(BASE + "/events");
-                EVENT_TYPES.forEach(function (type) {
-                    source.addEventListener(type, function (ev) {
-                        let data = null;
-                        try { data = ev.data ? JSON.parse(ev.data) : null; } catch (e) { data = null; }
-                        onEvent({ type: type, data: data });
+                let source = null;
+                let closed = false;
+                let dropped = false;
+                let delay = 0;
+                const open = function () {
+                    source = new EventSource(BASE + "/events");
+                    source.onopen = function () {
+                        delay = 0;
+                        if (!dropped) { return; }
+                        dropped = false;
+                        onEvent({ type: "link", data: { up: true } });
+                        onEvent({ type: "reconnect", data: null });
+                    };
+                    source.onerror = function () {
+                        if (!dropped) { dropped = true; onEvent({ type: "link", data: { up: false } }); }
+                        if (source.readyState !== 2) { return; } // the browser tries again by itself
+                        delay = delay ? Math.min(EVENTS_MAX, delay * 2) : EVENTS_FIRST;
+                        window.setTimeout(function () { if (!closed) { open(); } }, delay);
+                    };
+                    EVENT_TYPES.forEach(function (type) {
+                        source.addEventListener(type, function (ev) {
+                            let data = null;
+                            try { data = ev.data ? JSON.parse(ev.data) : null; } catch (e) { data = null; }
+                            onEvent({ type: type, data: data });
+                        });
                     });
-                });
-                return function () { source.close(); };
+                };
+                open();
+                return function () { closed = true; source.close(); };
             },
         };
     };

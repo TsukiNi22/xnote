@@ -113,7 +113,8 @@
     function draftOf(ctx, date, entry) {
         const st = ctx.local;
         st.drafts = st.drafts || {};
-        if (!st.drafts[date]) {
+        const kept = st.drafts[date];
+        if (!kept || !(kept.dirty || kept.waiting)) { // an untouched draft follows the entry, which may change elsewhere
             st.drafts[date] = { body: entry ? entry.body : "", mood: entry ? entry.mood : 3, tags: entry ? (entry.tags || []).join(" ") : "", tasks: entry ? (entry.tasks || []).slice() : [], events: entry ? (entry.events || []).slice() : [], dirty: false };
         }
         return st.drafts[date];
@@ -203,16 +204,19 @@
 
         function save() {
             if (!jr.save(ctx.data, date, draft)) { ui.toast(t("nb.journal.empty")); area.focus(); return; }
-            delete ctx.local.drafts[date];
-            nb.touch();
-            ui.toast(t("nb.journal.saved"));
+            draft.dirty = false;
+            draft.waiting = true; // the text stays here until the server answers
+            nb.commit(t("nb.journal.saved")).then(function (state) {
+                draft.waiting = false;
+                if (state === "refused") { draft.dirty = true; ctx.refresh(); }
+            });
             nb.kit.redraw(ctx.refresh, "jtext");
         }
         function remove() {
             ui.confirmDanger(t("nb.journal.delete_title", { date: XN.i18n.date(date, "long") }), t("nb.journal.delete_text"), function () {
                 ctx.data.journal.splice(ctx.data.journal.indexOf(entry), 1);
                 delete ctx.local.drafts[date];
-                nb.touch(); ui.toast(t("nb.journal.deleted")); ctx.refresh();
+                nb.commit(t("nb.journal.deleted")); ctx.refresh();
             });
         }
 

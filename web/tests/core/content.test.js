@@ -48,6 +48,20 @@ check("changing a preference is one PUT with If-Match, and the base keeps it", f
     });
 });
 
+check("a change the server did not answer is kept and sent again", function () {
+    return served().then(function (t) {
+        t.XN.api.use({ request: function () { return Promise.reject(new Error("cut")); } });
+        t.XN.state.set({ "content.fallback": "any" });
+        return t.XN.contentSync.flush().then(function () {
+            assert.strictEqual(t.XN.state.get("content.fallback"), "any", "not reverted");
+            t.XN.api.use(t.server.transport);
+            return t.XN.contentSync.flush();
+        }).then(function () {
+            assert.strictEqual(t.server.records("notebook", "settings")[0].data.content.fallback, "any");
+        });
+    });
+});
+
 check("a rule refused by the base leaves its version in the preferences", function () {
     return served().then(function (t) {
         t.XN.state.set({ "content.langs": ["en", "fr"], "content.defaultLang": "de" }); // the default language is not in the list

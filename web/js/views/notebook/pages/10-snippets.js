@@ -24,7 +24,7 @@
     function askDelete(ctx, sn) {
         ui.confirmDanger(t("nb.snip.delete_title", { title: sn.title }), t("nb.snip.delete_text"), function () {
             ctx.data.snippets.splice(ctx.data.snippets.indexOf(sn), 1);
-            nb.touch(); ui.toast(t("nb.snip.deleted")); ctx.go(XN.router.href("notebook.snippets"));
+            nb.commit(t("nb.snip.deleted")); ctx.go(XN.router.href("notebook.snippets"));
         });
     }
 

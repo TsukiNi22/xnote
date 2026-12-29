@@ -117,16 +117,16 @@ check("a refused update puts the record back; a refused create removes it; a ref
     const data = t.XN.data.get("notebook");
     const home = t.nb.page("home");
     const before = home.title;
-    t.server.failNext(500, "storage.io", "disk full");
+    t.server.failNext(400, "api.bad_request", "refused");
     home.title = "lost";
     t.nb.touch();
     return settle(t.XN).then(function () {
         assert.strictEqual(t.nb.page("home"), home, "same object: the views keep their reference");
         assert.strictEqual(home.title, before);
-        assert.strictEqual(list[0].code, "storage.io");
+        assert.strictEqual(list[0].code, "api.bad_request");
         assert.strictEqual(list[0].op, "update");
         data.snippets.push({ id: "sn-lost", title: "L", syntax: "js", body: "", tags: [] });
-        t.server.failNext(500, "storage.io", "disk full");
+        t.server.failNext(400, "api.bad_request", "refused");
         t.nb.touch();
         return settle(t.XN);
     }).then(function () {
@@ -134,7 +134,7 @@ check("a refused update puts the record back; a refused create removes it; a ref
         assert.strictEqual(list[1].op, "create");
         const count = data.tasks.length;
         const gone = data.tasks.splice(0, 1)[0];
-        t.server.failNext(500, "storage.io", "disk full");
+        t.server.failNext(400, "api.bad_request", "refused");
         t.nb.touch();
         return settle(t.XN).then(function () {
             assert.strictEqual(data.tasks.length, count);
@@ -283,15 +283,221 @@ check("XN.store.save and remove resolve when the server accepted, and reject wit
             return t.XN.store.save("snippets", rec);
         }).then(function () {
             assert.strictEqual(t.server.rev("notebook", "snippets", "sn-save"), 2);
-            t.server.failNext(500, "storage.io", "disk full");
+            t.server.failNext(400, "api.bad_request", "refused");
             return t.XN.store.remove("snippets", "sn-save");
         }).then(function () { throw new Error("should fail"); }, function (e) {
-            assert.strictEqual(e.code, "storage.io");
+            assert.strictEqual(e.code, "api.bad_request");
             assert.ok(set.snippets.some(function (s) { return s.id === "sn-save"; }), "back in the list");
             return t.XN.store.remove("snippets", "sn-save");
         }).then(function () {
             assert.ok(!set.snippets.some(function (s) { return s.id === "sn-save"; }));
             assert.strictEqual(t.server.rev("notebook", "snippets", "sn-save"), 0);
+        });
+    });
+});
+
+/* ---------- A network that fails: nothing lost, nothing written twice ---------- */
+/* net.down: no request arrives; net.lose: the next N writes arrive and their answers are lost */
+function flaky(t) {
+    const real = t.server.transport;
+    const net = { down: false, lose: 0 };
+    t.XN.api.use(Object.assign({}, real, { request: function (req) {
+        if (net.down) { return Promise.reject(new Error("cut")); }
+        if (req.method !== "GET" && net.lose > 0) {
+            net.lose -= 1;
+            return real.request(req).then(function () { throw new Error("cut before the answer"); });
+        }
+        return real.request(req);
+    } }));
+    return net;
+}
+function loaded() {
+    const t = served();
+    t.net = flaky(t);
+    return t.XN.store.load("notebook").then(function (set) { t.set = set; t.errors = errors(t.XN); return t; });
+}
+function record(server, kind, id) { return server.records("notebook", kind).filter(function (r) { return String(r.id) === id; }); }
+function snippet(id, body) { return { id: id, title: id, syntax: "js", body: body, tags: [] }; }
+function refusedAsPending(e) { assert.strictEqual(e.pending, true, "kept, not dropped: " + e.message); }
+function shouldWait() { throw new Error("should wait"); }
+
+check("without server the change stays, is announced once and is sent when the server is back", function () {
+    return loaded().then(function (t) {
+        const rec = snippet("sn-off", "typed offline");
+        t.net.down = true;
+        return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending).then(function () {
+            assert.strictEqual(t.XN.store.pending(), 1);
+            assert.strictEqual(t.XN.store.unsaved(), true);
+            rec.body = "typed offline, then more";
+            return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending);
+        }).then(function () {
+            assert.ok(t.set.snippets.indexOf(rec) >= 0 && rec.body === "typed offline, then more");
+            assert.strictEqual(t.errors.length, 1);
+            t.net.down = false;
+            return t.XN.store.retry();
+        }).then(function () {
+            assert.strictEqual(t.XN.store.pending(), 0);
+            assert.strictEqual(t.XN.store.unsaved(), false);
+            assert.strictEqual(record(t.server, "snippets", "sn-off")[0].data.body, "typed offline, then more");
+        });
+    });
+});
+
+check("an answer lost after a create, an update or a delete: the next try writes nothing twice", function () {
+    return loaded().then(function (t) {
+        const rec = snippet("sn-lost", "one");
+        t.net.lose = 1;
+        return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending).then(function () { return t.XN.store.retry(); }).then(function () {
+            assert.strictEqual(t.XN.store.pending(), 0);
+            assert.strictEqual(record(t.server, "snippets", "sn-lost").length, 1);
+            assert.strictEqual(t.server.rev("notebook", "snippets", "sn-lost"), 1);
+            rec.body = "two";
+            t.net.lose = 1;
+            return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending);
+        }).then(function () { return t.XN.store.retry(); }).then(function () {
+            assert.strictEqual(t.server.rev("notebook", "snippets", "sn-lost"), 2);
+            assert.strictEqual(rec.body, "two");
+            t.net.lose = 1;
+            return t.XN.store.remove("snippets", "sn-lost").then(shouldWait, refusedAsPending);
+        }).then(function () { return t.XN.store.retry(); }).then(function () {
+            assert.strictEqual(t.XN.store.pending(), 0);
+            assert.strictEqual(t.server.rev("notebook", "snippets", "sn-lost"), 0);
+            assert.ok(!t.set.snippets.some(function (s) { return s.id === "sn-lost"; }));
+            assert.ok(!t.errors.some(function (e) { return e.conflict; }), "no false conflict");
+        });
+    });
+});
+
+check("edited again after a lost answer: the last text is the one saved", function () {
+    return loaded().then(function (t) {
+        const rec = snippet("sn-more", "first");
+        t.net.lose = 1;
+        return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending).then(function () {
+            rec.body = "second";
+            return t.XN.store.save("snippets", rec);
+        }).then(function () {
+            rec.body = "third";
+            t.net.lose = 1;
+            return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending);
+        }).then(function () {
+            rec.body = "fourth";
+            return t.XN.store.save("snippets", rec);
+        }).then(function () {
+            assert.strictEqual(record(t.server, "snippets", "sn-more").length, 1);
+            assert.strictEqual(record(t.server, "snippets", "sn-more")[0].data.body, "fourth");
+            assert.ok(!t.errors.some(function (e) { return e.conflict; }), "no false conflict");
+        });
+    });
+});
+
+check("created without answer then removed: the server copy goes too", function () {
+    return loaded().then(function (t) {
+        t.net.lose = 1;
+        return t.XN.store.save("snippets", snippet("sn-gone", "x")).then(shouldWait, refusedAsPending).then(function () {
+            return t.XN.store.remove("snippets", "sn-gone");
+        }).then(function () {
+            assert.strictEqual(t.server.rev("notebook", "snippets", "sn-gone"), 0);
+            assert.strictEqual(t.XN.store.pending(), 0);
+        });
+    });
+});
+
+check("text arrives whole: 1 byte to 1 MB, accents, euro, 4-byte emoji, combined characters, through a cut", function () {
+    const unit = "\u00e9\u00e0\u00e7 \u20ac \ud83e\udd80\ud83d\udc69\u200d\ud83d\udcbb e\u0301 n\u0303 \"quoted\" \\ </script>\r\n\t\u2028\u2029 ";
+    const texts = ["a", "\u00e9", "\u20ac", "\ud83e\udd80", "e\u0301", unit, unit.repeat(64), unit.repeat(Math.ceil(1048576 / Buffer.byteLength(unit)))];
+    return loaded().then(function (t) {
+        return texts.reduce(function (chain, body, i) {
+            const id = "sn-text-" + i;
+            return chain.then(function () {
+                const rec = snippet(id, body);
+                t.net.lose = 1;
+                return t.XN.store.save("snippets", rec).then(shouldWait, refusedAsPending).then(function () { return t.XN.store.retry(); }).then(function () {
+                    const got = record(t.server, "snippets", id)[0].data.body;
+                    assert.ok(Buffer.from(got, "utf8").equals(Buffer.from(body, "utf8")), "bytes of text " + i + " (" + Buffer.byteLength(body) + ")");
+                });
+            });
+        }, Promise.resolve()).then(function () { assert.ok(Buffer.byteLength(texts[texts.length - 1]) >= 1048576); });
+    });
+});
+
+check("after a cut of the events the records are listed again; what was edited here is kept", function () {
+    return loaded().then(function (t) {
+        const mine = snippet("sn-mine", "base");
+        let listener = null;
+        const real = t.XN.api.transport();
+        t.XN.api.use(Object.assign({}, real, { events: function (fn) { listener = fn; return function () {}; } }));
+        return t.XN.store.save("snippets", mine).then(function () {
+            t.XN.store.attach("notebook", t.set, { base: t.set.base.id, revs: { snippets: { "sn-mine": 1 } } });
+            listener({ type: "link", data: { up: false } });
+            t.server.external("notebook", "snippets", "sn-away", { title: "Written while cut", syntax: "js", body: "", tags: [] }, "MCP");
+            t.net.down = true;
+            mine.body = "typed while cut";
+            return t.XN.store.save("snippets", mine).then(shouldWait, refusedAsPending);
+        }).then(function () {
+            t.net.down = false;
+            listener({ type: "link", data: { up: true } });
+            listener({ type: "reconnect", data: null });
+            return settle(t.XN);
+        }).then(function () {
+            assert.ok(t.set.snippets.some(function (s) { return s.id === "sn-away"; }), "what was written elsewhere arrived");
+            assert.strictEqual(mine.body, "typed while cut");
+            assert.strictEqual(record(t.server, "snippets", "sn-mine")[0].data.body, "typed while cut");
+        });
+    });
+});
+
+/* ---------- The wiki editor: "saved" only once confirmed, the typed text never dropped ---------- */
+function editor() {
+    return loaded().then(function (t) {
+        t.env.go("#/notebook/wiki/glossary/edit");
+        t.type = function (value) {
+            const area = t.env.one("textarea.nb-source");
+            area.value = value;
+            area.dispatchEvent({ type: "input", target: area });
+        };
+        t.state = function () { const el = t.env.one(".nb-save-state"); return el ? el.textContent : null; };
+        t.saved = function () { return t.env.all(".toast", t.env.document.body).some(function (el) { return el.textContent === "Page saved"; }); };
+        t.stored = function () { return record(t.server, "pages", "glossary")[0].data.body; };
+        return t;
+    });
+}
+
+check("the editor stays with its text while the server does not answer, and confirms once it does", function () {
+    return editor().then(function (t) {
+        t.net.down = true;
+        t.type("typed offline \u20ac \ud83e\udd80");
+        t.env.click("Save");
+        assert.ok(!t.saved(), "no confirmation before the server");
+        return settle(t.XN).then(function () {
+            assert.ok(/Not saved yet/.test(t.state()), t.state());
+            assert.strictEqual(t.env.one("textarea.nb-source").value, "typed offline \u20ac \ud83e\udd80");
+            assert.strictEqual(t.XN.drafts.dirty(), true);
+            assert.ok(!t.saved());
+            t.net.down = false;
+            return t.XN.store.retry();
+        }).then(function () {
+            assert.strictEqual(t.stored(), "typed offline \u20ac \ud83e\udd80");
+            assert.strictEqual(t.XN.drafts.dirty(), false);
+            assert.ok(/Page saved/.test(t.state()), t.state());
+        });
+    });
+});
+
+check("a page changed elsewhere while typing: the editor keeps the text and overwrites only when asked again", function () {
+    return editor().then(function (t) {
+        t.type("my version");
+        const theirs = Object.assign(plain(record(t.server, "pages", "glossary")[0].data), { body: "their version" });
+        t.server.external("notebook", "pages", "glossary", theirs, "Tomas Brekke");
+        return settle(t.XN).then(function () {
+            t.env.click("Save");
+            assert.ok(/changed elsewhere/.test(t.state()), t.state());
+            assert.strictEqual(t.stored(), "their version");
+            assert.strictEqual(t.env.one("textarea.nb-source").value, "my version");
+            t.env.click("Save");
+            return settle(t.XN);
+        }).then(function () {
+            assert.strictEqual(t.stored(), "my version");
+            assert.ok(t.saved());
         });
     });
 });
@@ -336,6 +542,42 @@ check("a view writes through the store: a task checked in the Tasks page reaches
         assert.strictEqual(w.method, "PUT");
         assert.strictEqual(w.path, "/api/v1/b/notebook/tasks/" + task.id);
         assert.strictEqual(w.body.data.done, true);
+    });
+});
+
+check("a refused write keeps what was typed on screen until the user closes it", function () {
+    return loaded().then(function (t) {
+        const typed = "ligne une é €\n\uD83D\uDE00 line two";
+        t.server.failNext(413, "api.too_large", "too large");
+        return t.XN.store.save("snippets", snippet("sn-big", typed)).then(shouldWait, function (e) {
+            assert.strictEqual(e.status, 413);
+            const area = t.env.all("textarea").filter(function (a) { return a.value.indexOf(typed) >= 0; })[0];
+            assert.ok(area, "the refused text is offered");
+            assert.strictEqual(record(t.server, "snippets", "sn-big").length, 0);
+        });
+    });
+});
+
+check("a success message waits for the server: ok, pending, refused", function () {
+    return loaded().then(function (t) {
+        const nb = t.XN.notebook;
+        const list = t.XN.data.get("notebook").snippets;
+        list.push(snippet("sn-c1", "one"));
+        return nb.commit("done").then(function (state) {
+            assert.strictEqual(state, "ok");
+            t.net.down = true;
+            list.push(snippet("sn-c2", "two"));
+            return nb.commit("done");
+        }).then(function (state) {
+            assert.strictEqual(state, "pending");
+            t.net.down = false;
+            return t.XN.store.retry();
+        }).then(function () {
+            assert.strictEqual(record(t.server, "snippets", "sn-c2").length, 1);
+            t.server.failNext(400, "api.bad_request", "no");
+            list.push(snippet("sn-c3", "three"));
+            return nb.commit("done");
+        }).then(function (state) { assert.strictEqual(state, "refused"); });
     });
 });
 

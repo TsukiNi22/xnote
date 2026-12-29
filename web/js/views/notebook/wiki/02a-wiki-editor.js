@@ -1,6 +1,7 @@
 /* xnote POC - Notebook > Wiki editor: Markdown with a completion popup ([[page, [[page#heading, #tag, @person, /blocks),
    block pickers for media and tables, preview beside or instead of the source, one draft per language, section, tags, author.
-   nb.wikiEditor(ctx, page) -> node. Edits stay in memory. */
+   nb.wikiEditor(ctx, page) -> node. A draft stays (in memory) until the server confirmed the save: nothing typed is dropped on a
+   refused or unanswered one. XN.drafts.dirty() -> a draft holds unsaved text;  XN.drafts.clear() (lock, wipe). */
 (function () {
     "use strict";
 
@@ -213,18 +214,42 @@
             } }] });
     }
 
+    let drafts = {}; // page id -> draft
+    let open = null; // {draft, say(kind)} of the editor drawn last
+    XN.drafts = {
+        dirty: function () { return Object.keys(drafts).some(function (id) { return drafts[id].dirty; }); },
+        clear: function () { drafts = {}; open = null; },
+        holds: function (kind, id) { return kind === "pages" && !!drafts[id]; }, // the editor still shows the text
+    };
+    /* what a save replaces: a difference since the draft began is a change made elsewhere */
+    function stamp(page) { return JSON.stringify([page.title, page.body, page.tr || null, page.tags, page.folder]); }
+    /* the waiting changes went through: the drafts they held are done */
+    XN.bus.on("sync", function (ev) {
+        if (ev.pending) { return; }
+        Object.keys(drafts).forEach(function (id) {
+            const draft = drafts[id];
+            const page = draft.waiting ? nb.page(id) : null;
+            if (!page || stamp(page) !== draft.base) { return; }
+            draft.waiting = false;
+            draft.dirty = false;
+            if (open && open.draft === draft) { open.say("saved"); }
+        });
+    });
+
     function draftOf(ctx, page) {
         const st = ctx.local;
-        if (st.draft && st.draft.id === page.id) { return st.draft; }
+        const kept = drafts[page.id];
+        if (kept && kept.dirty) { return kept; }
         const source = lib.sourceLang(page);
         const texts = {};
         lib.langs(page).forEach(function (lang) {
             texts[lang] = lang === source ? { title: page.title, body: page.body }
                 : { title: page.tr && page.tr[lang] ? page.tr[lang].title : "", body: page.tr && page.tr[lang] ? page.tr[lang].body : "" };
         });
-        st.draft = { id: page.id, lang: st.editLang || source, texts: texts, tags: page.tags.join(" "), folder: page.folder, author: nb.kit.defaultAuthor(), dirty: false };
+        drafts[page.id] = { id: page.id, lang: st.editLang || (kept && kept.lang) || source, texts: texts, tags: page.tags.join(" "), folder: page.folder,
+            author: kept ? kept.author : nb.kit.defaultAuthor(), dirty: false, base: stamp(page), waiting: false, saving: false, note: "" };
         st.editLang = null;
-        return st.draft;
+        return drafts[page.id];
     }
 
     nb.saveDraft = function (page, draft) {
@@ -257,26 +282,57 @@
             preview.appendChild(holder);
         }
         const redraw = XN.util.debounce(drawPreview, 200);
-        function changed() { text.body = area.value; draft.dirty = true; if (mode !== "write") { redraw(); } }
+        function touch() { draft.dirty = true; draft.waiting = false; }
+        function changed() { text.body = area.value; touch(); if (mode !== "write") { redraw(); } }
         const popup = completion(area, page, changed);
         area.addEventListener("input", changed);
 
         const title = h("input.nb-title-input", { type: "text", value: text.title, placeholder: page.title, "aria-label": t("nb.edit.title"), "data-fk": "title" });
-        title.addEventListener("input", function () { text.title = title.value; draft.dirty = true; });
+        title.addEventListener("input", function () { text.title = title.value; touch(); });
         const tags = h("input", { type: "text", value: draft.tags, "data-fk": "tags" });
-        tags.addEventListener("input", function () { draft.tags = tags.value; draft.dirty = true; });
+        tags.addEventListener("input", function () { draft.tags = tags.value; touch(); });
         const folder = h("select", { "data-fk": "folder" }, (ctx.data.sections || []).map(function (s) { return h("option", { value: s, selected: s === draft.folder }, s); }));
-        folder.addEventListener("change", function () { draft.folder = folder.value; draft.dirty = true; });
+        folder.addEventListener("change", function () { draft.folder = folder.value; touch(); });
 
-        function leave() { ctx.local.draft = null; ctx.go(XN.router.href("notebook.wiki", page.id)); }
+        function leave() { delete drafts[page.id]; open = null; ctx.go(XN.router.href("notebook.wiki", page.id)); }
         function cancel() { if (!draft.dirty) { leave(); return; } ui.confirmDanger(t("nb.edit.unsaved_title"), t("nb.edit.unsaved_text"), leave, t("nb.edit.leave")); }
+        const status = h("p.nb-save-state", { role: "status" });
+        function say(note) {
+            draft.note = note;
+            status.textContent = note ? t("nb.edit." + note) : "";
+        }
+        open = { draft: draft, say: say };
+        say(draft.note);
+        /* "Saved" only once the server confirmed it; else the editor and its text stay */
         function save() {
+            if (draft.saving) { return; }
+            if (stamp(page) !== draft.base) { // changed elsewhere since the draft began: overwrite only when asked again
+                draft.base = stamp(page);
+                say("elsewhere");
+                return;
+            }
+            draft.saving = true;
             nb.saveDraft(page, draft);
             ctx.local.lang = ctx.local.lang || {};
             ctx.local.lang[page.id] = draft.lang;
+            say("saving");
+            const sent = stamp(page);
+            const at = XN.router.current.hash;
+            XN.store.save("pages", page).then(function () {
+                draft.saving = false;
+                if (drafts[page.id] !== draft) { return; }
+                draft.base = sent;
+                if (stamp(page) !== sent) { return; }
+                ui.toast(t("nb.edit.saved"));
+                if (XN.router.current.hash === at) { leave(); } else { delete drafts[page.id]; }
+            }, function (err) {
+                draft.saving = false;
+                draft.waiting = !!err.pending;
+                const now = nb.page(page.id);
+                draft.base = now ? stamp(now) : draft.base;
+                if (open && open.draft === draft) { open.say(err.pending ? "waiting" : err.status === 409 ? "elsewhere" : "refused"); }
+            });
             nb.touch();
-            ui.toast(t("nb.edit.saved"));
-            leave();
         }
         const tool = function (icon, label, insert) {
             return h("button.btn.sm", { type: "button", title: label, onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () { popup.type(insert); } }, XN.icon(icon), h("span", label));
@@ -288,7 +344,7 @@
         const sourcePane = h("div.nb-pane",
             h("div.nb-edit-tools", { role: "toolbar", "aria-label": t("nb.edit.toolbar") },
                 tool("wiki", t("nb.slash.link"), "[["), tool("tag", t("nb.wiki.tags"), "#"), tool("user", t("nb.edit.person"), "@"), tool("plus", t("nb.edit.insert"), "/"),
-                translating && !text.body.trim() ? ui.action({ label: t("nb.edit.copy_original"), icon: "copy", sm: true, onClick: function () { text.body = draft.texts[source].body; text.title = text.title || page.title; draft.dirty = true; nb.kit.redraw(ctx.refresh, "source"); } }) : null),
+                translating && !text.body.trim() ? ui.action({ label: t("nb.edit.copy_original"), icon: "copy", sm: true, onClick: function () { text.body = draft.texts[source].body; text.title = text.title || page.title; touch(); nb.kit.redraw(ctx.refresh, "source"); } }) : null),
             h("div.nb-area", area),
             h("div.nb-edit-hint", t("nb.edit.hint")));
         const previewPane = h("div.nb-pane", h("div.nb-pane-head", XN.icon("eye"), t("nb.edit.preview")), preview);
@@ -306,7 +362,8 @@
             h("div.nb-edit-fields",
                 ui.field(t("nb.edit.folder"), folder),
                 ui.field(t("nb.edit.tags"), tags, { help: t("nb.edit.tags_help") }),
-                nb.kit.authorField(draft.author, function (v) { draft.author = v; draft.dirty = true; })),
+                nb.kit.authorField(draft.author, function (v) { draft.author = v; touch(); })),
+            status,
             h("div.nb-edit-panes.mode-" + mode, mode === "preview" ? null : sourcePane, mode === "write" ? null : previewPane));
         root.addEventListener("keydown", function (ev) { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(); } });
         return root;

@@ -23,7 +23,7 @@
     function askDelete(ctx, task) {
         ui.confirmDanger(t("nb.task.delete_title", { title: task.title }), t("nb.task.delete_text"), function () {
             ctx.data.tasks.splice(ctx.data.tasks.indexOf(task), 1);
-            nb.touch(); ui.toast(t("nb.task.deleted")); ctx.refresh();
+            nb.commit(t("nb.task.deleted")); ctx.refresh();
         });
     }
 
@@ -87,7 +87,7 @@
                 const title = titleIn.value.trim();
                 if (!title) { titleIn.focus(); return; }
                 all.unshift({ id: XN.util.uid("tk"), title: title, due: dueIn.value || null, priority: Number(prioIn.value), done: false, tags: [], page: "" });
-                nb.touch(); ui.toast(t("nb.task.added")); ctx.refresh();
+                nb.commit(t("nb.task.added")); ctx.refresh();
             }
             titleIn.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { add(); } });
 

@@ -7,7 +7,7 @@
     const h = XN.h;
     const ui = (XN.ui = {});
 
-    /* ---------- Modal: ui.modal({title, body, width, actions: [{label, primary, danger, onClick}], onClose}) ---------- */
+    /* ---------- Modal: ui.modal({title, body, width, actions: [{label, primary, danger, onClick}], onClose, sticky: a click outside does not close}) ---------- */
     const modalStack = [];
     ui.modal = function (opts) {
         const back = h("div.modal-back");
@@ -33,7 +33,7 @@
             })));
         }
         back.appendChild(modal);
-        back.addEventListener("mousedown", function (ev) { if (ev.target === back) { close(); } });
+        back.addEventListener("mousedown", function (ev) { if (ev.target === back && !opts.sticky) { close(); } });
         document.body.appendChild(back);
         modalStack.push(api);
         const first = modal.querySelector("input, textarea, select, button.primary") || modal.querySelector("button");

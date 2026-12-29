@@ -27,7 +27,7 @@
     function askDelete(ctx, bm) {
         ui.confirmDanger(t("nb.bm.delete_title", { title: bm.title }), t("nb.bm.delete_text"), function () {
             ctx.data.bookmarks.splice(ctx.data.bookmarks.indexOf(bm), 1);
-            XN.notebook.touch(); ui.toast(t("nb.bm.deleted")); ctx.go(XN.router.href("notebook.bookmarks"));
+            XN.notebook.commit(t("nb.bm.deleted")); ctx.go(XN.router.href("notebook.bookmarks"));
         });
     }
 
@@ -69,13 +69,13 @@
                 if (sensitive && !st.allow) {
                     body = ui.state({ kind: "empty", icon: "eye", title: t("nb.bm.sensitive_off"), action: { label: t("nb.bm.load_anyway"), icon: "eye", onClick: function () { st.allow = true; ctx.refresh(); } } });
                 } else {
-                    body = XN.viewers.reader(bm, { onArchive: bm.archived ? null : function () { bm.archived = true; bm.archivedAt = XN.util.today(); XN.notebook.touch(); ui.toast(t("nb.bm.archived")); ctx.refresh(); } });
+                    body = XN.viewers.reader(bm, { onArchive: bm.archived ? null : function () { bm.archived = true; bm.archivedAt = XN.util.today(); XN.notebook.commit(t("nb.bm.archived")); ctx.refresh(); } });
                 }
             } else { body = details(bm); }
 
             const main = ui.panel({ title: bm.title, icon: "bookmark", actions: [
                 { label: t("nb.bm.open_original"), icon: "external", onClick: function () { ui.toast(t("nb.bm.open_blocked")); } },
-                bm.archived ? null : { label: t("nb.bm.archive_now"), icon: "archive", onClick: function () { bm.archived = true; bm.archivedAt = XN.util.today(); XN.notebook.touch(); ui.toast(t("nb.bm.archived")); ctx.refresh(); } },
+                bm.archived ? null : { label: t("nb.bm.archive_now"), icon: "archive", onClick: function () { bm.archived = true; bm.archivedAt = XN.util.today(); XN.notebook.commit(t("nb.bm.archived")); ctx.refresh(); } },
             ].filter(Boolean), footer: [h("span.grow", t("nb.bm.delete_hint")), ui.action({ label: t("ui.delete"), icon: "trash", danger: true, sm: true, onClick: function () { askDelete(ctx, bm); } })] },
                 h("div.cluster.small.muted.nb-bm-meta", h("code", bm.url), ui.copyButton(bm.url, t("nb.bm.url")), bm.tags.map(function (tg) { return ui.tag("#" + tg); })),
                 h("p", bm.excerpt),

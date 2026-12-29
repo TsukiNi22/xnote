@@ -1,18 +1,23 @@
 /* xnote - XN.store: the records of a mode, kept in memory and in step with the server (docs/dev/ARCHITECTURE.md, section 8).
    The data set of a mode (XN.data.get(mode)) is the cache: one array per kind. The views edit the records in place, then
    announce it (XN.bus "data"): the store finds what changed against the last state the server confirmed and sends it
-   (create, update with If-Match, delete). An error or a conflict puts the record back as the server has it.
+   (create, update with If-Match, delete).
+     No answer (network, timeout, 401, 5xx): the change stays here and is sent again, after 1 s, 2 s... 30 s, when the network
+     comes back and when the events reconnect. A write whose answer was lost is recognised and never applied twice.
+     Refused (read only, invalid, changed elsewhere): the record is put back as the server has it.
      XN.store.load(mode) -> Promise<data set>   fetches every kind of the mode, once (the router waits for it before a render)
      XN.store.ready(mode) -> boolean            the data set is there (always true for a mode that does not use the API)
      XN.store.save(kind, record) -> Promise<record>   adds the record when it is new, then sends what changed
      XN.store.remove(kind, id) -> Promise<void>
-     XN.store.sync(mode) -> Promise<[{kind, id, op, ok, error}]>   sends the pending changes (one at a time, in order)
+     XN.store.sync(mode) -> Promise<[{kind, id, op, ok, pending, error}]>   sends the pending changes (one at a time, in order)
+     XN.store.pending() -> number of changes the server has not confirmed yet;  XN.store.retry() sends them now
      XN.store.attach(mode, set, {base, revs}) adopts a data set already in memory (the demo base)
      XN.store.data(mode) -> data set            the loaded data set, or an empty one: what the app views (TTY, formats) read
      XN.store.loadAll() -> Promise<null>        loads every API mode that has an open base, skips the others
      XN.store.forget(mode)                      drops the cache and the event stream (lock, wipe)
    XN.bus: "data" {mode, remote: true} after the store changed the records itself; "store-error" {mode, kind, id, op, code,
-   message, conflict} when the server refused a change (the record is already restored); "api-event" for lock, wipe, job.
+   message, conflict, pending} when a change was refused (the record is already restored) or waits (pending: true, once);
+   "sync" {pending, up} when the number of waiting changes or the state of the event stream moves; "api-event" for lock, wipe, job.
    XN.demo.set(mode, set) / get(mode): the fake data sets, used by the demo backend (demo/fake-api.js) and the node tests. */
 (function () {
     "use strict";
@@ -26,6 +31,9 @@
     const ID_FIELD = { journal: "date" }; // Kinds whose natural key is not "id": one entry per day
     const LOCAL = {}; // Lists of the data set that the API does not serve: kept in memory, fed by the demo data only
     const PAGE = 500; // Records asked per list request
+    const RETRY_FIRST = 1000; // ms before the first new try of a change without answer
+    const RETRY_MAX = 30000; // ms between two tries, at most
+    const TRIED_MAX = 8; // Payloads without answer remembered per record
     const store = (XN.store = { KINDS: KINDS, SET_KEY: SET_KEY });
     /* mode -> {from(rec, item), to(rec), loaded(base), synced(base)}: the modes whose records the views hold in another shape than the server */
     const shapes = (store.shapes = {});
@@ -35,7 +43,9 @@
         KINDS.profiler = ["entities", "relations", "events", "sources", "findings"];
         store.isLive = true;
     };
-    const states = {}; // mode -> {mode, base, set, meta, chain, queued, close}; meta[kind][id] = {rev, snap}
+    const states = {}; // mode -> {mode, base, set, meta, chain, queued, close, unsent, tried, delay, turn, busy}; meta[kind][id] = {rev, snap}
+    let up = true; // the event stream is connected
+    let shown = 0; // waiting changes last announced
     const loading = {};
     const tried = {}; // mode -> a load was attempted (loadAll), whatever the result
     const demo = {};
@@ -105,7 +115,7 @@
     /* ---------- State of a mode ---------- */
     store.attach = function (mode, set, opts) {
         opts = opts || {};
-        const st = { mode: mode, base: opts.base || mode, set: set, meta: {}, chain: Promise.resolve(), queued: false, close: null };
+        const st = { mode: mode, base: opts.base || mode, set: set, meta: {}, chain: Promise.resolve(), queued: false, close: null, unsent: {}, tried: {}, delay: 0, turn: 0, busy: false };
         (KINDS[mode] || []).forEach(function (kind) {
             const revs = (opts.revs || {})[kind] || {};
             st.meta[kind] = {};
@@ -145,9 +155,12 @@
         if (st && st.close) { st.close(); }
         delete states[mode];
         delete tried[mode];
+        announce();
         if (mode === "notebook") { // nothing of the base stays in the page: the content settings, the media elements and their sizes
+            if (kept) { kept.dialog.close(); }
             if (XN.contentSync) { XN.contentSync.forget(); }
             if (XN.media) { XN.media.release(); }
+            if (XN.drafts) { XN.drafts.clear(); }
         }
         if (KINDS[mode]) { XN.data.register(mode, null); }
     };
@@ -196,6 +209,7 @@
     };
 
     /* ---------- Sending the changes ---------- */
+    function keyOf(op) { return op.kind + "/" + op.id; }
     /* what differs from the last confirmed state: new records, edited records, missing records */
     function plan(st) {
         const ops = [];
@@ -209,10 +223,38 @@
                 else if (snapshot(kind, rec) !== meta[id].snap) { ops.push({ op: "update", kind: kind, id: id, rec: rec }); }
             });
             Object.keys(meta).forEach(function (id) { if (!seen[id]) { ops.push({ op: "delete", kind: kind, id: id }); } });
+            /* created without answer, then removed here: the server may hold it */
+            Object.keys(st.tried).forEach(function (key) {
+                const id = key.slice(kind.length + 1);
+                if (key.indexOf(kind + "/") === 0 && !seen[id] && !meta[id]) { ops.push({ op: "orphan", kind: kind, id: id }); }
+            });
         });
         return ops;
     }
-    function result(op, error) { return { kind: op.kind, id: op.id, op: op.op, ok: !error, error: error || null }; }
+    function result(op, error) { return { kind: op.kind, id: op.id, op: op.op, ok: !error, pending: !!(error && error.pending), error: error || null }; }
+    /* no answer, or one that another try can change: the edit is kept */
+    function transient(err) { return (err.status === 0 && err.code !== "net.aborted") || err.status >= 500 || err.status === 401 || err.status === 408 || err.status === 429; }
+    function absent(v) { return v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length); }
+    /* the same document whatever the order of its keys; an empty optional member counts as absent */
+    function canonical(v) {
+        if (Array.isArray(v)) { return "[" + v.map(canonical).join(",") + "]"; }
+        if (v && typeof v === "object") {
+            return "{" + Object.keys(v).filter(function (k) { return !absent(v[k]); }).sort().map(function (k) { return JSON.stringify(k) + ":" + canonical(v[k]); }).join(",") + "}";
+        }
+        return JSON.stringify(v === undefined ? null : v);
+    }
+    /* every member of sent is in got: a shaped record gains members on the server (history, dates) */
+    function holds(got, sent) {
+        if (sent && typeof sent === "object" && !Array.isArray(sent)) {
+            return !!got && typeof got === "object" && Object.keys(sent).every(function (k) { return absent(sent[k]) ? absent(got[k]) : holds(got[k], sent[k]); });
+        }
+        return canonical(got) === canonical(sent);
+    }
+    /* what the server holds is what was sent (a JSON text) */
+    function same(st, got, sent) {
+        const want = JSON.parse(sent);
+        return shapes[st.mode] ? holds(got, want) : canonical(got) === canonical(want);
+    }
     function restore(st, op) {
         const meta = st.meta[op.kind][op.id];
         const list = st.set[setKey(op.kind)];
@@ -235,50 +277,146 @@
                 const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
                 if (i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
                 delete st.meta[op.kind][op.id];
-            } else { restore(st, op); }
+            } else if (transient(err)) { throw err; }
+            else { restore(st, op); }
         });
     }
-    function send(st, op) {
+    function write(method, url, body, rev) {
+        return api.request(method, url, { body: body, rev: rev, timeout: 30000 });
+    }
+    /* sent: the JSON text of the document of a create or an update */
+    function send(st, op, sent) {
         const kind = op.kind;
         if (op.op === "create") {
             const snap = snapshot(kind, op.rec);
-            return api.post(path(st, kind), { author: author(), id: op.id, data: outbound(st.mode, kind, op.rec) }).then(function (res) {
+            return write("POST", path(st, kind), { author: author(), id: op.id, data: JSON.parse(sent) }).then(function (res) {
                 if (!ID_FIELD[kind] && res.data.id !== op.id) { op.rec.id = res.data.id; }
                 st.meta[kind][res.data.id] = { rev: res.data.rev, snap: snap };
             });
         }
         if (op.op === "update") {
             const snap = snapshot(kind, op.rec);
-            return api.put(path(st, kind, op.id), { author: author(), data: outbound(st.mode, kind, op.rec) }, st.meta[kind][op.id].rev).then(function (res) {
+            return write("PUT", path(st, kind, op.id), { author: author(), data: JSON.parse(sent) }, st.meta[kind][op.id].rev).then(function (res) {
                 st.meta[kind][op.id] = { rev: res.data.rev, snap: snap };
             });
         }
+        if (op.op === "orphan") {
+            return api.get(path(st, kind, op.id)).then(function (res) {
+                const ours = st.tried[keyOf(op)].some(function (text) { return same(st, res.data.data, text); });
+                return ours ? api.del(path(st, kind, op.id), res.data.rev, { author: author() }) : null;
+            }, function (err) { if (err.status !== 404) { throw err; } });
+        }
         return api.del(path(st, kind, op.id), st.meta[kind][op.id].rev, { author: author() }).then(function () { delete st.meta[kind][op.id]; });
     }
-    function run(st, op) {
-        return send(st, op).then(function () { return result(op); }, function (err) {
-            const conflict = err.status === 409 || err.code === "storage.conflict";
-            let undo;
-            if (op.op === "create") { restore(st, op); undo = Promise.resolve(); }
-            else if (err.status === 404) {
-                const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
-                if (op.op === "update" && i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
-                delete st.meta[op.kind][op.id];
-                undo = Promise.resolve();
-            } else if (shapes[st.mode] || (conflict && op.op === "update")) { undo = takeServerVersion(st, op); } // a shaped record cannot be rebuilt from its snapshot
-            else { restore(st, op); undo = Promise.resolve(); }
-            return undo.then(function () {
-                XN.bus.emit("store-error", { mode: st.mode, kind: op.kind, id: op.id, op: op.op, code: err.code, message: err.message, conflict: conflict });
-                return result(op, err);
-            });
+    function done(st, op) {
+        delete st.unsent[keyOf(op)];
+        delete st.tried[keyOf(op)];
+        return result(op);
+    }
+    function report(st, op, err, conflict, text) {
+        XN.bus.emit("store-error", { mode: st.mode, kind: op.kind, id: op.id, op: op.op, code: err.code, message: err.message, conflict: conflict, pending: !!err.pending, text: text || "" });
+    }
+    /* the change waits; sent: what left without an answer, null when nothing was sent */
+    function keep(st, op, err, sent) {
+        const key = keyOf(op);
+        const first = !st.unsent[key];
+        if (sent !== null) {
+            const list = (st.tried[key] = st.tried[key] || []);
+            if (list.indexOf(sent) < 0) { list.push(sent); }
+            if (list.length > TRIED_MAX) { list.shift(); }
+        }
+        err.pending = true;
+        st.unsent[key] = true;
+        if (first) { report(st, op, err, false); }
+        return result(op, err);
+    }
+    function textsOf(v) {
+        if (typeof v === "string") { return v; }
+        return v && typeof v === "object" ? Object.keys(v).map(function (k) { return textsOf(v[k]); }).filter(Boolean).join("\n") : "";
+    }
+    /* the texts of a refused write that the record does not hold: what the user typed and would lose */
+    function lost(st, op) {
+        if (!op.sent) { return ""; }
+        const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
+        const now = i >= 0 ? outbound(st.mode, op.kind, st.set[setKey(op.kind)][i]) : {};
+        const sent = JSON.parse(op.sent);
+        return Object.keys(sent).filter(function (k) { return canonical(sent[k]) !== canonical(now[k]); })
+            .map(function (k) { return textsOf(sent[k]); }).filter(Boolean).join("\n\n");
+    }
+    function refused(st, op, err) {
+        const conflict = err.status === 409 || err.code === "storage.conflict";
+        let undo = Promise.resolve();
+        if (err.status === 404 && op.op !== "create") {
+            const i = findIndex(st.set[setKey(op.kind)], op.kind, op.id);
+            if (op.op === "update" && i >= 0) { st.set[setKey(op.kind)].splice(i, 1); }
+            delete st.meta[op.kind][op.id];
+        } else if (conflict && op.op !== "delete") { undo = takeServerVersion(st, op); }
+        else if (shapes[st.mode] && op.op !== "create") { undo = takeServerVersion(st, op); } // a shaped record cannot be rebuilt from its snapshot
+        else { restore(st, op); }
+        return undo.then(function () {
+            delete st.unsent[keyOf(op)];
+            delete st.tried[keyOf(op)];
+            report(st, op, err, conflict, lost(st, op));
+            return result(op, err);
+        }, function (lost) { return keep(st, op, lost, null); });
+    }
+    /* a conflict: our own write whose answer was lost, or a change made elsewhere */
+    function reconcile(st, op, err, sent) {
+        return api.get(path(st, op.kind, op.id)).then(function (res) {
+            if (same(st, res.data.data, sent)) {
+                st.meta[op.kind][op.id] = { rev: res.data.rev, snap: snapshot(op.kind, op.rec) };
+                return done(st, op);
+            }
+            if ((st.tried[keyOf(op)] || []).some(function (text) { return same(st, res.data.data, text); })) { // an earlier try arrived: send what changed since
+                st.meta[op.kind][op.id] = { rev: res.data.rev, snap: snapshot(op.kind, fromItem(op.kind, res.data)) };
+                return run(st, { op: "update", kind: op.kind, id: op.id, rec: op.rec }, true);
+            }
+            return refused(st, op, err);
+        }, function (lost) {
+            return transient(lost) ? keep(st, op, lost, sent) : refused(st, op, err);
         });
+    }
+    function run(st, op, again) {
+        const sent = op.op === "create" || op.op === "update" ? JSON.stringify(outbound(st.mode, op.kind, op.rec)) : null;
+        op.sent = sent;
+        return send(st, op, sent).then(function () { return done(st, op); }, function (err) {
+            if (op.op === "delete" && err.status === 404) { delete st.meta[op.kind][op.id]; return done(st, op); } // already gone
+            if (transient(err)) { return keep(st, op, err, sent); }
+            if (!again && sent !== null && (err.status === 409 || err.code === "storage.conflict")) { return reconcile(st, op, err, sent); }
+            return refused(st, op, err);
+        });
+    }
+    function announce() {
+        const pending = store.pending();
+        if (pending === shown) { return; }
+        shown = pending;
+        XN.bus.emit("sync", { pending: pending, up: up });
+    }
+    function later(st) {
+        st.delay = st.delay ? Math.min(RETRY_MAX, st.delay * 2) : RETRY_FIRST;
+        const turn = (st.turn += 1);
+        window.setTimeout(function () { if (turn === st.turn && states[st.mode] === st) { store.sync(st.mode); } }, st.delay);
     }
     function runAll(st) {
         const results = [];
-        return plan(st).reduce(function (chain, op) {
-            return chain.then(function () { return run(st, op).then(function (r) { results.push(r); }); });
+        const ops = plan(st);
+        const planned = {};
+        let offline = null;
+        ops.forEach(function (op) { planned[keyOf(op)] = true; });
+        Object.keys(st.unsent).forEach(function (key) { if (!planned[key]) { delete st.unsent[key]; } });
+        st.busy = ops.length > 0;
+        return ops.reduce(function (chain, op) {
+            return chain.then(function () {
+                /* without network the others would only wait for their own timeout */
+                const next = offline ? Promise.resolve(keep(st, op, offline, null)) : run(st, op);
+                return next.then(function (r) { if (r.pending && r.error.status === 0) { offline = r.error; } results.push(r); });
+            });
         }, Promise.resolve()).then(function () {
-            if (results.some(function (r) { return !r.ok; })) { touched(st); }
+            st.busy = false;
+            st.turn += 1;
+            if (Object.keys(st.unsent).length) { later(st); } else { st.delay = 0; }
+            announce();
+            if (results.some(function (r) { return !r.ok && !r.pending; })) { touched(st); }
             if (results.length && shapes[st.mode] && shapes[st.mode].synced) { shapes[st.mode].synced(st.base); }
             return results;
         });
@@ -288,6 +426,19 @@
         if (!st) { return Promise.resolve([]); }
         st.chain = st.chain.then(function () { return runAll(st); });
         return st.chain;
+    };
+    store.pending = function () {
+        return Object.keys(states).reduce(function (n, mode) { return n + Object.keys(states[mode].unsent).length; }, 0);
+    };
+    /* a change sent or waiting: closing the page now would lose it */
+    store.unsaved = function () {
+        return Object.keys(states).some(function (mode) { return states[mode].busy || Object.keys(states[mode].unsent).length > 0; });
+    };
+    store.retry = function () {
+        return Promise.all(Object.keys(states).filter(function (mode) { return Object.keys(states[mode].unsent).length; }).map(function (mode) {
+            states[mode].delay = 0;
+            return store.sync(mode);
+        }));
     };
     function schedule(st) {
         if (st.queued) { return; }
@@ -346,6 +497,7 @@
         const meta = st.meta[kind][id];
         const list = st.set[setKey(kind)];
         const i = findIndex(list, kind, id);
+        if (!meta && i >= 0) { return Promise.resolve(); } // Created here, not confirmed yet: the send sorts it out
         if (change.op === "delete") {
             if (i >= 0) { list.splice(i, 1); }
             delete st.meta[kind][id];
@@ -357,13 +509,50 @@
         return api.get(path(st, kind, id)).then(function (res) {
             const rec = fromItem(kind, res.data);
             const at = findIndex(list, kind, id);
+            if (meta && at >= 0 && snapshot(kind, list[at]) !== meta.snap) { return; } // Edited while it was fetched
             if (at >= 0) { replaceContents(list[at], rec); } else { list.push(rec); }
             st.meta[kind][id] = { rev: res.data.rev, snap: snapshot(kind, rec) };
             touched(st);
         }, function () { /* gone since: its delete event follows */ });
     }
+    /* after a cut the missed events are gone: list again, keep what was edited here */
+    function refresh(st) {
+        return Promise.all(KINDS[st.mode].map(function (kind) { return listAll(st.base, kind); })).then(function (lists) {
+            let changed = false;
+            KINDS[st.mode].forEach(function (kind, k) {
+                const meta = st.meta[kind];
+                const list = st.set[setKey(kind)];
+                const seen = {};
+                lists[k].forEach(function (item) {
+                    const id = String(item.id);
+                    const i = findIndex(list, kind, id);
+                    const m = meta[id];
+                    seen[id] = true;
+                    if (m ? m.rev >= item.rev || i < 0 || snapshot(kind, list[i]) !== m.snap : i >= 0) { return; }
+                    const rec = fromItem(kind, item);
+                    if (i >= 0) { replaceContents(list[i], rec); } else { list.push(rec); }
+                    meta[id] = { rev: item.rev, snap: snapshot(kind, rec) };
+                    changed = true;
+                });
+                Object.keys(meta).forEach(function (id) {
+                    const i = findIndex(list, kind, id);
+                    if (seen[id] || (i >= 0 && snapshot(kind, list[i]) !== meta[id].snap)) { return; }
+                    if (i >= 0) { list.splice(i, 1); changed = true; }
+                    delete meta[id];
+                });
+            });
+            if (changed) { touched(st); }
+        }, function () { /* cut again: the next reconnection lists once more */ });
+    }
     function onEvent(st, ev) {
         if (!ev) { return; }
+        if (ev.type === "link") { up = !!(ev.data && ev.data.up); XN.bus.emit("sync", { pending: store.pending(), up: up }); return; }
+        if (ev.type === "reconnect") {
+            st.delay = 0;
+            st.chain = st.chain.then(function () { return refresh(st); });
+            store.sync(st.mode);
+            return;
+        }
         if (ev.type === "table" && ev.data && ev.data.table) { // a bulk write of the rows of a table: the table record moved too, the rows are asked again by the view
             XN.bus.emit("api-event", ev);
             st.chain = st.chain.then(function () { return applyChange(st, { kind: "tables", id: ev.data.table, op: "update", rev: ev.data.rev, base: ev.data.base }); });
@@ -375,11 +564,55 @@
     }
 
     /* ---------- Wiring ---------- */
+    /* for the writes that do not go through the records (table rows, settings) */
+    store.transient = transient;
+    store.lostText = function (value) { const text = textsOf(value); if (text && XN.ui && XN.ui.modal) { offer(text); } };
     XN.bus.on("data", function (ev) {
         if (ev && !ev.remote && ev.mode && states[ev.mode]) { schedule(states[ev.mode]); }
     });
     XN.bus.on("store-error", function (ev) {
-        if (!XN.ui || !XN.ui.toast) { return; }
-        XN.ui.toast(ev.conflict ? XN.t("store.err.conflict") : XN.t("store.err.failed", { message: ev.message }));
+        if (!XN.ui || !XN.ui.toast || ev.pending) { return; } // a waiting change: the banner says it
+        XN.ui.toast(ev.conflict ? XN.t("store.err.conflict") : XN.t("store.err.failed", { message: ev.message }), "err");
+        if (ev.text && XN.ui.modal && !(XN.drafts && XN.drafts.holds(ev.kind, ev.id))) { offer(ev.text); }
     });
+
+    /* ---------- What a refused write carried: kept on screen until the user closes it ---------- */
+    let kept = null;
+    function offer(text) {
+        if (kept) { kept.area.value += "\n\n----\n\n" + text; return; }
+        const area = XN.h("textarea.mono", { rows: 10, readonly: true, "aria-label": XN.t("store.lost.title") });
+        area.value = text;
+        kept = { area: area, dialog: null };
+        kept.dialog = XN.ui.modal({ title: XN.t("store.lost.title"), width: 560, sticky: true, onClose: function () { kept = null; },
+            body: XN.h("div.stack", XN.h("p", XN.t("store.lost.text")), area, XN.ui.copyButton(function () { return area.value; }, XN.t("store.lost.what"))),
+            actions: [{ label: XN.t("ui.close") }] });
+    }
+
+    /* ---------- The banner: what is not saved, and the lost connection ---------- */
+    let banner = null;
+    let waited = 0;
+    XN.bus.on("sync", function (ev) {
+        if (waited && !ev.pending && XN.ui && XN.ui.toast) { XN.ui.toast(XN.t("store.sent")); }
+        waited = ev.pending;
+        if (ev.pending || !ev.up) {
+            if (!banner) {
+                banner = XN.h("div.sync-banner", { role: "status" });
+                document.body.appendChild(banner);
+            }
+            banner.textContent = "";
+            banner.appendChild(XN.h("span", ev.pending ? XN.t("store.pending", { count: ev.pending }) : XN.t("store.offline")));
+            if (ev.pending) { banner.appendChild(XN.h("button.btn", { type: "button", onclick: function () { store.retry(); } }, XN.t("store.retry_now"))); }
+        } else if (banner) {
+            banner.remove();
+            banner = null;
+        }
+    });
+    if (window.addEventListener) {
+        window.addEventListener("online", function () { store.retry(); });
+        window.addEventListener("beforeunload", function (ev) {
+            if (!store.unsaved() && !(XN.drafts && XN.drafts.dirty())) { return; }
+            ev.preventDefault();
+            ev.returnValue = "";
+        });
+    }
 })();

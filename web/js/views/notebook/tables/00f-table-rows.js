@@ -101,7 +101,8 @@
             row.base = fresh.base;
             return row;
         }, function (err) {
-            // refused or stale: take the server's version so the page does not show what is not stored
+            // refused, stale or unreachable: what was typed stays on screen, and the server's version is taken so the page does not show what is not stored
+            XN.store.lostText(patch);
             return XN.api.get(base() + "/rows/" + encodeURIComponent(row.id)).then(function (res) {
                 const fresh = toRow(table, res.data);
                 row.cells = fresh.cells; row.rev = fresh.rev; row.base = fresh.base;

@@ -228,6 +228,10 @@
         });
     }
 
+    let dropped = false; // the event stream was cut and has not come back
+    let redial = 0; // ms before the next try
+    function tell(type, data) { subscribers.forEach(function (fn) { fn({ type: type, data: data }); }); }
+
     function listen() {
         if (lost || !link) { return; }
         const keys = link;
@@ -243,9 +247,18 @@
             lastFrame = Date.now();
             dispatch(frames);
         };
+        source.onopen = function () {
+            redial = 0;
+            if (!dropped) { return; }
+            dropped = false;
+            tell("link", { up: true });
+            tell("reconnect", null);
+        };
         source.onerror = function () { // the browser would replay the same proof: close and prove again
             source.close();
-            window.setTimeout(listen, 3000);
+            if (!dropped) { dropped = true; tell("link", { up: false }); }
+            redial = redial ? Math.min(30000, redial * 2) : 1000;
+            window.setTimeout(listen, redial);
         };
     }
 

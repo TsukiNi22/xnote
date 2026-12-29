@@ -27,7 +27,7 @@
         const input = h("input", { type: "text", placeholder: t("nb.home.jot"), "aria-label": t("nb.home.jot"), "data-fk": "jot" });
         function jot() {
             if (!nb.jr.quickAdd(d.journal, today, input.value)) { input.focus(); return; }
-            nb.touch(); ui.toast(t("nb.home.jotted")); nb.kit.redraw(ctx.refresh, "jot");
+            nb.commit(t("nb.home.jotted")); nb.kit.redraw(ctx.refresh, "jot");
         }
         input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); jot(); } });
         const day = XN.util.parseISO(today);

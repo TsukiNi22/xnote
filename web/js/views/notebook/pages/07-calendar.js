@@ -34,8 +34,7 @@
     }
 
     function changed(ctx, iso, focus, message) {
-        nb.touch();
-        if (message) { ui.toast(message); }
+        nb.commit(message);
         select(ctx, iso || ctx.local.sel, focus);
     }
 

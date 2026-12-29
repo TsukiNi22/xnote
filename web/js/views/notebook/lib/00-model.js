@@ -9,6 +9,17 @@
 
     nb.data = function () { return XN.data.get("notebook"); };
     nb.touch = function () { XN.search.invalidate("notebook"); XN.bus.emit("data", { mode: "notebook" }); };
+    /* sends what changed and says `message` once the server confirmed it; a waiting or refused change is told by the store.
+       Resolves "ok", "pending" (kept and sent again) or "refused" */
+    nb.commit = function (message) {
+        nb.touch();
+        return XN.store.sync("notebook").then(function (results) {
+            if (results.some(function (r) { return !r.ok && !r.pending; })) { return "refused"; }
+            if (results.some(function (r) { return !r.ok; })) { return "pending"; }
+            if (message) { XN.ui.toast(message); }
+            return "ok";
+        });
+    };
 
     /* ---------- Pages and links ---------- */
     nb.page = function (id) { return XN.util.byId(nb.data().pages, id); };

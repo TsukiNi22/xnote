@@ -11,7 +11,7 @@
 .app[data-xn-app="launch"] .mode-chip, .app[data-xn-app="install"] .mode-chip, .app[data-xn-app="migration"] .mode-chip,
 .app[data-xn-app="launch"] .search-entry, .app[data-xn-app="install"] .search-entry, .app[data-xn-app="migration"] .search-entry { display: none; }
 .app[data-xn-neutral="1"] .base-block, .app[data-xn-neutral="1"] .mode-chip { display: none; }
-body.app-wiped .pocbar, body.app-wiped .toasts { display: none; }
+body.app-wiped .pocbar, body.app-wiped .toasts, body.app-wiped .sync-banner { display: none; }
 
 /* ===== Screens ===== */
 .app-base-name { font-size: calc(var(--fs) + 1px); overflow-wrap: anywhere; }

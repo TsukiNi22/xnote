@@ -115,14 +115,13 @@
             const title = t("nb.wiki.copy_of", { title: page.title });
             const dup = Object.assign({}, page, { id: nb.slugFor(title), title: title, tags: page.tags.slice(), authors: (page.authors || []).slice(), pinned: false, tr: undefined, created: XN.util.today(), updated: XN.util.today() });
             ctx.data.pages.unshift(dup);
-            nb.touch();
-            ui.toast(t("nb.wiki.duplicated"));
+            nb.commit(t("nb.wiki.duplicated"));
             ctx.go(XN.router.href("notebook.wiki", dup.id));
         };
         const remove = function () {
             ui.confirmDanger(t("nb.wiki.delete_title", { title: page.title }), t("nb.wiki.delete_text", { n: back.pages.length }), function () {
                 ctx.data.pages.splice(ctx.data.pages.indexOf(page), 1);
-                nb.touch(); ui.toast(t("nb.wiki.deleted")); ctx.go(XN.router.href("notebook.wiki"));
+                nb.commit(t("nb.wiki.deleted")); ctx.go(XN.router.href("notebook.wiki"));
             }, t("nb.wiki.delete"));
         };
         return h("div.nb-page-actions",
