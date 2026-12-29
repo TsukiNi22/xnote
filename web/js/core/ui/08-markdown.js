@@ -109,7 +109,7 @@
             }
             const task = /^\[([ xX])\]\s+(.*)$/.exec(m[3]);
             if (task) {
-                html += "<li class='task'><input type='checkbox' disabled" + (task[1] !== " " ? " checked" : "") + "> " + inline(task[2], opts) + "</li>";
+                html += "<li class='task'><input type='checkbox' disabled" + (task[1] !== " " ? " checked" : "") + " aria-label='" + esc(task[2]) + "'> " + inline(task[2], opts) + "</li>";
             } else {
                 html += "<li>" + inline(m[3], opts) + "</li>";
             }

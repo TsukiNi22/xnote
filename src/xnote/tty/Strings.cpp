@@ -111,7 +111,7 @@ static const Table& french(void)
         {"edit.encrypted", "Base chiffrée : édition ici, jamais dans un fichier."}, {"edit.unchanged", "Aucun changement."},
         {"settings.title", "Réglages"}, {"settings.sub", "Cette session seulement"}, {"settings.language", "Langue"}, {"settings.style", "Style"}, {"settings.theme", "Thème"},
         {"settings.dark", "sombre"}, {"settings.light", "clair"}, {"settings.base", "Base"}, {"settings.mode", "Mode"}, {"settings.level", "Niveau"},
-        {"settings.access", "Accès"}, {"settings.readonly", "lecture seule"}, {"settings.readwrite", "lecture et écriture"}, {"settings.server", "Interface web"},
+        {"settings.access", "Accès"}, {"settings.readonly", "lecture seule"}, {"settings.readwrite", "lecture et écriture"}, {"settings.server", "Adresse web"},
         {"settings.colors", "Couleurs"}, {"settings.size", "Terminal"}, {"settings.none", "aucune"}, {"settings.noserver", "non démarrée"},
         {"depth.0", "aucune (NO_COLOR)"}, {"depth.1", "16 couleurs"}, {"depth.2", "256 couleurs"}, {"depth.3", "couleurs vraies"},
         {"help.title", "Aide"}, {"help.sub", "Touches de cet écran"}, {"help.global", "Partout"},

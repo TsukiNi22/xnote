@@ -34,7 +34,7 @@
                     return h("input", { type: "checkbox", checked: tk.done, "aria-label": tk.title, onchange: function (ev) { tk.done = ev.target.checked; if (tk.done) { tk.doneAt = XN.util.today(); } else { delete tk.doneAt; } nb.touch(); ctx.refresh(); } });
                 } },
                 { key: "title", label: t("nb.task.col_title"), render: function (tk) {
-                    return h("span", h("span.title" + (tk.done ? ".done" : ""), nb.kit.mark(tk.title, query)),
+                    return h("span.nb-task-cell", h("span.title" + (tk.done ? ".done" : ""), nb.kit.mark(tk.title, query)),
                         tk.page ? h("a.tag.accent.nb-task-page", { href: nb.resolve(tk.page).href }, tk.page) : null,
                         tk.tags.length ? h("span.muted.xs.nb-task-page", tk.tags.map(function (x) { return "#" + x; }).join(" ")) : null);
                 } },

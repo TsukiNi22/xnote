@@ -13,7 +13,7 @@
     function siteRow(e) {
         if (!e.url) { return null; }
         const host = L.hostOf(e.url);
-        const link = h("a", { href: e.url, rel: "noreferrer noopener", onclick: function (ev) { ev.preventDefault(); XN.ui.toast(XN.t("ui.external_blocked", { url: e.url })); } }, host, XN.icon("external"));
+        const link = h("a.vault-url", { href: e.url, rel: "noreferrer noopener", onclick: function (ev) { ev.preventDefault(); XN.ui.toast(XN.t("ui.external_blocked", { url: e.url })); } }, host, XN.icon("external"));
         return vault.plain({ label: XN.t("vault.field.site"), node: link, value: e.url, entry: e.id });
     }
     function loginRow(e) {

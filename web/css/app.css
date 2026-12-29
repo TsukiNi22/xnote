@@ -65,6 +65,7 @@ body.app-wiped .pocbar, body.app-wiped .toasts, body.app-wiped .sync-banner { di
 .app-opt-reason svg { width: 12px; height: 12px; }
 .app-switch { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .app-switch input { margin-top: 4px; flex: none; width: 16px; height: 16px; }
+@media (max-width: 600px), (pointer: coarse) { .app-switch input { width: 24px; height: 24px; } }
 .app-switch span { display: flex; flex-direction: column; }
 .app-switch small { color: var(--muted); font-size: var(--fs-s); }
 .app-wiz-foot { display: flex; align-items: center; gap: var(--gap-s); margin-bottom: var(--card-gap); }

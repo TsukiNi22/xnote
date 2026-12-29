@@ -35,6 +35,8 @@
 .dt .late { color: var(--warn); font-weight: 700; }
 .dt td input[type="checkbox"] { flex: none; }
 .nb-task-page { text-decoration: none; }
+.nb-task-cell { white-space: normal; overflow-wrap: anywhere; } /* a long title wraps, the priority and the date stay on screen */
+.nb-task-cell .tag { white-space: normal; }
 
 /* ===== Tables (Notion-like) ===== */
 .tbl input.cell, .tbl select.cell, .card-field input.cell, .card-field select.cell, .kan-card input.cell, .kan-card select.cell { width: 100%; min-width: 90px; height: var(--ctl-h); padding: 0 6px; border: 1px solid transparent; background: transparent; color: var(--text); border-radius: var(--radius); font: inherit; }

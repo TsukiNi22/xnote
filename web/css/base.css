@@ -248,9 +248,10 @@ body { padding-bottom: var(--poc-h, 0px); }
     .seg { flex-wrap: wrap; max-width: 100%; }
     .seg button, .lang-switch button { min-height: 28px; min-width: 36px; justify-content: center; }
     button.chip, a.chip, button.nb-tag, button.th-sort, button.nb-ev-more, button.pr-set-group, a.tag { min-height: 24px; }
-    a.pr-ent, a.nb-ref, a.nb-index-title, a.nb-task-page, a.vault-entry-link { display: inline-flex; align-items: center; min-height: 24px; }
+    a.pr-ent, a.nb-ref, a.nb-index-title, a.nb-task-page, a.vault-entry-link, a.vault-url, .nb-chip a { display: inline-flex; align-items: center; min-height: 24px; }
     button.nb-openrow, .nb-chips-list .icon-btn { min-width: 24px; min-height: 24px; }
     input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: none; }
+    input[type="range"], li > button.nb-ev { min-height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

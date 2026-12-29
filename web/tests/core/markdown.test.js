@@ -53,7 +53,7 @@ check("a short code token is not marked long", function () {
 });
 check("nested lists, continuation lines, task lists and dollar signs", function () {
     const out = md.render("- [x] done\n- one\n  more $& text\n  1. sub\n- two");
-    has(out, "<li class='task'><input type='checkbox' disabled checked> done</li>");
+    has(out, "<li class='task'><input type='checkbox' disabled checked aria-label='done'> done</li>");
     has(out, "<li>one more $&amp; text<ol><li>sub</li></ol></li>");
     has(out, "<li>two</li></ul>");
 });

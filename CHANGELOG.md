@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `web`: the follow-up of an install ends when the app no longer knows it, instead of waiting forever
 - `web`: on a phone, the filters of tasks and media, the journal and the text tools no longer widen the page; small controls are at least 24 px
 - `tty`: the help key stays in the key bar of a narrow terminal; the list of bases no longer says "open" twice
+- `web`: a long task title wraps instead of pushing priority and due date off a phone; the task boxes of a page have a name for screen readers
+- `tty`: "Esc back" stays in the key bar at 40 columns; the French settings no longer cut the label of the web address
 
 ---
 

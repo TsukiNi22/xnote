@@ -54,15 +54,15 @@ std::vector<xnote::tty::Hint> xnote::tty::Tty::hints_(void) const
         case Screen::Pages:
             if (this->_filtering) return {{"Enter", k("k.keep")}, {"Esc", k("k.clear")}};
             return {{"Enter", k("k.open")}, {"n", k("k.new")}, {"/", k("k.search")}, {"l", k("k.lock")}, {"b", k("k.bases")}, {"s", k("k.settings")}, {"?", k("k.help")}, {"q", k("k.quit")}};
-        case Screen::Reader:   return {{"Up Down", k("k.scroll")}, {"e", k("k.edit")}, {"Esc", k("k.back")}, {"q", k("k.quit")}};
+        case Screen::Reader:   return {{"Esc", k("k.back")}, {"e", k("k.edit")}, {"Up Down", k("k.scroll")}, {"?", k("k.help")}, {"q", k("k.quit")}};
         case Screen::Editor:   return {{"Ctrl+S", k("k.save")}, {"Esc", k("k.cancel")}};
-        case Screen::Settings: return {{"Enter", k("k.change")}, {"Up Down", k("k.move")}, {"Esc", k("k.back")}};
+        case Screen::Settings: return {{"Enter", k("k.change")}, {"Esc", k("k.back")}, {"Up Down", k("k.move")}};
         case Screen::Help:     return {{"Esc", k("k.back")}};
         case Screen::Prompt:   return {{"Enter", k("k.save")}, {"Esc", k("k.cancel")}};
         case Screen::Wizard:
             if (this->_wstep == WizardStep::Running) return {};
             if (this->_wstep == WizardStep::Done) return {{"Enter", k("k.launch")}, {"Esc", k("k.back")}};
-            return {{"Enter", k("k.next")}, {"Up Down", k("k.move")}, {"Esc", k("k.back")}};
+            return {{"Enter", k("k.next")}, {"Esc", k("k.back")}, {"Up Down", k("k.move")}};
     }
     return {};
 }
