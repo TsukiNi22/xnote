@@ -454,7 +454,7 @@ content or which blob a record uses. A duress base lists the blobs of both regio
 ## 5. Crypto and memory
 | Need | Primitive | From |
 |---|---|---|
-| base and blob encryption | AES-256-GCM, 96-bit random nonces | OpenSSL EVP |
+| base and blob encryption | AES-256-GCM, 96-bit random nonces | libx `x::security` (OpenSSL EVP) |
 | passphrase key | Argon2id (RFC 9106), m = 64 MiB, t = 3, p = 4 | OpenSSL 3.2+ `EVP_KDF` |
 | sub-keys | HKDF-SHA-512 | OpenSSL |
 | randomness | `getrandom(2)` / `BCryptGenRandom` through `RAND_bytes` | OpenSSL |
