@@ -1,6 +1,7 @@
 // Screenshots of every page of the demo at phone, desktop and wide sizes, and a layout report:
 // node web/tests/firefox-shots.mjs <abs path of web/> <abs output folder>
-// Own Firefox instance (headless, WebDriver BiDi) and own server, both ended by this script. Run on a CI runner.
+// With a third path, the built app: no demo data, its first start and empty pages (phone and desktop), on a new empty folder.
+// Own Firefox instance (headless, WebDriver BiDi) and own server or app, both ended by this script. Run on a CI runner.
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,6 +10,7 @@ import { spawn } from "node:child_process";
 
 const ROOT = process.argv[2];
 const OUT = process.argv[3];
+const BIN = process.argv[4];
 const HP = 18473, BP = 18474;
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 
@@ -63,6 +65,16 @@ const server = http.createServer((req, res) => {
     fs.createReadStream(file).pipe(res);
 }).listen(HP, "127.0.0.1");
 
+// The built app on a new empty folder: only this process is ever ended
+const folder = BIN ? fs.mkdtempSync(path.join(os.tmpdir(), "xnote-empty-")) : null;
+const app = BIN ? spawn(BIN, [folder, "--no-window", "--port", "0", "--web-dir", ROOT], { stdio: ["ignore", "pipe", "inherit"] }) : null;
+const launch = BIN ? await new Promise((ok, no) => {
+    let out = "";
+    const timer = setTimeout(() => no(new Error("no launch address")), 30000);
+    app.stdout.on("data", (d) => { out += d.toString(); const m = /(http:\/\/127\.0\.0\.1:\d+\/\S*)/.exec(out); if (m) { clearTimeout(timer); ok(m[1]); } });
+}) : null;
+const page = BIN ? new URL(launch).origin + "/?" : "http://127.0.0.1:" + HP + "/index.html?api=fake&";
+
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "xnote-shots-"));
 fs.writeFileSync(path.join(profile, "user.js"), 'user_pref("remote.active-protocols", 1);\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n');
 const ff = spawn("firefox", ["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", String(BP), "about:blank"], { stdio: "ignore" });
@@ -105,17 +117,19 @@ async function shot(view, name) {
     for (const line of [].concat(found && found.error ? [found.error] : found, errors.map((e) => "console: " + e))) { report.push(view.name + " " + name + " | " + String(line).slice(0, 200)); }
 }
 
-for (const view of VIEWS) {
+if (BIN) { await send("browsingContext.navigate", { context, url: launch, wait: "complete" }); } // the ticket becomes the cookie
+for (const view of BIN ? VIEWS.filter((v) => v.name === "phone-light-en" || v.name === "desk-light-fr") : VIEWS) {
     fs.mkdirSync(path.join(OUT, view.name), { recursive: true });
     await send("browsingContext.setViewport", { context, viewport: { width: view.width, height: view.height } });
     await send("browsingContext.navigate", { context, url: "about:blank", wait: "complete" });
     logs = [];
-    await send("browsingContext.navigate", { context, url: "http://127.0.0.1:" + HP + "/index.html?api=fake&lang=" + view.lang + "&theme=" + view.theme, wait: "complete" });
+    await send("browsingContext.navigate", { context, url: page + "lang=" + view.lang + "&theme=" + view.theme, wait: "complete" });
     await sleep(1500);
     for (const route of ROUTES) {
         await js("location.hash = '#/" + route + "'; return true;");
         await shot(view, route.replace(/\/$/, "").replace(/\//g, "-"));
     }
+    if (BIN) { continue; }
     // Long texts and many items: the lists must keep their shape
     await js(`
         const nb = XN.data.get("notebook");
@@ -141,4 +155,5 @@ console.log(report.join("\n"));
 console.log(report.length + " findings");
 try { ff.kill("SIGTERM"); } catch (e) { /* ended */ }
 server.close();
+if (app) { app.kill("SIGTERM"); }
 setTimeout(() => { fs.rmSync(profile, { recursive: true, force: true }); process.exit(0); }, 1000);

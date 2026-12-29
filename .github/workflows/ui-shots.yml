@@ -81,6 +81,20 @@ jobs:
           bash scripts/tty-shots.sh "$(find "$PWD" -maxdepth 2 -type f -name xnote -perm -u+x | head -n 1)" "$PWD/shots/tty"
         timeout-minutes: 10
 
+      - name: Take the screenshots of the first start and of the empty pages
+        if: always()
+        env:
+          HOME: /root
+        run: |
+          set -euo pipefail
+          dnf install -y firefox nodejs ImageMagick dejavu-sans-fonts
+          mkdir -p shots/tty/empty
+          node web/tests/firefox-shots.mjs "$PWD/web" "$PWD/shots/tty/empty" "$(find "$PWD" -maxdepth 2 -type f -name xnote -perm -u+x | head -n 1)"
+          for view in shots/tty/empty/*/; do
+            montage -label '%t' -pointsize 24 "$view"*.png -geometry '640x640+8+8>' -tile 4x -quality 75 "shots/tty/empty/sheet-$(basename "$view").jpg"
+          done
+        timeout-minutes: 10
+
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v5
