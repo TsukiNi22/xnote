@@ -203,6 +203,7 @@
     XN.views.register("app.migration", {
         titleKey: "app.nav.migration", icon: "refresh", nav: false, layout: "full",
         render: function (ctx) {
+            if (app.live()) { setTimeout(function () { XN.router.replace(XN.router.href("app.transfer", "migrate")); }, 0); return null; }
             const inst = app.install();
             const base = (ctx.params[0] && app.findBase(ctx.params[0])) || inst.bases[0];
             if (!ctx.local.st || ctx.local.st.baseId !== base.id) { ctx.local.st = freshState(base); }

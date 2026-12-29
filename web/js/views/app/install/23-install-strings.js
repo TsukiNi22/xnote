@@ -228,6 +228,7 @@
         "inst.set.eyebrow": ["Base settings", "Réglages de la base"],
         "inst.set.lead": ["How the base is listed and how many wrong passphrases it accepts.", "Comment la base est listée et combien de phrases secrètes fausses elle accepte."],
         "inst.set.base": ["Base", "Base"],
+        "inst.set.unlisted": ["This base was opened from its folder: it has no listing settings.", "Cette base a été ouverte depuis son dossier : elle n'a pas de réglages de liste."],
         "inst.set.locked_title": ["Settings are read-only", "Les réglages sont en lecture seule"],
         "inst.set.reason.main_role": ["The main application only discovers bases. Change these settings from the copy of xnote that holds the base.", "L'application principale ne fait que découvrir les bases. Changez ces réglages depuis la copie de xnote qui porte la base."],
         "inst.set.reason.base_locked": ["The base is locked. Unlock it with its passphrase to change its settings.", "La base est verrouillée. Déverrouillez-la avec sa phrase secrète pour changer ses réglages."],

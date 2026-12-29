@@ -140,3 +140,23 @@ check("the title column cannot be retyped or dropped", function () {
         return XN.notebook.rowsApi.retype(table, table.columns[0], "number").then(function () { assert.fail("accepted"); }, function (err) { assert.strictEqual(err.code, "notebook.table_column"); });
     });
 });
+
+check("a base without any table offers to make the first one", function () {
+    const env = boot();
+    return settle().then(function () {
+        env.XN.data.get("notebook").tables.length = 0;
+        env.go("#/notebook/tables");
+        noError(env, "no table");
+        env.click("New table");
+        const modal = env.one(".modal");
+        env.all("input", modal)[0].value = "Reading list";
+        env.click("Create", modal);
+        return settle();
+    }).then(function () {
+        noError(env, "first table");
+        const made = env.XN.data.get("notebook").tables;
+        assert.strictEqual(made.length, 1);
+        assert.strictEqual(made[0].name.en, "Reading list");
+        assert.ok(env.XN.fakeApi.server.records("notebook", "tables").some(function (r) { return r.data.name.en === "Reading list"; }));
+    });
+});

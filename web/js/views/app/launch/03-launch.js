@@ -132,6 +132,7 @@
     XN.views.register("app.launch", {
         titleKey: "app.nav.launch", icon: "home", nav: false, layout: "full",
         render: function (ctx) {
+            if (app.live()) { setTimeout(function () { XN.router.replace(XN.router.href("app.home")); }, 0); return null; }
             const busy = ctx.local.scan && ctx.local.scan.state === "running";
             return XN.ui.page({ eyebrow: XN.t("app.launch.eyebrow"), title: XN.t("app.launch.title"), lead: XN.t("app.launch.lead"),
                 primary: { label: XN.t("app.launch.install"), icon: "plus", href: XN.router.href("app.install") },

@@ -195,6 +195,27 @@
             } }] });
     }
 
+    /* a table starts with its title column and a grid view */
+    function newTable(ctx) {
+        const name = h("input", { type: "text" });
+        ui.modal({ title: t("nb.table.new_table"), width: 420, body: h("div.stack", ui.field(t("nb.table.table_name"), name)),
+            actions: [{ label: t("ui.cancel") }, { label: t("ui.create"), primary: true, onClick: function () {
+                const label = name.value.trim() || t("nb.table.new_item");
+                const made = { id: XN.util.uid("t"), name: { en: label, fr: label }, icon: "table",
+                    columns: [{ id: XN.util.uid("c"), name: { en: "Name", fr: "Nom" }, type: "text" }],
+                    views: [{ id: XN.util.uid("v"), name: { en: "Grid", fr: "Grille" }, type: "table", filters: [], sorts: [] }] };
+                ctx.data.tables.push(made);
+                nb.commit(t("nb.table.table_added"));
+                ctx.go(XN.router.href("notebook.tables", made.id));
+            } }] });
+    }
+
+    function noTable(ctx) {
+        return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.tables"), lead: t("nb.table.lead"), wide: true },
+            ui.state({ kind: "empty", icon: "table", title: t("nb.table.none_title"), text: t("nb.table.none_text"),
+                action: { label: t("nb.table.new_table"), icon: "plus", onClick: function () { newTable(ctx); } } }));
+    }
+
     /* ---------- Row drawer ---------- */
     function openRow(api, row) {
         const table = api.table;
@@ -272,6 +293,7 @@
         titleKey: "nb.nav.tables", icon: "table", section: "library", order: 40, wide: true, count: function (ctx) { return ctx.data.tables.length; },
         render: function (ctx) {
             const tables = ctx.data.tables;
+            if (!tables.length) { return noTable(ctx); }
             const table = XN.util.byId(tables, ctx.params[0]) || XN.util.byId(tables, ctx.local.table) || tables[0];
             ctx.local.table = table.id;
             ctx.local.per = ctx.local.per || {};
@@ -381,6 +403,7 @@
 
             return ui.page({ eyebrow: t("mode.notebook"), title: t("nb.nav.tables"), lead: t("nb.table.lead"), wide: true,
                 primary: { label: t("nb.table.new_row"), icon: "plus", onClick: function () { addRow(api, {}, true); } },
+                secondary: [{ label: t("nb.table.new_table"), icon: "table", onClick: function () { newTable(ctx); } }],
                 tabs: { options: tables.map(function (tb) { return { value: tb.id, label: pick(tb.name), icon: tb.icon }; }), value: table.id, onChange: function (v) { ctx.go(XN.router.href("notebook.tables", v)); } } },
                 h("div.nb-database", views, bar, panel, out, h("p.nb-keys", t("nb.table.keys." + view.type))));
         },

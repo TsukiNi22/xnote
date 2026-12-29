@@ -58,8 +58,10 @@
     }
 
     XN.views.register("app.picker", {
-        titleKey: "app.nav.bases", icon: "database", section: "app", order: 20, nav: true, layout: "full", wide: true,
+        titleKey: "app.nav.bases", icon: "database", section: "app", order: 20, layout: "full", wide: true,
+        get nav() { return !app.live(); }, // a real server lists its own screen (app.bases)
         render: function (ctx) {
+            if (app.live()) { setTimeout(function () { XN.router.replace(XN.router.href("app.bases")); }, 0); return null; }
             const inst = app.install();
             const labels = app.baseLabels(inst.bases);
             const bases = app.listedBases(inst);
@@ -134,7 +136,26 @@
     });
 
     /* ---------- Switch base from inside the app: menu of the shell (minimal hook XN.shell.baseMenu) ---------- */
+    /* a real server: its own bases, an open one is shown at once, the others are opened on the bases screen */
+    function liveBaseMenu(anchor) {
+        XN.bases.list().then(function (list) {
+            const current = XN.guard.current();
+            const items = list.map(function (b) {
+                const here = !!current && current.id === b.id;
+                return { label: XN.bases.label(b) + (here ? "  ✓" : ""), icon: (Number(b.level) & 1) ? "lock" : app.modeIcon(b.mode), onClick: function () {
+                    if (here) { return; }
+                    if (b.open && !b.locked) { XN.guard.activate(b); } else { XN.router.go(XN.router.href("app.bases")); }
+                } };
+            });
+            items.push("-");
+            items.push({ label: XN.t("app.switch.all"), icon: "database", onClick: function () { XN.router.go(XN.router.href("app.bases")); } });
+            items.push({ label: XN.t("app.nav.settings"), icon: "settings", onClick: function () { XN.router.go(XN.router.href("app.settings")); } });
+            if (XN.guard.armed()) { items.push({ label: XN.t("app.palette.lock"), icon: "lock", onClick: app.lockCurrent }); }
+            XN.ui.menu(anchor, items);
+        }, function (err) { XN.ui.toast(XN.bases.message(err), "warn"); });
+    }
     XN.shell.baseMenu = function (anchor) {
+        if (app.live()) { liveBaseMenu(anchor); return; }
         const inst = app.install();
         const labels = app.baseLabels(inst.bases);
         const current = app.currentBase();
@@ -150,15 +171,16 @@
 
     /* ---------- Palette actions of the application (provider "app": shown in every mode) ---------- */
     XN.palette.addAction("app", function (query) {
+        const live = app.live();
         const list = [
             { keys: ["settings", "reglage", "parametre", "preferences", "config", "option"], title: XN.t("app.palette.settings"), icon: "settings", meta: XN.t("app.palette.settings_meta"), run: function () { XN.router.go(XN.router.href("app.settings")); } },
-            { keys: ["switch", "base", "change", "picker", "bases", "changer", "ouvrir"], title: XN.t("app.palette.switch"), icon: "database", meta: XN.t("app.palette.switch_meta"), run: function () { XN.router.go(XN.router.href("app.picker")); } },
-            { keys: ["lock", "verrou", "bloquer", "lock now"], title: XN.t("app.palette.lock"), icon: "lock", meta: XN.t("app.palette.lock_meta"), run: app.lockCurrent },
-            { keys: ["migration", "migrer", "convert", "convertir"], title: XN.t("app.palette.migration"), icon: "refresh", meta: XN.t("app.palette.migration_meta"), run: function () { XN.router.go(XN.router.href("app.migration")); } },
+            { keys: ["switch", "base", "change", "picker", "bases", "changer", "ouvrir"], title: XN.t("app.palette.switch"), icon: "database", meta: XN.t("app.palette.switch_meta"), run: function () { XN.router.go(XN.router.href(live ? "app.bases" : "app.picker")); } },
+            { off: live && !XN.guard.armed(), keys: ["lock", "verrou", "bloquer", "lock now"], title: XN.t("app.palette.lock"), icon: "lock", meta: XN.t("app.palette.lock_meta"), run: app.lockCurrent },
+            { keys: ["migration", "migrer", "convert", "convertir"], title: XN.t("app.palette.migration"), icon: "refresh", meta: XN.t("app.palette.migration_meta"), run: function () { XN.router.go(live ? XN.router.href("app.transfer", "migrate") : XN.router.href("app.migration")); } },
             { keys: ["install", "installer", "wizard", "assistant", "new base", "nouvelle"], title: XN.t("app.palette.install"), icon: "plus", meta: XN.t("app.palette.install_meta"), run: function () { XN.router.go(XN.router.href("app.install")); } },
-            { keys: ["launch", "lancement", "main app", "scan", "trouver"], title: XN.t("app.palette.launch"), icon: "home", meta: XN.t("app.palette.launch_meta"), run: function () { XN.router.go(XN.router.href("app.launch")); } },
+            { off: live, keys: ["launch", "lancement", "main app", "scan", "trouver"], title: XN.t("app.palette.launch"), icon: "home", meta: XN.t("app.palette.launch_meta"), run: function () { XN.router.go(XN.router.href("app.launch")); } },
         ];
         if (String(query || "").trim().length < 2) { return []; }
-        return XN.search.filter(list, query, { fields: [{ key: "title" }, { key: "keywords", get: function (it) { return it.keys.join(" "); } }], keepOrder: true });
+        return XN.search.filter(list.filter(function (it) { return !it.off; }), query, { fields: [{ key: "title" }, { key: "keywords", get: function (it) { return it.keys.join(" "); } }], keepOrder: true });
     });
 })();

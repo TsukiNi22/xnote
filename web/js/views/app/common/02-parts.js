@@ -84,7 +84,10 @@
         if (session.destroyed[base.id]) { XN.ui.toast(XN.t("app.pass.destroyed"), "warn"); return; }
         if (app.isEncrypted(base)) { app.askPassphrase(base); } else { app.openBase(base); }
     };
+    /* true on a real server: the simulated screens of the application hand over to the real ones */
+    app.live = function () { return !!(XN.guard && XN.guard.needsBoot()); };
     app.lockCurrent = function () {
+        if (app.live()) { XN.guard.lock(); return; }
         const base = app.currentBase();
         session.unlockedId = null;
         XN.ui.toast(XN.t("app.lock.done", { name: app.label(base) }));

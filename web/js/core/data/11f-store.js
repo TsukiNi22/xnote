@@ -130,6 +130,17 @@
         XN.data.register(mode, set);
         return st;
     };
+    /* a real server: a mode the demo files filled directly (vault, profiler) is empty until one of its bases is loaded */
+    store.emptyDemo = function () {
+        ["vault", "profiler"].forEach(function (mode) {
+            const demoSet = XN.data.get(mode);
+            if (!store.isLive || states[mode] || !demoSet) { return; }
+            const set = {};
+            Object.keys(demoSet).forEach(function (key) { set[key] = Array.isArray(demoSet[key]) ? [] : demoSet[key]; });
+            set.base = { id: "", name: "", owner: "", created: "" };
+            XN.data.register(mode, set);
+        });
+    };
     /* the id of the base a mode is read from (the demo base is named after its mode) */
     store.baseId = function (mode) { return states[mode] ? states[mode].base : ""; };
     store.modes = function () { return Object.keys(KINDS); };

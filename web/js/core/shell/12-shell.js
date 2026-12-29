@@ -36,7 +36,7 @@
 
     shell.baseName = function (mode) {
         const data = XN.data.get(mode);
-        return data && data.base ? data.base.name : XN.t("mode." + mode);
+        return data && data.base && data.base.name ? data.base.name : XN.t("mode." + mode);
     };
 
     /* ---------- <html> attributes from the prefs ---------- */
@@ -175,13 +175,13 @@
         const dot = function (on, text) { return h("span.st-item", h("i.dot" + (on ? ".ok" : ".warn")), text); };
         if (onAppScreen()) {
             return h("footer.statusbar", h("span.st-item", h("b", XN.t("app.status.main"))), h("span.st-item.mono", (XN.router.current || {}).hash || ""), h("span.grow"),
-                h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
+                XN.store.isLive ? null : h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
         }
         const eng = XN.search.engine(mode);
         return h("footer.statusbar", h("span.st-item", h("b", XN.t("mode." + mode))), h("span.st-item.mono", (XN.router.current || {}).hash || ""),
             h("span.st-item", XN.t("status.index", { docs: eng.size, terms: eng.vocabSize })), h("span.grow"),
             dot(flags.encrypted, flags.encrypted ? XN.t("status.encrypted") : XN.t("status.clear")), dot(flags.sensitive, flags.sensitive ? XN.t("status.ram_only") : XN.t("status.disk")),
-            h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
+            XN.store.isLive ? null : h("span.st-item", XN.t("status.demo_date", { date: XN.util.today() })));
     }
 
     /* ---------- POC toolbar ---------- */

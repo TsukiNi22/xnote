@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tty`: "Esc back" stays in the key bar at 40 columns; the French settings no longer cut the label of the web address
 - `tty`: the web address of the settings is shown whole on a narrow terminal; the help no longer splits a key from what it does
 - `web`: on a phone, a long card title is no longer squeezed by the buttons beside it
+- `web`: on a real server, the application menu, the base switcher and the command palette lead to its own screens
+- `web`: on a real server, nothing of the demo content is shown for a base that is not loaded, nor the demo date
+- `web`: the settings of a base opened from its folder no longer end in an error
+- `web`: a base without any table opens, and a new table can be made
 
 ---
 

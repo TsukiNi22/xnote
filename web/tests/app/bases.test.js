@@ -800,4 +800,39 @@ check("without a base on the command line the picker asks nothing by itself", fu
     });
 });
 
+/* ---------- the application entries of a real server ---------- */
+check("real server: the application screens and the base switcher are its own ones", function () {
+    const t = page({ search: "?bases=1" });
+    const at = function (hash, view) {
+        t.env.go(hash);
+        return settle().then(function () { t.env.flush(); return settle(); }).then(function () { assert.strictEqual(t.XN.router.current.viewId, view, hash); });
+    };
+    assert.strictEqual(t.XN.app.live(), true);
+    assert.strictEqual(t.XN.views.get("app.picker").nav, false);
+    return at("#/app/picker", "app.bases")
+        .then(function () { return at("#/app/migration", "app.transfer"); })
+        .then(function () { return t.XN.bases.unlock({ id: OTTER }, bytesOf(PASS), {}); })
+        .then(function (base) {
+            t.XN.guard.activate(base);
+            t.XN.shell.baseMenu(t.env.document.body);
+            return settle();
+        }).then(function () {
+            t.env.click("Lock now");
+            return settle();
+        }).then(function () {
+            assert.strictEqual(t.server.base(OTTER).locked, true);
+        });
+});
+
+check("real server: a set the demo filled directly is empty until its base is loaded", function () {
+    const t = page();
+    t.XN.data.register("vault", { base: { name: "Personal Vault" }, entries: [{ id: "x" }], folders: [{ id: "f" }], typeIcon: { login: "key" } });
+    t.XN.store.isLive = true;
+    t.XN.store.emptyDemo();
+    const set = t.XN.data.get("vault");
+    assert.strictEqual(set.base.name, "");
+    assert.strictEqual(set.entries.length + set.folders.length, 0);
+    assert.strictEqual(set.typeIcon.login, "key");
+});
+
 chain.then(function () { /* all done */ });

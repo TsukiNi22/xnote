@@ -119,13 +119,13 @@
             const unlock = function () {
                 bases.unlockDialog(base, { onDone: function (unlocked) { XN.guard.activate(unlocked); XN.router.go(XN.router.href("app.settings", unlocked.id)); }, onGone: function () { XN.router.go(XN.router.href("app.settings")); } });
             };
-            const note = readOnlyNote(values.lockReason, base, unlock);
+            const note = values ? readOnlyNote(values.lockReason, base, unlock) : h("p.muted.small", XN.t("inst.set.unlisted"));
             if (note) { holder.appendChild(note); }
-            holder.appendChild(form(ctx, base, values, function () { load(); }));
+            if (values) { holder.appendChild(form(ctx, base, values, function () { load(); })); }
             holder.appendChild(fixedPanel(base));
             if (!base.locked && base.open !== false && XN.ui.trashPanel) { // the revisions of a base: the trash and the purge (docs/dev/api/M4-4D.md)
                 holder.appendChild(XN.ui.trashPanel({ base: base.id }));
-                holder.appendChild(XN.ui.purgePanel({ base: base.id, readOnly: !!base.readOnly || values.lockReason === "read_only" }));
+                holder.appendChild(XN.ui.purgePanel({ base: base.id, readOnly: !!base.readOnly || (!!values && values.lockReason === "read_only") }));
             }
         }
         function load() {
@@ -133,7 +133,10 @@
                 const base = pick(list, ctx);
                 if (!base) { XN.clear(holder); holder.removeAttribute("aria-busy"); holder.appendChild(XN.ui.state({ kind: "empty", icon: "database", title: XN.t("bases.none"), text: XN.t("bases.none_text") })); return; }
                 local.base = base;
-                return inst.settings.get(base).then(function (values) { show(list, base, values); });
+                return inst.settings.get(base).then(function (values) { show(list, base, values); }, function (err) {
+                    if (err && err.status === 404) { show(list, base, null); return; } // opened from its folder: not in the list of the install, no listing settings
+                    throw err;
+                });
             }).then(null, failed);
         }
         load();

@@ -690,4 +690,14 @@ check("the demo keeps working: without ?bases=1 the POC wizard and settings are 
     assert.ok(env.text(env.root).length > 100);
 });
 
+check("settings of a base opened from its folder: a note in place of the listing settings, no error", function () {
+    const t = page("serve");
+    t.XN.install.settings.get = function () { const e = new Error("not listed"); e.status = 404; e.code = "storage.no_base"; return Promise.reject(e); };
+    t.env.go("#/app/settings");
+    return settle(t).then(function () {
+        assert.ok(/opened from its folder/.test(text(t)), text(t));
+        assert.ok(!/didn.t answer/i.test(text(t)));
+    });
+});
+
 chain.then(function () { console.log(process.exitCode ? "install.test.js: FAILED" : "install.test.js: all passed"); });

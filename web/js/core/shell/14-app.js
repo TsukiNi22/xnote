@@ -24,6 +24,7 @@
         XN.shell.mount(document.getElementById("app"));
         if (!(XN.guard && XN.guard.needsBoot && XN.guard.needsBoot())) { start(); return; } // the demo: nothing to ask the server
         /* a real server: what is open decides the first screen (no base open: the picker, never a mode view without data) */
+        XN.store.emptyDemo(); // nothing of the demo is shown for a base that is not loaded
         XN.guard.boot().then(function (open) {
             start();
             if (open && (Number(open.level) || 0) > 0) { XN.guard.activate(open); } // a sensitive or encrypted base left open: the guard takes it over

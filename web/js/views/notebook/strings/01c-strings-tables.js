@@ -6,6 +6,7 @@
     XN.i18n.register({
         en: {
             "nb.table.lead": "Databases with typed columns. Arrows move between cells, Enter edits, Shift+Enter opens the row.",
+            "nb.table.new_table": "New table", "nb.table.table_name": "Table name", "nb.table.table_added": "Table added", "nb.table.none_title": "No table yet", "nb.table.none_text": "A table keeps rows with typed columns, shown as a grid, a board, a gallery or a calendar.",
             "nb.table.views": "Views", "nb.table.view.table": "Grid", "nb.table.view.kanban": "Board", "nb.table.view.cards": "Gallery", "nb.table.view.calendar": "Calendar",
             "nb.table.new_view": "New view", "nb.table.view_name": "View name", "nb.table.view_type": "Layout", "nb.table.need_select": "This table needs a select, person, checkbox or rating column to build a board.", "nb.table.need_date": "This table needs a date column to build a calendar.",
             "nb.table.search": "Search the rows", "nb.table.filter": "Filter", "nb.table.sort": "Sort", "nb.table.group_by": "Group by", "nb.table.no_group": "No grouping", "nb.table.columns": "Columns", "nb.table.date_col": "Dates from",
@@ -33,6 +34,7 @@
         },
         fr: {
             "nb.table.lead": "Bases de données à colonnes typées. Les flèches changent de cellule, Entrée modifie, Maj+Entrée ouvre la ligne.",
+            "nb.table.new_table": "Nouvelle table", "nb.table.table_name": "Nom de la table", "nb.table.table_added": "Table ajoutée", "nb.table.none_title": "Aucune table", "nb.table.none_text": "Une table range des lignes à colonnes typées, vues en grille, tableau, galerie ou calendrier.",
             "nb.table.views": "Vues", "nb.table.view.table": "Grille", "nb.table.view.kanban": "Tableau", "nb.table.view.cards": "Galerie", "nb.table.view.calendar": "Calendrier",
             "nb.table.new_view": "Nouvelle vue", "nb.table.view_name": "Nom de la vue", "nb.table.view_type": "Disposition", "nb.table.need_select": "Cette table a besoin d'une colonne choix, personne, case ou note pour construire un tableau.", "nb.table.need_date": "Cette table a besoin d'une colonne date pour construire un calendrier.",
             "nb.table.search": "Chercher dans les lignes", "nb.table.filter": "Filtrer", "nb.table.sort": "Trier", "nb.table.group_by": "Grouper par", "nb.table.no_group": "Sans groupe", "nb.table.columns": "Colonnes", "nb.table.date_col": "Dates de",
