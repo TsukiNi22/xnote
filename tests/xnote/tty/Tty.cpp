@@ -23,7 +23,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xnote/install/FakeOpener.hpp"
-#include "xnote/notebook/Page.hpp"
+#include "xnote/notebook/content/Page.hpp"
 #include "xnote/tty/FakeTerminal.hpp"
 #include "xnote/tty/Tty.hpp"
 #include <gtest/gtest.h>
