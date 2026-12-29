@@ -30,6 +30,11 @@
 .card > .card-head:first-child { margin: 0 0 14px; padding: 0 16px; min-height: var(--head-h); background: var(--surface-head); border-bottom: 1px solid var(--border); }
 .card-head { display: flex; align-items: center; gap: 10px; }
 .card-head h2, .card-head h3 { margin: 0; flex: 1; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+@media (max-width: 600px) { /* a long title keeps its width: the buttons of the head go below it */
+    .card-head { flex-wrap: wrap; }
+    .card > .card-head:first-child { padding-top: 6px; padding-bottom: 6px; }
+    .card-head h2, .card-head h3 { flex-basis: 55%; }
+}
 .card > .table-wrap, .card > .list, .card > .tbl { margin-left: 0; margin-right: 0; }
 .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; margin: 12px 0; }
 .callout.warn { background: var(--warn-soft); border-left-color: var(--warn); }

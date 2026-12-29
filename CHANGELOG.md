@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `web`: a long task title wraps instead of pushing priority and due date off a phone; the task boxes of a page have a name for screen readers
 - `tty`: "Esc back" stays in the key bar at 40 columns; the French settings no longer cut the label of the web address
 - `tty`: the web address of the settings is shown whole on a narrow terminal; the help no longer splits a key from what it does
+- `web`: on a phone, a long card title is no longer squeezed by the buttons beside it
 
 ---
 
