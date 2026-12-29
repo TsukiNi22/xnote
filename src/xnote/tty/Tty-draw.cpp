@@ -34,6 +34,30 @@ static constexpr int MIN_COLS = 40;
 static constexpr int MIN_ROWS = 10;
 static constexpr int TITLE_ROWS_MIN = 16; // below this many rows the title is one line
 
+// The " · " items of a help text stay whole on their line: their spaces do not break, and the dot follows its item
+static std::string unbroken(const std::string& text, const int max)
+{
+    static constexpr std::string_view DOT = " \u00b7 ";
+    static constexpr std::string_view HARD = "\u00a0";
+    std::string out;
+    std::size_t from = 0;
+
+    if (text.find(DOT) == std::string::npos) return text; // a sentence
+    while (from < text.size()) {
+        const std::size_t dot = text.find(DOT, from);
+        std::string item = text.substr(from, dot == std::string::npos ? std::string::npos : dot - from);
+
+        if (xnote::tty::text::cells(item) <= max - 2) {
+            for (std::size_t at = item.find(' '); at != std::string::npos; at = item.find(' ', at + HARD.size())) item.replace(at, 1, HARD);
+        }
+        out += item;
+        if (dot == std::string::npos) break;
+        out += std::string(HARD) + "\u00b7 ";
+        from = dot + DOT.size();
+    }
+    return out;
+}
+
 std::string xnote::tty::Tty::label_(void) const
 {
     const auto it = this->_sessions.find(this->_current);
@@ -275,9 +299,13 @@ void xnote::tty::Tty::drawSettings_(const xnote::tty::Painter& painter, const xn
         y++;
     }
     const std::function<void(const std::string&, const std::string&)> line = [&](const std::string& name, const std::string& value) {
-        if (y >= inner.y + inner.h) return;
-        painter.text(this->_grid, inner.x, y, inner.w, xnote::tty::text::pad(name, 12) + value, Tone::Normal, true);
-        y++;
+        std::string label = xnote::tty::text::pad(name, 12);
+
+        for (const std::string& part: xnote::tty::text::wrap(value, inner.w - 12)) { // a long web address goes on whole on the next line
+            if (y >= inner.y + inner.h) return;
+            painter.text(this->_grid, inner.x, y++, inner.w, label + part, Tone::Normal, true);
+            label.assign(12, ' ');
+        }
     };
     const xnote::tty::Tty::Session* session = this->_sessions.count(this->_current) > 0 ? &this->_sessions.at(this->_current) : nullptr;
 
@@ -299,7 +327,7 @@ void xnote::tty::Tty::drawHelp_(const xnote::tty::Painter& painter, const xnote:
     const char* parts[] = {"help.keys.global", "help.keys.picker", "help.keys.pages", "help.keys.reader", "help.keys.editor", "help.panic"};
 
     for (const char* part: parts) {
-        for (const std::string& line: xnote::tty::text::wrap(this->tr_(part), inner.w)) {
+        for (const std::string& line: xnote::tty::text::wrap(unbroken(this->tr_(part), inner.w), inner.w)) {
             if (y >= inner.y + inner.h) return;
             painter.text(this->_grid, inner.x, y++, inner.w, line, std::string_view(part) == "help.panic" ? Tone::Warn : Tone::Normal);
         }

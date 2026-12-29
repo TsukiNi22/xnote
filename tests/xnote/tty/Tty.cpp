@@ -791,6 +791,19 @@ TEST_F(TtyTest, SettingsShowTheBaseTheAddressAndTheTerminal) {
     EXPECT_EQ(this->_tty->screen(), Screen::Pages); // back where it came from
 }
 
+TEST_F(TtyTest, ALongAddressIsShownWholeOnANarrowTerminal) {
+    this->_services.address = "http://127.0.0.1:4242/?ticket=0123456789abcdef0123456789abcdef";
+    this->_terminal.sizeNow = {40, 20};
+    this->make();
+    this->keys("s");
+    std::string text = this->frame();
+
+    for (const std::string_view drop: {" ", "\n", "\u2502"}) {
+        for (std::size_t at = text.find(drop); at != std::string::npos; at = text.find(drop, at)) text.erase(at, drop.size());
+    }
+    EXPECT_NE(text.find(this->_services.address), std::string::npos);
+}
+
 TEST_F(TtyTest, HelpListsTheKeysAndThePanic) {
     this->make();
     this->keys("?");
