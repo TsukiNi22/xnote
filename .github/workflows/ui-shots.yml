@@ -1,0 +1,86 @@
+name: UI screenshots
+
+# Run by hand: screenshots of the web pages (demo data) and captures of the terminal screens, to look at them
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ${{ vars.RUNNER }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Take the screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p shots/web
+          node web/tests/firefox-shots.mjs "$PWD/web" "$PWD/shots/web"
+          for view in shots/web/*/; do
+            montage -label '%t' -pointsize 24 "$view"*.png -geometry '640x640+8+8>' -tile 4x -quality 75 "shots/web/sheet-$(basename "$view").jpg"
+          done
+        timeout-minutes: 15
+
+      - name: Upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: shots-web
+          path: shots/web
+
+  tty:
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/unit-tests:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup build
+        uses: ./.github/actions/setup-build
+        with:
+          target: linux
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-shots-${{ hashFiles('**/*.cpp', '**/*.hpp', 'cmake/config/exceptions/*.json', 'CMakeLists.txt') }}
+          restore-keys: |
+            ccache-shots-
+            ccache-${{ runner.os }}-
+
+      - name: Build xnote
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DXNOTE_STATIC_DEPS=ON
+          cmake --build build --parallel "$(nproc)" --target xnote
+
+      - name: Capture the terminal screens
+        run: |
+          set -euo pipefail
+          dnf install -y tmux
+          bash scripts/tty-shots.sh "$(find "$PWD" -maxdepth 2 -type f -name xnote -perm -u+x | head -n 1)" "$PWD/shots/tty"
+        timeout-minutes: 10
+
+      - name: Upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: shots-tty
+          path: shots/tty
